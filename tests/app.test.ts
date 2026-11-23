@@ -32,6 +32,14 @@ describe('starter API', () => {
     const studentsRes = await request(app).get('/v1/students');
     expect(studentsRes.status).toBe(401);
     expect(studentsRes.body.error.code).toBe('UNAUTHENTICATED');
+
+    const feesRes = await request(app).get('/v1/fees/structures');
+    expect(feesRes.status).toBe(401);
+    expect(feesRes.body.error.code).toBe('UNAUTHENTICATED');
+
+    const paymentsRes = await request(app).get('/v1/fees/payments');
+    expect(paymentsRes.status).toBe(401);
+    expect(paymentsRes.body.error.code).toBe('UNAUTHENTICATED');
   });
 
   it('uses a safe error response for unknown routes', async () => {
