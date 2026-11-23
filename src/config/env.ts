@@ -7,6 +7,7 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default(''),
   SUPABASE_URL: z.url().optional().or(z.literal('')),
   SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);

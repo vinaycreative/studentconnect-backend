@@ -16,6 +16,14 @@ describe('starter API', () => {
     const res = await request(app).get('/v1/me');
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('UNAUTHENTICATED');
+
+    const onboardRes = await request(app).post('/v1/institutes/onboard').send({});
+    expect(onboardRes.status).toBe(401);
+    expect(onboardRes.body.error.code).toBe('UNAUTHENTICATED');
+
+    const currentRes = await request(app).get('/v1/institutes/current');
+    expect(currentRes.status).toBe(401);
+    expect(currentRes.body.error.code).toBe('UNAUTHENTICATED');
   });
 
   it('uses a safe error response for unknown routes', async () => {

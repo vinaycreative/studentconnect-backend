@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { randomUUID } from 'node:crypto';
 import { env } from './config/env.js';
 import { identityRouter } from './modules/identity/identity.routes.js';
+import { institutesRouter } from './modules/institutes/institutes.routes.js';
 import { AppError, errorHandler } from './shared/errors.js';
 
 export function createApp() {
@@ -22,6 +23,7 @@ export function createApp() {
   app.use(express.json({ limit: '128kb' }));
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' } }));
   app.use('/v1', identityRouter);
+  app.use('/v1', institutesRouter);
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
   app.use(errorHandler);
   return app;

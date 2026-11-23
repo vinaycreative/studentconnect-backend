@@ -5,6 +5,25 @@
 ## Bootstrap: three stages
 
 1. **Project Understanding**: inspect repository; populate `PROJECT.md` from developer requirements, choose auth/tenancy and relevant integrations, identify unknowns; no domain implementation. Update `STATE.md`.
+
+### README Synchronization
+
+After Project Understanding is completed:
+
+- Automatically update README.md using the approved
+  project information from PROJECT.md.
+- Replace generic starter-template descriptions with
+  the actual project name, purpose, and overview.
+- Include the confirmed tech stack, project structure,
+  setup instructions, and available development commands.
+- Document required environment variable names without
+  exposing secrets.
+- Never invent features, commands, or configuration.
+- Mark unimplemented features as planned, not completed.
+- Keep README.md updated when major features, setup
+  instructions, or architecture changes occur.
+- Do not duplicate detailed requirements from PROJECT.md.
+
 2. **Foundation Setup**: validate env strategy and CI, decide first domain modules/migrations, inspect selected architecture patterns, implement only approved prerequisites. Do not install optional queues or libraries by default.
 3. **Backend Readiness**: run typecheck/lint/tests; test configured auth/RLS against a **development/test** Supabase instance where relevant, document remaining security gaps; mark READY only when checks actually pass.
 
@@ -43,6 +62,20 @@ Branch naming:
 
 Always follow existing repository branching conventions
 when they differ from these defaults.
+
+## Dependency Management
+
+- During project setup, automatically install existing dependencies.
+- Use npm ci when a valid package-lock.json exists.
+- Otherwise, use npm install.
+- Never install dependencies blindly.
+- Before adding a package, check existing alternatives.
+- Ask for approval before introducing new dependencies.
+- Use versions compatible with the current project.
+- Never install packages globally unless explicitly approved.
+- Keep package.json and the lockfile synchronized.
+- After dependency changes, run typecheck and relevant tests.
+- Record installation failures or blockers in STATE.md.
 
 ## Feature flow
 
