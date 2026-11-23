@@ -40,6 +40,14 @@ describe('starter API', () => {
     const paymentsRes = await request(app).get('/v1/fees/payments');
     expect(paymentsRes.status).toBe(401);
     expect(paymentsRes.body.error.code).toBe('UNAUTHENTICATED');
+
+    const attendanceSessionsRes = await request(app).get('/v1/attendance/sessions');
+    expect(attendanceSessionsRes.status).toBe(401);
+    expect(attendanceSessionsRes.body.error.code).toBe('UNAUTHENTICATED');
+
+    const checkInRes = await request(app).post('/v1/attendance/check-in').send({});
+    expect(checkInRes.status).toBe(401);
+    expect(checkInRes.body.error.code).toBe('UNAUTHENTICATED');
   });
 
   it('uses a safe error response for unknown routes', async () => {
