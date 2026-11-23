@@ -17,6 +17,7 @@ The backend is built as an **Express 5 modular monolith** with strict TypeScript
 | **Validation** | Zod | `zod@^4.0.0` for request parameters, query, body, and env schemas |
 | **Logging** | Pino | `pino@^9.0.0` structured JSON logging with request correlation IDs |
 | **Security** | Helmet & CORS | `helmet@^8.0.0`, `cors@^2.8.5` |
+| **Security & Auth** | Argon2id & Cookie | `argon2@^0.45.2`, `cookie-parser@^1.4.7` (HttpOnly, Secure, SameSite) |
 | **Testing** | Vitest & Supertest | `vitest@^3.0.0`, `supertest@^7.0.0` |
 | **Dev Tooling** | tsx & ESLint | `tsx@^4.0.0` live reloader, `eslint@^9.0.0` (flat config) |
 
@@ -50,14 +51,37 @@ HTTP Request
 
 ## Implemented Features
 
-### 1. Foundation & Multi-Tenancy
+### 1. CRM Authentication & Identity System (`/v1/auth`, `/v1/platform`, `/v1/staff`)
+- **Single CRM Login:** Centralized CRM login at `/login` via Employee Login ID or Email + Password (no institute code required on login form).
+- **Immutable Human-Readable Codes:**
+  - Institute Code: `[2-letter initials][3-letter city code][city sequence]` (e.g. `ACPUN001`, `BFPUN002`, `ACMUM001`).
+  - Employee Login ID: `[Institute Code]E[Employee Sequence]` (e.g. `ACPUN001E001`, `ACPUN001E002`).
+  - Concurrency-safe atomic allocation in PostgreSQL; sequences expand past 999 to 1000 without truncation and are never recycled.
+- **Password Security:** Argon2id with strict policy (min 15 chars, passphrases permitted, common passwords blacklist check).
+- **Opaque Server-Side Sessions:** SHA-256 hashed session secrets stored in `auth_sessions`, issued via HttpOnly/Secure/SameSite cookies (`sc_session`) with Bearer fallback for API clients; idle (8h) and absolute (24h) timeouts with revocation.
+- **Multi-Institute Identity:** Single user identity supporting multiple independent institute memberships; multi-membership email login returns selection flow.
+- **Platform Administration (Super Admin only):**
+  - Institute Provisioning: `POST /v1/platform/institutes` (atomic institute, admin, main branch, and academic year creation).
+  - Institute Lifecycle: `GET /v1/platform/institutes`, `GET /v1/platform/institutes/:id`, `PATCH /v1/platform/institutes/:id`, suspend (`POST .../suspend`), and reactivate (`POST .../reactivate`).
+  - City Registry: `GET /v1/platform/cities` and `POST /v1/platform/cities`.
+  - Resend Admin Invitation: `POST /v1/platform/institutes/:id/admin-invitation`.
+- **Institute Staff Management:**
+  - Staff Invitations: `POST /v1/staff/invitations` (allocates next sequential employee ID, e.g. `ACPUN001E002`).
+  - Directory & Profile: `GET /v1/staff` and `GET /v1/staff/:id`.
+  - Staff Updates: `PATCH /v1/staff/:id` (role updates never regenerate employee login IDs).
+  - Suspension & Lifecycle: `POST /v1/staff/:id/suspend`, `POST /v1/staff/:id/reactivate`, `POST /v1/staff/:id/resend-invitation`.
+- **Public & Authenticated Auth Routes:**
+  - `POST /v1/auth/login`, `POST /v1/auth/invitations/accept`, `POST /v1/auth/password/forgot`, `POST /v1/auth/password/reset`.
+  - `GET /v1/auth/me`, `GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/:id`, `POST /v1/auth/switch-institute`, `POST /v1/auth/password/change`, `POST /v1/auth/logout`, `POST /v1/auth/logout-all`.
+
+### 2. Foundation & Multi-Tenancy
 - **Health Check:** `GET /health` (liveness and basic diagnostics).
 - **Identity Check:** `GET /v1/me` (verifies Supabase Auth token and returns authenticated user details).
 - **Institute Onboarding:** `POST /v1/institutes/onboard` (atomically creates the institute, default main branch, initial academic year, and owner admin membership via database RPC).
 - **Institute Management:** `GET /v1/institutes/current` and `PATCH /v1/institutes/current` for profile and settings updates.
 - **Branch Management:** `GET /v1/branches` and `POST /v1/branches` for multi-branch institute setups.
 
-### 2. Student Management (`/v1/classes`, `/v1/batches`, `/v1/students`)
+### 3. Student Management (`/v1/classes`, `/v1/batches`, `/v1/students`)
 - **Classes / Courses:** `GET /v1/classes`, `POST /v1/classes`, `GET /v1/classes/:id`.
 - **Batches:** `GET /v1/batches`, `POST /v1/batches` (with capacity tracking and schedule times), `GET /v1/batches/:id`.
 - **Student Admissions:** `POST /v1/students/admit` (enforces unique institute-scoped admission numbers, validates personal and guardian info, and supports optional initial batch enrollment).
@@ -65,7 +89,7 @@ HTTP Request
 - **Batch Enrollment:** `POST /v1/students/:id/enroll` and `DELETE /v1/students/:id/enroll/:batchId`.
 - **Student ID Card:** `GET /v1/students/:id/id-card` (returns formatted student and institute metadata for digital or printable ID cards).
 
-### 3. Fees Management (`/v1/fees`)
+### 4. Fees Management (`/v1/fees`)
 - **Fee Structures:** `GET /v1/fees/structures`, `POST /v1/fees/structures` (with component breakdown such as Tuition, Lab, Exam fees), `GET /v1/fees/structures/:id`.
 - **Student Fee Allocations:** `POST /v1/fees/allocations` (allocates a structure to a student, applies custom discounts, and generates installment schedules with due dates).
 - **Student Fee Profiles:** `GET /v1/fees/students/:studentId` (complete fee history, allocations, installments, payment records, and remaining balances).
@@ -74,11 +98,14 @@ HTTP Request
 - **Pending Fees Monitoring:** `GET /v1/fees/pending` (filters students with unpaid or partially paid dues).
 - **Revenue Summary Reports:** `GET /v1/fees/reports/summary` (aggregates total expected, collected, and outstanding revenue).
 
-### Roadmap / Upcoming Modules
-- **Attendance Management:** Dynamic QR code generation, QR-based check-in, attendance logs, and absence notifications *(Next up)*.
-- **Academic Management & Exams:** Question banks, online exam scheduling, scoring, and progress reports.
-- **Student Portal API & Website Engine:** Student self-service dashboards and dynamic institute websites.
-- **External Integrations:** Cloudflare R2 object storage, SMS/WhatsApp messaging gateways, and Indian payment gateways (Razorpay/Cashfree).
+### 5. Attendance Management (`/v1/attendance`)
+- **Dynamic QR Sessions:** `POST /v1/attendance/sessions` (creates attendance sessions with rotating cryptographic tokens).
+- **Token Rotation:** `POST /v1/attendance/sessions/:id/qr` (rotates QR token with configurable expiry window).
+- **Session Closing:** `POST /v1/attendance/sessions/:id/close` (finalizes session and logs summary statistics).
+- **Student Check-In:** `POST /v1/attendance/check-in` (scans QR token and validates institute, batch, and time validity).
+- **Bulk Manual Marking:** `POST /v1/attendance/sessions/:id/mark-batch` (marks entire batch present, absent, or late).
+- **Student Attendance History:** `GET /v1/attendance/students/:studentId` (complete attendance logs and attendance percentage calculation).
+- **Batch Reports:** `GET /v1/attendance/reports/batch` (batch attendance performance and rate analysis).
 
 ---
 
