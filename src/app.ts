@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { identityRouter } from './modules/identity/identity.routes.js';
 import { institutesRouter } from './modules/institutes/institutes.routes.js';
 import { studentsRouter } from './modules/students/students.routes.js';
+import { feesRouter } from './modules/fees/fees.routes.js';
 import { AppError, errorHandler } from './shared/errors.js';
 
 export function createApp() {
@@ -26,6 +27,7 @@ export function createApp() {
   app.use('/v1', identityRouter);
   app.use('/v1', institutesRouter);
   app.use('/v1', studentsRouter);
+  app.use('/v1', feesRouter);
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
   app.use(errorHandler);
   return app;

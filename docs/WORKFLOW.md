@@ -105,4 +105,8 @@ At next session, inspect `git status`, diff and relevant files, verify checkpoin
 
 ## Completion gate
 
-Requirement met; negative cases considered; relevant tests executed; no unauthorized scope change; docs updated only as relevant. Report files changed, checks run, checks not run, risks, and next actions. Never say production-ready without live integrations and deployment validation.
+Requirement met, negative cases considered, relevant tests executed, no unauthorized scope change, docs updated only as relevant. Report files changed, checks run, checks not run, risks, and next actions. Never say production-ready without live integrations and deployment validation.
+
+- If project identity, setup, dependencies, environment
+  configuration, or major functionality changes,
+  update README.md before marking the task complete.
