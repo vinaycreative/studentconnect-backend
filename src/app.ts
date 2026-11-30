@@ -12,6 +12,7 @@ import { institutesRouter } from './modules/institutes/institutes.routes.js';
 import { studentsRouter } from './modules/students/students.routes.js';
 import { feesRouter } from './modules/fees/fees.routes.js';
 import { attendanceRouter } from './modules/attendance/attendance.routes.js';
+import { createAcademicsRouter } from './modules/academics/academics.routes.js';
 import { AppError, errorHandler } from './middleware/error.middleware.js';
 
 export function createApp() {
@@ -31,6 +32,8 @@ export function createApp() {
   app.use(express.json({ limit: '128kb' }));
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' } }));
 
+  const academicsRouter = createAcademicsRouter();
+
   // Mount API endpoints under /v1 and /api/v1
   app.use('/v1', authRouter);
   app.use('/v1', platformRouter);
@@ -40,11 +43,13 @@ export function createApp() {
   app.use('/v1', studentsRouter);
   app.use('/v1', feesRouter);
   app.use('/v1', attendanceRouter);
+  app.use('/v1', academicsRouter);
 
   // Also mount under /api/v1 for Next.js CRM proxy compatibility
   app.use('/api/v1', authRouter);
   app.use('/api/v1', platformRouter);
   app.use('/api/v1', staffRouter);
+  app.use('/api/v1', academicsRouter);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
   app.use(errorHandler);
