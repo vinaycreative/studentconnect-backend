@@ -4,14 +4,6 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { randomUUID } from 'node:crypto';
 import { env } from './config/env.js';
-import { authRouter } from './modules/auth/auth.routes.js';
-import { platformRouter } from './modules/platform/platform.routes.js';
-import { staffRouter } from './modules/staff/staff.routes.js';
-import { identityRouter } from './modules/identity/identity.routes.js';
-import { institutesRouter } from './modules/institutes/institutes.routes.js';
-import { studentsRouter } from './modules/students/students.routes.js';
-import { feesRouter } from './modules/fees/fees.routes.js';
-import { attendanceRouter } from './modules/attendance/attendance.routes.js';
 import { AppError, errorHandler } from './middleware/error.middleware.js';
 
 export function createApp() {
@@ -29,22 +21,8 @@ export function createApp() {
     next();
   });
   app.use(express.json({ limit: '128kb' }));
+
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' } }));
-
-  // Mount API endpoints under /v1 and /api/v1
-  app.use('/v1', authRouter);
-  app.use('/v1', platformRouter);
-  app.use('/v1', staffRouter);
-  app.use('/v1', identityRouter);
-  app.use('/v1', institutesRouter);
-  app.use('/v1', studentsRouter);
-  app.use('/v1', feesRouter);
-  app.use('/v1', attendanceRouter);
-
-  // Also mount under /api/v1 for Next.js CRM proxy compatibility
-  app.use('/api/v1', authRouter);
-  app.use('/api/v1', platformRouter);
-  app.use('/api/v1', staffRouter);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
   app.use(errorHandler);

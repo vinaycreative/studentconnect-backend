@@ -8,11 +8,6 @@ const schema = z.object({
   SUPABASE_URL: z.url().optional().or(z.literal('')),
   SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
-  SESSION_COOKIE_NAME: z.string().default('sc_session'),
-  SESSION_IDLE_HOURS: z.coerce.number().default(8),
-  SESSION_ABSOLUTE_HOURS: z.coerce.number().default(24),
-  INVITATION_EXPIRY_HOURS: z.coerce.number().default(24),
-  RESET_EXPIRY_MINUTES: z.coerce.number().default(15),
 });
 
 const parsed = schema.safeParse(process.env);
