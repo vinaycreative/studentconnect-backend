@@ -1,140 +1,380 @@
 # Backend Architecture
 
-**Status:** STANDARD FOUNDATION. Product-specific decisions belong in `PROJECT.md` and `DECISIONS.md`. The rules below are architectural defaults, not guesses about product behavior.
+**Version:** 1.0
+**Status:** Approved logical architecture; technical implementation pending.
 
-## Foundation
+This document defines backend structure, implementation patterns and technical boundaries. Business requirements belong in `domains/`, database definitions in `database/`, and approved architectural decisions in `DECISIONS.md`.
 
-- Node.js LTS + strict TypeScript + Express 5; Supabase PostgreSQL and optional Supabase Auth; Zod at boundaries; Pino for structured logs; Vitest/Supertest for checks.
-- Modular monolith first. Introduce Redis/queues, extra services, ORM, caching, or event buses only for demonstrated requirements, with an approved decision if cross-cutting.
-- `app.ts` constructs the Express app without listening; `server.ts` starts and shuts down the server; `config/` validates env and builds infrastructure clients; `shared/` contains genuinely cross-cutting code; `modules/` contains business capabilities.
+## 1. Foundation
 
-## Request lifecycle
+- Node.js 22+, strict TypeScript, ES Modules and Express 5.
+- Modular monolith with independent business domains.
+- Supabase PostgreSQL with shared-schema multi-tenancy.
+- Zod for boundary validation and environment configuration.
+- Pino for structured logging.
+- Vitest and Supertest for verification.
+- Object storage for files and media.
 
-`route -> auth (if needed) -> validate -> controller -> service (when domain logic exists) -> repository (when persistence exists) -> Supabase`. Shared error handler maps known errors to stable HTTP responses; unexpected errors log internally, return generic 500.
+Prefer existing utilities and lightweight implementations. Introduce dependencies, abstractions or infrastructure only when justified by an approved requirement.
 
-## Modules: exact file contract
+## 2. Directory Structure
 
-Create `src/modules/<feature>/` only when a feature is approved. Choose **only files that add responsibility**:
+```text
+src/
+├── app.ts
+├── server.ts
+├── config/
+├── middleware/
+├── modules/
+└── shared/
 
-| File                      | Owns                                                             | Must not own                            | Create when                                        |
-| ------------------------- | ---------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------- |
-| `<feature>.routes.ts`     | Express Router, middleware order, endpoint mapping               | SQL or business rules                   | Feature exposes HTTP endpoints                     |
-| `<feature>.controller.ts` | Parse typed HTTP data, invoke use case, translate result to HTTP | SQL, domain policy                      | HTTP logic would otherwise clutter route           |
-| `<feature>.schema.ts`     | Zod input/output contracts, inferred DTO types                   | IO or business state                    | Untrusted input or formal response contract exists |
-| `<feature>.service.ts`    | Domain rules, authorization decisions, orchestration             | Express Request/Response                | Nontrivial use case, reuse or multiple steps       |
-| `<feature>.repository.ts` | Supabase queries, query filters, data mapping                    | Response status codes, policy decisions | Module persists data                               |
-| `<feature>.types.ts`      | Domain types not safely inferred from schemas/generated DB types | Duplicate Zod types                     | Independent domain abstraction truly needed        |
-| `<feature>.test.ts`       | Behavior and security scenarios                                  | Implementation-only snapshots           | Testable behavior is added                         |
+supabase/
+└── migrations/
 
-A simple health endpoint does not need a service or repository. A feature with one nontrivial use case may start with one service; split as complexity emerges. Never generate empty placeholders. Keep feature-internal imports inside the module. Cross-module access goes through an intentional public interface/service, not another module's repository.
+tests/
+```
 
-## HTTP API contracts
+| Location               | Responsibility                                                      |
+| ---------------------- | ------------------------------------------------------------------- |
+| `app.ts`               | Express application construction, middleware and route registration |
+| `server.ts`            | Server startup, shutdown and runtime lifecycle                      |
+| `config/`              | Validated environment and infrastructure configuration              |
+| `middleware/`          | Reusable HTTP request processing and access enforcement             |
+| `modules/`             | Business capabilities and domain implementation                     |
+| `shared/`              | Reusable utilities, infrastructure clients, errors and shared types |
+| `supabase/migrations/` | Version-controlled database migrations                              |
+| `tests/`               | Automated application, integration and security tests               |
 
-- Version product routes under `/v1`; health under `/health`. Avoid inconsistent envelopes: success `{ data: ... }`, error `{ error: { code, message } }`; do not leak internal error messages.
-- Validate params, query, and body at the HTTP boundary. Zod parsing must precede using untrusted input. Distinguish malformed input (400), unauthenticated (401), forbidden (403), not found (404), conflicts (409), and unexpected errors (500).
-- Default list endpoints to bounded pagination with deterministic ordering, documented limits, and validated filters. No unbounded `.select('*')` for large datasets. Avoid breaking existing contracts without approval.
-- Validate, normalize and rate-limit public abuse-prone endpoints when exposed. Document idempotency behavior for actions that may be retried.
+Create files and directories only when required. Do not scaffold empty business modules.
 
-## Implementation patterns: follow existing code first
+## 3. Module Organization
 
-These conventions apply to new code. Before adding an abstraction, inspect the nearest existing implementation and preserve its established public contract. Examples below are **illustrative**, not mandatory file templates; never generate files merely to match an example.
+Organize modules by business responsibility, not frontend application or database table.
 
-### Route, controller, and service boundaries
+Related capabilities may be grouped hierarchically:
 
-- A route registers the URL, middleware in the correct order, and a handler; it does not make domain decisions.
-- A controller translates **validated** HTTP input to a use-case call and translates the result into an HTTP response; it never queries a database directly.
-- A service owns policy, business invariants, orchestration, and dependency handling. It must not depend on Express request or response objects.
-- A repository or provider adapter isolates a real external dependency; create one only when the feature needs it. Never add unnecessary pass-through layers.
-- Prefer explicit dependencies via factory parameters/constructors rather than global mutable objects or a DI container.
+```text
+modules/
+├── auth/
+│   ├── institute/
+│   ├── student/
+│   └── platform/
+├── institutes/
+├── academic/
+│   ├── courses/
+│   ├── subjects/
+│   └── batches/
+├── students/
+├── enquiries/
+├── enrollments/
+├── fees/
+└── platform/
+```
 
-```ts
-// Example of dependency injection and an HTTP-independent service
-interface Clock {
-  now(): Date
+This structure is illustrative, not a mandatory scaffold.
+
+One module may own multiple related tables. Do not create a module for every database entity.
+
+### Module file contract
+
+| File                      | Responsibility                             |
+| ------------------------- | ------------------------------------------ |
+| `<feature>.routes.ts`     | Route registration and middleware          |
+| `<feature>.controller.ts` | HTTP input and response handling           |
+| `<feature>.schema.ts`     | Zod contracts and inferred DTO types       |
+| `<feature>.service.ts`    | Business rules, policies and orchestration |
+| `<feature>.repository.ts` | Persistence, queries and data mapping      |
+| `<feature>.types.ts`      | Independent domain types when necessary    |
+
+Create only files that provide a distinct responsibility.
+
+- Routes must not contain SQL or business policies.
+- Controllers must not query the database directly.
+- Services must not depend on Express request or response objects.
+- Repositories must not make HTTP or business authorization decisions.
+- Infer types from schemas or generated database types where appropriate.
+- Avoid pass-through layers and unnecessary interfaces.
+- Cross-module access must use intentional service interfaces rather than importing another module's repository.
+- Prefer explicit dependencies over global mutable state or DI frameworks.
+
+## 4. Request Lifecycle
+
+```text
+HTTP Request
+  -> Global middleware
+  -> Route matching
+  -> Authentication, when required
+  -> Request validation
+  -> Tenant and branch context, when required
+  -> Authorization and entitlement checks
+  -> Controller
+  -> Service
+  -> Repository
+  -> PostgreSQL
+  -> HTTP Response
+```
+
+Middleware order depends on the endpoint's requirements. Validate inputs before using them for resource lookup or business decisions.
+
+Services enforce resource-specific authorization and domain invariants that cannot be handled by generic middleware.
+
+## 5. Middleware
+
+Reusable HTTP middleware belongs in `src/middleware/`.
+
+Responsibilities may include:
+
+- Authentication and request identity.
+- Tenant and branch context resolution.
+- Permission and entitlement enforcement.
+- Request validation.
+- Request correlation IDs and logging.
+- Rate limiting.
+- Not-found handling.
+- Centralized error handling.
+
+Authentication business logic, credential management and session lifecycle belong in authentication modules, not middleware.
+
+Register global middleware intentionally. The centralized error handler must be registered last.
+
+Do not create duplicate middleware or wrappers for capabilities already supported by Express.
+
+## 6. Authentication and Authorization
+
+### Authentication boundaries
+
+Maintain independent authentication contexts for:
+
+- Platform administration.
+- Institute CRM.
+- Student Portal.
+
+Credentials, sessions and token audiences must remain isolated. A credential or token accepted by one boundary must not automatically grant access to another.
+
+Institute membership and student profiles are independent of authentication identity.
+
+Authentication provider, credential storage, token issuance, recovery and session implementation require approved technical decisions before implementation.
+
+### Authorization
+
+Protected operations must evaluate applicable conditions:
+
+1. Valid authenticated identity.
+2. Active membership or authorized student profile.
+3. Valid tenant context.
+4. Required roles and permissions.
+5. Branch and resource access.
+6. Subscription status and feature entitlements.
+
+Institute ownership does not bypass subscription restrictions or tenant boundaries.
+
+Never trust caller-provided roles, institute IDs, branch IDs or student IDs without authorization.
+
+Internal platform access to private institute records requires explicit, restricted and audited authorization.
+
+## 7. Data and Tenancy
+
+PostgreSQL is the authoritative business database.
+
+- Use the approved shared-schema, multi-tenant architecture.
+- Tenant-owned records carry `institute_id`.
+- Branch identifiers are used only where operationally relevant.
+- Enforce tenant-aware foreign keys and applicable RLS policies.
+- Resolve tenant context from verified identity and authorized membership or profile.
+- Scope tenant context safely to the database transaction or request.
+- Never use privileged database credentials as a shortcut for ordinary tenant access.
+- Use parameterized queries and explicit data projections.
+- Follow approved database naming, data types, constraints and lifecycle rules.
+
+The database access mechanism must support the approved authentication model, secure tenant isolation and atomic transactions.
+
+The selected PostgreSQL client, Supabase access patterns and RLS context mechanism require technical approval.
+
+Detailed schema definitions belong in `docs/database/`.
+
+## 8. Transactions and Concurrency
+
+Services define business transaction boundaries. Persistence implementations must execute related writes within the same actual database transaction.
+
+Use atomic transactions for operations that modify multiple dependent records, including admissions, financial transactions, ownership changes and subscription transitions.
+
+- Enforce critical invariants through database constraints and transactional validation.
+- Protect concurrent operations that affect shared balances, capacity or usage limits.
+- Use idempotency where repeated requests could duplicate business effects.
+- Do not simulate transactions using independent sequential API calls.
+- Preserve historical financial and academic records.
+- Never perform irreversible external operations inside database transactions.
+
+Use locking, isolation levels and retry strategies appropriate to the operation.
+
+## 9. HTTP API Contracts
+
+- Product routes use `/v1`.
+- Health checks use `/health`.
+- Validate request parameters, query strings and bodies with Zod.
+- Pass validated and normalized values into business logic.
+- Use bounded pagination, deterministic ordering and validated filters.
+- Return explicit response fields instead of unrestricted database records.
+- Preserve API compatibility unless a breaking change is approved.
+
+### Response conventions
+
+Success:
+
+```json
+{
+  "data": {}
 }
-interface InviteSender {
-  send(email: string): Promise<void>
-}
+```
 
-export function createInvitationService(deps: { clock: Clock; sender: InviteSender }) {
-  return {
-    async request(email: string) {
-      // Business policy belongs here; omit project-specific rules until defined.
-      await deps.sender.send(email)
-      return { requestedAt: deps.clock.now().toISOString() }
-    },
+Paginated response:
+
+```json
+{
+  "data": [],
+  "pagination": {}
+}
+```
+
+Error:
+
+```json
+{
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Human-readable message"
   }
 }
 ```
 
-### Middleware: choose one path for each concern
+Use consistent HTTP semantics:
 
-- Global middleware in `app.ts`: request ID, structured HTTP logging, body size limits, CORS/security headers as required, route registration, not-found handler, and **last** the centralized error handler.
-- Route-level middleware: authentication, authorization, request validation, and scoped rate limiting, in that order when applicable. Put authentication before checks requiring identity.
-- Validate `params`, `query`, and `body` with Zod **before** passing values to business logic; use the parsed/normalized result rather than re-reading raw `req.body`.
-- Express 5 propagates rejected async handler promises to error middleware. Avoid catch-and-return-success, duplicated try/catch wrappers, and custom async wrappers unless compatibility requires them.
-- Rate limiting must use an intentional key and storage strategy; in-memory counters are not shared across horizontally scaled replicas. Never assert they provide distributed protection.
+| Status | Meaning                                    |
+| ------ | ------------------------------------------ |
+| 200    | Successful operation                       |
+| 201    | Resource created                           |
+| 204    | Successful operation without response body |
+| 400    | Invalid request                            |
+| 401    | Unauthenticated                            |
+| 403    | Unauthorized operation                     |
+| 404    | Resource not found                         |
+| 409    | Business or resource conflict              |
+| 429    | Rate limit exceeded                        |
+| 500    | Unexpected server failure                  |
 
-### One error and response contract
+Define exact endpoint contracts in applicable feature specifications.
 
-- Successful reads/writes return `{ data: ... }` with a suitable HTTP status. Use `201` for created resources; `204` for responses with no body. Pagination metadata can be added consistently when needed (e.g. `{ data: items, pagination: { limit, nextCursor } }`).
-- Failed requests return `{ error: { code, message } }`; stable machine-readable `code` values are part of the API contract.
-- `AppError` carries expected HTTP status and safe public message. Unexpected exceptions map to a generic `500` and are logged server-side with the request ID. Don't expose provider error bodies, stack traces, secrets, or raw validation diagnostics by accident.
-- Validation failures use a stable `400` error code. Do not invent different response envelopes for different modules.
+## 10. Errors and Logging
 
-```ts
-// Example controller: HTTP orchestration only; input is already validated
-export function createInvitationController(service: {
-  request(email: string): Promise<{ requestedAt: string }>
-}) {
-  return async (req: import("express").Request, res: import("express").Response) => {
-    const { email } = req.body as { email: string } // parsed by prior Zod middleware
-    const result = await service.request(email)
-    res.status(202).json({ data: result })
-  }
-}
+- Reuse the centralized application error contract.
+- Map expected business failures to stable error codes.
+- Allow Express 5 to propagate rejected asynchronous handlers.
+- Do not introduce unnecessary async wrappers or duplicated try/catch logic.
+- Return generic responses for unexpected internal failures.
+- Use structured Pino logging and request correlation IDs.
+- Never expose raw database errors, internal stacks, credentials or sensitive personal information.
+- Redact authentication headers, secrets and sensitive request fields.
+
+Operational logs and business audit records serve different purposes.
+
+## 11. Shared Infrastructure
+
+Shared infrastructure supports multiple business domains without owning their business policies.
+
+### Files
+
+Store file metadata in the approved shared file entity and actual content in object storage.
+
+- Validate file type, size, ownership and access.
+- Keep private files protected.
+- Use controlled access URLs where appropriate.
+- Explicitly approve public website assets.
+- Never expose private files through public publication workflows.
+
+### Background processing
+
+- Use transactional outbox events for reliable business-event publication.
+- Process external notifications and document generation outside business transactions.
+- Support retry handling and idempotent consumers.
+- Track user-visible imports, exports and long-running operations through shared background jobs.
+- Scheduled operations must revalidate relevant business state before execution.
+
+Queue infrastructure and worker implementation require approval when introduced.
+
+### Audit
+
+Record sensitive administrative, financial, academic and access changes in the appropriate audit domain.
+
+Audit records must preserve actor, action, affected resource and relevant change context without exposing secrets.
+
+## 12. External Integrations
+
+Keep external providers behind focused adapters when a real integration requires them.
+
+- Use validated environment configuration.
+- Apply appropriate timeouts and bounded retries.
+- Validate incoming webhook authenticity when applicable.
+- Prevent duplicate provider events from repeating business effects.
+- Do not let notification or document delivery failures invalidate committed business operations.
+- Never introduce providers or SDKs without an approved requirement.
+
+## 13. Testing and Verification
+
+Use Vitest and Supertest following existing test conventions.
+
+Cover relevant:
+
+- Successful business operations.
+- Request validation failures.
+- Authentication and permission failures.
+- Cross-tenant and unauthorized branch access.
+- Financial and academic invariants.
+- Transaction rollback and concurrency behavior.
+- Idempotency and retry behavior.
+- API response contracts.
+
+Mocked repository tests do not prove database constraints, RLS policies or transaction behavior.
+
+Validate database-sensitive changes against an isolated development or test database.
+
+Run appropriate checks before completing a feature:
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+npm test
 ```
 
-### Logging, readiness, and shutdown
+Never claim unexecuted verification passed.
 
-- Log structured events with request ID, route/template, status, duration, and sanitized error context. Never log authorization headers, passwords, tokens, or entire bodies by default.
-- Readiness (can serve traffic) and liveness (process is running) are different checks. An HTTP `/health` response alone must not be presented as proof that dependencies work.
-- `server.ts` owns SIGTERM/SIGINT handling: stop accepting new requests, allow in-flight requests a bounded drain period, close owned connections/workers, then exit. Do not call `process.exit()` inside request handlers.
-- Set intentional timeouts on outbound network operations. Retry only safe/idempotent actions with bounded attempts and backoff; avoid unbounded retries.
+## 14. Operational Standards
 
-## Data and Supabase
+- Validate environment configuration at startup.
+- Keep secrets outside source control.
+- Support graceful shutdown.
+- Apply request size limits and intentional CORS policies.
+- Use shared rate-limiting infrastructure when distributed enforcement is required.
+- Maintain automated backups and tested recovery procedures.
+- Optimize using measured workloads and query performance.
+- Introduce caching, partitioning or additional services only when justified.
 
-- SQL migrations are the source of schema history: `supabase/migrations/<timestamp>_<name>.sql`. No manual undocumented production edits. Prefer additive migrations and forward fixes; production apply is a protected operation.
-- For authenticated data requests, verify bearer token with Supabase Auth and use a per-request, user-scoped Supabase client so RLS applies. Never trust a request-supplied `user_id` or `tenant_id` as an authorization decision.
-- RLS must be designed and tested for each exposed user-owned table. Use least privilege; enforce sensitive rules in policies and/or trusted server logic, not in the frontend. Don't use a privileged service key as a shortcut for ordinary user CRUD.
-- Service-role/secret-key client (if ever added) must be isolated to explicit trusted operations and must enforce authorization itself because it may bypass RLS. It must never be accessible from browser code.
-- Use SQL constraints for invariants, index proven access patterns, select needed columns, avoid N+1 queries. Multi-step atomic DB changes require one database transaction (e.g. RPC/SQL function), not a sequence of independent REST writes treated as atomic.
-- Generate typed database definitions from the actual schema when product tables exist; don't invent them in the starter. External input remains validated even with static types.
+## 15. Implementation Governance
 
-## Security / identity
+Before implementing a feature:
 
-- Authenticate via `Authorization: Bearer <access_token>` where protected. The shared middleware verifies token using `auth.getUser(token)`; missing/invalid token returns 401.
-- Authorization is separate from authentication. Every resource access must define object ownership / membership policy; a valid user token alone is insufficient.
-- Bound request bodies; configure CORS for real clients when known; never log credentials, JWTs, secret keys or private payloads. Avoid detailed auth failures. Express must not expose stack traces.
-- RLS, tenant isolation, role checks, and token refresh strategy depend on the project and must be explicitly designed during initialization.
+1. Read the relevant domain requirements.
+2. Read the applicable database specification and dependencies.
+3. Inspect existing implementation patterns.
+4. Define the feature contract and acceptance criteria.
+5. Identify security, data integrity and architectural impacts.
+6. Obtain approval for protected changes.
+7. Implement and verify the smallest coherent slice.
 
-## Errors, logging and reliability
+Follow `AGENTS.md`, `AI_RULES.md` and `WORKFLOW.md`.
 
-- Throw `AppError` for anticipated problems; the central error handler formats/logs them. Do not swallow Supabase errors or expose raw provider responses to clients.
-- `X-Request-ID` connects logs with responses; use structured request logs. Health endpoints are lightweight and do not prove external dependency readiness.
-- Timeouts, retries with backoff, rate limits and graceful shutdown are designed for actual dependencies; retries only for safe/idempotent operations. Never retry non-idempotent payment/send blindly.
+Do not invent business requirements, change approved database relationships or replace foundational technologies without approval.
 
-## Async / integrations (conditional)
+When requirements, architecture and implementation conflict, report and reconcile the conflict before proceeding.
 
-- Do not deploy Redis/BullMQ by default. Introduce a durable queue when a request must outlive HTTP or survive process restarts. Define job payload schema, retry policy, idempotency key, concurrency, dead-letter/recovery and observability.
-- Keep external vendors behind small adapters owned by their feature or `integrations/` only when genuinely shared. Verify webhook signatures using raw body as provider requires and dedupe events with a database constraint.
-
-## Testing and enforcement
-
-- Run `npm run typecheck`, `npm run lint`, and `npm test`. Test both success and negative paths, especially cross-user/tenant access.
-- Unit tests isolate services; HTTP tests test status/response/validation; real RLS policies require integration tests against a test Supabase instance (mocked tests cannot prove isolation).
-- CI runs basic static checks. Architecture constraints require review and eventually explicit import-boundary lint/tests; documentation alone is not a security control.
-
-## Allowed evolution
-
-Add files/abstractions when complexity makes their ownership clear. Record meaningful deviations in `DECISIONS.md`. Never force every project into organizations, queues, billing, or identical module counts.
+Load only the documentation relevant to the active task.

@@ -1,27 +1,36 @@
-# Backend Agent Contract
+# StudentConnect — Agent Instructions
 
-This repository, not chat history, is the durable source of project context. Works with any code-capable agent; tool-specific instructions must not create divergent rules.
+Multi-tenant SaaS for coaching institutes.
 
-## Every session (small context)
-1. Read `docs/STATE.md` and the **Core rules** section of `docs/AI_RULES.md`.
-2. Inspect `git status --short`, branch, and relevant source before believing progress notes. Never overwrite unrelated work.
-3. Classify the task and load only the context below. Load additional sections when dependencies or risk require it.
+Stack: Node.js, TypeScript, Express, PostgreSQL (Supabase).
 
-## Context router
-| Task | Read next |
-| --- | --- |
-| New project / foundation | `docs/PROJECT.md`, `docs/WORKFLOW.md` §Bootstrap, `docs/ARCHITECTURE.md` |
-| New API/module | `docs/ARCHITECTURE.md` §Modules and §HTTP, `docs/WORKFLOW.md` §Feature; active `docs/features/<slug>.md` if any |
-| Bug / small change | Affected code + tests; `docs/WORKFLOW.md` §Task size; relevant `docs/ARCHITECTURE.md` section if boundary involved |
-| Database, RLS, auth, permissions | `docs/ARCHITECTURE.md` §Data and §Security; `docs/AI_RULES.md` §Protected changes; relevant migrations |
-| Jobs, concurrency, integrations | `docs/ARCHITECTURE.md` §Async and §External integrations; affected code |
-| Architecture / dependencies | `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/WORKFLOW.md` §Protected changes |
-| Resume / finish | `docs/STATE.md`, active feature doc if listed, Git diff; `docs/WORKFLOW.md` §Handoff |
+## Required Context
 
-## Never
-- Invent requirements or claim unrun checks passed.
-- Bypass authorization/RLS, commit secrets, or silently change public contracts.
-- Add boilerplate files, libraries, queues, or layers without a demonstrated need.
-- Apply destructive/production DB changes or deploy without explicit approval.
+Read at session start:
 
-Prefer smallest correct change. If project documents conflict with real code, explain and reconcile; do not silently choose. Record lasting decisions in `docs/DECISIONS.md`, active work in `docs/STATE.md`.
+- [AI Rules](./docs/AI_RULES.md)
+- [Current State](./docs/STATE.md)
+
+## On-Demand Context
+
+| Document                     | Purpose                 |
+| ---------------------------- | ----------------------- |
+| `docs/PROJECT.md`            | Product scope           |
+| `docs/ARCHITECTURE.md`       | Backend architecture    |
+| `docs/domains/`              | Business requirements   |
+| `docs/database/README.md`    | Database navigation     |
+| `docs/database/STANDARDS.md` | Database conventions    |
+| `docs/DECISIONS.md`          | Architectural decisions |
+| `docs/WORKFLOW.md`           | Development workflow    |
+| `docs/features/`             | Feature specifications  |
+
+## Instructions
+
+- Load only task-relevant documentation.
+- Inspect existing implementation before making changes.
+- Follow approved architecture, business rules and database specifications.
+- Follow `WORKFLOW.md` for implementation.
+- Do not invent requirements or make unauthorized structural changes.
+- Verify changes and maintain relevant documentation.
+
+Never load the entire documentation directory by default.

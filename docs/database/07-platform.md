@@ -1,0 +1,1449 @@
+# Platform & Shared Infrastructure Schema
+
+**Version:** 1.0
+**Status:** Approved logical schema
+**Tables:** 25
+**Business requirements:** [Platform Domain](../domains/platform.md)
+**Standards:** [Database Standards](./STANDARDS.md)
+
+## Conventions
+
+- All columns are NOT NULL unless marked nullable.
+- `PK`: Primary key.
+- `FK`: Foreign key.
+- `UQ`: Unique constraint.
+- Entity IDs use the approved UUID generation mechanism.
+- `created_at` and `updated_at` default to `now()` where present.
+- Tenant-owned relationships use composite tenant-aware foreign keys.
+- Monetary amounts use `NUMERIC(14,2)`.
+- Status values use constrained TEXT.
+- JSONB structures require validated application contracts.
+
+## Part A — Platform Authentication and Authorization
+
+## 1. platform_auth
+
+Independent authentication and personal profiles for internal StudentConnect staff.
+
+| Column            | Type        | Constraint / Default |
+| ----------------- | ----------- | -------------------- |
+| id                | UUID        | PK                   |
+| first_name        | TEXT        |                      |
+| last_name         | TEXT        | Nullable             |
+| email             | TEXT        | UQ                   |
+| phone             | TEXT        | Nullable             |
+| password_hash     | TEXT        |                      |
+| avatar_url        | TEXT        | Nullable             |
+| email_verified_at | TIMESTAMPTZ | Nullable             |
+| status            | TEXT        | Default: pending     |
+| last_login_at     | TIMESTAMPTZ | Nullable             |
+| created_at        | TIMESTAMPTZ |                      |
+| updated_at        | TIMESTAMPTZ |                      |
+
+**Statuses:** `pending`, `active`, `disabled`.
+
+**Constraints:**
+
+- Email must be normalized and globally unique within platform authentication.
+- Active authentication requires verified email and approved MFA enrollment.
+- Never store plaintext credentials.
+- Public registration is prohibited.
+- Platform authentication must remain independent of institute and student authentication.
+- Authentication does not automatically authorize private customer access.
+
+**Indexes:**
+
+- `(status)`
+
+**Scope:** Global platform entity.
+
+MFA credential and recovery persistence depends on the approved authentication implementation.
+
+## 2. platform_auth_sessions
+
+Persistent, revocable internal authentication sessions.
+
+| Column             | Type        | Constraint / Default  |
+| ------------------ | ----------- | --------------------- |
+| id                 | UUID        | PK                    |
+| auth_id            | UUID        | FK → platform_auth.id |
+| refresh_token_hash | TEXT        | UQ                    |
+| ip_address         | INET        | Nullable              |
+| user_agent         | TEXT        | Nullable              |
+| created_at         | TIMESTAMPTZ |                       |
+| last_used_at       | TIMESTAMPTZ | Default: now()        |
+| expires_at         | TIMESTAMPTZ |                       |
+| revoked_at         | TIMESTAMPTZ | Nullable              |
+
+**Constraints:**
+
+- `expires_at > created_at`.
+- Store refresh-token hashes, never raw tokens.
+- Session issuance requires successful authentication and applicable MFA verification.
+- Revoked and expired sessions cannot authorize refresh operations.
+- Disabled platform accounts cannot establish or refresh sessions.
+- Platform sessions cannot authorize institute or student authentication flows.
+
+**Indexes:**
+
+- `(auth_id, expires_at)`
+- `(expires_at)`
+
+**Scope:** Global platform entity.
+
+## 3. platform_roles
+
+Configurable internal platform authorization roles.
+
+| Column      | Type        | Constraint / Default |
+| ----------- | ----------- | -------------------- |
+| id          | UUID        | PK                   |
+| name        | TEXT        | UQ                   |
+| system_key  | TEXT        | Nullable, UQ         |
+| description | TEXT        | Nullable             |
+| status      | TEXT        | Default: active      |
+| created_at  | TIMESTAMPTZ |                      |
+| updated_at  | TIMESTAMPTZ |                      |
+
+**Statuses:** `active`, `inactive`, `archived`.
+
+**Suggested predefined roles:**
+
+- `super_admin`
+- `sales`
+- `support`
+- `finance`
+- `operations`
+
+**Constraints:**
+
+- Role names must use approved normalized uniqueness rules.
+- System keys identify predefined roles.
+- Protected system roles require explicit modification safeguards.
+- Internal roles must not grant unrestricted customer data access.
+
+**Indexes:**
+
+- `(status)`
+
+**Scope:** Global platform entity.
+
+## 4. platform_permissions
+
+Global catalog of internal platform capabilities.
+
+| Column      | Type | Constraint |
+| ----------- | ---- | ---------- |
+| id          | UUID | PK         |
+| key         | TEXT | UQ         |
+| module      | TEXT |            |
+| description | TEXT | Nullable   |
+
+**Permission key convention:** `<module>.<action>`.
+
+Examples:
+
+- `customers.read`
+- `customers.manage`
+- `subscriptions.manage`
+- `billing.collect`
+- `billing.refund`
+- `support.manage`
+- `support.access_customer`
+- `plans.manage`
+- `audit.read`
+
+**Constraints:**
+
+- Permission keys are stable application identifiers.
+- Platform permissions remain independent of institute permissions.
+- Arbitrary permission keys must not create new backend capabilities.
+
+**Indexes:**
+
+- `(module)`
+
+**Scope:** Global platform catalog.
+
+## 5. platform_role_permissions
+
+Many-to-many relationship between platform roles and permissions.
+
+| Column        | Type | Constraint                   |
+| ------------- | ---- | ---------------------------- |
+| role_id       | UUID | FK → platform_roles.id       |
+| permission_id | UUID | FK → platform_permissions.id |
+
+**Primary key:** `(role_id, permission_id)`.
+
+**Constraints:**
+
+- Prevent duplicate permission assignments.
+- Permission changes require appropriate platform authorization.
+- Prevent privilege escalation.
+- Preserve applicable audit history.
+
+**Indexes:**
+
+- `(permission_id)`
+
+## 6. platform_auth_roles
+
+Many-to-many relationship between internal accounts and roles.
+
+| Column  | Type | Constraint             |
+| ------- | ---- | ---------------------- |
+| auth_id | UUID | FK → platform_auth.id  |
+| role_id | UUID | FK → platform_roles.id |
+
+**Primary key:** `(auth_id, role_id)`.
+
+**Constraints:**
+
+- Prevent duplicate role assignments.
+- Only active roles contribute effective permissions.
+- Prevent unauthorized role escalation.
+- Protect the availability of authorized platform administration.
+
+**Indexes:**
+
+- `(role_id)`
+
+Effective platform permissions derive from applicable assigned roles.
+
+## Part B — Customer Management and Subscriptions
+
+## 7. platform_customer_notes
+
+Internal customer management notes associated with institutes.
+
+| Column       | Type        | Constraint / Default  |
+| ------------ | ----------- | --------------------- |
+| id           | UUID        | PK                    |
+| institute_id | UUID        | FK → institutes.id    |
+| category     | TEXT        |                       |
+| content      | TEXT        |                       |
+| created_by   | UUID        | FK → platform_auth.id |
+| created_at   | TIMESTAMPTZ |                       |
+| updated_at   | TIMESTAMPTZ |                       |
+
+**Proposed categories:** `sales`, `onboarding`, `support`, `billing`, `general`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Notes require an authorized platform actor.
+- Notes must not be accessible to institute CRM or Student Portal users.
+- Important corrections require applicable audit history.
+
+**Indexes:**
+
+- `(institute_id, created_at)`
+- `(institute_id, category)`
+- `(created_by)`
+
+Existing institutes remain the authoritative customer entities.
+
+## 8. platform_plans
+
+Stable commercial subscription plan definitions.
+
+| Column      | Type        | Constraint / Default |
+| ----------- | ----------- | -------------------- |
+| id          | UUID        | PK                   |
+| code        | TEXT        | UQ                   |
+| name        | TEXT        |                      |
+| description | TEXT        | Nullable             |
+| sort_order  | INTEGER     | Default: 0           |
+| status      | TEXT        | Default: active      |
+| created_at  | TIMESTAMPTZ |                      |
+| updated_at  | TIMESTAMPTZ |                      |
+
+**Proposed statuses:** `active`, `inactive`, `archived`.
+
+**Constraints:**
+
+- Plan code must remain globally unique.
+- `sort_order >= 0`.
+- Archived plans must preserve historical subscriptions.
+- Commercial pricing and feature entitlements belong to plan versions.
+
+**Indexes:**
+
+- `(status, sort_order)`
+
+**Scope:** Global platform catalog.
+
+## 9. platform_plan_versions
+
+Versioned commercial terms for subscription plans.
+
+| Column           | Type          | Constraint / Default   |
+| ---------------- | ------------- | ---------------------- |
+| id               | UUID          | PK                     |
+| plan_id          | UUID          | FK → platform_plans.id |
+| version_number   | INTEGER       |                        |
+| billing_interval | TEXT          |                        |
+| price            | NUMERIC(14,2) |                        |
+| currency         | TEXT          |                        |
+| trial_days       | INTEGER       | Default: 0             |
+| effective_from   | TIMESTAMPTZ   |                        |
+| status           | TEXT          | Default: draft         |
+| created_by       | UUID          | FK → platform_auth.id  |
+| created_at       | TIMESTAMPTZ   |                        |
+
+**Billing intervals:** `monthly`, `annual`.
+
+**Proposed statuses:** `draft`, `published`, `retired`.
+
+**Constraints:**
+
+- UQ `(plan_id, billing_interval, version_number)`.
+- `version_number > 0`.
+- `price >= 0`.
+- `trial_days >= 0`.
+- Currency must use a valid supported identifier.
+- Published commercial terms must remain immutable.
+- Published plan entitlements must remain historically accurate.
+- Commercial changes require a new plan version.
+- Retired versions remain valid historical subscription references.
+
+**Indexes:**
+
+- `(plan_id, billing_interval, status)`
+- `(plan_id, effective_from)`
+
+## 10. platform_features
+
+Global catalog of subscription-controlled product capabilities.
+
+| Column       | Type        | Constraint / Default |
+| ------------ | ----------- | -------------------- |
+| id           | UUID        | PK                   |
+| key          | TEXT        | UQ                   |
+| name         | TEXT        |                      |
+| description  | TEXT        | Nullable             |
+| feature_type | TEXT        |                      |
+| unit         | TEXT        | Nullable             |
+| status       | TEXT        | Default: active      |
+| created_at   | TIMESTAMPTZ |                      |
+
+**Feature types:** `boolean`, `limit`.
+
+**Proposed statuses:** `active`, `inactive`, `archived`.
+
+**Constraints:**
+
+- Feature keys must remain stable.
+- Numeric limit features require meaningful measurement units.
+- Boolean features must not require numeric usage values.
+- Feature type changes must not invalidate existing commercial terms.
+
+Example feature keys:
+
+- `students.limit`
+- `branches.limit`
+- `employees.limit`
+- `storage.limit`
+- `communication.email`
+- `communication.email_limit`
+- `website.enabled`
+- `website.custom_domain`
+
+Feature keys above are illustrative, not an approved commercial catalog.
+
+**Indexes:**
+
+- `(status)`
+- `(feature_type)`
+
+## 11. platform_plan_entitlements
+
+Features included within individual commercial plan versions.
+
+| Column          | Type    | Constraint / Default           |
+| --------------- | ------- | ------------------------------ |
+| plan_version_id | UUID    | FK → platform_plan_versions.id |
+| feature_id      | UUID    | FK → platform_features.id      |
+| is_enabled      | BOOLEAN | Default: true                  |
+| limit_value     | BIGINT  | Nullable                       |
+
+**Primary key:** `(plan_version_id, feature_id)`.
+
+**Constraints:**
+
+- Prevent duplicate feature assignments.
+- Numeric limits must be nonnegative.
+- Boolean features require a null `limit_value`.
+- Disabled entitlements must not grant feature access.
+- An enabled numeric entitlement with null `limit_value` represents unlimited usage.
+- Missing entitlement records represent disabled features.
+- Published plan entitlements must not be modified.
+
+**Indexes:**
+
+- `(feature_id)`
+
+## 12. platform_subscriptions
+
+Historical subscription periods and agreed customer commercial terms.
+
+| Column                   | Type          | Constraint / Default                     |
+| ------------------------ | ------------- | ---------------------------------------- |
+| id                       | UUID          | PK                                       |
+| institute_id             | UUID          | FK → institutes.id                       |
+| plan_version_id          | UUID          | FK → platform_plan_versions.id           |
+| previous_subscription_id | UUID          | Nullable, FK → platform_subscriptions.id |
+| subscription_code        | TEXT          | UQ                                       |
+| agreed_price             | NUMERIC(14,2) |                                          |
+| currency                 | TEXT          |                                          |
+| billing_interval         | TEXT          |                                          |
+| starts_at                | TIMESTAMPTZ   |                                          |
+| ends_at                  | TIMESTAMPTZ   |                                          |
+| trial_ends_at            | TIMESTAMPTZ   | Nullable                                 |
+| grace_ends_at            | TIMESTAMPTZ   | Nullable                                 |
+| cancelled_at             | TIMESTAMPTZ   | Nullable                                 |
+| auto_renew               | BOOLEAN       | Default: false                           |
+| status                   | TEXT          |                                          |
+| cancellation_reason      | TEXT          | Nullable                                 |
+| created_by               | UUID          | Nullable, FK → platform_auth.id          |
+| created_at               | TIMESTAMPTZ   |                                          |
+| updated_at               | TIMESTAMPTZ   |                                          |
+
+**Statuses:** `scheduled`, `trial`, `active`, `past_due`, `expired`, `cancelled`, `superseded`.
+
+**Billing intervals:** `monthly`, `annual`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- `agreed_price >= 0`.
+- `ends_at > starts_at`.
+- Trial expiration must fall within the applicable trial period.
+- Grace expiration must follow the applicable expiration boundary.
+- Previous subscription must belong to the same institute.
+- Prevent circular subscription history.
+- Plan version must be eligible when creating a new subscription.
+- Billing interval and currency must match approved commercial terms.
+- Cancelled subscriptions require cancellation timestamp and reason.
+- Prevent overlapping effective subscription periods.
+- Allow only one effective subscription per institute at any given time.
+- Preserve agreed commercial terms after subscription activation.
+- System-created subscriptions may have a null `created_by`.
+
+### Subscription transitions
+
+Renewals, upgrades and downgrades establish new historical subscription periods.
+
+Immediate transitions must close or supersede the preceding effective period atomically.
+
+Grace access must not create conflicting effective entitlement sets.
+
+Subscription expiry must not delete institute records.
+
+**Indexes:**
+
+- `(institute_id, status)`
+- `(institute_id, starts_at, ends_at)`
+- `(status, ends_at)`
+- `(status, trial_ends_at)`
+- `(status, grace_ends_at)`
+- `(plan_version_id)`
+- `(previous_subscription_id)`
+
+Exact effective-period and grace-period semantics require approved database-backed temporal enforcement.
+
+## 13. platform_subscription_overrides
+
+Customer-specific subscription entitlement overrides.
+
+| Column          | Type        | Constraint / Default           |
+| --------------- | ----------- | ------------------------------ |
+| subscription_id | UUID        | FK → platform_subscriptions.id |
+| feature_id      | UUID        | FK → platform_features.id      |
+| is_enabled      | BOOLEAN     |                                |
+| limit_value     | BIGINT      | Nullable                       |
+| reason          | TEXT        |                                |
+| created_by      | UUID        | FK → platform_auth.id          |
+| created_at      | TIMESTAMPTZ |                                |
+| updated_at      | TIMESTAMPTZ |                                |
+
+**Primary key:** `(subscription_id, feature_id)`.
+
+**Constraints:**
+
+- Prevent duplicate feature overrides.
+- Numeric limits must be nonnegative.
+- Boolean features require a null `limit_value`.
+- Enabled numeric overrides with null limits represent unlimited usage.
+- Override changes require explicit authorization and a reason.
+- Preserve override modification history through audit records.
+- Override access scope derives through the owning subscription.
+
+This is a subscription-dependent relationship entity. Tenant isolation must be enforced through its parent subscription or an approved explicit tenant-key implementation.
+
+### Effective entitlement resolution
+
+1. Resolve the applicable effective subscription.
+2. Resolve any subscription-specific feature override.
+3. Otherwise, resolve the published plan-version entitlement.
+4. Treat missing entitlements as disabled.
+5. Apply subscription lifecycle restrictions.
+6. Independently enforce user authorization.
+
+**Indexes:**
+
+- `(feature_id)`
+
+## Part C — SaaS Subscription Billing
+
+## 14. platform_subscription_invoices
+
+Issued subscription billing obligations and historical invoice snapshots.
+
+| Column          | Type          | Constraint / Default            |
+| --------------- | ------------- | ------------------------------- |
+| id              | UUID          | PK                              |
+| institute_id    | UUID          | FK → institutes.id              |
+| subscription_id | UUID          | FK → platform_subscriptions.id  |
+| invoice_number  | TEXT          | UQ                              |
+| currency        | TEXT          |                                 |
+| subtotal        | NUMERIC(14,2) |                                 |
+| discount_amount | NUMERIC(14,2) | Default: 0                      |
+| tax_amount      | NUMERIC(14,2) | Default: 0                      |
+| total_amount    | NUMERIC(14,2) |                                 |
+| invoice_data    | JSONB         |                                 |
+| issued_at       | TIMESTAMPTZ   |                                 |
+| due_date        | DATE          |                                 |
+| file_id         | UUID          | Nullable, FK → shared_files.id  |
+| voided_at       | TIMESTAMPTZ   | Nullable                        |
+| void_reason     | TEXT          | Nullable                        |
+| created_by      | UUID          | Nullable, FK → platform_auth.id |
+| created_at      | TIMESTAMPTZ   |                                 |
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Subscription and optional file must belong to the same institute.
+- All monetary amounts must be nonnegative.
+- Discount cannot exceed the applicable subtotal.
+- Currency must match applicable subscription billing terms.
+- Invoice totals must reconcile with their components.
+- Issued invoices must preserve historical billing information.
+- Invoice numbers must not be reused.
+- Voiding requires an explicit reason.
+- Invoices with allocations require approved financial reconciliation before voiding.
+- Generated invoice files must remain private.
+
+### Invoice calculation
+
+`total_amount = subtotal - discount_amount + tax_amount`
+
+Exact tax calculation, rounding and statutory invoice requirements remain pending.
+
+### Invoice snapshot
+
+`invoice_data` preserves:
+
+- StudentConnect billing identity.
+- Customer legal and billing information.
+- Applicable tax identifiers.
+- Subscription plan and billing period.
+- Line items, discounts and applicable taxes.
+- Issued invoice details.
+
+### Invoice status
+
+Derive unpaid, partially paid, paid and overdue status from effective allocations, invoice due date and void information.
+
+**Indexes:**
+
+- `(institute_id, subscription_id)`
+- `(institute_id, issued_at)`
+- `(due_date)` for effective invoices.
+- `(institute_id, file_id)`
+
+## 15. platform_subscription_payments
+
+Actual SaaS subscription collections from customer institutes.
+
+| Column                | Type          | Constraint / Default            |
+| --------------------- | ------------- | ------------------------------- |
+| id                    | UUID          | PK                              |
+| institute_id          | UUID          | FK → institutes.id              |
+| payment_code          | TEXT          | UQ                              |
+| amount                | NUMERIC(14,2) |                                 |
+| currency              | TEXT          |                                 |
+| payment_method        | TEXT          |                                 |
+| provider              | TEXT          | Nullable                        |
+| transaction_reference | TEXT          | Nullable                        |
+| payment_date          | DATE          |                                 |
+| status                | TEXT          |                                 |
+| idempotency_key       | TEXT          | UQ within institute             |
+| recorded_by           | UUID          | Nullable, FK → platform_auth.id |
+| recorded_at           | TIMESTAMPTZ   | Default: now()                  |
+| voided_at             | TIMESTAMPTZ   | Nullable                        |
+| void_reason           | TEXT          | Nullable                        |
+
+**Statuses:** `pending`, `recorded`, `failed`, `voided`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- UQ `(institute_id, idempotency_key)`.
+- `amount > 0`.
+- Currency must use a supported identifier.
+- Only confirmed, non-voided payments contribute to collections.
+- Confirmed payment amounts must not be silently overwritten.
+- Voiding requires an explicit reason and financial reconciliation.
+- Automated provider collections may have a null `recorded_by`.
+- Repeated requests and provider events must not create duplicate financial effects.
+- Do not store sensitive payment credentials.
+
+**Indexes:**
+
+- `(institute_id, payment_date)`
+- `(institute_id, status, payment_date)`
+- `(provider, transaction_reference)`
+- `(status, payment_date)`
+
+SaaS payment provider selection remains pending.
+
+Unlike student payments, a subscription payment may cover multiple eligible invoices belonging to the same institute and currency.
+
+## 16. platform_subscription_payment_allocations
+
+Append-only allocation and reversal entries connecting subscription payments and invoices.
+
+| Column                 | Type          | Constraint / Default                                        |
+| ---------------------- | ------------- | ----------------------------------------------------------- |
+| id                     | UUID          | PK                                                          |
+| institute_id           | UUID          | FK → institutes.id                                          |
+| payment_id             | UUID          | FK → platform_subscription_payments.id                      |
+| invoice_id             | UUID          | FK → platform_subscription_invoices.id                      |
+| amount                 | NUMERIC(14,2) |                                                             |
+| entry_type             | TEXT          |                                                             |
+| reverses_allocation_id | UUID          | Nullable, FK → platform_subscription_payment_allocations.id |
+| refund_id              | UUID          | Nullable, FK → platform_subscription_refunds.id             |
+| created_at             | TIMESTAMPTZ   |                                                             |
+
+**Entry types:** `allocation`, `reversal`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- `amount > 0`.
+- Payment and invoice must belong to the same institute.
+- Payment and invoice currencies must match.
+- Allocation requires an eligible confirmed payment and effective invoice.
+- Reversal entries require an original allocation reference.
+- Original allocations cannot reference reversal entries.
+- Reversals must match the original payment and invoice.
+- Cumulative reversals cannot exceed the original allocation amount.
+- Refund-related reversals must reference the applicable payment refund.
+- Effective allocations cannot exceed available confirmed payment amounts.
+- Effective invoice allocations cannot exceed the applicable invoice obligation.
+- Preserve records as append-only financial history.
+
+**Indexes:**
+
+- `(institute_id, payment_id)`
+- `(institute_id, invoice_id)`
+- `(institute_id, reverses_allocation_id)`
+- `(institute_id, refund_id)`
+
+Responsible actors must remain traceable through the originating financial operation and applicable audit records.
+
+## 17. platform_subscription_refunds
+
+Actual money returned against confirmed SaaS subscription payments.
+
+| Column                | Type          | Constraint / Default                   |
+| --------------------- | ------------- | -------------------------------------- |
+| id                    | UUID          | PK                                     |
+| institute_id          | UUID          | FK → institutes.id                     |
+| payment_id            | UUID          | FK → platform_subscription_payments.id |
+| refund_code           | TEXT          | UQ                                     |
+| amount                | NUMERIC(14,2) |                                        |
+| refund_method         | TEXT          |                                        |
+| transaction_reference | TEXT          | Nullable                               |
+| refund_date           | DATE          |                                        |
+| reason                | TEXT          |                                        |
+| idempotency_key       | TEXT          | UQ within institute                    |
+| recorded_by           | UUID          | Nullable, FK → platform_auth.id        |
+| created_at            | TIMESTAMPTZ   |                                        |
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- UQ `(institute_id, idempotency_key)`.
+- `amount > 0`.
+- Original payment must belong to the same institute.
+- Refund currency derives from the original payment.
+- Refunds require eligible confirmed payments.
+- Cumulative refunds cannot exceed available refundable amounts.
+- Refund reason is mandatory.
+- Reverse affected invoice allocations where necessary.
+- Preserve original payment and refund history.
+- Automated refunds require approved provider verification.
+
+**Indexes:**
+
+- `(institute_id, payment_id)`
+- `(institute_id, refund_date)`
+- `(transaction_reference)`
+
+Refund correction, credit notes and statutory adjustment mechanisms remain pending.
+
+A refund does not automatically cancel a subscription or reduce its invoice obligation.
+
+## Part D — Customer Support
+
+## 18. platform_support_tickets
+
+Customer and internal support requests.
+
+| Column                      | Type        | Constraint / Default                |
+| --------------------------- | ----------- | ----------------------------------- |
+| id                          | UUID        | PK                                  |
+| institute_id                | UUID        | FK → institutes.id                  |
+| ticket_number               | TEXT        | UQ                                  |
+| subject                     | TEXT        |                                     |
+| category                    | TEXT        |                                     |
+| priority                    | TEXT        | Default: normal                     |
+| status                      | TEXT        | Default: open                       |
+| created_by_member_id        | UUID        | Nullable, FK → institute_members.id |
+| created_by_platform_auth_id | UUID        | Nullable, FK → platform_auth.id     |
+| assigned_auth_id            | UUID        | Nullable, FK → platform_auth.id     |
+| resolved_at                 | TIMESTAMPTZ | Nullable                            |
+| closed_at                   | TIMESTAMPTZ | Nullable                            |
+| created_at                  | TIMESTAMPTZ |                                     |
+| updated_at                  | TIMESTAMPTZ |                                     |
+
+**Statuses:** `open`, `in_progress`, `waiting_for_customer`, `resolved`, `closed`.
+
+**Proposed priorities:** `low`, `normal`, `high`, `urgent`.
+
+**Proposed categories:** `technical`, `billing`, `account`, `onboarding`, `feature_request`, `other`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Exactly one creation actor must be populated.
+- Customer creation actor must belong to the specified institute.
+- Assigned platform staff must have applicable support authorization.
+- Resolved tickets require `resolved_at`.
+- Closed tickets require `closed_at`.
+- Preserve ticket and conversation history.
+- Ticket creation does not authorize access to private institute resources.
+
+**Indexes:**
+
+- `(institute_id, status, created_at)`
+- `(assigned_auth_id, status)`
+- `(status, priority, created_at)`
+- `(institute_id, category)`
+
+The initial ticket description may be recorded as the first support message.
+
+## 19. platform_support_messages
+
+Customer support conversations and internal support notes.
+
+| Column           | Type        | Constraint / Default                |
+| ---------------- | ----------- | ----------------------------------- |
+| id               | UUID        | PK                                  |
+| institute_id     | UUID        | FK → institutes.id                  |
+| ticket_id        | UUID        | FK → platform_support_tickets.id    |
+| member_id        | UUID        | Nullable, FK → institute_members.id |
+| platform_auth_id | UUID        | Nullable, FK → platform_auth.id     |
+| message          | TEXT        |                                     |
+| attachments      | JSONB       | Default: []                         |
+| is_internal      | BOOLEAN     | Default: false                      |
+| created_at       | TIMESTAMPTZ |                                     |
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Exactly one message actor must be populated.
+- Ticket and customer actor must belong to the same institute.
+- Only authorized platform actors may create internal messages.
+- Internal messages must never be exposed to customers.
+- Attachments require validated file references and resource authorization.
+- Preserve support conversation history.
+
+**Indexes:**
+
+- `(institute_id, ticket_id, created_at)`
+- `(institute_id, ticket_id, is_internal)`
+- `(platform_auth_id)`
+
+## 20. platform_support_access_grants
+
+Explicit, scoped and time-limited authorization for exceptional customer data access.
+
+| Column                | Type        | Constraint / Default                       |
+| --------------------- | ----------- | ------------------------------------------ |
+| id                    | UUID        | PK                                         |
+| institute_id          | UUID        | FK → institutes.id                         |
+| platform_auth_id      | UUID        | FK → platform_auth.id                      |
+| ticket_id             | UUID        | Nullable, FK → platform_support_tickets.id |
+| approved_by_member_id | UUID        | FK → institute_members.id                  |
+| access_scope          | JSONB       |                                            |
+| reason                | TEXT        |                                            |
+| starts_at             | TIMESTAMPTZ |                                            |
+| expires_at            | TIMESTAMPTZ |                                            |
+| revoked_at            | TIMESTAMPTZ | Nullable                                   |
+| created_at            | TIMESTAMPTZ |                                            |
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Customer approval actor must belong to the specified institute.
+- Optional support ticket must belong to the same institute.
+- Approval actor must have explicit support-access authorization.
+- Platform actor must have applicable internal authorization.
+- `expires_at > starts_at`.
+- Access scope must be explicit, validated and restricted.
+- Revoked or expired grants cannot authorize customer access.
+- Support grants must not bypass prohibited resource access.
+- Grant creation, usage and revocation require audit history.
+
+### Effective grant
+
+A grant is effective when:
+
+- The current timestamp falls within its authorized period.
+- `revoked_at` is null.
+- Applicable actor authorization remains valid.
+- Requested operations fall within the approved scope.
+
+### Access scope
+
+May contain approved resource types, permitted actions, branch restrictions and specific resource identifiers.
+
+Arbitrary JSONB content must not be interpreted as unrestricted permissions.
+
+**Indexes:**
+
+- `(institute_id, platform_auth_id, expires_at)`
+- `(platform_auth_id, expires_at)`
+- `(institute_id, ticket_id)`
+- `(expires_at)` for applicable active grants.
+
+This capability may be deferred until its required security controls are implemented.
+
+## Part E — Audit Infrastructure
+
+## 21. platform_audit_logs
+
+Append-only history of sensitive internal platform operations.
+
+| Column       | Type        | Constraint / Default            |
+| ------------ | ----------- | ------------------------------- |
+| id           | UUID        | PK                              |
+| auth_id      | UUID        | Nullable, FK → platform_auth.id |
+| institute_id | UUID        | Nullable, FK → institutes.id    |
+| action       | TEXT        |                                 |
+| entity_type  | TEXT        |                                 |
+| entity_id    | UUID        | Nullable                        |
+| changes      | JSONB       | Default: {}                     |
+| reason       | TEXT        | Nullable                        |
+| ip_address   | INET        | Nullable                        |
+| request_id   | TEXT        | Nullable                        |
+| created_at   | TIMESTAMPTZ |                                 |
+
+**Constraints:**
+
+- Null `auth_id` represents an approved system-originated operation.
+- Null `institute_id` represents a global platform operation.
+- Audit actions and entity types require controlled identifiers.
+- Audit records must not contain passwords, tokens or unnecessary sensitive data.
+- Normal application operations cannot modify or delete existing audit records.
+- Customer audit access must not expose internal platform audit information.
+
+**Indexes:**
+
+- `(auth_id, created_at)`
+- `(institute_id, created_at)`
+- `(entity_type, entity_id, created_at)`
+- `(action, created_at)`
+- `(request_id)`
+
+Entity references intentionally support historical audit context without unrestricted polymorphic foreign keys.
+
+## 22. institute_audit_logs
+
+Append-only history of sensitive institute operations.
+
+| Column           | Type        | Constraint / Default                 |
+| ---------------- | ----------- | ------------------------------------ |
+| id               | UUID        | PK                                   |
+| institute_id     | UUID        | FK → institutes.id                   |
+| branch_id        | UUID        | Nullable, FK → institute_branches.id |
+| member_id        | UUID        | Nullable, FK → institute_members.id  |
+| student_id       | UUID        | Nullable, FK → students.id           |
+| platform_auth_id | UUID        | Nullable, FK → platform_auth.id      |
+| action           | TEXT        |                                      |
+| entity_type      | TEXT        |                                      |
+| entity_id        | UUID        | Nullable                             |
+| changes          | JSONB       | Default: {}                          |
+| reason           | TEXT        | Nullable                             |
+| request_id       | TEXT        | Nullable                             |
+| created_at       | TIMESTAMPTZ |                                      |
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- At most one actor reference may be populated.
+- All actor references may be null for approved system operations.
+- Tenant-owned actor and branch references must belong to the specified institute.
+- Platform actors require valid authorization for the recorded operation.
+- Audit records must exclude credentials and unnecessary sensitive information.
+- Normal application operations cannot modify or delete existing audit records.
+- Preserve applicable historical branch context.
+
+**Indexes:**
+
+- `(institute_id, created_at)`
+- `(institute_id, branch_id, created_at)`
+- `(institute_id, member_id, created_at)`
+- `(institute_id, student_id, created_at)`
+- `(institute_id, entity_type, entity_id, created_at)`
+- `(institute_id, action, created_at)`
+- `(request_id)`
+
+### Audit change structure
+
+Illustrative JSONB:
+
+```json
+{
+  "before": {
+    "status": "active"
+  },
+  "after": {
+    "status": "inactive"
+  }
+}
+```
+
+Capture only fields required to explain and trace the applicable operation.
+
+Audit records do not replace authoritative financial transactions or operational history.
+
+## Part F — Shared Infrastructure
+
+## 23. shared_files
+
+Centralized file metadata and object storage references.
+
+| Column                       | Type        | Constraint / Default                |
+| ---------------------------- | ----------- | ----------------------------------- |
+| id                           | UUID        | PK                                  |
+| institute_id                 | UUID        | Nullable, FK → institutes.id        |
+| storage_provider             | TEXT        |                                     |
+| storage_key                  | TEXT        |                                     |
+| original_filename            | TEXT        |                                     |
+| mime_type                    | TEXT        |                                     |
+| size_bytes                   | BIGINT      |                                     |
+| checksum                     | TEXT        | Nullable                            |
+| visibility                   | TEXT        | Default: private                    |
+| status                       | TEXT        | Default: pending                    |
+| uploaded_by_member_id        | UUID        | Nullable, FK → institute_members.id |
+| uploaded_by_student_id       | UUID        | Nullable, FK → students.id          |
+| uploaded_by_platform_auth_id | UUID        | Nullable, FK → platform_auth.id     |
+| created_at                   | TIMESTAMPTZ |                                     |
+| deleted_at                   | TIMESTAMPTZ | Nullable                            |
+
+**Visibility values:** `private`, `public`.
+
+**Proposed statuses:** `pending`, `available`, `failed`, `deleted`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Storage identity must be unique within the applicable provider namespace.
+- `size_bytes >= 0`.
+- Validate allowed MIME types, file sizes and storage references.
+- At most one upload actor may be populated.
+- Null actors are permitted for approved system-generated files.
+- Tenant-owned upload actors must belong to the specified institute.
+- Global files must not reference tenant-specific upload actors.
+- Null `institute_id` represents explicitly managed global platform files.
+- Public files require explicit public-access eligibility.
+- Private files must not be converted into public assets through unrelated operations.
+- Deleted files require `deleted_at`.
+- Physical object removal must respect active references and retention policies.
+
+### File access
+
+- Actual file content remains in object storage.
+- Private downloads require resource-level authorization and expiring access URLs.
+- Public website assets require approved publication.
+- Storage keys must not be treated as authorization credentials.
+- Tenant-owned records must not reference another institute's files.
+
+Global assets require explicitly approved access relationships.
+
+**Indexes:**
+
+- `(institute_id, status)`
+- `(institute_id, visibility)`
+- `(institute_id, created_at)`
+- `(status, created_at)`
+- `(uploaded_by_member_id)`
+- `(uploaded_by_student_id)`
+
+Provider, bucket and storage-key representation must be finalized before physical implementation.
+
+## 24. shared_outbox_events
+
+Durable business events for reliable post-transaction processing.
+
+| Column          | Type        | Constraint / Default         |
+| --------------- | ----------- | ---------------------------- |
+| id              | UUID        | PK                           |
+| institute_id    | UUID        | Nullable, FK → institutes.id |
+| event_type      | TEXT        |                              |
+| aggregate_type  | TEXT        |                              |
+| aggregate_id    | UUID        |                              |
+| payload         | JSONB       | Default: {}                  |
+| idempotency_key | TEXT        | UQ                           |
+| status          | TEXT        | Default: pending             |
+| attempt_count   | INTEGER     | Default: 0                   |
+| available_at    | TIMESTAMPTZ | Default: now()               |
+| locked_until    | TIMESTAMPTZ | Nullable                     |
+| last_error      | TEXT        | Nullable                     |
+| processed_at    | TIMESTAMPTZ | Nullable                     |
+| created_at      | TIMESTAMPTZ |                              |
+
+**Proposed statuses:** `pending`, `processing`, `processed`, `failed`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)` for tenant-aware references when required.
+- Event idempotency keys must be globally unique.
+- `attempt_count >= 0`.
+- Event type and payload require validated contracts.
+- Tenant-specific business events require `institute_id`.
+- Global events may have a null institute.
+- Processed events require `processed_at`.
+- Event creation must occur within the originating business transaction.
+- Payloads must not contain authentication secrets or unnecessary personal data.
+- Preserve stable event identity across retries.
+
+### Processing behavior
+
+- Workers claim eligible events safely.
+- Processing locks must support recovery after worker failure.
+- External processing occurs outside the originating business transaction.
+- Handlers must tolerate at-least-once delivery.
+- Retry processing must not duplicate business effects.
+- Failed events require an approved retry or operational recovery mechanism.
+
+**Indexes:**
+
+- `(status, available_at)`
+- `(status, locked_until)`
+- `(institute_id, created_at)`
+- `(aggregate_type, aggregate_id)`
+- `(event_type, status)`
+
+The outbox is a reliable business-event mechanism, not a universal worker queue.
+
+## 25. shared_background_jobs
+
+Durable user-visible tracking for imports, exports and applicable long-running operations.
+
+| Column                        | Type        | Constraint / Default                |
+| ----------------------------- | ----------- | ----------------------------------- |
+| id                            | UUID        | PK                                  |
+| institute_id                  | UUID        | Nullable, FK → institutes.id        |
+| job_type                      | TEXT        |                                     |
+| status                        | TEXT        | Default: pending                    |
+| input_data                    | JSONB       | Default: {}                         |
+| result_data                   | JSONB       | Nullable                            |
+| input_file_id                 | UUID        | Nullable, FK → shared_files.id      |
+| output_file_id                | UUID        | Nullable, FK → shared_files.id      |
+| requested_by_member_id        | UUID        | Nullable, FK → institute_members.id |
+| requested_by_platform_auth_id | UUID        | Nullable, FK → platform_auth.id     |
+| total_items                   | BIGINT      | Nullable                            |
+| processed_items               | BIGINT      | Default: 0                          |
+| error_count                   | BIGINT      | Default: 0                          |
+| error_summary                 | JSONB       | Nullable                            |
+| created_at                    | TIMESTAMPTZ |                                     |
+| started_at                    | TIMESTAMPTZ | Nullable                            |
+| completed_at                  | TIMESTAMPTZ | Nullable                            |
+
+**Proposed statuses:** `pending`, `processing`, `completed`, `partially_completed`, `failed`, `cancelled`.
+
+**Example job types:**
+
+- `students.import`
+- `students.export`
+- `fees.export`
+- `attendance.export`
+- `examinations.export`
+- `platform.customers.export`
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- At most one requesting actor may be populated.
+- System-created jobs may have no requesting actor.
+- Institute member actors require matching institute ownership.
+- Tenant-specific input and output files must belong to the same institute.
+- Global jobs and files require explicitly authorized platform context.
+- Item counters must be nonnegative.
+- Processed items cannot exceed the known total.
+- Error count cannot exceed processed items when errors represent failed items.
+- Terminal jobs require an appropriate completion timestamp.
+- Input and result data require validated job-specific contracts.
+- Sensitive input, output and error information must remain protected.
+
+### Job behavior
+
+- Track operation progress and processing outcomes.
+- Support applicable validation error reports.
+- Support downloadable generated output.
+- Preserve authorization when retrieving job status and results.
+- Define retry and partial-success behavior for each job type.
+- Job execution must not bypass domain-specific constraints or permissions.
+
+**Indexes:**
+
+- `(institute_id, created_at)`
+- `(institute_id, job_type, status)`
+- `(status, created_at)`
+- `(requested_by_member_id, created_at)`
+- `(requested_by_platform_auth_id, created_at)`
+
+This table tracks durable job state and results. Actual worker execution follows the approved background processing infrastructure.
+
+## 26. SaaS Financial Calculations
+
+Derive financial metrics from authoritative records.
+
+| Metric                   | Calculation                                 |
+| ------------------------ | ------------------------------------------- |
+| Invoice obligation       | Effective invoice total                     |
+| Invoice allocation       | Allocations − reversals                     |
+| Invoice outstanding      | MAX(0, invoice total − net allocation)      |
+| Gross collections        | Confirmed, non-voided subscription payments |
+| Total refunds            | Valid subscription refunds                  |
+| Net collections          | Gross collections − refunds                 |
+| Available payment credit | Payment amount − refunds − net allocations  |
+
+Do not aggregate monetary amounts across currencies without an approved conversion and reporting policy.
+
+Subscription activation and renewal decisions must follow approved commercial settlement rules.
+
+## 27. Subscription and Usage Calculations
+
+### Effective subscription
+
+Resolve subscription access using:
+
+- Subscription status.
+- Effective start and end timestamps.
+- Trial eligibility.
+- Grace-period eligibility.
+- Institute operational status.
+- Approved commercial access restrictions.
+
+### Usage measurements
+
+Derive usage from the applicable authoritative entities.
+
+| Usage category      | Source                                                                |
+| ------------------- | --------------------------------------------------------------------- |
+| Student usage       | `students` or applicable enrollment records under the approved metric |
+| Branch usage        | `institute_branches`                                                  |
+| Employee usage      | `institute_employees`                                                 |
+| Professor usage     | `institute_professors`                                                |
+| Storage usage       | Eligible `shared_files.size_bytes`                                    |
+| Communication usage | Applicable delivery records                                           |
+| Website usage       | `institute_websites`                                                  |
+| Domain usage        | `institute_website_domains`                                           |
+
+Exact inclusion rules and usage periods require commercial approval.
+
+### SaaS metrics
+
+- MRR derives from effective recurring commercial subscription terms.
+- ARR represents annualized recurring revenue under the approved reporting definition.
+- Annual subscriptions must be normalized consistently for MRR calculations.
+- Trials, expired subscriptions and non-recurring charges require explicit reporting treatment.
+- Paying institutes, retention and churn derive from approved historical subscription definitions.
+- Cash collections remain separate from contracted recurring revenue.
+
+Do not introduce independent usage counter or SaaS metric tables without a demonstrated requirement.
+
+## 28. Relationship Summary
+
+| Parent                         | Child                                     | Cardinality             |
+| ------------------------------ | ----------------------------------------- | ----------------------- |
+| platform_auth                  | platform_auth_sessions                    | 1:N                     |
+| platform_auth                  | platform_roles                            | M:N                     |
+| platform_roles                 | platform_permissions                      | M:N                     |
+| institutes                     | platform_customer_notes                   | 1:N                     |
+| platform_plans                 | platform_plan_versions                    | 1:N                     |
+| platform_plan_versions         | platform_features                         | M:N                     |
+| platform_plan_versions         | platform_subscriptions                    | 1:N                     |
+| institutes                     | platform_subscriptions                    | 1:N historical          |
+| platform_subscriptions         | platform_subscription_overrides           | 1:N                     |
+| platform_subscriptions         | platform_subscription_invoices            | 1:N                     |
+| institutes                     | platform_subscription_payments            | 1:N                     |
+| platform_subscription_payments | platform_subscription_payment_allocations | 1:N                     |
+| platform_subscription_invoices | platform_subscription_payment_allocations | 1:N                     |
+| platform_subscription_payments | platform_subscription_refunds             | 1:N                     |
+| institutes                     | platform_support_tickets                  | 1:N                     |
+| platform_support_tickets       | platform_support_messages                 | 1:N                     |
+| institutes                     | platform_support_access_grants            | 1:N                     |
+| platform_auth                  | platform_support_access_grants            | 1:N                     |
+| institutes                     | institute_audit_logs                      | 1:N                     |
+| institutes                     | shared_files                              | 1:N, optional ownership |
+| institutes                     | shared_outbox_events                      | 1:N, optional ownership |
+| institutes                     | shared_background_jobs                    | 1:N, optional ownership |
+
+## 29. Transactional Invariants
+
+### Plan publication
+
+- Validate commercial terms and included entitlements.
+- Prevent incompatible feature configurations.
+- Publish the version and associated entitlements atomically.
+- Preserve published commercial terms.
+- Record applicable audit history.
+
+### Subscription activation and transition
+
+- Lock the applicable institute or approved subscription concurrency boundary.
+- Validate plan-version eligibility.
+- Validate commercial and settlement requirements.
+- Prevent overlapping effective subscription periods.
+- Establish the new subscription period.
+- Supersede the preceding period when applicable.
+- Establish approved customer-specific overrides.
+- Create applicable billing records and business events.
+- Preserve subscription history.
+
+### Subscription expiry
+
+- Revalidate subscription state and effective dates.
+- Apply approved grace-period and access restriction policies.
+- Record lifecycle changes and communication events.
+- Prevent repeated expiry processing from duplicating effects.
+- Never automatically delete customer data.
+
+### Entitlement enforcement
+
+- Resolve the effective subscription and feature configuration.
+- Validate user permissions independently.
+- Determine authoritative current usage.
+- Serialize competing operations against relevant limits.
+- Prevent concurrent operations from exceeding approved quotas.
+
+### SaaS payment recording
+
+- Validate customer, currency and applicable payment information.
+- Enforce request or provider-event idempotency.
+- Establish confirmed payment records.
+- Create applicable invoice allocations.
+- Evaluate authorized subscription settlement effects.
+- Preserve audit records and business events.
+
+### SaaS refund and voiding
+
+- Lock the applicable financial concurrency boundary.
+- Validate remaining refundable amounts.
+- Preserve original transactions.
+- Reverse applicable allocations.
+- Reconcile invoice balances.
+- Record applicable audit and business events.
+- Apply subscription consequences only under approved commercial policies.
+
+### Support access
+
+- Validate customer approval and platform authorization.
+- Establish scoped access grants.
+- Evaluate authorization on each applicable request.
+- Audit sensitive customer access.
+- Revoke or expire grants without affecting unrelated platform permissions.
+
+### File lifecycle
+
+- Validate ownership, file metadata and upload eligibility.
+- Establish file availability only after successful storage verification.
+- Prevent unauthorized private-to-public transitions.
+- Validate references before removal.
+- Reconcile object storage failures without corrupting domain records.
+
+### Outbox processing
+
+- Record events atomically with originating business transactions.
+- Claim events using concurrency-safe processing mechanisms.
+- Execute idempotent handlers.
+- Recover abandoned processing locks.
+- Record retry or terminal failure state.
+
+## 30. Authorization and Tenant Isolation
+
+### Global platform entities
+
+- platform_auth
+- platform_auth_sessions
+- platform_roles
+- platform_permissions
+- platform_role_permissions
+- platform_auth_roles
+- platform_plans
+- platform_plan_versions
+- platform_features
+- platform_plan_entitlements
+
+Global platform entities require dedicated internal authorization policies.
+
+### Customer-associated platform entities
+
+- platform_customer_notes
+- platform_subscriptions
+- platform_subscription_overrides
+- platform_subscription_invoices
+- platform_subscription_payments
+- platform_subscription_payment_allocations
+- platform_subscription_refunds
+- platform_support_tickets
+- platform_support_messages
+- platform_support_access_grants
+
+Customer association does not automatically imply customer visibility.
+
+Apply explicit resource-level access policies.
+
+- Customer notes remain internal.
+- Institutes may access their own approved subscription and billing information.
+- Internal support messages remain inaccessible to customers.
+- Customers may access only authorized support tickets and messages.
+- Subscription overrides derive tenant context from the owning subscription.
+- Platform billing permissions do not grant access to student financial records.
+
+### Audit and shared entities
+
+- platform_audit_logs
+- institute_audit_logs
+- shared_files
+- shared_outbox_events
+- shared_background_jobs
+
+Apply tenant-aware isolation when institute ownership exists.
+
+Global records require explicit platform or system authorization.
+
+Outbox processing records and sensitive worker metadata must not be directly exposed to customers.
+
+## 31. Migration Dependency Order
+
+Migration execution must follow actual foreign-key dependencies rather than specification numbering.
+
+### Global platform foundation
+
+May be created independently of institute operational schemas:
+
+1. `platform_auth`
+2. `platform_auth_sessions`
+3. `platform_roles`
+4. `platform_permissions`
+5. `platform_role_permissions`
+6. `platform_auth_roles`
+7. `platform_plans`
+8. `platform_plan_versions`
+9. `platform_features`
+10. `platform_plan_entitlements`
+
+### Shared infrastructure and audit
+
+Requires applicable institute, membership, platform authentication and student profile entities:
+
+11. `shared_files`
+12. `shared_outbox_events`
+13. `shared_background_jobs`
+14. `platform_audit_logs`
+15. `institute_audit_logs`
+
+Create shared files before dependent student documents, receipts, learning resources and other file-referencing entities.
+
+If earlier infrastructure availability is required, use staged foreign-key creation.
+
+### Customer management and subscriptions
+
+16. `platform_customer_notes`
+17. `platform_subscriptions`
+18. `platform_subscription_overrides`
+
+### SaaS billing
+
+19. `platform_subscription_invoices`
+20. `platform_subscription_payments`
+21. `platform_subscription_refunds`
+22. `platform_subscription_payment_allocations`
+
+### Customer support
+
+23. `platform_support_tickets`
+24. `platform_support_messages`
+25. `platform_support_access_grants`
+
+Apply required constraints, indexes and RLS policies according to the approved migration strategy.
+
+## 32. Pending Implementation Decisions
+
+### Authentication and authorization
+
+- Platform MFA provider and credential persistence.
+- Internal account invitation and recovery.
+- Final role and permission catalog.
+- Protected system-role modification rules.
+- Exact support grant scope and revocation policies.
+
+### Commercial policies
+
+- Plan names, prices and feature catalog.
+- Usage limits and measurement periods.
+- Trial, grace-period and expiry policies.
+- Initial subscription provisioning.
+- Renewal, cancellation, upgrade and downgrade behavior.
+- Proration and entitlement transition rules.
+- Exact subscription effective-period enforcement.
+- Tenant-key representation for subscription overrides.
+
+### SaaS billing
+
+- Payment provider and automated settlement.
+- Invoice numbering and statutory taxation.
+- Credit notes and invoice correction mechanisms.
+- Refund correction and reversal lifecycle.
+- Currency and rounding policies.
+- Financial idempotency and provider reconciliation.
+- Responsible actor tracking for allocation and void operations.
+
+### Shared infrastructure
+
+- Object storage provider and storage namespace.
+- File validation, scanning and upload lifecycle.
+- Private access URL generation.
+- File retention and physical deletion.
+- Outbox event contracts and worker locking strategy.
+- Retry, terminal failure and event retention policies.
+- Worker, queue and scheduler infrastructure.
+- Job cancellation, retry and partial-success behavior.
+- Import transaction boundaries and error report format.
+- Audit actor attribution and retention requirements.
+- Backup, recovery and customer offboarding policies.
+
+The `shared_files` and `shared_outbox_events` naming changes, together with `shared_background_jobs` and `platform_support_access_grants`, consolidate the approved final architecture review.
+
+Financial idempotency columns, proposed enumeration values and technical enforcement mechanisms require final confirmation before affected migrations are executed.
+
+No additional tables may be introduced without following the approved schema evolution process.

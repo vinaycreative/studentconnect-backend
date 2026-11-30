@@ -1,0 +1,840 @@
+# Communication & Website Schema
+
+**Version:** 1.0
+**Status:** Approved logical schema
+**Tables:** 8
+**Business requirements:** [Communication](../domains/communication.md), [Website](../domains/website.md)
+**Standards:** [Database Standards](./STANDARDS.md)
+
+## Conventions
+
+- All columns are NOT NULL unless marked nullable.
+- `PK`: Primary key.
+- `FK`: Foreign key.
+- `UQ`: Unique constraint.
+- Entity IDs use the approved UUID generation mechanism.
+- `created_at` and `updated_at` default to `now()` where present.
+- Tenant-owned relationships use composite tenant-aware foreign keys.
+- Status values use constrained TEXT.
+- JSONB structures require validated application contracts.
+
+## Part A — Communication
+
+## 1. institute_announcements
+
+Manual announcements created by authorized institute members.
+
+| Column       | Type        | Constraint / Default      |
+| ------------ | ----------- | ------------------------- |
+| id           | UUID        | PK                        |
+| institute_id | UUID        | FK → institutes.id        |
+| title        | TEXT        |                           |
+| content      | TEXT        |                           |
+| attachments  | JSONB       | Default: []               |
+| priority     | TEXT        | Default: normal           |
+| channels     | JSONB       |                           |
+| status       | TEXT        | Default: draft            |
+| scheduled_at | TIMESTAMPTZ | Nullable                  |
+| published_at | TIMESTAMPTZ | Nullable                  |
+| expires_at   | TIMESTAMPTZ | Nullable                  |
+| created_by   | UUID        | FK → institute_members.id |
+| created_at   | TIMESTAMPTZ |                           |
+| updated_at   | TIMESTAMPTZ |                           |
+
+**Statuses:** `draft`, `scheduled`, `published`, `cancelled`, `archived`.
+
+**Priorities:** `normal`, `important`.
+
+**Channels:** `in_app`, `email`; extended channels require approved implementation.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Responsible member must belong to the same institute.
+- Scheduled announcements require `scheduled_at`.
+- Published announcements require `published_at`.
+- Expiration must follow the applicable publication time.
+- Publication requires at least one valid audience target.
+- Selected channels must be enabled and entitled.
+- Attachments must reference eligible tenant-owned files.
+- Published announcements must preserve historical recipient and delivery information.
+- Cancelling an announcement must not erase completed delivery history.
+
+**JSONB responsibilities:**
+
+- `attachments`: validated shared file references.
+- `channels`: deduplicated list of supported communication channels.
+
+**Indexes:**
+
+- `(institute_id, status, created_at)`
+- `(institute_id, published_at)`
+- `(institute_id, created_by)`
+- `(status, scheduled_at)` for scheduled publication.
+
+One announcement may produce multiple recipient-specific notifications.
+
+## 2. institute_announcement_targets
+
+Explicit audience relationships for institute announcements.
+
+| Column          | Type        | Constraint                           |
+| --------------- | ----------- | ------------------------------------ |
+| id              | UUID        | PK                                   |
+| institute_id    | UUID        | FK → institutes.id                   |
+| announcement_id | UUID        | FK → institute_announcements.id      |
+| audience_type   | TEXT        |                                      |
+| branch_id       | UUID        | Nullable, FK → institute_branches.id |
+| course_id       | UUID        | Nullable, FK → academic_courses.id   |
+| batch_id        | UUID        | Nullable, FK → academic_batches.id   |
+| student_id      | UUID        | Nullable, FK → students.id           |
+| member_id       | UUID        | Nullable, FK → institute_members.id  |
+| created_at      | TIMESTAMPTZ | Default: now()                       |
+
+### Audience configuration
+
+| Audience type   | Required reference |
+| --------------- | ------------------ |
+| all_students    | None               |
+| all_staff       | None               |
+| all_members     | None               |
+| branch_students | branch_id          |
+| branch_staff    | branch_id          |
+| course          | course_id          |
+| batch           | batch_id           |
+| student         | student_id         |
+| member          | member_id          |
+
+`all_members` represents the complete eligible institute audience, including students and staff.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- All related entities must belong to the same institute.
+- Only the reference applicable to the audience type may be populated.
+- Institute-wide audience types must have all target references null.
+- Prevent duplicate audience targets using null-aware uniqueness constraints.
+- Target creation requires appropriate institute and branch authorization.
+- Academic audiences must resolve through applicable enrollment and batch participation.
+- Published audience definitions must not silently modify historical recipient eligibility.
+
+**Indexes:**
+
+- `(institute_id, announcement_id)`
+- `(institute_id, branch_id)`
+- `(institute_id, course_id)`
+- `(institute_id, batch_id)`
+- `(institute_id, student_id)`
+- `(institute_id, member_id)`
+
+Resolve recipients at publication time and deduplicate overlapping audiences.
+
+## 3. institute_notifications
+
+Recipient-specific notifications originating from announcements or automated business events.
+
+| Column            | Type        | Constraint / Default                      |
+| ----------------- | ----------- | ----------------------------------------- |
+| id                | UUID        | PK                                        |
+| institute_id      | UUID        | FK → institutes.id                        |
+| announcement_id   | UUID        | Nullable, FK → institute_announcements.id |
+| student_id        | UUID        | Nullable, FK → students.id                |
+| member_id         | UUID        | Nullable, FK → institute_members.id       |
+| notification_type | TEXT        |                                           |
+| title             | TEXT        |                                           |
+| message           | TEXT        |                                           |
+| event_key         | TEXT        |                                           |
+| action_data       | JSONB       | Default: {}                               |
+| read_at           | TIMESTAMPTZ | Nullable                                  |
+| created_at        | TIMESTAMPTZ |                                           |
+| expires_at        | TIMESTAMPTZ | Nullable                                  |
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Exactly one of `student_id` or `member_id` must be populated.
+- All related entities must belong to the same institute.
+- Announcement association is optional for automated notifications.
+- Event keys must remain stable across processing retries.
+- Prevent duplicate notifications for the same recipient and event.
+- Expiration must follow creation time.
+- Navigation context must reference authorized application resources.
+- Notification records must remain isolated between institute profiles.
+
+**Uniqueness:**
+
+- Partial UQ `(institute_id, student_id, event_key)` WHERE `student_id IS NOT NULL`.
+- Partial UQ `(institute_id, member_id, event_key)` WHERE `member_id IS NOT NULL`.
+
+### Notification types
+
+Examples:
+
+- `announcement`
+- `admission_confirmed`
+- `payment_recorded`
+- `receipt_available`
+- `fee_due`
+- `fee_overdue`
+- `student_absent`
+- `lecture_rescheduled`
+- `lecture_cancelled`
+- `material_published`
+- `assignment_published`
+- `assignment_due`
+- `exam_scheduled`
+- `results_published`
+
+Notification types must correspond to approved business events.
+
+### Navigation context
+
+Illustrative `action_data`:
+
+```json
+{
+  "resource_type": "fee_agreement",
+  "resource_id": "RESOURCE_UUID",
+  "action": "view"
+}
+```
+
+Navigation references do not independently grant resource access.
+
+### Read status
+
+- Unread: `read_at IS NULL`.
+- Read: `read_at IS NOT NULL`.
+
+Do not maintain a separate read-status boolean.
+
+**Indexes:**
+
+- `(institute_id, student_id, created_at)`
+- `(institute_id, member_id, created_at)`
+- `(institute_id, announcement_id)`
+- Recipient-specific partial indexes for unread notifications.
+
+Recipient notifications preserve the resolved audience of published announcements.
+
+## 4. institute_notification_deliveries
+
+External communication deliveries associated with recipient notifications.
+
+| Column              | Type        | Constraint / Default            |
+| ------------------- | ----------- | ------------------------------- |
+| id                  | UUID        | PK                              |
+| institute_id        | UUID        | FK → institutes.id              |
+| notification_id     | UUID        | FK → institute_notifications.id |
+| channel             | TEXT        |                                 |
+| recipient_type      | TEXT        |                                 |
+| recipient_address   | TEXT        |                                 |
+| provider            | TEXT        |                                 |
+| provider_message_id | TEXT        | Nullable                        |
+| status              | TEXT        | Default: pending                |
+| attempt_count       | INTEGER     | Default: 0                      |
+| last_error          | TEXT        | Nullable                        |
+| next_retry_at       | TIMESTAMPTZ | Nullable                        |
+| sent_at             | TIMESTAMPTZ | Nullable                        |
+| delivered_at        | TIMESTAMPTZ | Nullable                        |
+| created_at          | TIMESTAMPTZ |                                 |
+| updated_at          | TIMESTAMPTZ |                                 |
+
+**Channels:** `email`; extended channels include `sms`, `whatsapp`, `push`.
+
+**Recipient types:** `student`, `guardian`, `member`.
+
+**Statuses:** `pending`, `processing`, `sent`, `delivered`, `failed`, `cancelled`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Notification must belong to the specified institute.
+- Recipient type must be compatible with the notification recipient.
+- Recipient address must match the applicable channel format.
+- UQ `(notification_id, channel, recipient_address)` using normalized destination values.
+- `attempt_count >= 0`.
+- Sent deliveries require `sent_at`.
+- Delivered deliveries require `delivered_at`.
+- Delivery timestamps must follow their applicable lifecycle.
+- Retry processing must not create duplicate logical deliveries.
+- Preserve the original recipient address after contact information changes.
+- Do not expose sensitive provider credentials or unnecessary personal information in error messages.
+
+### Delivery behavior
+
+- One notification may produce multiple external deliveries.
+- Guardian deliveries use authorized contact information from the student profile.
+- In-app notification visibility is managed by `institute_notifications`.
+- External delivery failure does not invalidate the recipient notification.
+- Delivery confirmation depends on provider capabilities.
+- Retry metadata represents the current delivery attempt state rather than a separate attempt history.
+- Provider-side idempotency or equivalent reconciliation must be used where supported.
+
+**Indexes:**
+
+- `(institute_id, notification_id)`
+- `(institute_id, status, created_at)`
+- `(status, next_retry_at)`
+- `(provider, provider_message_id)`
+
+## 5. Communication Configuration
+
+Reuse existing configuration fields rather than introducing additional tables.
+
+### Institute configuration
+
+`institutes.settings.communication`
+
+Responsibilities:
+
+- Enabled communication channels.
+- Notification category configuration.
+- Reminder schedules.
+- Guardian communication settings.
+
+### Recipient preferences
+
+- `students.notification_preferences`
+- `institute_members.notification_preferences`
+
+Responsibilities:
+
+- Optional notification categories.
+- Channel preferences.
+- Applicable guardian communication preferences.
+
+Effective communication eligibility must consider institute configuration, subscription entitlements, recipient preferences and approved essential-notice policies.
+
+Provider credentials must remain in protected infrastructure configuration.
+
+## 6. Communication Transactional Invariants
+
+### Announcement publication
+
+- Validate announcement state, content, attachments and audience.
+- Resolve eligible recipients at publication time.
+- Deduplicate overlapping audiences.
+- Establish publication state and durable processing information.
+- Generate recipient notifications idempotently.
+- Preserve the resolved publication audience across processing retries.
+- Create applicable external delivery records.
+- Process external communication outside the publication transaction.
+
+For large audiences, the publication strategy must preserve consistent recipient snapshots without requiring an unnecessarily large transaction.
+
+### Automated notifications
+
+- Record originating business events transactionally.
+- Generate stable event keys.
+- Resolve applicable recipients.
+- Enforce recipient and event uniqueness.
+- Create eligible external deliveries.
+- Prevent retries from duplicating notifications.
+
+### Reminder processing
+
+- Evaluate authoritative business state before creating reminders.
+- Revalidate pending reminders before external delivery.
+- Suppress satisfied or superseded fee obligations.
+- Suppress obsolete academic reminders.
+- Apply configured preferences, frequency limits and entitlements.
+
+### External delivery processing
+
+- Claim eligible delivery records safely.
+- Prevent concurrent workers from processing the same delivery unnecessarily.
+- Update delivery and retry state consistently.
+- Handle duplicate provider callbacks idempotently.
+- Reconcile uncertain delivery outcomes where supported.
+
+## Part B — Website
+
+## 7. institute_websites
+
+Institute-specific website configuration and publication state.
+
+| Column                  | Type        | Constraint / Default      |
+| ----------------------- | ----------- | ------------------------- |
+| id                      | UUID        | PK                        |
+| institute_id            | UUID        | FK → institutes.id, UQ    |
+| template_key            | TEXT        |                           |
+| name                    | TEXT        |                           |
+| branding                | JSONB       | Default: {}               |
+| navigation              | JSONB       | Default: []               |
+| footer                  | JSONB       | Default: {}               |
+| seo_settings            | JSONB       | Default: {}               |
+| settings                | JSONB       | Default: {}               |
+| published_configuration | JSONB       | Nullable                  |
+| status                  | TEXT        | Default: draft            |
+| published_at            | TIMESTAMPTZ | Nullable                  |
+| created_by              | UUID        | FK → institute_members.id |
+| created_at              | TIMESTAMPTZ |                           |
+| updated_at              | TIMESTAMPTZ |                           |
+
+**Proposed statuses:** `draft`, `published`, `unpublished`, `archived`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Exactly one logical website per institute.
+- Responsible member must belong to the same institute.
+- Template key must reference an application-supported template.
+- Branding overrides must not duplicate unrelated institute configuration.
+- Published websites require valid `published_configuration` and `published_at`.
+- Publication requires an eligible active primary domain.
+- Draft configuration changes must not modify the live website.
+- Subscription restrictions must not delete website content.
+
+### Draft configuration
+
+The following fields represent editable website configuration:
+
+- `template_key`
+- `name`
+- `branding`
+- `navigation`
+- `footer`
+- `seo_settings`
+- `settings`
+
+### Published configuration
+
+`published_configuration` contains the complete approved public configuration snapshot.
+
+Include:
+
+- Published template selection.
+- Effective public branding.
+- Website name.
+- Published navigation and footer.
+- SEO defaults.
+- Applicable public presentation settings.
+- Approved institute information required by the template.
+
+Public website rendering must use the published snapshot rather than mutable draft configuration.
+
+**Indexes:**
+
+- `(status)`
+- `(institute_id, status)`
+
+Templates remain application-managed. Do not introduce an independent template table without approval.
+
+## 8. institute_website_domains
+
+Verified hostname mappings for institute websites.
+
+| Column              | Type        | Constraint / Default       |
+| ------------------- | ----------- | -------------------------- |
+| id                  | UUID        | PK                         |
+| institute_id        | UUID        | FK → institutes.id         |
+| website_id          | UUID        | FK → institute_websites.id |
+| hostname            | TEXT        | UQ                         |
+| domain_type         | TEXT        |                            |
+| is_primary          | BOOLEAN     | Default: false             |
+| verification_status | TEXT        | Default: pending           |
+| verification_token  | TEXT        | Nullable                   |
+| verified_at         | TIMESTAMPTZ | Nullable                   |
+| ssl_status          | TEXT        | Default: pending           |
+| status              | TEXT        | Default: pending           |
+| created_at          | TIMESTAMPTZ |                            |
+| updated_at          | TIMESTAMPTZ |                            |
+
+**Domain types:** `default`, `custom`.
+
+**Proposed verification statuses:** `pending`, `verified`, `failed`.
+
+**Proposed SSL statuses:** `pending`, `provisioning`, `active`, `failed`, `expired`.
+
+**Proposed operational statuses:** `pending`, `active`, `inactive`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Website must belong to the specified institute.
+- Hostnames must be normalized and globally unique.
+- Hostname values must not contain schemes, paths or ports.
+- Custom domains require successful ownership verification before activation.
+- Active domains require valid HTTPS provisioning.
+- Verified custom domains require `verified_at`.
+- Only an active, verified, HTTPS-ready domain may become primary.
+- Allow at most one primary domain per website.
+- Maintain exactly one eligible primary domain for an active published website.
+- Domain activation and primary domain changes must respect subscription entitlements.
+- Verification tokens must not be unnecessarily exposed.
+
+**Uniqueness:**
+
+- UQ `(hostname)`.
+- Partial UQ `(website_id)` WHERE `is_primary = true`.
+- At most one default domain per website through an applicable partial unique constraint.
+
+### Domain resolution
+
+- Resolve websites from trusted normalized hostname mappings.
+- Public requests may resolve only eligible active domains.
+- Secondary domains may redirect to the active primary hostname.
+- Canonical URLs derive from the active primary domain.
+- Domain reassignment must require fresh verification and appropriate cache invalidation.
+
+**Indexes:**
+
+- `(institute_id, website_id)`
+- `(website_id, status)`
+- `(status, verification_status)`
+- `(ssl_status, status)`
+
+Exact domain provisioning and verification mechanisms depend on the approved infrastructure provider.
+
+## 9. institute_website_pages
+
+Structured website pages with independent draft and published content.
+
+| Column            | Type        | Constraint / Default                |
+| ----------------- | ----------- | ----------------------------------- |
+| id                | UUID        | PK                                  |
+| institute_id      | UUID        | FK → institutes.id                  |
+| website_id        | UUID        | FK → institute_websites.id          |
+| page_type         | TEXT        |                                     |
+| slug              | TEXT        |                                     |
+| title             | TEXT        |                                     |
+| draft_content     | JSONB       | Default: {}                         |
+| published_content | JSONB       | Nullable                            |
+| draft_seo         | JSONB       | Default: {}                         |
+| published_seo     | JSONB       | Nullable                            |
+| status            | TEXT        | Default: draft                      |
+| published_at      | TIMESTAMPTZ | Nullable                            |
+| published_by      | UUID        | Nullable, FK → institute_members.id |
+| created_by        | UUID        | FK → institute_members.id           |
+| created_at        | TIMESTAMPTZ |                                     |
+| updated_at        | TIMESTAMPTZ |                                     |
+
+**Proposed page types:** `home`, `general`, `course`, `branch`, `legal`.
+
+**Proposed statuses:** `draft`, `published`, `unpublished`, `archived`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Website and responsible members must belong to the same institute.
+- UQ `(website_id, slug)` for normalized draft slugs.
+- Public route uniqueness must also be enforced independently of draft slug uniqueness.
+- Permit only one homepage per website.
+- Validate page content against supported template sections.
+- Published pages require valid published content, SEO metadata, actor and timestamp.
+- Draft changes must not modify public titles, routes or metadata.
+- Prevent conflicts with reserved route namespaces and other published pages.
+- Referenced academic information must belong to the applicable institute.
+- Published content may contain only approved public information.
+
+### Draft content
+
+Illustrative structure:
+
+```json
+{
+  "sections": [
+    {
+      "key": "hero",
+      "type": "hero",
+      "enabled": true,
+      "content": {
+        "heading": "Welcome to Our Institute",
+        "description": "Learn with experienced faculty."
+      }
+    }
+  ]
+}
+```
+
+Section types and content properties are defined by application-managed templates.
+
+### Published content
+
+The publication snapshot must include:
+
+- Published title.
+- Published slug and normalized route.
+- Published page type.
+- Validated content sections.
+- Sanitized public academic information.
+- Approved public file references.
+
+Published routing must use the published snapshot, not mutable draft fields.
+
+Enforce uniqueness of published normalized routes using appropriate expression indexes or another approved database-backed mechanism.
+
+### SEO configuration
+
+`draft_seo` and `published_seo` may include:
+
+- Meta title.
+- Meta description.
+- Open Graph title and description.
+- Open Graph image reference.
+- Indexing preferences.
+- Applicable structured data.
+
+Canonical URLs derive from the primary hostname and published route.
+
+**Indexes:**
+
+- `(institute_id, website_id, status)`
+- `(website_id, page_type)`
+- `(website_id, published_at)`
+- Unique published-route expression index for applicable published pages.
+
+## 10. institute_website_posts
+
+Website blog articles and associated publication information.
+
+| Column            | Type        | Constraint / Default           |
+| ----------------- | ----------- | ------------------------------ |
+| id                | UUID        | PK                             |
+| institute_id      | UUID        | FK → institutes.id             |
+| website_id        | UUID        | FK → institute_websites.id     |
+| slug              | TEXT        |                                |
+| title             | TEXT        |                                |
+| excerpt           | TEXT        | Nullable                       |
+| cover_file_id     | UUID        | Nullable, FK → shared_files.id |
+| draft_content     | JSONB       | Default: {}                    |
+| published_content | JSONB       | Nullable                       |
+| draft_seo         | JSONB       | Default: {}                    |
+| published_seo     | JSONB       | Nullable                       |
+| category          | TEXT        | Nullable                       |
+| tags              | JSONB       | Default: []                    |
+| author_member_id  | UUID        | FK → institute_members.id      |
+| status            | TEXT        | Default: draft                 |
+| scheduled_at      | TIMESTAMPTZ | Nullable                       |
+| published_at      | TIMESTAMPTZ | Nullable                       |
+| created_at        | TIMESTAMPTZ |                                |
+| updated_at        | TIMESTAMPTZ |                                |
+
+**Proposed statuses:** `draft`, `scheduled`, `published`, `unpublished`, `archived`.
+
+**Constraints:**
+
+- UQ `(institute_id, id)`.
+- Website, author and optional cover file must belong to the same institute.
+- UQ `(website_id, slug)` for normalized draft slugs.
+- Published blog slugs must also remain unique within the website.
+- Scheduled publication requires `scheduled_at`.
+- Published articles require valid publication snapshots and `published_at`.
+- Tags must contain normalized, deduplicated values.
+- Cover images must be eligible for public publication.
+- Draft changes must not alter live article content.
+- Blog URLs must not conflict with other reserved or published routes.
+- Public author information must exclude private employee and contact information.
+
+### Published article snapshot
+
+`published_content` must preserve:
+
+- Published title and slug.
+- Excerpt.
+- Approved cover image reference.
+- Article content.
+- Public author attribution.
+- Category and tags.
+- Applicable public article metadata.
+
+`published_seo` preserves the approved article-specific SEO configuration.
+
+Blog categories and tags do not require independent tables in the initial architecture.
+
+**Indexes:**
+
+- `(institute_id, website_id, status)`
+- `(website_id, published_at)`
+- `(website_id, category)`
+- `(institute_id, author_member_id)`
+- `(status, scheduled_at)`
+- Unique published-slug expression index for applicable published posts.
+
+## 11. Website Routing and Publication
+
+Reserved route namespaces:
+
+- `/courses/<slug>`
+- `/branches/<slug>`
+- `/blog/<slug>`
+
+General pages must not occupy reserved namespaces.
+
+Public routing rules:
+
+- Resolve tenant context from the verified hostname.
+- Resolve only eligible published content.
+- Use published route information.
+- Prevent route collisions between pages and articles.
+- Exclude unpublished routes from public discovery.
+- Generate canonical URLs using the active primary hostname.
+- Generate sitemaps from eligible published routes.
+
+The combination of website identity and normalized public route must remain unique.
+
+Cross-table route uniqueness must be protected through reserved namespaces or another approved concurrency-safe mechanism.
+
+## 12. Website Transactional Invariants
+
+### Website configuration publication
+
+- Validate template compatibility.
+- Validate public branding, navigation, footer and SEO configuration.
+- Validate applicable public files.
+- Establish the complete published configuration snapshot.
+- Preserve existing live configuration until publication succeeds.
+- Record applicable audit and cache invalidation events.
+
+### Page and article publication
+
+- Validate content, public metadata and normalized routes.
+- Validate tenant-owned references and public eligibility.
+- Create complete publication snapshots.
+- Enforce published-route uniqueness.
+- Update publication state atomically.
+- Record applicable publication and cache invalidation events.
+
+Scheduled publication must be idempotent and use the approved content selection policy.
+
+### Domain activation
+
+- Validate hostname ownership and uniqueness.
+- Verify custom domain ownership.
+- Confirm successful HTTPS provisioning.
+- Validate subscription entitlement.
+- Activate the domain only when all required conditions are satisfied.
+
+### Primary domain change
+
+- Lock the applicable website.
+- Validate the replacement domain.
+- Update primary domain designation atomically.
+- Preserve exactly one eligible primary domain.
+- Invalidate affected routing and SEO caches.
+
+### Content withdrawal
+
+- Remove withdrawn content from public eligibility.
+- Reconcile navigation and sitemap references.
+- Invalidate affected cached content.
+- Withdraw sensitive public assets where applicable.
+- Preserve required internal history.
+
+### Public enquiry creation
+
+- Resolve institute context from the eligible website.
+- Validate published course and branch selections.
+- Apply rate limiting and spam protection.
+- Create `student_enquiries` and applicable `student_enquiry_courses`.
+- Record the website source.
+- Record applicable communication events.
+
+Public enquiry submission must not automatically create student profiles, authentication accounts or enrollments.
+
+## 13. Relationship Summary
+
+| Parent                  | Child                             | Cardinality      |
+| ----------------------- | --------------------------------- | ---------------- |
+| institutes              | institute_announcements           | 1:N              |
+| institute_announcements | institute_announcement_targets    | 1:N              |
+| institute_announcements | institute_notifications           | 1:N, optional    |
+| students                | institute_notifications           | 1:N, conditional |
+| institute_members       | institute_notifications           | 1:N, conditional |
+| institute_notifications | institute_notification_deliveries | 1:N              |
+| institutes              | institute_websites                | 1:0..1           |
+| institute_websites      | institute_website_domains         | 1:N              |
+| institute_websites      | institute_website_pages           | 1:N              |
+| institute_websites      | institute_website_posts           | 1:N              |
+| shared_files            | institute_website_posts           | 1:N, optional    |
+
+Announcement audience relationships use explicitly typed foreign keys rather than unrestricted polymorphic identifiers.
+
+## 14. Tenant Isolation and Public Access
+
+All eight tables are tenant-owned.
+
+### Communication
+
+- Enforce tenant-aware composite foreign keys and applicable RLS policies.
+- Announcement creation and targeting must respect member permissions and branch scope.
+- Students and members may access only their own authorized notifications.
+- External delivery destinations and provider metadata require restricted access.
+- Guardian communication does not create independent guardian authorization.
+
+### Website administration
+
+- Website management requires applicable institute permissions and entitlements.
+- Draft content and domain verification information must remain private.
+- Preview access requires authorization.
+- File and academic references require tenant ownership validation.
+
+### Public website access
+
+- Resolve tenant context through verified hostname mappings.
+- Expose only approved published snapshots and eligible public assets.
+- Do not grant anonymous access to raw tenant business tables.
+- Never expose private student, financial, employee or academic records.
+- Scope all public caches by website identity and applicable publication context.
+- Prevent cross-tenant content leakage during rendering, caching and domain reassignment.
+
+## 15. Migration Dependency Order
+
+Requires:
+
+- Foundation schema.
+- Academic structure schema.
+- Student lifecycle schema.
+- Shared file infrastructure.
+
+Within this specification:
+
+1. `institute_announcements`
+2. `institute_announcement_targets`
+3. `institute_notifications`
+4. `institute_notification_deliveries`
+5. `institute_websites`
+6. `institute_website_domains`
+7. `institute_website_pages`
+8. `institute_website_posts`
+
+Finance and academic operations are required for their corresponding automated notification workflows.
+
+Shared outbox infrastructure is required for reliable asynchronous communication and publication processing.
+
+Apply applicable constraints, indexes and RLS policies according to the approved migration strategy.
+
+## 16. Pending Implementation Decisions
+
+### Communication
+
+- Final audience type names and semantics.
+- Notification type and event-key conventions.
+- Email and extended communication providers.
+- Large-audience publication snapshot mechanism.
+- Guardian contact verification and consent.
+- Essential versus optional communication categories.
+- Reminder schedules, frequency limits and deduplication.
+- Delivery retry, worker coordination and provider reconciliation.
+- Published announcement correction and cancellation behavior.
+- Notification and delivery retention.
+- Exact communication quota measurement.
+
+### Website
+
+- Final website, page, post and domain status values.
+- Default website hostname format.
+- Custom domain verification and HTTPS provisioning.
+- Initial template catalog and JSONB content contracts.
+- Public academic content approval and withdrawal policies.
+- Published route uniqueness implementation.
+- URL normalization, slug changes and redirects.
+- Scheduled publication behavior when drafts change.
+- Public file eligibility and asset withdrawal.
+- Cache isolation and invalidation mechanisms.
+- Website availability during subscription expiry.
+- Public enquiry spam protection.
+- Publication metadata and audit requirements.
+
+Proposed enumerations, JSONB contracts, uniqueness mechanisms and unresolved publication policies require confirmation before affected migrations or operations are implemented.

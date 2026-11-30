@@ -1,0 +1,243 @@
+# Academic Operations Domain
+
+**Version:** 1.0
+**Status:** Approved business requirements
+**Database:** [Academic Operations](../database/05-academic-operations.md)
+
+## Purpose
+
+Manage timetables, lectures, holidays, student attendance, learning materials, assignments, examinations and academic performance.
+
+## 1. Timetable Management
+
+- Support recurring weekly schedules for batches.
+- Each schedule identifies the applicable batch, professor, day, time and effective period.
+- Subject and classroom associations are optional where not required.
+- A batch may have multiple scheduled lectures throughout the week.
+- Professors may teach multiple batches and subjects.
+- Prevent overlapping schedules involving the same professor, batch or classroom.
+- Timetable changes must not overwrite completed lecture history.
+- Recurring schedules and actual lecture occurrences have independent lifecycles.
+
+## 2. Lecture Management
+
+- Generate individual lecture occurrences from recurring timetables.
+- Support additional and one-off lectures.
+- Maintain the assigned professor, batch, subject, classroom and scheduled times.
+- Support lecture topics and operational notes.
+- Allow authorized professor substitutions.
+- Support lecture rescheduling and cancellation.
+- Preserve original scheduling information and historical changes.
+- Prevent conflicting professor, batch and classroom allocations.
+- Repeated lecture generation must not create duplicate occurrences.
+
+### Lecture lifecycle
+
+- Scheduled
+- In progress
+- Completed
+- Cancelled
+
+Completed lectures must remain historically accurate when future timetable configurations change.
+
+## 3. Holidays
+
+- Support institute-wide and branch-specific holidays.
+- Holidays may cover individual dates or date ranges.
+- Institute-wide holidays apply to all branches.
+- Branch-specific holidays affect only the applicable branch.
+- Holiday configuration must be considered during lecture generation and scheduling.
+- Changes to holiday configuration must not silently delete historical lectures or attendance.
+
+## 4. Student Attendance
+
+Support two attendance modes:
+
+- Daily batch attendance.
+- Individual lecture attendance.
+
+Institutes may use either or both modes according to their operational requirements.
+
+### Attendance sessions
+
+- Daily attendance represents one attendance session per batch and applicable date.
+- Lecture attendance represents attendance for a specific lecture.
+- Attendance sessions support draft, finalized and cancelled states.
+- Authorized professors and staff may record attendance.
+- Support individual and bulk attendance marking.
+- Attendance must reference eligible historical batch participation.
+- Attendance sessions must not be duplicated.
+
+### Attendance statuses
+
+- Present
+- Absent
+- Late
+- Excused
+
+Unmarked students must not automatically be considered absent.
+
+### Attendance finalization and corrections
+
+- Validate the applicable student roster before finalization.
+- Finalized attendance remains available for reporting and Student Portal access.
+- Authorized staff may correct attendance with appropriate audit history.
+- Student transfers must not change previous attendance records.
+- Absence notifications must follow communication preferences and attendance finalization rules.
+
+Attendance percentages must derive from eligible attendance records.
+
+Daily and lecture attendance must not be combined in a way that produces misleading attendance percentages.
+
+Biometric attendance and advanced automated check-in mechanisms are extended features.
+
+## 5. Learning Materials
+
+- Support documents, images and external resource links.
+- Materials may optionally reference a subject.
+- Distribute materials to selected courses or batches.
+- Reuse a single material across multiple eligible audiences.
+- Support draft, published and archived materials.
+- Students may access only published materials available to their authorized enrollments.
+- Reuse centralized file management.
+- Private materials must not become publicly accessible through website publication.
+
+Native video hosting and advanced learning management capabilities are outside the initial scope.
+
+## 6. Assignments
+
+- Create assignments with titles, instructions and optional attachments.
+- Assignments may optionally reference a subject.
+- Target selected batches or individual enrollments.
+- Support submission deadlines.
+- Support graded and ungraded assignments.
+- Support online, offline or combined submission modes.
+- Maintain draft and published assignment states.
+- Published assignments become available to eligible students.
+- Preserve historical eligibility when students transfer batches.
+- Authorized staff may explicitly include eligible late joiners.
+
+## 7. Assignment Submissions
+
+- Online submissions may include text and supporting files.
+- Authorized staff may record offline submissions.
+- Maintain one logical submission per assignment and enrollment.
+- Record submission time and applicable submission mode.
+- Derive late submission status from the applicable deadline.
+- Authorized professors may evaluate submissions.
+- Support marks and written feedback.
+- Awarded marks must not exceed the configured maximum.
+- Students may access their own authorized submissions and available evaluation results.
+- Preserve submission and evaluation history where required.
+
+A missing submission is distinct from an evaluated submission receiving zero marks.
+
+## 8. Examinations
+
+- Create examinations for one or multiple participating batches.
+- Support examinations containing multiple papers.
+- Each paper may optionally reference an academic subject.
+- Define maximum marks and optional passing marks for each paper.
+- Support paper-specific schedules and instructions.
+- Participating batches may share a common examination configuration.
+- Use separate examination configurations when schedules or assessment requirements differ substantially.
+- Support examination scheduling, cancellation and completion.
+
+Online examination delivery, question banks and automatic grading are extended features.
+
+## 9. Examination Participation
+
+- Preserve examination participation independently of current batch membership.
+- Establish the expected student roster before recording results.
+- Associate participation with the applicable enrollment and historical batch assignment.
+- Prevent duplicate results for the same enrollment and examination paper.
+- Student transfers must not remove previously established examination participation.
+- Preserve historical examination eligibility and reporting context.
+
+Expected result records may remain pending until marks or examination attendance are recorded.
+
+## 10. Examination Results
+
+- Support manual and bulk marks entry.
+- Record marks independently for each examination paper.
+- Distinguish pending results, absence, excused absence and zero marks.
+- Marks must remain within the configured valid range.
+- Authorized staff may review results before publication.
+- Results require explicit publication.
+- Unpublished marks must not be visible through the Student Portal.
+- Authorized corrections to published results must be audited.
+- Preserve historical examination results after batch transfers or enrollment completion.
+
+Examination completion and result publication are separate business operations.
+
+## 11. Academic Performance and Reporting
+
+Support authorized reporting for:
+
+- Daily and lecture attendance.
+- Student attendance history.
+- Batch attendance summaries.
+- Assignment completion and submission status.
+- Assignment evaluation results.
+- Examination performance.
+- Subject-level marks.
+- Student academic progress.
+- Report cards.
+
+Totals, percentages and applicable rankings must derive from authoritative academic records.
+
+Student performance must retain the correct enrollment, examination and historical batch context.
+
+Report visibility must respect institute, branch and resource authorization.
+
+## 12. Communication
+
+Generate applicable notifications for:
+
+- Lecture rescheduling and cancellation.
+- Professor substitutions where relevant.
+- Student absence.
+- Published learning materials.
+- New assignments and deadlines.
+- Examination schedules.
+- Published examination results.
+
+Communication failures must not invalidate completed academic operations.
+
+## 13. Business Invariants
+
+- Recurring timetables and actual lectures are independent.
+- Professor, batch and classroom scheduling conflicts must be prevented.
+- Attendance must reference eligible student participation.
+- Unmarked attendance is not equivalent to absence.
+- Attendance records must not be duplicated.
+- Learning materials and assignments require authorized audience access.
+- Assignment submissions belong to individual enrollments.
+- Examination results must preserve historical participation.
+- Published and unpublished examination results have distinct visibility.
+- Academic history must survive student transfers and enrollment completion.
+- Important academic corrections must be auditable.
+- Cross-tenant academic relationships are prohibited.
+
+## 14. Dependencies
+
+- Foundation: institutes, branches, professors and authorization.
+- Academic structure: courses, subjects, batches, classrooms and teaching assignments.
+- Student lifecycle: student profiles, enrollments and historical batch participation.
+- Communication: academic announcements and notifications.
+- Shared infrastructure: files, auditing, scheduled operations and background processing.
+
+## 15. Pending Decisions
+
+- Exact recurring lecture generation window and timetable change behavior.
+- Holiday conflicts and existing scheduled lecture handling.
+- Attendance roster finalization and correction policies.
+- Attendance percentage treatment for late and excused statuses.
+- Historical assignment eligibility and late joiner handling.
+- Assignment resubmission and evaluation revision policies.
+- Examination roster freezing and eligibility changes.
+- Published result correction and republication rules.
+- Academic performance calculation and ranking policies.
+- Historical report card issuance and revision requirements.
+
+Resolve applicable pending decisions before implementing affected operations. Do not introduce advanced assessment or learning management features without explicit approval.

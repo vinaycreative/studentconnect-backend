@@ -1,37 +1,67 @@
-# Decisions
+# Architecture Decisions
 
-Only meaningful approved scope, architecture, security, data-contract and operational choices go here. Do not log routine code edits. `PROJECT.md` describes product requirements; this file records decisions with reasons.
+## Approved Baseline
 
-## Active index
-| ID | Decision | Status |
-| --- | --- | --- |
-| D-001 | Framework Architecture Selection: Express 5 Modular Monolith | Approved |
-| D-002 | Multi-Tenant Data Isolation Strategy: Supabase RLS + Institute ID | Superseded / Pending Reconciliation |
-| D-003 | CRM Authentication & Institute Identity System | Superseded |
+| ID         | Decision                                                                    |
+| ---------- | --------------------------------------------------------------------------- |
+| SC-ARC-001 | Modular monolith using Node.js, TypeScript and Express.                     |
+| SC-ARC-002 | Separate CRM, Student Portal, Landing and internal administration surfaces. |
+| SC-ARC-003 | Shared application deployments across institutes.                           |
+| SC-ARC-004 | Domain-based backend modules with independent responsibilities.             |
+| SC-ARC-005 | HTTP middleware belongs in `src/middleware/`.                               |
+| SC-ARC-006 | Independent institute, student and platform authentication boundaries.      |
+| SC-ARC-007 | Shared PostgreSQL database through Supabase.                                |
+| SC-ARC-008 | Institute-level tenancy with branch-level authorization.                    |
+| SC-ARC-009 | Tenant-aware foreign keys, RLS and backend authorization.                   |
+| SC-ARC-010 | Independent user permissions and subscription entitlements.                 |
+| SC-ARC-011 | Real database transactions for atomic business operations.                  |
+| SC-ARC-012 | Centralized files, audit records, outbox events and background jobs.        |
+| SC-ARC-013 | Separate student finance and SaaS subscription billing.                     |
+| SC-ARC-014 | Incremental implementation without premature infrastructure complexity.     |
+| SC-ARC-015 | Structural changes require explicit approval.                               |
 
-## Entries
+## Authoritative Specifications
 
-### D-001 — Framework Architecture Selection: Express 5 Modular Monolith (2026-11-23)
-- **Status:** Approved
-- **Context:** The repository is scaffolded as `agentic-express-supabase-starter` using Express 5, strict TypeScript, Zod, and Pino with a modular monolith structure. The project overview document mentioned NestJS. The user explicitly chose Option A (Express 5 modular monolith).
-- **Decision:** Build StudentConnect backend as an Express 5 modular monolith conforming to `AGENTS.md` and `docs/ARCHITECTURE.md`. Modules follow a clear route -> controller -> service -> repository separation with Zod boundary validation and request-scoped Supabase client calls.
-- **Alternatives:** NestJS framework migration (rejected by user in favor of the lightweight, established Express 5 starter).
-- **Impact:** Eliminates heavy DI/decorator overhead while providing strict TypeScript boundaries and full compliance with repository agent workflow contracts.
+- [Product Scope](./PROJECT.md)
+- [Application Architecture](./ARCHITECTURE.md)
+- [Business Domains](./domains/)
+- [Database Architecture](./database/README.md)
+- [Database Standards](./database/STANDARDS.md)
 
-### D-002 — Multi-Tenant Data Isolation Strategy: Supabase RLS + Institute ID (2026-11-23)
-- **Status:** Superseded / Pending Reconciliation
-- **Context:** StudentConnect requires strict tenant isolation so coaching institutes never access or view another institute's data across CRM, Student Portal, Website Engine, or API.
-- **Decision:** Implement a pooled shared database architecture with PostgreSQL Row Level Security (RLS) on all tenant-owned tables using `institute_id UUID NOT NULL REFERENCES institutes(id)`. Tenant identity is extracted from authenticated Supabase Auth tokens and enforced at the database policy level using request-scoped Supabase clients (`src/shared/supabase.ts`), never caller-supplied IDs.
-- **Alternatives:** Database-per-tenant (prohibitive cost and connection pooling overhead for hundreds of institutes); Schema-per-tenant (complex Postgres migration management across schemas).
-- **Impact:** Previous implementation superseded. Multi-tenancy and data isolation model pending reconciliation with the finalized logical database architecture specifications.
+Detailed decisions already documented in these specifications must not be duplicated here.
 
-### D-003 — CRM Authentication & Institute Identity System (2026-11-23)
-- **Status:** Superseded
-- **Context:** StudentConnect CRM requires a dedicated, single-entry authentication and identity system. Supabase is used for PostgreSQL, not Supabase Auth for CRM authentication. Users log in with login ID or email and password; no institute code field exists on the login form. Multi-institute users select tenant context post-authentication.
-- **Decision:** 
-  1. Internal IDs are PostgreSQL UUIDs; human-readable institute codes (`[initials][city_code][sequence]`, e.g. `ACPUN001`) and employee login IDs (`[institute_code]E[sequence]`, e.g. `ACPUN001E001`) are stable, globally unique, concurrency-safely allocated, and immutable once issued.
-  2. Passwords hashed using Argon2id with strict length and common-passwords validation.
-  3. Opaque server-side sessions stored as SHA-256 hashes in `auth_sessions`, issued via HttpOnly/Secure/SameSite cookies (`sc_session`) with Bearer header fallback for API clients.
-  4. Logical separation of concerns: Authentication (who the user is), Tenant Resolution (which institute context is active), and Authorization (role/permission checking).
-- **Alternatives:** Long-lived JWTs (rejected in favor of revocable opaque sessions); Supabase Auth for CRM (rejected in favor of dedicated PostgreSQL-backed identity model specified for CRM).
-- **Impact:** Superseded. The previous implementation was developed before product requirements and database architecture were finalized and has been removed as part of the clean foundation reset. New authentication and identity architecture will be provided via separate approved specifications.
+The approved database baseline contains 85 logical tables. Implementation remains incremental.
+
+## Pending Decisions
+
+- PostgreSQL client, connection pooling and transactions.
+- Authentication, credentials, sessions and MFA.
+- RLS identity and tenant context.
+- UUID generation and migration workflow.
+- Initial roles and permissions.
+- Financial concurrency and idempotency.
+- Object storage and file security.
+- Background workers and scheduling.
+- Communication providers.
+- Website hosting and domain provisioning.
+- SaaS commercial and billing policies.
+- Deployment, monitoring, backups and retention.
+
+Resolve applicable decisions before implementing dependent features.
+
+Domain-specific pending decisions remain in their respective specifications.
+
+## Decision Log
+
+Record significant architectural changes using the following format.
+
+### DEC-YYYY-NNN — Title
+
+- **Date:**
+- **Status:** Proposed / Approved / Superseded
+- **Decision:**
+- **Reason:**
+- **Affected files:**
+- **Supersedes:** If applicable.
+
+Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.
