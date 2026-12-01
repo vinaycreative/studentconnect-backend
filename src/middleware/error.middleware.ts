@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
-import { logger } from '../config/logger.js';
+import { logger } from '../shared/logger.js';
 
 export class AppError extends Error {
   constructor(

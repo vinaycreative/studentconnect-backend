@@ -34,9 +34,10 @@ The approved database baseline contains 85 logical tables. Implementation remain
 
 ## Pending Decisions
 
-- Authentication credentials, JWT/session issuance, rotation and MFA.
-- RLS policy helper functions and restricted database role enforcement.
-- UUIDv7 generation and SQL migration runner workflow.
+- PostgreSQL client, connection pooling and transactions.
+- Authentication, credentials, sessions and MFA.
+- RLS identity and tenant context.
+- UUID generation and migration workflow.
 - Initial roles and permissions.
 - Financial concurrency and idempotency.
 - Object storage and file security.
@@ -53,14 +54,6 @@ Domain-specific pending decisions remain in their respective specifications.
 ## Decision Log
 
 Record significant architectural changes using the following format.
-
-### DEC-2026-001 — PostgreSQL Client, Drizzle ORM and Integration Layout
-
-- **Date:** 2026-12-01
-- **Status:** Approved
-- **Decision:** Use `pg` (`Pool`) with Drizzle ORM (`drizzle-orm/node-postgres`) for PostgreSQL queries, ACID transactions, row-level locking and transaction-local RLS context (`set_config(..., true)` / `SET LOCAL ROLE`). Place all infrastructure and external integration setup (`env.ts`, `db.ts`, `logger.ts`, `supabase.ts` for non-auth Storage/platform use) under `src/config/`, place Drizzle table schemas under `src/db/schema/`, remove `src/shared/`, and keep `supabase/migrations/` as the authoritative SQL migration source. Custom authentication (`*_auth` / `*_auth_sessions` with `argon2`) is used instead of Supabase Auth.
-- **Reason:** `@supabase/supabase-js` PostgREST calls do not support multi-statement ACID transactions, `SELECT ... FOR UPDATE` locks, or deferred constraints required by the approved architecture, while Drizzle + `pg` provides typed queries alongside full SQL migration control against live Supabase PostgreSQL without Docker.
-- **Affected files:** `package.json`, `src/config/`, `src/db/schema/`, `src/types/`, `src/server.ts`, `src/middleware/error.middleware.ts`, `docs/ARCHITECTURE.md`, `.env.example`
 
 ### DEC-YYYY-NNN — Title
 
