@@ -26,11 +26,10 @@ src/
 ├── config/
 ├── middleware/
 ├── modules/
-└── shared/
+├── utils/
 
 supabase/
 └── migrations/
-
 tests/
 ```
 
@@ -41,7 +40,6 @@ tests/
 | `config/`              | Validated environment and infrastructure configuration              |
 | `middleware/`          | Reusable HTTP request processing and access enforcement             |
 | `modules/`             | Business capabilities and domain implementation                     |
-| `shared/`              | Reusable utilities, infrastructure clients, errors and shared types |
 | `supabase/migrations/` | Version-controlled database migrations                              |
 | `tests/`               | Automated application, integration and security tests               |
 

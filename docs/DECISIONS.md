@@ -34,11 +34,8 @@ The approved database baseline contains 85 logical tables. Implementation remain
 
 ## Pending Decisions
 
-- PostgreSQL client, connection pooling and transactions.
-- Authentication, credentials, sessions and MFA.
-- RLS identity and tenant context.
-- UUID generation and migration workflow.
-- Initial roles and permissions.
+- Authentication MFA, invitation, verification and recovery flows.
+- Initial roles and permissions catalog seeding.
 - Financial concurrency and idempotency.
 - Object storage and file security.
 - Background workers and scheduling.
@@ -55,13 +52,40 @@ Domain-specific pending decisions remain in their respective specifications.
 
 Record significant architectural changes using the following format.
 
-### DEC-YYYY-NNN — Title
+### DEC-2026-001 — Supabase Client and RPC Transaction Strategy
 
-- **Date:**
-- **Status:** Proposed / Approved / Superseded
-- **Decision:**
-- **Reason:**
-- **Affected files:**
-- **Supersedes:** If applicable.
+- **Date:** 2026-12-01
+- **Status:** Approved
+- **Decision:** Use `@supabase/supabase-js` (`userClient(accessToken)` for authenticated requests and `SUPABASE_SECRET_KEY` server-side client strictly for isolated auth/platform operations) as the primary database client, and implement multi-table atomic transactions as PostgreSQL RPC functions invoked via `supabase.rpc(...)`.
+- **Reason:** Preserves the Supabase client architecture while satisfying atomic multi-table transaction requirements (such as onboarding with deferred foreign keys, ownership transfer, and financial writes) inside single PostgreSQL function transactions without introducing a separate `pg` client.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/STANDARDS.md`, `docs/STATE.md`
+- **Supersedes:** None.
+
+### DEC-2026-002 — Custom Authentication with Minted Supabase-Compatible JWTs and RLS Context
+
+- **Date:** 2026-12-01
+- **Status:** Approved
+- **Decision:** Keep custom boundary-isolated credential and session tables (`institute_auth`, `institute_auth_sessions`, and corresponding student/platform auth entities) using `argon2` password hashing, and mint short-lived Supabase-compatible JWTs on the backend (`sub = auth.id`, `role = 'authenticated'`, `app_metadata.actor_type`, and optional `app_metadata.institute_id`) so `userClient(accessToken)` and PostgreSQL RLS (`auth.uid()`, `auth.jwt()`, and `private` schema `SECURITY DEFINER` membership helpers) enforce tenant isolation.
+- **Reason:** Preserves independent Institute, Student, and Platform authentication boundaries while enabling standard Supabase Data API and RLS enforcement without bypassing RLS for ordinary tenant queries.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/STANDARDS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`
+- **Supersedes:** None.
+
+### DEC-2026-003 — Application-Generated UUIDv7 Primary Keys with Database Fallback
+
+- **Date:** 2026-12-01
+- **Status:** Approved
+- **Decision:** Generate UUIDv7 identifiers in backend application code when creating entity records, and use `gen_random_uuid()` as the PostgreSQL column `DEFAULT` fallback for SQL-originated inserts.
+- **Reason:** Avoids coupling migrations to PostgreSQL 18 or custom database extensions while keeping application-originated entity IDs time-ordered.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/STANDARDS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`
+- **Supersedes:** None.
+
+### DEC-2026-004 — Institute Foundation Schema Defaults and Imperative Migration Workflow
+
+- **Date:** 2026-12-01
+- **Status:** Approved
+- **Decision:** Finalize `institute_employees` statuses (`active`, `inactive`, `terminated`, `archived`) and employment types (`full_time`, `part_time`, `contract`, `temporary`), enforce the circular `institutes` ↔ `institute_members` owner relationship via a `DEFERRABLE INITIALLY DEFERRED` composite foreign key, defer `institute_permissions` catalog seeding to the RBAC feature, and author imperative SQL migrations in `supabase/migrations/` (with local Docker database execution deferred until Docker is started).
+- **Reason:** Unblocks Foundation DDL implementation while keeping RBAC permission definitions and local container setup decoupled from initial schema authoring.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`
+- **Supersedes:** None.
 
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.

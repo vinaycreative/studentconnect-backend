@@ -242,9 +242,9 @@ Employment-specific profile associated with an institute member.
 | created_at      | TIMESTAMPTZ |                           |
 | updated_at      | TIMESTAMPTZ |                           |
 
-**Proposed statuses:** `active`, `inactive`, `terminated`, `archived`.
+**Statuses:** `active`, `inactive`, `terminated`, `archived`.
 
-**Proposed employment types:** `full_time`, `part_time`, `contract`, `temporary`.
+**Employment types:** `full_time`, `part_time`, `contract`, `temporary`.
 
 **Constraints:**
 
@@ -548,15 +548,17 @@ Apply required indexes, constraints and RLS policies according to the approved m
 
 ## 17. Pending Implementation Decisions
 
-- Authentication provider, password hashing and session rotation.
+Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-004`): Supabase client + RPC transaction strategy, custom auth with minted Supabase-compatible JWTs and `private` schema RLS helpers, application-generated UUIDv7 with `gen_random_uuid()` fallback, finalized `institute_employees` values, deferred owner FK, and deferred `institute_permissions` seeding.
+
+Remaining flow and operational decisions:
+
+- Session TTL, refresh-token rotation and MFA enforcement rules.
 - Account invitation, verification and recovery mechanisms.
 - Exact institute and membership lifecycle transitions.
-- Final employee status and employment type values.
 - Predefined role permission mappings and system role protections.
-- Authentication and tenant-context integration with RLS.
 - Ownership transfer authorization safeguards.
 - Initial subscription provisioning.
 - Profile avatar storage and access mechanism.
 - Audit integration and data retention.
 
-The proposed defaults, lifecycle values and implementation constraints must be finalized before affected migrations are executed.
+Finalize applicable remaining decisions before implementing their dependent application modules or migrations.

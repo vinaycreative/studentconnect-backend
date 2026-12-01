@@ -420,12 +420,12 @@ Never claim that database constraints or RLS policies are verified without execu
 
 ## 21. Pending Technical Decisions
 
-- PostgreSQL client and database access mechanism.
-- UUIDv7 generation mechanism.
-- Exact RLS identity and tenant-context implementation.
-- Authentication credential and session persistence implementation.
-- Transaction execution mechanism.
-- Migration tooling and environment workflow.
+Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-004`): `@supabase/supabase-js` with PostgreSQL RPCs for multi-table transactions, application-generated UUIDv7 with `gen_random_uuid()` fallback, minted Supabase-compatible JWTs with `private` schema RLS predicates, and imperative migrations in `supabase/migrations/`.
+
+Remaining pending decisions:
+
+- Session TTL, refresh-token rotation and recovery persistence details.
+- Local and CI database verification workflow (Docker / isolated test database).
 - Database retention and archival policies.
 
 Resolve applicable pending decisions before implementing affected migrations.
