@@ -17,6 +17,7 @@ export function createApp() {
     const incoming = req.header('x-request-id');
     const requestId = incoming && /^[a-zA-Z0-9_-]{1,80}$/.test(incoming) ? incoming : randomUUID();
     req.headers['x-request-id'] = requestId;
+    req.requestId = requestId;
     res.setHeader('X-Request-ID', requestId);
     next();
   });

@@ -24,9 +24,11 @@ src/
 ├── app.ts
 ├── server.ts
 ├── config/
+├── db/
+│   └── schema/
 ├── middleware/
 ├── modules/
-└── shared/
+└── types/
 
 supabase/
 └── migrations/
@@ -34,16 +36,17 @@ supabase/
 tests/
 ```
 
-| Location               | Responsibility                                                      |
-| ---------------------- | ------------------------------------------------------------------- |
-| `app.ts`               | Express application construction, middleware and route registration |
-| `server.ts`            | Server startup, shutdown and runtime lifecycle                      |
-| `config/`              | Validated environment and infrastructure configuration              |
-| `middleware/`          | Reusable HTTP request processing and access enforcement             |
-| `modules/`             | Business capabilities and domain implementation                     |
-| `shared/`              | Reusable utilities, infrastructure clients, errors and shared types |
-| `supabase/migrations/` | Version-controlled database migrations                              |
-| `tests/`               | Automated application, integration and security tests               |
+| Location               | Responsibility                                                           |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `app.ts`               | Express application construction, middleware and route registration      |
+| `server.ts`            | Server startup, shutdown and runtime lifecycle                           |
+| `config/`              | Validated environment, database pool, logger and integration clients     |
+| `db/schema/`           | Drizzle ORM table definitions matching approved SQL migrations           |
+| `middleware/`          | Reusable HTTP request processing and access enforcement                  |
+| `modules/`             | Business capabilities and domain implementation                          |
+| `types/`               | Shared TypeScript declarations                                           |
+| `supabase/migrations/` | Version-controlled SQL database migrations                               |
+| `tests/`               | Automated application, integration and security tests                    |
 
 Create files and directories only when required. Do not scaffold empty business modules.
 

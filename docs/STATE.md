@@ -13,30 +13,30 @@ Technical foundation planning.
 - Architecture decisions.
 - Agent instructions and development workflow.
 - Backend repository cleanup.
+- Database client and transaction layer (`pg` + Drizzle ORM in `src/config/db.ts`), integration layout under `src/config/`, and removal of legacy `src/shared/`.
 
 ## Implementation Status
 
-- Existing backend boilerplate retained.
+- Existing backend boilerplate retained with `pg` + Drizzle transaction/RLS helpers wired in `src/config/db.ts`.
 - Previous business implementation superseded.
 - New database migrations pending.
 - Business module implementation pending.
 
 ## Current Task
 
-Finalize technical implementation decisions.
+Finalize remaining foundation technical decisions (auth/session, RLS helpers, UUIDv7/migration workflow, initial roles/permissions) and connect live dev `DATABASE_URL`.
 
 ## Pending
 
-- Database client and transaction strategy.
-- Authentication and session management.
-- Tenant context and RLS implementation.
-- UUID generation and migration workflow.
+- Authentication and session management (`*_auth`, JWT/refresh tokens, `argon2`).
+- RLS helper functions and restricted database role setup.
+- UUIDv7 generation and SQL migration runner workflow.
 - Initial roles and permissions.
 - Development execution planning in Linear.
 
 ## Next Action
 
-Finalize the database access and transaction strategy before implementing foundation migrations.
+Add `DATABASE_URL` to `.env`, finalize auth/RLS/UUIDv7/migration decisions, and implement the foundation SQL migrations.
 
 ## Blockers
 
