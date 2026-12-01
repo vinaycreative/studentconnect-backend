@@ -1,0 +1,756 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      institute_auth: {
+        Row: {
+          created_at: string
+          email: string | null
+          email_verified_at: string | null
+          id: string
+          last_login_at: string | null
+          password_hash: string
+          phone: string | null
+          phone_verified_at: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string | null
+          email_verified_at?: string | null
+          id?: string
+          last_login_at?: string | null
+          password_hash: string
+          phone?: string | null
+          phone_verified_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          email_verified_at?: string | null
+          id?: string
+          last_login_at?: string | null
+          password_hash?: string
+          phone?: string | null
+          phone_verified_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      institute_auth_sessions: {
+        Row: {
+          auth_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          ip_address: unknown
+          last_used_at: string
+          refresh_token_hash: string
+          revoked_at: string | null
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auth_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          ip_address?: unknown
+          last_used_at?: string
+          refresh_token_hash: string
+          revoked_at?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          auth_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          ip_address?: unknown
+          last_used_at?: string
+          refresh_token_hash?: string
+          revoked_at?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_auth_sessions_auth"
+            columns: ["auth_id"]
+            isOneToOne: false
+            referencedRelation: "institute_auth"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institute_branches: {
+        Row: {
+          address: string | null
+          city: string | null
+          code: string
+          created_at: string
+          email: string | null
+          id: string
+          institute_id: string
+          is_default: boolean
+          name: string
+          phone: string | null
+          postal_code: string | null
+          state: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          city?: string | null
+          code: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          institute_id: string
+          is_default?: boolean
+          name: string
+          phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          code?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          institute_id?: string
+          is_default?: boolean
+          name?: string
+          phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_branches_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institute_employees: {
+        Row: {
+          created_at: string
+          designation: string
+          employee_code: string
+          employment_type: string
+          id: string
+          institute_id: string
+          joining_date: string | null
+          leaving_date: string | null
+          member_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          designation: string
+          employee_code: string
+          employment_type: string
+          id?: string
+          institute_id: string
+          joining_date?: string | null
+          leaving_date?: string | null
+          member_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          designation?: string
+          employee_code?: string
+          employment_type?: string
+          id?: string
+          institute_id?: string
+          joining_date?: string | null
+          leaving_date?: string | null
+          member_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_employees_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_employees_member"
+            columns: ["institute_id", "member_id"]
+            isOneToOne: true
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_member_branches: {
+        Row: {
+          branch_id: string
+          institute_id: string
+          member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          institute_id: string
+          member_id: string
+        }
+        Update: {
+          branch_id?: string
+          institute_id?: string
+          member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_member_branches_branch"
+            columns: ["institute_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "institute_branches"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_branches_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_branches_member"
+            columns: ["institute_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_member_roles: {
+        Row: {
+          institute_id: string
+          member_id: string
+          role_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          institute_id: string
+          member_id: string
+          role_id: string
+        }
+        Update: {
+          institute_id?: string
+          member_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_member_roles_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_roles_member"
+            columns: ["institute_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_roles_role"
+            columns: ["institute_id", "role_id"]
+            isOneToOne: false
+            referencedRelation: "institute_roles"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_members: {
+        Row: {
+          address: string | null
+          auth_id: string | null
+          avatar_url: string | null
+          branch_access_type: string
+          created_at: string
+          date_of_birth: string | null
+          email: string | null
+          first_name: string
+          gender: string | null
+          id: string
+          institute_id: string
+          last_name: string | null
+          notification_preferences: NonNullable<Json>
+          phone: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          auth_id?: string | null
+          avatar_url?: string | null
+          branch_access_type?: string
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          first_name: string
+          gender?: string | null
+          id?: string
+          institute_id: string
+          last_name?: string | null
+          notification_preferences?: NonNullable<Json>
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          auth_id?: string | null
+          avatar_url?: string | null
+          branch_access_type?: string
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          first_name?: string
+          gender?: string | null
+          id?: string
+          institute_id?: string
+          last_name?: string | null
+          notification_preferences?: NonNullable<Json>
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_members_auth"
+            columns: ["auth_id"]
+            isOneToOne: false
+            referencedRelation: "institute_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_members_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institute_permissions: {
+        Row: {
+          description: string | null
+          id: string
+          key: string
+          module: string
+        }
+        ComputedFields: never
+        Insert: {
+          description?: string | null
+          id?: string
+          key: string
+          module: string
+        }
+        Update: {
+          description?: string | null
+          id?: string
+          key?: string
+          module?: string
+        }
+        Relationships: []
+      }
+      institute_professors: {
+        Row: {
+          bio: string | null
+          created_at: string
+          id: string
+          institute_id: string
+          member_id: string
+          professor_code: string
+          qualifications: string | null
+          status: string
+          teaching_experience_months: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string | null
+          created_at?: string
+          id?: string
+          institute_id: string
+          member_id: string
+          professor_code: string
+          qualifications?: string | null
+          status?: string
+          teaching_experience_months?: number | null
+          updated_at?: string
+        }
+        Update: {
+          bio?: string | null
+          created_at?: string
+          id?: string
+          institute_id?: string
+          member_id?: string
+          professor_code?: string
+          qualifications?: string | null
+          status?: string
+          teaching_experience_months?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_professors_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_professors_member"
+            columns: ["institute_id", "member_id"]
+            isOneToOne: true
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_role_permissions: {
+        Row: {
+          institute_id: string
+          permission_id: string
+          role_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          institute_id: string
+          permission_id: string
+          role_id: string
+        }
+        Update: {
+          institute_id?: string
+          permission_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_role_permissions_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_role_permissions_permission"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "institute_permissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_role_permissions_role"
+            columns: ["institute_id", "role_id"]
+            isOneToOne: false
+            referencedRelation: "institute_roles"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_roles: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          institute_id: string
+          name: string
+          status: string
+          system_key: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          institute_id: string
+          name: string
+          status?: string
+          system_key?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          institute_id?: string
+          name?: string
+          status?: string
+          system_key?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_roles_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institutes: {
+        Row: {
+          address: string | null
+          branding: NonNullable<Json>
+          city: string | null
+          code: string
+          country_code: string
+          created_at: string
+          currency: string
+          description: string | null
+          email: string | null
+          gstin: string | null
+          id: string
+          legal_name: string | null
+          name: string
+          owner_member_id: string
+          phone: string | null
+          postal_code: string | null
+          settings: NonNullable<Json>
+          slug: string
+          state: string | null
+          status: string
+          timezone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          branding?: NonNullable<Json>
+          city?: string | null
+          code: string
+          country_code?: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          email?: string | null
+          gstin?: string | null
+          id?: string
+          legal_name?: string | null
+          name: string
+          owner_member_id: string
+          phone?: string | null
+          postal_code?: string | null
+          settings?: NonNullable<Json>
+          slug: string
+          state?: string | null
+          status?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          branding?: NonNullable<Json>
+          city?: string | null
+          code?: string
+          country_code?: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          email?: string | null
+          gstin?: string | null
+          id?: string
+          legal_name?: string | null
+          name?: string
+          owner_member_id?: string
+          phone?: string | null
+          postal_code?: string | null
+          settings?: NonNullable<Json>
+          slug?: string
+          state?: string | null
+          status?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institutes_owner_member"
+            columns: ["id", "owner_member_id"]
+            isOneToOne: false
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

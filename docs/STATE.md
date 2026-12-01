@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Foundation database schema implementation.
+Institute Foundation implementation.
 
 ## Completed
 
@@ -13,35 +13,36 @@ Foundation database schema implementation.
 - Architecture decisions (`DEC-2026-001` through `DEC-2026-004`).
 - Agent instructions and development workflow.
 - Backend repository cleanup.
-- Institute Foundation SQL migrations authored (12 tables, constraints, indexes, triggers, grants, and RLS policies in `supabase/migrations/`).
+- Institute Foundation SQL migrations implemented, applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`), and verified (12 tables, constraints, triggers, grants, RLS, and advisors).
+- Typed Supabase database configuration (`src/config/db.ts`, `src/config/env.ts`, `src/shared/supabase.ts`) and generated types (`src/types/supabase.ts`).
 
 ## Implementation Status
 
 - Existing backend boilerplate retained (`npm run typecheck`, `lint`, `build`, `test` passing).
 - Previous business implementation superseded.
-- Institute Foundation SQL migrations authored (`supabase/migrations/20261201160000`–`20261201160400`); live DB execution and RLS verification pending local Docker/Postgres environment.
+- Institute Foundation database schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261201103634`–`20261201103825`) with generated TypeScript types in `src/types/supabase.ts`.
 - Business module implementation pending.
 
 ## Current Task
 
-Verify Institute Foundation SQL migrations against an isolated local PostgreSQL / Supabase database.
+Seed initial `institute_permissions` catalog and plan Institute Authentication & Onboarding RPC.
 
 ## Pending
 
-- Local Docker / isolated PostgreSQL verification of the 5 Institute Foundation migrations (constraints, deferred owner/branch triggers, and RLS).
-- Initial roles and permissions catalog seeding (`institute_permissions`).
-- Authentication and session management (`institute_auth`, JWT minting, refresh rotation).
+- Initial roles and permissions catalog seeding (`institute_permissions` and predefined system roles).
+- Authentication and session management (`institute_auth`, `argon2`, minted Supabase-compatible JWTs, refresh rotation).
 - Institute onboarding RPC and workspace selection.
+- Subsequent domain schemas (`02-academic-structure.md`, core `07-platform.md` entities).
 - Development execution planning in Linear.
 
 ## Next Action
 
-Start Docker and run `supabase init` / `supabase start` (or an isolated test PostgreSQL database) to execute and verify the Foundation migrations before implementing `institute_permissions` seeding and authentication/onboarding modules.
+Finalize and seed the initial `institute_permissions` catalog and predefined role templates, then implement Institute Authentication (`src/modules/auth/institute/`) and the atomic `onboard_institute` PostgreSQL RPC.
 
 ## Blockers
 
-- Live database execution and RLS verification are blocked locally until Docker is running (or an isolated test PostgreSQL database is configured); remote Supabase migrations must not be applied without explicit approval.
-- Downstream module features remain gated on their respective pending decisions in `DECISIONS.md` and `01-foundation.md`.
+- Downstream auth/onboarding/platform modules require resolving their remaining pending decisions in `DECISIONS.md` and `01-foundation.md` (JWT signing & session TTLs, permission catalog keys, initial subscription provisioning).
+- Remote database migrations continue to require explicit approval before execution.
 
 ## Maintenance
 
