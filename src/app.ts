@@ -1,12 +1,17 @@
-import express from 'express';
+import express, { type Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { randomUUID } from 'node:crypto';
 import { env } from './config/env.js';
 import { AppError, errorHandler } from './middleware/error.middleware.js';
+import { instituteAuthRouter } from './modules/auth/institute/index.js';
 
-export function createApp() {
+export interface CreateAppOptions {
+  instituteAuthRouter?: Router;
+}
+
+export function createApp(options: CreateAppOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -23,6 +28,7 @@ export function createApp() {
   app.use(express.json({ limit: '128kb' }));
 
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' } }));
+  app.use('/v1/auth/institute', options.instituteAuthRouter ?? instituteAuthRouter);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
   app.use(errorHandler);

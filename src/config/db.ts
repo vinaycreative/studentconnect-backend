@@ -1,57 +1,47 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { env } from './env.js';
-import type { Database } from '../types/supabase.js';
+import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+import { env } from "./env.js"
+import type { Database } from "../types/supabase.js"
 
-export type TypedSupabaseClient = SupabaseClient<Database>;
+export type DbClient = SupabaseClient<Database>
 
-const CLIENT_AUTH_OPTIONS = {
+const AUTH_OPTIONS = {
   persistSession: false,
   autoRefreshToken: false,
-} as const;
+} as const
 
-function requireSupabaseUrl(): string {
-  if (!env.SUPABASE_URL) {
-    throw new Error('SUPABASE_URL is not configured');
+function getConfig(privileged: boolean): { url: string; key: string } {
+  const url = env.SUPABASE_URL
+  const key = privileged
+    ? env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY
+    : env.SUPABASE_PUBLISHABLE_KEY
+
+  if (!url || !key) {
+    throw new Error(
+      privileged
+        ? "SUPABASE_URL and SUPABASE_SECRET_KEY must be configured"
+        : "SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured",
+    )
   }
-  return env.SUPABASE_URL;
+
+  return { url, key }
 }
 
-function requirePublishableKey(): string {
-  if (!env.SUPABASE_PUBLISHABLE_KEY) {
-    throw new Error('SUPABASE_PUBLISHABLE_KEY is not configured');
-  }
-  return env.SUPABASE_PUBLISHABLE_KEY;
-}
+let cachedAdminClient: DbClient | undefined
 
-function requireSecretKey(): string {
-  const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) {
-    throw new Error('SUPABASE_SECRET_KEY is not configured');
-  }
-  return key;
-}
-
-/** Public-key client for auth verification and unauthenticated boundary operations. */
-export function createPublicDbClient(): TypedSupabaseClient {
-  return createClient<Database>(requireSupabaseUrl(), requirePublishableKey(), {
-    auth: CLIENT_AUTH_OPTIONS,
-  });
-}
-
-/** RLS-enforced client bound to a verified caller JWT (`authenticated` role). */
-export function createUserDbClient(accessToken: string): TypedSupabaseClient {
-  return createClient<Database>(requireSupabaseUrl(), requirePublishableKey(), {
+/** RLS-enforced client scoped to a logged-in caller's verified JWT. */
+export function userDb(accessToken: string): DbClient {
+  const { url, key } = getConfig(false)
+  return createClient<Database>(url, key, {
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
-    auth: CLIENT_AUTH_OPTIONS,
-  });
+    auth: AUTH_OPTIONS,
+  })
 }
 
-/**
- * Privileged server-side client that bypasses RLS.
- * Use strictly for isolated auth, onboarding RPCs, and internal platform operations.
- */
-export function createServiceDbClient(): TypedSupabaseClient {
-  return createClient<Database>(requireSupabaseUrl(), requireSecretKey(), {
-    auth: CLIENT_AUTH_OPTIONS,
-  });
+/** Privileged server client (bypasses RLS) for login, onboarding RPCs, and internal jobs. */
+export function adminDb(): DbClient {
+  if (!cachedAdminClient) {
+    const { url, key } = getConfig(true)
+    cachedAdminClient = createClient<Database>(url, key, { auth: AUTH_OPTIONS })
+  }
+  return cachedAdminClient
 }

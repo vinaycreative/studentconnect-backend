@@ -34,7 +34,7 @@ The approved database baseline contains 85 logical tables. Implementation remain
 
 ## Pending Decisions
 
-- Authentication MFA, invitation, verification and recovery flows.
+- Authentication MFA, invitation and password recovery flows.
 - Initial roles and permissions catalog seeding.
 - Financial concurrency and idempotency.
 - Object storage and file security.
@@ -86,6 +86,15 @@ Record significant architectural changes using the following format.
 - **Decision:** Finalize `institute_employees` statuses (`active`, `inactive`, `terminated`, `archived`) and employment types (`full_time`, `part_time`, `contract`, `temporary`), enforce the circular `institutes` ↔ `institute_members` owner relationship via a `DEFERRABLE INITIALLY DEFERRED` composite foreign key, defer `institute_permissions` catalog seeding to the RBAC feature, and author imperative SQL migrations in `supabase/migrations/` (with local Docker database execution deferred until Docker is started).
 - **Reason:** Unblocks Foundation DDL implementation while keeping RBAC permission definitions and local container setup decoupled from initial schema authoring.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`
+- **Supersedes:** None.
+
+### DEC-2026-005 — Institute Authentication Token, Session, and Verification Strategy
+
+- **Date:** 2026-12-01
+- **Status:** Approved
+- **Decision:** Mint HS256 Supabase-compatible access JWTs (`sub`, `role = 'authenticated'`, `aud = 'authenticated'`, `iss = 'studentconnect:institute-auth'`, `session_id`, `app_metadata.actor_type = 'institute'`) signed with `SUPABASE_JWT_SECRET` using Node.js `node:crypto`, with 15-minute access TTL (`900s`) and 30-day opaque SHA-256 hashed refresh sessions (`2592000s`) featuring single-use rotation, reuse revocation, and `HttpOnly` cookie + JSON transport. Implement identifier verification (`01-foundation.md` §1) without extra schema tables using HKDF domain-separated HMAC tokens checked against `email_verified_at` / `phone_verified_at` conditional DB updates behind a pluggable `VerificationNotifier`. Validate authenticated requests in `requireInstituteAuth` via RLS-enforced `userDb(accessToken)` lookups on `institute_auth_sessions`.
+- **Reason:** Keeps Institute authentication independent of Student and Platform boundaries, satisfies `userDb(accessToken)` + PostgreSQL RLS verification against Supabase without adding dependencies or premature communication providers, and enforces immediate revocation on logout and password change.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/features/institute-authentication.md`, `src/modules/auth/institute/`, `src/middleware/institute-auth.middleware.ts`
 - **Supersedes:** None.
 
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.

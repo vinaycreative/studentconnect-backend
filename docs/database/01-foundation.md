@@ -548,12 +548,11 @@ Apply required indexes, constraints and RLS policies according to the approved m
 
 ## 17. Pending Implementation Decisions
 
-Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-004`): Supabase client + RPC transaction strategy, custom auth with minted Supabase-compatible JWTs and `private` schema RLS helpers, application-generated UUIDv7 with `gen_random_uuid()` fallback, finalized `institute_employees` values, deferred owner FK, and deferred `institute_permissions` seeding.
+Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-005`): Supabase client + RPC transaction strategy, custom auth with minted Supabase-compatible JWTs and `private` schema RLS helpers, application-generated UUIDv7 with `gen_random_uuid()` fallback, finalized `institute_employees` values, deferred owner FK, deferred `institute_permissions` seeding, and Institute Auth session TTLs (`900s` access / `2592000s` refresh), single-use refresh rotation, and HMAC identifier verification.
 
 Remaining flow and operational decisions:
 
-- Session TTL, refresh-token rotation and MFA enforcement rules.
-- Account invitation, verification and recovery mechanisms.
+- MFA enforcement, account invitation, and password recovery mechanisms.
 - Exact institute and membership lifecycle transitions.
 - Predefined role permission mappings and system role protections.
 - Ownership transfer authorization safeguards.

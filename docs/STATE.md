@@ -14,34 +14,33 @@ Institute Foundation implementation.
 - Agent instructions and development workflow.
 - Backend repository cleanup.
 - Institute Foundation SQL migrations implemented, applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`), and verified (12 tables, constraints, triggers, grants, RLS, and advisors).
-- Typed Supabase database configuration (`src/config/db.ts`, `src/config/env.ts`, `src/shared/supabase.ts`) and generated types (`src/types/supabase.ts`).
+- Typed Supabase database configuration (`src/config/db.ts`, `src/config/env.ts`) and generated types (`src/types/supabase.ts`).
+- Institute Authentication module (`src/modules/auth/institute/`) and reusable `requireInstituteAuth` middleware (`src/middleware/institute-auth.middleware.ts`) implemented and verified against live Supabase (`DEC-2026-005`).
 
 ## Implementation Status
 
 - Existing backend boilerplate retained (`npm run typecheck`, `lint`, `build`, `test` passing).
-- Previous business implementation superseded.
 - Institute Foundation database schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261201103634`–`20261201103825`) with generated TypeScript types in `src/types/supabase.ts`.
-- Business module implementation pending.
+- Institute Authentication endpoints active at `/v1/auth/institute/*` (`register`, `verify`, `resend-verification`, `login`, `refresh`, `logout`, `me`, `sessions`, `change-password`).
 
 ## Current Task
 
-Seed initial `institute_permissions` catalog and plan Institute Authentication & Onboarding RPC.
+Seed initial `institute_permissions` catalog and implement Institute Onboarding RPC & workspace selection.
 
 ## Pending
 
 - Initial roles and permissions catalog seeding (`institute_permissions` and predefined system roles).
-- Authentication and session management (`institute_auth`, `argon2`, minted Supabase-compatible JWTs, refresh rotation).
 - Institute onboarding RPC and workspace selection.
 - Subsequent domain schemas (`02-academic-structure.md`, core `07-platform.md` entities).
 - Development execution planning in Linear.
 
 ## Next Action
 
-Finalize and seed the initial `institute_permissions` catalog and predefined role templates, then implement Institute Authentication (`src/modules/auth/institute/`) and the atomic `onboard_institute` PostgreSQL RPC.
+Finalize and seed the initial `institute_permissions` catalog and predefined role templates, then implement the atomic `onboard_institute` PostgreSQL RPC and workspace selection.
 
 ## Blockers
 
-- Downstream auth/onboarding/platform modules require resolving their remaining pending decisions in `DECISIONS.md` and `01-foundation.md` (JWT signing & session TTLs, permission catalog keys, initial subscription provisioning).
+- Downstream onboarding/RBAC/platform modules require resolving their remaining pending decisions in `DECISIONS.md` and `01-foundation.md` (permission catalog keys, initial subscription provisioning).
 - Remote database migrations continue to require explicit approval before execution.
 
 ## Maintenance
