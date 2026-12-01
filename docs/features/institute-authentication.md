@@ -12,7 +12,7 @@
   - Login (`POST /v1/auth/institute/login`) enforcing account status and verification of the specific login identifier used.
   - Refresh token rotation with reuse revocation (`POST /v1/auth/institute/refresh`), opaque SHA-256 hashed tokens in `institute_auth_sessions`, `HttpOnly` cookie + JSON response transport.
   - Current account details (`GET /v1/auth/institute/me`), session listing (`GET /v1/auth/institute/sessions`), single/bulk session revocation (`DELETE /v1/auth/institute/sessions/:sessionId`, `DELETE /v1/auth/institute/sessions`), logout (`POST /v1/auth/institute/logout`), and password change (`POST /v1/auth/institute/change-password`).
-  - Reusable `requireInstituteAuth` middleware (`src/middleware/institute-auth.middleware.ts`) and auth rate limiter (`src/middleware/rate-limit.middleware.ts`).
+  - Reusable `requireInstituteAuth` middleware (`src/middleware/institute-auth.middleware.ts`) and auth `rateLimit` middleware (`src/middleware/rate-limit.middleware.ts`).
 - Out of scope:
   - Student and platform authentication boundaries.
   - Institute onboarding RPC, workspace selection, and role-based authorization (`institute_members`, `institute_roles`).
@@ -30,7 +30,7 @@
   - Access TTL: 15m (`900s`); Refresh TTL: 30d (`2592000s`); Verification token TTL: 15m (`900s`).
 - Data:
   - Uses existing `public.institute_auth` and `public.institute_auth_sessions` tables (no schema migration required).
-  - Application-generated UUIDv7 primary keys (`DEC-2026-003`).
+  - Database-generated primary keys via `gen_random_uuid()` (`DEC-2026-006`).
 - Impacted modules and existing patterns to reuse:
   - `src/config/db.ts` (`adminDb`, `userDb`), `src/config/env.ts`, `src/middleware/error.middleware.ts` (`AppError`), `src/app.ts`, `src/shared/express.d.ts`, `src/shared/logger.ts`.
 
@@ -45,7 +45,7 @@
 
 ## Plan / checkpoints
 - [x] Author feature specification and resolve JWT signing secret with live Supabase
-- [x] Add env configuration, UUIDv7 helper, JWT/HMAC crypto utilities, and Express request types
+- [x] Add env configuration, JWT/HMAC crypto utilities, and Express request types
 - [x] Implement `src/middleware/institute-auth.middleware.ts` and `src/middleware/rate-limit.middleware.ts`
 - [x] Implement `src/modules/auth/institute/` and mount routes in `src/app.ts`
 - [x] Run unit + live Supabase integration verification, `typecheck`, `lint`, `build`, `test`

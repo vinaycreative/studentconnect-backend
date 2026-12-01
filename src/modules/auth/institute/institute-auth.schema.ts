@@ -1,61 +1,50 @@
 import { z } from 'zod';
-import type { InstituteIdentifierType } from './institute-auth.types.js';
+import type { IdentifierType } from './institute-auth.types.js';
 
-const E164_PHONE_REGEX = /^\+[1-9]\d{6,14}$/;
+const E164_PHONE = /^\+[1-9]\d{6,14}$/;
 
-export function normalizeEmail(value: string): string {
-  return value.trim().toLowerCase();
-}
+export const normalizeEmail = (value: string): string => value.trim().toLowerCase();
 
-export function normalizePhone(value: string): string {
-  return value.trim().replace(/[\s()-]+/g, '');
-}
+export const normalizePhone = (value: string): string => value.trim().replace(/[\s()-]+/g, '');
 
-const emailFieldSchema = z
+const emailSchema = z
   .string()
   .transform(normalizeEmail)
   .pipe(z.email('Invalid email address').max(320));
 
-const phoneFieldSchema = z
+const phoneSchema = z
   .string()
   .transform(normalizePhone)
-  .pipe(
-    z
-      .string()
-      .regex(E164_PHONE_REGEX, 'Phone number must be in E.164 format (e.g. +919876543210)'),
-  );
+  .pipe(z.string().regex(E164_PHONE, 'Phone must be in E.164 format (e.g. +919876543210)'));
 
 export const passwordSchema = z
   .string()
-  .min(8, 'Password must be at least 8 characters long')
-  .max(128, 'Password must be at most 128 characters long')
-  .refine((val) => !val.includes('\u0000'), 'Password contains invalid characters')
-  .refine(
-    (val) => /[A-Za-z]/.test(val) && /\d/.test(val),
-    'Password must contain at least one letter and one number',
-  );
+  .min(8, 'Password must be at least 8 characters')
+  .max(128, 'Password must be at most 128 characters')
+  .refine((v) => !v.includes('\u0000'), 'Invalid password characters')
+  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), 'Password must include a letter and a number');
 
 export const registerSchema = z
   .object({
-    email: emailFieldSchema.optional(),
-    phone: phoneFieldSchema.optional(),
+    email: emailSchema.optional(),
+    phone: phoneSchema.optional(),
     password: passwordSchema,
   })
-  .refine((data) => data.email !== undefined || data.phone !== undefined, {
-    message: 'At least one of email or phone is required',
+  .refine((d) => d.email !== undefined || d.phone !== undefined, {
+    message: 'Email or phone is required',
   });
 
-export const verifyIdentifierSchema = z.object({
+export const verifySchema = z.object({
   token: z.string().trim().min(1, 'Verification token is required'),
 });
 
-export const resendVerificationSchema = z
+export const resendSchema = z
   .object({
-    email: emailFieldSchema.optional(),
-    phone: phoneFieldSchema.optional(),
+    email: emailSchema.optional(),
+    phone: phoneSchema.optional(),
   })
-  .refine((data) => (data.email !== undefined) !== (data.phone !== undefined), {
-    message: 'Provide exactly one of email or phone',
+  .refine((d) => (d.email !== undefined) !== (d.phone !== undefined), {
+    message: 'Provide either email or phone',
   });
 
 export const loginSchema = z.object({
@@ -72,11 +61,11 @@ export const changePasswordSchema = z
     current_password: z.string().min(1, 'Current password is required').max(128),
     new_password: passwordSchema,
   })
-  .refine((data) => data.current_password !== data.new_password, {
-    message: 'New password must differ from current password',
+  .refine((d) => d.current_password !== d.new_password, {
+    message: 'New password must be different from current password',
   });
 
-export const sessionIdParamsSchema = z.object({
+export const sessionParamsSchema = z.object({
   sessionId: z.uuid('Invalid session ID'),
 });
 
@@ -87,26 +76,14 @@ export const revokeSessionsQuerySchema = z.object({
     .transform((v) => v === 'true'),
 });
 
-export function parseLoginIdentifier(raw: string): {
-  type: InstituteIdentifierType;
-  value: string;
-} {
+export const parseIdentifier = (raw: string): { type: IdentifierType; value: string } => {
   const trimmed = raw.trim();
-  if (trimmed.includes('@')) {
-    return {
-      type: 'email',
-      value: emailFieldSchema.parse(trimmed),
-    };
-  }
-  return {
-    type: 'phone',
-    value: phoneFieldSchema.parse(trimmed),
-  };
-}
+  return trimmed.includes('@')
+    ? { type: 'email', value: emailSchema.parse(trimmed) }
+    : { type: 'phone', value: phoneSchema.parse(trimmed) };
+};
 
 export type RegisterInput = z.infer<typeof registerSchema>;
-export type VerifyIdentifierInput = z.infer<typeof verifyIdentifierSchema>;
-export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
+export type ResendInput = z.infer<typeof resendSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
-export type RefreshInput = z.infer<typeof refreshSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

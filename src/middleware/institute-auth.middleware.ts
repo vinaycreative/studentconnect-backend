@@ -2,67 +2,65 @@ import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { userDb } from '../config/db.js';
 import { env } from '../config/env.js';
-import { JwtVerificationError, verifyHs256Jwt } from '../utils/jwt.js';
+import { JwtError, verifyJwt } from '../utils/jwt.js';
 import { AppError } from './error.middleware.js';
 
 export const INSTITUTE_JWT_ISSUER = 'studentconnect:institute-auth';
 export const INSTITUTE_JWT_AUDIENCE = 'authenticated';
 
-const uuidSchema = z.uuid();
+const uuid = z.uuid();
 
 const claimsSchema = z.object({
-  sub: uuidSchema,
+  sub: uuid,
   role: z.literal('authenticated'),
-  aud: z.union([z.literal(INSTITUTE_JWT_AUDIENCE), z.array(z.string()).refine((a) => a.includes(INSTITUTE_JWT_AUDIENCE))]),
+  aud: z.union([
+    z.literal(INSTITUTE_JWT_AUDIENCE),
+    z.array(z.string()).refine((a) => a.includes(INSTITUTE_JWT_AUDIENCE)),
+  ]),
   iss: z.literal(INSTITUTE_JWT_ISSUER),
-  session_id: uuidSchema,
+  session_id: uuid,
   exp: z.number(),
   iat: z.number().optional(),
   jti: z.string().optional(),
   app_metadata: z.object({
     actor_type: z.literal('institute'),
-    institute_id: uuidSchema.optional(),
+    institute_id: uuid.optional(),
   }),
 });
 
-export type VerifiedInstituteAccessClaims = z.infer<typeof claimsSchema>;
+export type InstituteJwtClaims = z.infer<typeof claimsSchema>;
 
-export interface InstituteSessionCheckRecord {
+export interface SessionCheck {
   id: string;
   auth_id: string;
   expires_at: string;
   revoked_at: string | null;
 }
 
-export interface InstituteAuthMiddlewareDeps {
-  verifyToken?: (token: string) => VerifiedInstituteAccessClaims;
-  findSession?: (
-    accessToken: string,
-    sessionId: string,
-  ) => Promise<InstituteSessionCheckRecord | null>;
+export interface AuthMiddlewareDeps {
+  verifyToken?: (token: string) => InstituteJwtClaims;
+  getSession?: (accessToken: string, sessionId: string) => Promise<SessionCheck | null>;
 }
 
-function getJwtSecret(): string {
-  const secret = env.SUPABASE_JWT_SECRET;
-  if (!secret) {
+const getJwtSecret = (): string => {
+  if (!env.SUPABASE_JWT_SECRET) {
     throw new Error('SUPABASE_JWT_SECRET must be configured');
   }
-  return secret;
-}
+  return env.SUPABASE_JWT_SECRET;
+};
 
-export function verifyInstituteAccessJwt(token: string): VerifiedInstituteAccessClaims {
+export const verifyInstituteJwt = (token: string): InstituteJwtClaims => {
   let payload: Record<string, unknown>;
   try {
-    payload = verifyHs256Jwt(token, getJwtSecret(), {
+    payload = verifyJwt(token, getJwtSecret(), {
       audience: INSTITUTE_JWT_AUDIENCE,
       issuer: INSTITUTE_JWT_ISSUER,
     });
   } catch (err) {
-    if (err instanceof JwtVerificationError) {
-      if (err.code === 'EXPIRED') {
-        throw new AppError(401, 'TOKEN_EXPIRED', 'Access token has expired');
-      }
-      throw new AppError(401, 'INVALID_TOKEN', 'Invalid access token');
+    if (err instanceof JwtError) {
+      throw err.code === 'EXPIRED'
+        ? new AppError(401, 'TOKEN_EXPIRED', 'Access token has expired')
+        : new AppError(401, 'INVALID_TOKEN', 'Invalid access token');
     }
     throw err;
   }
@@ -71,14 +69,13 @@ export function verifyInstituteAccessJwt(token: string): VerifiedInstituteAccess
   if (!parsed.success) {
     throw new AppError(401, 'INVALID_TOKEN', 'Invalid access token claims');
   }
-
   return parsed.data;
-}
+};
 
-async function defaultFindSession(
+const fetchSession = async (
   accessToken: string,
   sessionId: string,
-): Promise<InstituteSessionCheckRecord | null> {
+): Promise<SessionCheck | null> => {
   const { data, error } = await userDb(accessToken)
     .from('institute_auth_sessions')
     .select('id, auth_id, expires_at, revoked_at')
@@ -88,43 +85,34 @@ async function defaultFindSession(
   if (error) {
     throw new AppError(401, 'INVALID_TOKEN', 'Unable to validate authentication session');
   }
-
   return data;
-}
+};
 
-function extractBearerToken(req: Request): string {
+const getBearerToken = (req: Request): string => {
   const header = req.header('authorization');
   if (!header) {
     throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
   }
 
-  const spaceIdx = header.indexOf(' ');
-  if (spaceIdx === -1) {
+  const space = header.indexOf(' ');
+  const scheme = space === -1 ? '' : header.slice(0, space).toLowerCase();
+  const token = space === -1 ? '' : header.slice(space + 1).trim();
+
+  if (scheme !== 'bearer' || !token || token.includes(' ')) {
     throw new AppError(401, 'INVALID_TOKEN', 'Authorization header must use Bearer scheme');
   }
-
-  const scheme = header.slice(0, spaceIdx);
-  const token = header.slice(spaceIdx + 1).trim();
-  if (scheme.toLowerCase() !== 'bearer' || !token || token.includes(' ')) {
-    throw new AppError(401, 'INVALID_TOKEN', 'Authorization header must use Bearer scheme');
-  }
-
   return token;
-}
+};
 
-export function createRequireInstituteAuth(deps: InstituteAuthMiddlewareDeps = {}) {
-  const verifyToken = deps.verifyToken ?? verifyInstituteAccessJwt;
-  const findSession = deps.findSession ?? defaultFindSession;
+export const createInstituteAuthMiddleware = (deps: AuthMiddlewareDeps = {}) => {
+  const verifyToken = deps.verifyToken ?? verifyInstituteJwt;
+  const getSession = deps.getSession ?? fetchSession;
 
-  return async function requireInstituteAuth(
-    req: Request,
-    _res: Response,
-    next: NextFunction,
-  ): Promise<void> {
-    const token = extractBearerToken(req);
+  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    const token = getBearerToken(req);
     const claims = verifyToken(token);
+    const session = await getSession(token, claims.session_id);
 
-    const session = await findSession(token, claims.session_id);
     if (!session || session.auth_id !== claims.sub) {
       throw new AppError(401, 'SESSION_INVALID', 'Authentication session is not active');
     }
@@ -146,6 +134,6 @@ export function createRequireInstituteAuth(deps: InstituteAuthMiddlewareDeps = {
 
     next();
   };
-}
+};
 
-export const requireInstituteAuth = createRequireInstituteAuth();
+export const requireInstituteAuth = createInstituteAuthMiddleware();

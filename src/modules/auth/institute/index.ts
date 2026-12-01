@@ -3,20 +3,24 @@ export {
   instituteAuthRouter,
   type InstituteAuthRouterOptions,
 } from './institute-auth.routes.js';
-export { InstituteAuthService, type InstituteAuthServiceConfig } from './institute-auth.service.js';
-export { InstituteAuthRepository } from './institute-auth.repository.js';
+export {
+  authService,
+  createAuthService,
+  type AuthService,
+  type AuthServiceOptions,
+} from './institute-auth.service.js';
 export type {
-  AuthTokenBundle,
-  InstituteAuthRecord,
-  InstituteAuthSessionRecord,
-  InstituteAuthSessionView,
-  InstituteAuthStatus,
-  InstituteIdentifierType,
+  AuthAccount,
+  AuthAccountWithSecret,
+  AuthSession,
+  AuthSessionWithHash,
+  AuthStatus,
+  ClientMeta,
+  IdentifierType,
   LoginResult,
-  PublicInstituteAuthAccount,
-  PublicInstituteAuthSession,
   RegisterResult,
-  RequestMetadata,
-  VerificationNotification,
-  VerificationNotifier,
+  SendVerifyFn,
+  SessionView,
+  TokenBundle,
+  VerifyNotice,
 } from './institute-auth.types.js';

@@ -1,48 +1,33 @@
+import { randomUUID } from 'node:crypto';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { errorHandler } from '../src/middleware/error.middleware.js';
 import {
-  createRequireInstituteAuth,
+  createInstituteAuthMiddleware,
   INSTITUTE_JWT_AUDIENCE,
   INSTITUTE_JWT_ISSUER,
+  type InstituteJwtClaims,
+  type SessionCheck,
 } from '../src/middleware/institute-auth.middleware.js';
-import { errorHandler } from '../src/middleware/error.middleware.js';
-import { createRateLimiter } from '../src/middleware/rate-limit.middleware.js';
+import { rateLimit } from '../src/middleware/rate-limit.middleware.js';
 import {
   changePasswordSchema,
   loginSchema,
-  parseLoginIdentifier,
+  parseIdentifier,
   registerSchema,
 } from '../src/modules/auth/institute/institute-auth.schema.js';
-import {
-  derivePurposeKey,
-  JwtVerificationError,
-  signHs256Jwt,
-  verifyHs256Jwt,
-} from '../src/utils/jwt.js';
-import { generateUuidV7 } from '../src/utils/uuid.js';
+import { JwtError, purposeKey, signJwt, verifyJwt } from '../src/utils/jwt.js';
 
 const TEST_SECRET = 'unit-test-secret-for-institute-auth-at-least-32-bytes';
 
 describe('institute auth unit tests', () => {
-  describe('UUIDv7 generator', () => {
-    it('generates RFC 9562 v7 UUIDs', () => {
-      const id1 = generateUuidV7();
-      const id2 = generateUuidV7();
-      const uuidV7Regex = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-      expect(id1).toMatch(uuidV7Regex);
-      expect(id2).toMatch(uuidV7Regex);
-      expect(id1).not.toBe(id2);
-    });
-  });
-
   describe('JWT & purpose key helpers', () => {
     it('signs and verifies HS256 JWTs and enforces claims', () => {
       const now = Math.floor(Date.now() / 1000);
-      const token = signHs256Jwt(
+      const token = signJwt(
         {
-          sub: generateUuidV7(),
+          sub: randomUUID(),
           role: 'authenticated',
           aud: INSTITUTE_JWT_AUDIENCE,
           iss: INSTITUTE_JWT_ISSUER,
@@ -52,30 +37,27 @@ describe('institute auth unit tests', () => {
         TEST_SECRET,
       );
 
-      const verified = verifyHs256Jwt(token, TEST_SECRET, {
+      const verified = verifyJwt(token, TEST_SECRET, {
         audience: INSTITUTE_JWT_AUDIENCE,
         issuer: INSTITUTE_JWT_ISSUER,
       });
       expect(verified.role).toBe('authenticated');
 
       expect(() =>
-        verifyHs256Jwt(token, 'wrong-secret', {
+        verifyJwt(token, 'wrong-secret', {
           audience: INSTITUTE_JWT_AUDIENCE,
           issuer: INSTITUTE_JWT_ISSUER,
         }),
-      ).toThrowError(JwtVerificationError);
+      ).toThrowError(JwtError);
 
-      const purposeKey = derivePurposeKey(TEST_SECRET, 'purpose-a');
-      expect(() => verifyHs256Jwt(token, purposeKey)).toThrowError(JwtVerificationError);
+      expect(() => verifyJwt(token, purposeKey(TEST_SECRET, 'purpose-a'))).toThrowError(JwtError);
     });
 
     it('rejects expired and malformed JWTs', () => {
       const now = Math.floor(Date.now() / 1000);
-      const expired = signHs256Jwt({ sub: '123', exp: now - 10 }, TEST_SECRET);
-      expect(() => verifyHs256Jwt(expired, TEST_SECRET)).toThrowError('JWT has expired');
-      expect(() => verifyHs256Jwt('not.a.valid.jwt', TEST_SECRET)).toThrowError(
-        JwtVerificationError,
-      );
+      const expired = signJwt({ sub: '123', exp: now - 10 }, TEST_SECRET);
+      expect(() => verifyJwt(expired, TEST_SECRET)).toThrowError('JWT has expired');
+      expect(() => verifyJwt('not.a.valid.jwt', TEST_SECRET)).toThrowError(JwtError);
     });
   });
 
@@ -93,11 +75,11 @@ describe('institute auth unit tests', () => {
       });
       expect(regPhone.phone).toBe('+919876543210');
 
-      expect(parseLoginIdentifier(' USER@Demo.IO ')).toEqual({
+      expect(parseIdentifier(' USER@Demo.IO ')).toEqual({
         type: 'email',
         value: 'user@demo.io',
       });
-      expect(parseLoginIdentifier('+91 98765-43210')).toEqual({
+      expect(parseIdentifier('+91 98765-43210')).toEqual({
         type: 'phone',
         value: '+919876543210',
       });
@@ -105,15 +87,9 @@ describe('institute auth unit tests', () => {
 
     it('rejects invalid registration and password inputs', () => {
       expect(() => registerSchema.parse({ password: 'Password123' })).toThrow();
-      expect(() =>
-        registerSchema.parse({ email: 'a@b.com', password: 'short1' }),
-      ).toThrow();
-      expect(() =>
-        registerSchema.parse({ email: 'a@b.com', password: 'onlyletters' }),
-      ).toThrow();
-      expect(() =>
-        loginSchema.parse({ identifier: '', password: 'Password123' }),
-      ).toThrow();
+      expect(() => registerSchema.parse({ email: 'a@b.com', password: 'short1' })).toThrow();
+      expect(() => registerSchema.parse({ email: 'a@b.com', password: 'onlyletters' })).toThrow();
+      expect(() => loginSchema.parse({ identifier: '', password: 'Password123' })).toThrow();
       expect(() =>
         changePasswordSchema.parse({
           current_password: 'Password123',
@@ -124,28 +100,20 @@ describe('institute auth unit tests', () => {
   });
 
   describe('requireInstituteAuth middleware', () => {
-    function buildProtectedApp(
-      findSession: Parameters<typeof createRequireInstituteAuth>[0] extends infer T
-        ? T extends { findSession?: infer F }
-          ? F
-          : never
-        : never,
-    ) {
+    const buildApp = (getSession: (accessToken: string, sessionId: string) => Promise<SessionCheck | null>) => {
       const app = express();
-      const auth = createRequireInstituteAuth({
+      const auth = createInstituteAuthMiddleware({
         verifyToken: (token) => {
-          const payload = verifyHs256Jwt<Record<string, unknown>>(token, TEST_SECRET, {
+          const payload = verifyJwt<InstituteJwtClaims>(token, TEST_SECRET, {
             audience: INSTITUTE_JWT_AUDIENCE,
             issuer: INSTITUTE_JWT_ISSUER,
           });
-          if ((payload.app_metadata as { actor_type?: string } | undefined)?.actor_type !== 'institute') {
-            throw new JwtVerificationError('INVALID_CLAIMS', 'Wrong actor');
+          if (payload.app_metadata?.actor_type !== 'institute') {
+            throw new JwtError('INVALID_CLAIMS', 'Wrong actor');
           }
-          return payload as ReturnType<
-            NonNullable<Parameters<typeof createRequireInstituteAuth>[0]>['verifyToken'] & {}
-          >;
+          return payload;
         },
-        findSession,
+        getSession,
       });
 
       app.get('/protected', auth, (req, res) => {
@@ -153,12 +121,12 @@ describe('institute auth unit tests', () => {
       });
       app.use(errorHandler);
       return app;
-    }
+    };
 
     it('rejects missing, malformed, and cross-boundary tokens', async () => {
-      const authId = generateUuidV7();
-      const sessionId = generateUuidV7();
-      const app = buildProtectedApp(async () => ({
+      const authId = randomUUID();
+      const sessionId = randomUUID();
+      const app = buildApp(async () => ({
         id: sessionId,
         auth_id: authId,
         expires_at: new Date(Date.now() + 60_000).toISOString(),
@@ -174,7 +142,7 @@ describe('institute auth unit tests', () => {
       expect(badScheme.body.error.code).toBe('INVALID_TOKEN');
 
       const now = Math.floor(Date.now() / 1000);
-      const validToken = signHs256Jwt(
+      const validToken = signJwt(
         {
           sub: authId,
           role: 'authenticated',
@@ -188,19 +156,17 @@ describe('institute auth unit tests', () => {
         TEST_SECRET,
       );
 
-      const okRes = await request(app)
-        .get('/protected')
-        .set('Authorization', `Bearer ${validToken}`);
+      const okRes = await request(app).get('/protected').set('Authorization', `Bearer ${validToken}`);
       expect(okRes.status).toBe(200);
       expect(okRes.body.data.authId).toBe(authId);
       expect(okRes.body.data.sessionId).toBe(sessionId);
     });
 
     it('rejects revoked and expired sessions', async () => {
-      const authId = generateUuidV7();
-      const sessionId = generateUuidV7();
+      const authId = randomUUID();
+      const sessionId = randomUUID();
       const now = Math.floor(Date.now() / 1000);
-      const token = signHs256Jwt(
+      const token = signJwt(
         {
           sub: authId,
           role: 'authenticated',
@@ -214,38 +180,34 @@ describe('institute auth unit tests', () => {
         TEST_SECRET,
       );
 
-      const revokedApp = buildProtectedApp(async () => ({
+      const revokedApp = buildApp(async () => ({
         id: sessionId,
         auth_id: authId,
         expires_at: new Date(Date.now() + 60_000).toISOString(),
         revoked_at: new Date().toISOString(),
       }));
-      const revokedRes = await request(revokedApp)
-        .get('/protected')
-        .set('Authorization', `Bearer ${token}`);
+      const revokedRes = await request(revokedApp).get('/protected').set('Authorization', `Bearer ${token}`);
       expect(revokedRes.status).toBe(401);
       expect(revokedRes.body.error.code).toBe('SESSION_REVOKED');
 
-      const expiredApp = buildProtectedApp(async () => ({
+      const expiredApp = buildApp(async () => ({
         id: sessionId,
         auth_id: authId,
         expires_at: new Date(Date.now() - 1000).toISOString(),
         revoked_at: null,
       }));
-      const expiredRes = await request(expiredApp)
-        .get('/protected')
-        .set('Authorization', `Bearer ${token}`);
+      const expiredRes = await request(expiredApp).get('/protected').set('Authorization', `Bearer ${token}`);
       expect(expiredRes.status).toBe(401);
       expect(expiredRes.body.error.code).toBe('SESSION_EXPIRED');
     });
   });
 
-  describe('rate limiter middleware', () => {
+  describe('rateLimit middleware', () => {
     it('returns 429 RATE_LIMIT_EXCEEDED with Retry-After after exceeding max', async () => {
       const app = express();
       app.post(
         '/limited',
-        createRateLimiter({ windowMs: 60_000, max: 2, enabled: true }),
+        rateLimit({ windowMs: 60_000, max: 2, enabled: true }),
         (_req, res) => res.json({ data: { ok: true } }),
       );
       app.use(errorHandler);

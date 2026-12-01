@@ -420,7 +420,7 @@ Never claim that database constraints or RLS policies are verified without execu
 
 ## 21. Pending Technical Decisions
 
-Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-004`): `@supabase/supabase-js` with PostgreSQL RPCs for multi-table transactions, application-generated UUIDv7 with `gen_random_uuid()` fallback, minted Supabase-compatible JWTs with `private` schema RLS predicates, and imperative migrations in `supabase/migrations/`.
+Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-006`): `@supabase/supabase-js` with PostgreSQL RPCs for multi-table transactions, database-generated UUID primary keys (`gen_random_uuid()`), minted Supabase-compatible JWTs with `private` schema RLS predicates, and imperative migrations in `supabase/migrations/`.
 
 Remaining pending decisions:
 

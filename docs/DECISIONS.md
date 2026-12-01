@@ -73,7 +73,7 @@ Record significant architectural changes using the following format.
 ### DEC-2026-003 — Application-Generated UUIDv7 Primary Keys with Database Fallback
 
 - **Date:** 2026-12-01
-- **Status:** Approved
+- **Status:** Superseded by `DEC-2026-006`
 - **Decision:** Generate UUIDv7 identifiers in backend application code when creating entity records, and use `gen_random_uuid()` as the PostgreSQL column `DEFAULT` fallback for SQL-originated inserts.
 - **Reason:** Avoids coupling migrations to PostgreSQL 18 or custom database extensions while keeping application-originated entity IDs time-ordered.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/STANDARDS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`
@@ -92,9 +92,18 @@ Record significant architectural changes using the following format.
 
 - **Date:** 2026-12-01
 - **Status:** Approved
-- **Decision:** Mint HS256 Supabase-compatible access JWTs (`sub`, `role = 'authenticated'`, `aud = 'authenticated'`, `iss = 'studentconnect:institute-auth'`, `session_id`, `app_metadata.actor_type = 'institute'`) signed with `SUPABASE_JWT_SECRET` using Node.js `node:crypto`, with 15-minute access TTL (`900s`) and 30-day opaque SHA-256 hashed refresh sessions (`2592000s`) featuring single-use rotation, reuse revocation, and `HttpOnly` cookie + JSON transport. Implement identifier verification (`01-foundation.md` §1) without extra schema tables using HKDF domain-separated HMAC tokens checked against `email_verified_at` / `phone_verified_at` conditional DB updates behind a pluggable `VerificationNotifier`. Validate authenticated requests in `requireInstituteAuth` via RLS-enforced `userDb(accessToken)` lookups on `institute_auth_sessions`.
+- **Decision:** Mint HS256 Supabase-compatible access JWTs (`sub`, `role = 'authenticated'`, `aud = 'authenticated'`, `iss = 'studentconnect:institute-auth'`, `session_id`, `app_metadata.actor_type = 'institute'`) signed with `SUPABASE_JWT_SECRET` using Node.js `node:crypto`, with 15-minute access TTL (`900s`) and 30-day opaque SHA-256 hashed refresh sessions (`2592000s`) featuring single-use rotation, reuse revocation, and `HttpOnly` cookie + JSON transport. Implement identifier verification (`01-foundation.md` §1) without extra schema tables using HKDF domain-separated HMAC tokens checked against `email_verified_at` / `phone_verified_at` conditional DB updates behind a pluggable `sendVerify` callback. Validate authenticated requests in `requireInstituteAuth` via RLS-enforced `userDb(accessToken)` lookups on `institute_auth_sessions`.
 - **Reason:** Keeps Institute authentication independent of Student and Platform boundaries, satisfies `userDb(accessToken)` + PostgreSQL RLS verification against Supabase without adding dependencies or premature communication providers, and enforces immediate revocation on logout and password change.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/features/institute-authentication.md`, `src/modules/auth/institute/`, `src/middleware/institute-auth.middleware.ts`
 - **Supersedes:** None.
+
+### DEC-2026-006 — Database-Generated Primary Keys via `gen_random_uuid()`
+
+- **Date:** 2026-12-01
+- **Status:** Approved
+- **Decision:** Rely on PostgreSQL `DEFAULT gen_random_uuid()` to auto-generate primary keys on insert instead of generating UUIDv7 IDs in backend application code (using `node:crypto` `randomUUID()` only for ephemeral JWT `jti` claims).
+- **Reason:** Keeps backend insert code simple and delegates primary key generation directly to Supabase/PostgreSQL defaults.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/STANDARDS.md`, `docs/database/01-foundation.md`, `docs/features/institute-authentication.md`, `src/modules/auth/institute/`
+- **Supersedes:** `DEC-2026-003`.
 
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.

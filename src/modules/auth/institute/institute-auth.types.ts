@@ -1,23 +1,23 @@
-export type InstituteAuthStatus = 'pending' | 'active' | 'disabled';
-export type InstituteIdentifierType = 'email' | 'phone';
+export type AuthStatus = 'pending' | 'active' | 'disabled';
+export type IdentifierType = 'email' | 'phone';
 
-export interface PublicInstituteAuthAccount {
+export interface AuthAccount {
   id: string;
   email: string | null;
   phone: string | null;
   email_verified_at: string | null;
   phone_verified_at: string | null;
-  status: InstituteAuthStatus;
+  status: AuthStatus;
   last_login_at: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export interface InstituteAuthRecord extends PublicInstituteAuthAccount {
+export interface AuthAccountWithSecret extends AuthAccount {
   password_hash: string;
 }
 
-export interface PublicInstituteAuthSession {
+export interface AuthSession {
   id: string;
   auth_id: string;
   ip_address: string | null;
@@ -28,44 +28,42 @@ export interface PublicInstituteAuthSession {
   revoked_at: string | null;
 }
 
-export interface InstituteAuthSessionRecord extends PublicInstituteAuthSession {
+export interface AuthSessionWithHash extends AuthSession {
   refresh_token_hash: string;
 }
 
-export interface InstituteAuthSessionView extends PublicInstituteAuthSession {
+export interface SessionView extends AuthSession {
   is_current: boolean;
 }
 
-export interface RequestMetadata {
+export interface ClientMeta {
   ipAddress: string | null;
   userAgent: string | null;
 }
 
-export interface VerificationNotification {
+export interface VerifyNotice {
   authId: string;
-  identifierType: InstituteIdentifierType;
+  type: IdentifierType;
   identifier: string;
   token: string;
   expiresAt: string;
 }
 
-export interface VerificationNotifier {
-  sendVerification(notification: VerificationNotification): Promise<void> | void;
-}
+export type SendVerifyFn = (notice: VerifyNotice) => Promise<void> | void;
 
-export interface AuthTokenBundle {
+export interface TokenBundle {
   access_token: string;
   token_type: 'Bearer';
   expires_in: number;
   refresh_token: string;
-  session: PublicInstituteAuthSession;
+  session: AuthSession;
 }
 
-export interface LoginResult extends AuthTokenBundle {
-  account: PublicInstituteAuthAccount;
+export interface LoginResult extends TokenBundle {
+  account: AuthAccount;
 }
 
 export interface RegisterResult {
-  account: PublicInstituteAuthAccount;
+  account: AuthAccount;
   verification_required: true;
 }

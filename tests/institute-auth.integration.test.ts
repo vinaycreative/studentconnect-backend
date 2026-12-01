@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -7,12 +8,8 @@ import {
   INSTITUTE_JWT_AUDIENCE,
   INSTITUTE_JWT_ISSUER,
 } from '../src/middleware/institute-auth.middleware.js';
-import {
-  createInstituteAuthRouter,
-  type VerificationNotification,
-} from '../src/modules/auth/institute/index.js';
-import { signHs256Jwt } from '../src/utils/jwt.js';
-import { generateUuidV7 } from '../src/utils/uuid.js';
+import { createInstituteAuthRouter, type VerifyNotice } from '../src/modules/auth/institute/index.js';
+import { signJwt } from '../src/utils/jwt.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -24,29 +21,23 @@ const hasLiveSupabase = Boolean(
 const describeLive = hasLiveSupabase ? describe : describe.skip;
 
 describeLive('institute authentication (live Supabase integration)', () => {
-  const notifications: VerificationNotification[] = [];
+  const notices: VerifyNotice[] = [];
   const createdAuthIds: string[] = [];
 
   const app = createApp({
     instituteAuthRouter: createInstituteAuthRouter({
-      notifier: {
-        sendVerification(n) {
-          notifications.push(n);
-        },
+      sendVerify: (notice) => {
+        notices.push(notice);
       },
       rateLimitEnabled: false,
     }),
   });
 
-  function popLatestToken(authId: string, identifierType: 'email' | 'phone'): string {
-    const found = [...notifications]
-      .reverse()
-      .find((n) => n.authId === authId && n.identifierType === identifierType);
-    if (!found) {
-      throw new Error(`Missing verification token for ${authId} (${identifierType})`);
-    }
-    return found.token;
-  }
+  const latestToken = (authId: string, type: 'email' | 'phone'): string => {
+    const match = [...notices].reverse().find((n) => n.authId === authId && n.type === type);
+    if (!match) throw new Error(`Missing verification token for ${authId} (${type})`);
+    return match.token;
+  };
 
   afterAll(async () => {
     if (createdAuthIds.length > 0) {
@@ -60,7 +51,6 @@ describeLive('institute authentication (live Supabase integration)', () => {
     const normalizedEmail = `test.institute.${suffix}@example.com`;
     const password = 'Password123!';
 
-    // 1. Register pending account
     const regRes = await request(app)
       .post('/v1/auth/institute/register')
       .send({ email: rawEmail, password });
@@ -74,7 +64,6 @@ describeLive('institute authentication (live Supabase integration)', () => {
     expect(regRes.body.data.account.email_verified_at).toBeNull();
     expect(regRes.body.data.account.password_hash).toBeUndefined();
 
-    // Verify argon2id hash stored in DB
     const { data: dbAccount } = await adminDb()
       .from('institute_auth')
       .select('password_hash, status')
@@ -83,21 +72,18 @@ describeLive('institute authentication (live Supabase integration)', () => {
     expect(dbAccount?.password_hash.startsWith('$argon2id$')).toBe(true);
     expect(dbAccount?.status).toBe('pending');
 
-    // 2. Duplicate registration rejected with 409
     const dupRes = await request(app)
       .post('/v1/auth/institute/register')
       .send({ email: normalizedEmail.toUpperCase(), password });
     expect(dupRes.status).toBe(409);
     expect(dupRes.body.error.code).toBe('ACCOUNT_ALREADY_EXISTS');
 
-    // 3. Unverified login rejected with 403 IDENTIFIER_NOT_VERIFIED
     const unverifiedLogin = await request(app)
       .post('/v1/auth/institute/login')
       .send({ identifier: normalizedEmail, password });
     expect(unverifiedLogin.status).toBe(403);
     expect(unverifiedLogin.body.error.code).toBe('IDENTIFIER_NOT_VERIFIED');
 
-    // 4. Resend verification & verify identifier
     const resendRes = await request(app)
       .post('/v1/auth/institute/resend-verification')
       .send({ email: normalizedEmail });
@@ -109,7 +95,7 @@ describeLive('institute authentication (live Supabase integration)', () => {
       .send({ email: `nonexistent.${suffix}@example.com` });
     expect(resendUnknown.status).toBe(200);
 
-    const verifyToken = popLatestToken(accountId, 'email');
+    const verifyToken = latestToken(accountId, 'email');
     const verifyRes = await request(app)
       .post('/v1/auth/institute/verify')
       .send({ token: verifyToken });
@@ -117,21 +103,18 @@ describeLive('institute authentication (live Supabase integration)', () => {
     expect(verifyRes.body.data.account.status).toBe('active');
     expect(verifyRes.body.data.account.email_verified_at).toBeTruthy();
 
-    // Replay verification token rejected (single-use)
     const replayVerify = await request(app)
       .post('/v1/auth/institute/verify')
       .send({ token: verifyToken });
     expect(replayVerify.status).toBe(409);
     expect(replayVerify.body.error.code).toBe('ALREADY_VERIFIED');
 
-    // 5. Wrong password rejected with 401
     const badPwRes = await request(app)
       .post('/v1/auth/institute/login')
       .send({ identifier: normalizedEmail, password: 'WrongPassword99' });
     expect(badPwRes.status).toBe(401);
     expect(badPwRes.body.error.code).toBe('INVALID_CREDENTIALS');
 
-    // 6. Verified login issues access JWT, refresh token, and HttpOnly cookie
     const loginRes = await request(app)
       .post('/v1/auth/institute/login')
       .send({ identifier: rawEmail, password });
@@ -147,18 +130,16 @@ describeLive('institute authentication (live Supabase integration)', () => {
     expect(session.refresh_token_hash).toBeUndefined();
 
     const setCookies = loginRes.headers['set-cookie'] as string[] | undefined;
-    expect(setCookies?.some((c) => c.startsWith(`${env.INSTITUTE_REFRESH_COOKIE_NAME}=`) && c.includes('HttpOnly'))).toBe(
-      true,
-    );
+    expect(
+      setCookies?.some((c) => c.startsWith(`${env.INSTITUTE_REFRESH_COOKIE_NAME}=`) && c.includes('HttpOnly')),
+    ).toBe(true);
 
-    // 7. Using access token as verification token fails domain separation
     const crossUseVerify = await request(app)
       .post('/v1/auth/institute/verify')
       .send({ token: access_token });
     expect(crossUseVerify.status).toBe(400);
     expect(crossUseVerify.body.error.code).toBe('INVALID_VERIFICATION_TOKEN');
 
-    // 8. Authenticated /me & /sessions hit real userDb(access_token) + Supabase RLS
     const meRes = await request(app)
       .get('/v1/auth/institute/me')
       .set('Authorization', `Bearer ${access_token}`);
@@ -174,9 +155,8 @@ describeLive('institute authentication (live Supabase integration)', () => {
     expect(sessionsRes.body.data.sessions[0].id).toBe(session.id);
     expect(sessionsRes.body.data.sessions[0].is_current).toBe(true);
 
-    // 9. Cross-boundary JWT (actor_type: 'student') signed with same secret is rejected
     const now = Math.floor(Date.now() / 1000);
-    const studentToken = signHs256Jwt(
+    const studentToken = signJwt(
       {
         sub: accountId,
         role: 'authenticated',
@@ -195,7 +175,6 @@ describeLive('institute authentication (live Supabase integration)', () => {
     expect(studentTry.status).toBe(401);
     expect(studentTry.body.error.code).toBe('INVALID_TOKEN');
 
-    // 10. Refresh rotation via cookie works & invalidates previous refresh token
     const refreshCookie = setCookies![0]!.split(';')[0]!;
     const refreshRes = await request(app)
       .post('/v1/auth/institute/refresh')
@@ -206,14 +185,12 @@ describeLive('institute authentication (live Supabase integration)', () => {
     const rotatedAccessToken = refreshRes.body.data.access_token as string;
     expect(rotatedRefreshToken).not.toBe(refresh_token);
 
-    // Replaying previous refresh token fails
     const replayRefresh = await request(app)
       .post('/v1/auth/institute/refresh')
       .send({ refresh_token });
     expect(replayRefresh.status).toBe(401);
     expect(replayRefresh.body.error.code).toBe('INVALID_REFRESH_TOKEN');
 
-    // 11. Logout revokes current session & invalidates both access & refresh tokens
     const logoutRes = await request(app)
       .post('/v1/auth/institute/logout')
       .set('Authorization', `Bearer ${rotatedAccessToken}`);
@@ -239,7 +216,6 @@ describeLive('institute authentication (live Supabase integration)', () => {
     const emailB = `other.${suffix}@example.com`;
     const password = 'Password123!';
 
-    // Register User A with both email & phone
     const regA = await request(app)
       .post('/v1/auth/institute/register')
       .send({ email: emailA, phone: phoneA, password });
@@ -247,7 +223,6 @@ describeLive('institute authentication (live Supabase integration)', () => {
     const idA = regA.body.data.account.id as string;
     createdAuthIds.push(idA);
 
-    // Register User B
     const regB = await request(app)
       .post('/v1/auth/institute/register')
       .send({ email: emailB, password });
@@ -255,23 +230,20 @@ describeLive('institute authentication (live Supabase integration)', () => {
     const idB = regB.body.data.account.id as string;
     createdAuthIds.push(idB);
 
-    // Verify only User A's email
     await request(app)
       .post('/v1/auth/institute/verify')
-      .send({ token: popLatestToken(idA, 'email') })
+      .send({ token: latestToken(idA, 'email') })
       .expect(200);
 
-    // Logging in with unverified phone is still rejected even though account is active
     const unverifiedPhoneLogin = await request(app)
       .post('/v1/auth/institute/login')
       .send({ identifier: phoneA, password });
     expect(unverifiedPhoneLogin.status).toBe(403);
     expect(unverifiedPhoneLogin.body.error.code).toBe('IDENTIFIER_NOT_VERIFIED');
 
-    // Verify phone -> login with phone succeeds
     await request(app)
       .post('/v1/auth/institute/verify')
-      .send({ token: popLatestToken(idA, 'phone') })
+      .send({ token: latestToken(idA, 'phone') })
       .expect(200);
 
     const loginA1 = await request(app)
@@ -284,30 +256,26 @@ describeLive('institute authentication (live Supabase integration)', () => {
       .send({ identifier: emailA, password });
     expect(loginA2.status).toBe(200);
 
-    // Verify & login User B
     await request(app)
       .post('/v1/auth/institute/verify')
-      .send({ token: popLatestToken(idB, 'email') })
+      .send({ token: latestToken(idB, 'email') })
       .expect(200);
     const loginB = await request(app)
       .post('/v1/auth/institute/login')
       .send({ identifier: emailB, password });
     expect(loginB.status).toBe(200);
 
-    // User A cannot revoke User B's session (IDOR protection)
     const crossRevoke = await request(app)
       .delete(`/v1/auth/institute/sessions/${loginB.body.data.session.id}`)
       .set('Authorization', `Bearer ${loginA2.body.data.access_token}`);
     expect(crossRevoke.status).toBe(404);
     expect(crossRevoke.body.error.code).toBe('SESSION_NOT_FOUND');
 
-    // Non-UUID sessionId returns 400
     const badParam = await request(app)
-      .delete(`/v1/auth/institute/sessions/${generateUuidV7().slice(0, 8)}`)
+      .delete(`/v1/auth/institute/sessions/${randomUUID().slice(0, 8)}`)
       .set('Authorization', `Bearer ${loginA2.body.data.access_token}`);
     expect(badParam.status).toBe(400);
 
-    // Change password on session A2 revokes session A1
     const newPassword = 'NewPassword456!';
     const changeRes = await request(app)
       .post('/v1/auth/institute/change-password')
@@ -315,14 +283,12 @@ describeLive('institute authentication (live Supabase integration)', () => {
       .send({ current_password: password, new_password: newPassword });
     expect(changeRes.status).toBe(204);
 
-    // Session A1 is now revoked
     const a1Me = await request(app)
       .get('/v1/auth/institute/me')
       .set('Authorization', `Bearer ${loginA1.body.data.access_token}`);
     expect(a1Me.status).toBe(401);
     expect(a1Me.body.error.code).toBe('SESSION_REVOKED');
 
-    // Old password rejected, new password works
     await request(app)
       .post('/v1/auth/institute/login')
       .send({ identifier: emailA, password })
@@ -333,7 +299,6 @@ describeLive('institute authentication (live Supabase integration)', () => {
       .send({ identifier: emailA, password: newPassword });
     expect(loginANew.status).toBe(200);
 
-    // Disabling account blocks login, /me (via RLS), and refresh
     await adminDb().from('institute_auth').update({ status: 'disabled' }).eq('id', idA);
 
     const disabledMe = await request(app)

@@ -1,49 +1,40 @@
 import { createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
 
-export type JwtVerificationErrorCode =
-  | 'MALFORMED'
-  | 'INVALID_SIGNATURE'
-  | 'EXPIRED'
-  | 'INVALID_CLAIMS';
+export type JwtErrorCode = 'MALFORMED' | 'INVALID_SIGNATURE' | 'EXPIRED' | 'INVALID_CLAIMS';
 
-export class JwtVerificationError extends Error {
+export class JwtError extends Error {
   constructor(
-    public readonly code: JwtVerificationErrorCode,
+    public readonly code: JwtErrorCode,
     message: string,
   ) {
     super(message);
-    this.name = 'JwtVerificationError';
+    this.name = 'JwtError';
   }
 }
 
-function encodeBase64UrlJson(value: unknown): string {
-  return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
-}
+const toBase64Url = (value: unknown): string =>
+  Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
 
-function decodeBase64UrlJson(segment: string): Record<string, unknown> {
+const parseJsonSegment = (segment: string): Record<string, unknown> => {
   try {
-    const raw = Buffer.from(segment, 'base64url').toString('utf8');
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new JwtVerificationError('MALFORMED', 'JWT segment is not a JSON object');
+      throw new JwtError('MALFORMED', 'JWT segment is not a JSON object');
     }
     return parsed as Record<string, unknown>;
   } catch (err) {
-    if (err instanceof JwtVerificationError) throw err;
-    throw new JwtVerificationError('MALFORMED', 'Invalid JWT encoding');
+    if (err instanceof JwtError) throw err;
+    throw new JwtError('MALFORMED', 'Invalid JWT encoding');
   }
-}
+};
 
-export function signHs256Jwt(
-  payload: Record<string, unknown>,
-  secret: string | Buffer,
-): string {
-  const header = encodeBase64UrlJson({ alg: 'HS256', typ: 'JWT' });
-  const body = encodeBase64UrlJson(payload);
-  const signingInput = `${header}.${body}`;
-  const signature = createHmac('sha256', secret).update(signingInput).digest('base64url');
-  return `${signingInput}.${signature}`;
-}
+export const signJwt = (payload: Record<string, unknown>, secret: string | Buffer): string => {
+  const header = toBase64Url({ alg: 'HS256', typ: 'JWT' });
+  const body = toBase64Url(payload);
+  const input = `${header}.${body}`;
+  const sig = createHmac('sha256', secret).update(input).digest('base64url');
+  return `${input}.${sig}`;
+};
 
 export interface VerifyJwtOptions {
   audience?: string;
@@ -51,88 +42,58 @@ export interface VerifyJwtOptions {
   nowSeconds?: number;
 }
 
-export function verifyHs256Jwt<T extends Record<string, unknown>>(
+export const verifyJwt = <T extends Record<string, unknown>>(
   token: string,
   secret: string | Buffer,
   options: VerifyJwtOptions = {},
-): T {
+): T => {
   const parts = token.split('.');
-  if (parts.length !== 3) {
-    throw new JwtVerificationError('MALFORMED', 'JWT must consist of three segments');
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
+    throw new JwtError('MALFORMED', 'Invalid JWT format');
   }
 
-  const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
-  if (!headerPart || !payloadPart || !signaturePart) {
-    throw new JwtVerificationError('MALFORMED', 'JWT contains empty segments');
+  const [headerPart, payloadPart, sigPart] = parts;
+  const header = parseJsonSegment(headerPart);
+  if (header.alg !== 'HS256' || (header.typ !== undefined && header.typ !== 'JWT')) {
+    throw new JwtError('INVALID_CLAIMS', 'Unsupported JWT header');
   }
 
-  const header = decodeBase64UrlJson(headerPart);
-  if (header.alg !== 'HS256') {
-    throw new JwtVerificationError('INVALID_CLAIMS', 'Unsupported JWT algorithm');
-  }
-  if (header.typ !== undefined && header.typ !== 'JWT') {
-    throw new JwtVerificationError('INVALID_CLAIMS', 'Invalid JWT type');
-  }
-
-  const expectedSig = createHmac('sha256', secret)
-    .update(`${headerPart}.${payloadPart}`)
-    .digest();
-  let actualSig: Buffer;
-  try {
-    actualSig = Buffer.from(signaturePart, 'base64url');
-  } catch {
-    throw new JwtVerificationError('MALFORMED', 'Invalid JWT signature encoding');
-  }
-
+  const expectedSig = createHmac('sha256', secret).update(`${headerPart}.${payloadPart}`).digest();
+  const actualSig = Buffer.from(sigPart, 'base64url');
   if (actualSig.length !== expectedSig.length || !timingSafeEqual(actualSig, expectedSig)) {
-    throw new JwtVerificationError('INVALID_SIGNATURE', 'JWT signature verification failed');
+    throw new JwtError('INVALID_SIGNATURE', 'JWT signature verification failed');
   }
 
-  const payload = decodeBase64UrlJson(payloadPart);
+  const payload = parseJsonSegment(payloadPart);
   const now = options.nowSeconds ?? Math.floor(Date.now() / 1000);
 
   if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) {
-    throw new JwtVerificationError('INVALID_CLAIMS', 'JWT missing valid exp claim');
+    throw new JwtError('INVALID_CLAIMS', 'JWT missing valid exp claim');
   }
   if (now >= payload.exp) {
-    throw new JwtVerificationError('EXPIRED', 'JWT has expired');
+    throw new JwtError('EXPIRED', 'JWT has expired');
   }
-  if (payload.nbf !== undefined) {
-    if (typeof payload.nbf !== 'number' || !Number.isFinite(payload.nbf) || now < payload.nbf) {
-      throw new JwtVerificationError('INVALID_CLAIMS', 'JWT is not yet active');
-    }
+  if (payload.nbf !== undefined && (typeof payload.nbf !== 'number' || now < payload.nbf)) {
+    throw new JwtError('INVALID_CLAIMS', 'JWT is not yet active');
   }
-
   if (options.issuer !== undefined && payload.iss !== options.issuer) {
-    throw new JwtVerificationError('INVALID_CLAIMS', 'JWT issuer mismatch');
+    throw new JwtError('INVALID_CLAIMS', 'JWT issuer mismatch');
   }
-
   if (options.audience !== undefined) {
     const aud = payload.aud;
-    const matches =
-      typeof aud === 'string'
-        ? aud === options.audience
-        : Array.isArray(aud) && aud.includes(options.audience);
-    if (!matches) {
-      throw new JwtVerificationError('INVALID_CLAIMS', 'JWT audience mismatch');
-    }
+    const ok = typeof aud === 'string' ? aud === options.audience : Array.isArray(aud) && aud.includes(options.audience);
+    if (!ok) throw new JwtError('INVALID_CLAIMS', 'JWT audience mismatch');
   }
 
   return payload as T;
-}
+};
 
-/**
- * Derives a domain-separated 256-bit key for non-Supabase tokens (such as verification tokens)
- * so they cannot be used as Supabase access JWTs or vice versa.
- */
-export function derivePurposeKey(baseSecret: string, purpose: string): Buffer {
-  return Buffer.from(hkdfSync('sha256', baseSecret, '', purpose, 32));
-}
+/** Derives a domain-separated key so verification tokens cannot be used as access JWTs. */
+export const purposeKey = (baseSecret: string, purpose: string): Buffer =>
+  Buffer.from(hkdfSync('sha256', baseSecret, '', purpose, 32));
 
-export function sha256Hex(value: string): string {
-  return createHash('sha256').update(value, 'utf8').digest('hex');
-}
+export const sha256 = (value: string): string =>
+  createHash('sha256').update(value, 'utf8').digest('hex');
 
-export function generateOpaqueToken(prefix: string, byteLength = 48): string {
-  return `${prefix}${randomBytes(byteLength).toString('base64url')}`;
-}
+export const randomToken = (prefix: string, bytes = 48): string =>
+  `${prefix}${randomBytes(bytes).toString('base64url')}`;
