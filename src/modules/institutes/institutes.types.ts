@@ -6,6 +6,9 @@ export type MemberStatus = 'active' | 'inactive' | 'archived';
 export type BranchAccessType = 'all' | 'selected';
 export type BranchStatus = 'active' | 'inactive' | 'archived';
 export type RoleStatus = 'active' | 'inactive' | 'archived';
+export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'temporary';
+export type EmployeeStatus = 'active' | 'inactive' | 'terminated' | 'archived';
+export type ProfessorStatus = 'active' | 'inactive' | 'archived';
 
 export interface WorkspaceState {
   subscription_status: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
@@ -81,6 +84,33 @@ export interface InstituteRole {
   description: string | null;
   system_key: string | null;
   status: RoleStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InstituteEmployee {
+  id: string;
+  institute_id: string;
+  member_id: string;
+  employee_code: string;
+  designation: string;
+  employment_type: EmploymentType;
+  joining_date: string | null;
+  leaving_date: string | null;
+  status: EmployeeStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InstituteProfessor {
+  id: string;
+  institute_id: string;
+  member_id: string;
+  professor_code: string;
+  qualifications: string | null;
+  teaching_experience_months: number | null;
+  bio: string | null;
+  status: ProfessorStatus;
   created_at: string;
   updated_at: string;
 }

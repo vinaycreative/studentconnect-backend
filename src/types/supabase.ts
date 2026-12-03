@@ -616,8 +616,14 @@ isOneToOne: false
 "archive_institute_branch":
 { Args: { "p_branch_id": string,"p_institute_id": string,"p_replacement_branch_id"?: string }; Returns: Json
                            },
+"archive_institute_employee":
+{ Args: { "p_employee_id": string,"p_institute_id": string }; Returns: Json
+                           },
 "archive_institute_member":
 { Args: { "p_institute_id": string,"p_member_id": string }; Returns: Json
+                           },
+"archive_institute_professor":
+{ Args: { "p_institute_id": string,"p_professor_id": string }; Returns: Json
                            },
 "archive_institute_role":
 { Args: { "p_institute_id": string,"p_role_id": string }; Returns: Json
@@ -634,11 +640,17 @@ isOneToOne: false
 "create_institute_branch":
 { Args: { "p_address"?: string,"p_city"?: string,"p_email"?: string,"p_institute_id": string,"p_name": string,"p_phone"?: string,"p_postal_code"?: string,"p_state"?: string }; Returns: Json
                            },
+"create_institute_employee":
+{ Args: { "p_address"?: string,"p_avatar_url"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_designation": string,"p_email"?: string,"p_employment_type": string,"p_first_name"?: string,"p_gender"?: string,"p_institute_id": string,"p_joining_date"?: string,"p_last_name"?: string,"p_leaving_date"?: string,"p_member_id"?: string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_role_ids"?: (string)[] }; Returns: Json
+                           },
 "create_institute_member":
 { Args: { "p_address"?: string,"p_avatar_url"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_email"?: string,"p_first_name": string,"p_gender"?: string,"p_institute_id": string,"p_last_name"?: string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_role_ids"?: (string)[] }; Returns: Json
                            },
 "create_institute_member_invitation":
 { Args: { "p_email"?: string,"p_expires_at"?: string,"p_institute_id": string,"p_member_id": string,"p_token_hash"?: string }; Returns: Json
+                           },
+"create_institute_professor":
+{ Args: { "p_address"?: string,"p_avatar_url"?: string,"p_bio"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_email"?: string,"p_first_name"?: string,"p_gender"?: string,"p_institute_id": string,"p_last_name"?: string,"p_member_id"?: string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_qualifications"?: string,"p_role_ids"?: (string)[],"p_teaching_experience_months"?: number }; Returns: Json
                            },
 "create_institute_role":
 { Args: { "p_description"?: string,"p_institute_id": string,"p_name": string,"p_permission_ids"?: (string)[] }; Returns: Json
@@ -652,8 +664,14 @@ isOneToOne: false
 "deactivate_institute_branch":
 { Args: { "p_branch_id": string,"p_institute_id": string,"p_replacement_branch_id"?: string }; Returns: Json
                            },
+"deactivate_institute_employee":
+{ Args: { "p_employee_id": string,"p_institute_id": string }; Returns: Json
+                           },
 "deactivate_institute_member":
 { Args: { "p_institute_id": string,"p_member_id": string }; Returns: Json
+                           },
+"deactivate_institute_professor":
+{ Args: { "p_institute_id": string,"p_professor_id": string }; Returns: Json
                            },
 "delete_subscription_override":
 { Args: { "p_feature_id": string,"p_reason": string,"p_subscription_id": string }; Returns: undefined
@@ -670,8 +688,14 @@ isOneToOne: false
 "publish_platform_plan_version":
 { Args: { "p_plan_id": string,"p_retire_previous"?: boolean,"p_version_id": string }; Returns: Json
                            },
+"reactivate_institute_employee":
+{ Args: { "p_employee_id": string,"p_institute_id": string }; Returns: Json
+                           },
 "reactivate_institute_member":
 { Args: { "p_institute_id": string,"p_member_id": string }; Returns: Json
+                           },
+"reactivate_institute_professor":
+{ Args: { "p_institute_id": string,"p_professor_id": string }; Returns: Json
                            },
 "register_institute":
 { Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_city": string,"p_email": string,"p_first_name": string,"p_institute_name": string,"p_last_name": string,"p_phone": string,"p_state": string }; Returns: Json
@@ -715,11 +739,20 @@ isOneToOne: false
 "sync_platform_subscription_lifecycles":
 { Args: { "p_owner_auth_id"?: string }; Returns: Json
                            },
+"terminate_institute_employee":
+{ Args: { "p_employee_id": string,"p_institute_id": string,"p_leaving_date"?: string }; Returns: Json
+                           },
 "update_institute_branch":
 { Args: { "p_address"?: string,"p_branch_id": string,"p_city"?: string,"p_email"?: string,"p_institute_id": string,"p_name"?: string,"p_phone"?: string,"p_postal_code"?: string,"p_set_address"?: boolean,"p_set_city"?: boolean,"p_set_email"?: boolean,"p_set_phone"?: boolean,"p_set_postal_code"?: boolean,"p_set_state"?: boolean,"p_state"?: string }; Returns: Json
                            },
+"update_institute_employee":
+{ Args: { "p_designation"?: string,"p_employee_id": string,"p_employment_type"?: string,"p_institute_id": string,"p_joining_date"?: string,"p_leaving_date"?: string,"p_set_joining_date"?: boolean,"p_set_leaving_date"?: boolean }; Returns: Json
+                           },
 "update_institute_member":
 { Args: { "p_address"?: string,"p_avatar_url"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_email"?: string,"p_first_name"?: string,"p_gender"?: string,"p_institute_id": string,"p_last_name"?: string,"p_member_id": string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_role_ids"?: (string)[],"p_set_address"?: boolean,"p_set_avatar_url"?: boolean,"p_set_branches"?: boolean,"p_set_date_of_birth"?: boolean,"p_set_email"?: boolean,"p_set_gender"?: boolean,"p_set_last_name"?: boolean,"p_set_notification_preferences"?: boolean,"p_set_phone"?: boolean,"p_set_roles"?: boolean }; Returns: Json
+                           },
+"update_institute_professor":
+{ Args: { "p_bio"?: string,"p_institute_id": string,"p_professor_id": string,"p_qualifications"?: string,"p_set_bio"?: boolean,"p_set_qualifications"?: boolean,"p_set_teaching_experience_months"?: boolean,"p_teaching_experience_months"?: number }; Returns: Json
                            },
 "update_institute_role":
 { Args: { "p_description"?: string,"p_institute_id": string,"p_name"?: string,"p_permission_ids"?: (string)[],"p_role_id": string,"p_set_description"?: boolean,"p_status"?: string }; Returns: Json

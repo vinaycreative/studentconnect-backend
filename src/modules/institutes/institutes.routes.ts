@@ -11,6 +11,7 @@ import {
   subscriptionsService,
 } from '../platform/subscriptions/index.js';
 import { createBranchesRouter } from './branches/index.js';
+import { createEmployeesRouter } from './employees/index.js';
 import { createInstitutesController } from './institutes.controller.js';
 import { instituteIdParamsSchema } from './institutes.schema.js';
 import {
@@ -26,6 +27,7 @@ import {
   type SendMemberInvitationFn,
 } from './members/index.js';
 import { createInstituteRbacRouter } from './rbac/index.js';
+import { createProfessorsRouter } from './professors/index.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
@@ -35,6 +37,8 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   rbacRouter?: Router;
   branchesRouter?: Router;
   membersRouter?: Router;
+  employeesRouter?: Router;
+  professorsRouter?: Router;
   publicInvitationsRouter?: Router;
   service?: InstitutesService;
   membersService?: MembersService;
@@ -170,6 +174,25 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
       subscriptionMiddleware: activeSubscription,
     });
   router.use('/:instituteId', membersRouter);
+
+  // Employee & Professor Management (Task 11)
+  const employeesRouter =
+    options.employeesRouter ??
+    createEmployeesRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/employees', employeesRouter);
+
+  const professorsRouter =
+    options.professorsRouter ??
+    createProfessorsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/professors', professorsRouter);
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);

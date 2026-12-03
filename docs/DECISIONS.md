@@ -178,4 +178,13 @@ Record significant architectural changes using the following format.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/institute-member-management.md`, `supabase/migrations/20261203230000_institute_member_management_and_invitations.sql`, `src/modules/institutes/`
 - **Supersedes:** None.
 
+### DEC-2026-015 — Institute Employee and Professor Management Permissions, Lifecycle Rules, RLS, and Atomic RPCs
+
+- **Date:** 2026-12-03
+- **Status:** Approved
+- **Decision:** Register `employees.read` and `professors.read` in `institute_permissions` alongside `employees.manage` and `professors.manage`, granting them to predefined `administrator` roles while leaving other predefined role mappings unchanged. Extend `private.can_access_institute_member` and add `private.can_manage_institute_member_profile` to tighten `institute_employees` and `institute_professors` RLS policies (`SELECT` requires own profile or `*.read`/`*.manage` within branch scope; `INSERT`/`UPDATE` require `*.manage`, owner protection, and full branch containment; `employee_code`, `professor_code`, `member_id`, and `institute_id` are immutable on update). Enforce employee (`active` <-> `inactive`, `active`/`inactive` -> `terminated`, `active`/`inactive`/`terminated` -> `archived`) and professor (`active` <-> `inactive`, `active`/`inactive` -> `archived`) lifecycle invariants via PostgreSQL `BEFORE UPDATE` triggers and `authenticated`-only `SECURITY DEFINER` RPCs supporting both existing-member attachment and atomic member+profile creation (`EMP-XXXXXXXX` / `PROF-XXXXXXXX` generated codes). Enforce `employees.limit` concurrency (`FOR UPDATE` on `institutes`) on employee creation and reactivation while keeping external professors exempt from `employees.limit` and keeping member/CRM/teaching/employment lifecycles strictly independent.
+- **Reason:** Guarantees least-privilege staff read/write separation, atomic rollback when member+employee creation hits `employees.limit`, defense-in-depth lifecycle integrity across both HTTP APIs and direct Supabase RLS, and strict separation between CRM access, employment, and academic teaching profiles.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/institute-employees-professors.md`, `supabase/migrations/20261203235000_institute_employees_and_professors.sql`, `src/modules/institutes/`
+- **Supersedes:** None.
+
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.

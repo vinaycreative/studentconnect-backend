@@ -9,6 +9,7 @@
 
 ## 2. Plan
 
+- Create a dedicated feature branch (e.g., `feat/<slug>`) before starting implementation.
 - Define implementation scope and acceptance criteria.
 - Create or update the relevant feature specification using `features/_TEMPLATE.md`.
 - Identify affected modules, migrations, APIs and tests.

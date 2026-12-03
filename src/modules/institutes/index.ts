@@ -14,9 +14,13 @@ export type {
   AdditionalInstituteResult,
   BranchAccessType,
   BranchStatus,
+  EmployeeStatus,
+  EmploymentType,
   Institute,
   InstituteBranch,
+  InstituteEmployee,
   InstituteMember,
+  InstituteProfessor,
   InstituteRole,
   InstituteStatus,
   InstituteWithMembership,
@@ -24,6 +28,7 @@ export type {
   MemberStatus,
   OnboardingStatusResult,
   PaginatedInstitutes,
+  ProfessorStatus,
   RegisterInstituteResult,
   RoleStatus,
   SetupInstituteResult,
@@ -31,5 +36,8 @@ export type {
   WorkspaceState,
 } from './institutes.types.js';
 export * from './branches/index.js';
+export * from './employees/index.js';
 export * from './members/index.js';
+export * from './professors/index.js';
 export * from './rbac/index.js';
+export type { StaffMemberSummary } from './staff-member.helper.js';
