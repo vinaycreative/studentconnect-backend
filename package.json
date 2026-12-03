@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "platform:bootstrap": "tsx src/modules/auth/platform/bootstrap.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.0.0",

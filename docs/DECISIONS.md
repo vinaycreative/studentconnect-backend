@@ -124,4 +124,13 @@ Record significant architectural changes using the following format.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/institute-onboarding.md`, `supabase/migrations/20261201114544_institute_onboarding_rpc.sql`, `src/middleware/subscription.middleware.ts`, `src/modules/auth/institute/`, `src/modules/institutes/`
 - **Supersedes:** `DEC-2026-007`.
 
+### DEC-2026-009 — Platform Authentication, Simple Mandatory TOTP MFA, Initial Superadmin Seed, and RBAC Baseline
+
+- **Date:** 2026-12-03
+- **Status:** Approved
+- **Decision:** Implement independent StudentConnect platform authentication (`iss = 'studentconnect:platform-auth'`, `app_metadata.actor_type = 'platform'`) and platform RBAC across the 6 Part A tables in `07-platform.md`. Persist simple mandatory MFA directly on `platform_auth` using native `node:crypto` RFC 6238 TOTP (`mfa_secret_encrypted` via AES-256-GCM with HKDF-derived key and `mfa_enabled_at`) alongside nullable pending `password_hash` and hashed single-use onboarding tokens (`activation_token_hash`, `activation_token_expires_at`), enforced by a DB `CHECK` constraint requiring password, verified email, and enabled MFA when `status = 'active'`. Seed the 5 predefined `platform_roles` (`super_admin`, `sales`, `support`, `finance`, `operations`), initial `platform_permissions` (`platform.auth.manage`, `platform.roles.manage`), full `super_admin` permission grants, and an idempotent pre-configured `pending` `super_admin` `platform_auth` account via static SQL migration (zero plaintext credentials in SQL), paired with controlled server-side provisioning (`npm run platform:bootstrap`) and mandatory TOTP enrollment before activation. Enforce single-use rotating refresh sessions (`sc_pr_` prefix, 15m access TTL / 7d refresh TTL, `sc_platform_refresh` cookie), protected system-role DB triggers, and `private.current_platform_auth_id()` / `private.has_platform_permission()` RLS helpers without granting access to private institute data.
+- **Reason:** Satisfies `07-platform.md` boundary isolation, mandatory MFA, and controlled internal onboarding with zero external dependencies or plaintext secrets in source control, while deferring commercial/support permission keys until those modules are built.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/07-platform.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/platform-authentication-rbac.md`, `supabase/migrations/`, `src/middleware/platform-auth.middleware.ts`, `src/modules/auth/platform/`
+- **Supersedes:** None.
+
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.

@@ -21,6 +21,12 @@ const schema = z.object({
   INSTITUTE_ACTIVATION_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
   INSTITUTE_ACTIVATION_BASE_URL: z.string().min(1).default("http://localhost:3000/activate"),
   INSTITUTE_REFRESH_COOKIE_NAME: z.string().min(1).default("sc_institute_refresh"),
+  PLATFORM_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
+  PLATFORM_REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(7776000).default(604800),
+  PLATFORM_MFA_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(1800).default(300),
+  PLATFORM_ACTIVATION_TTL_SECONDS: z.coerce.number().int().min(300).max(604800).default(86400),
+  PLATFORM_REFRESH_COOKIE_NAME: z.string().min(1).default("sc_platform_refresh"),
+  PLATFORM_MFA_ISSUER: z.string().min(1).default("StudentConnect"),
 })
 
 const parsed = schema.safeParse(process.env)

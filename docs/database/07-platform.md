@@ -25,27 +25,32 @@
 
 Independent authentication and personal profiles for internal StudentConnect staff.
 
-| Column            | Type        | Constraint / Default |
-| ----------------- | ----------- | -------------------- |
-| id                | UUID        | PK                   |
-| first_name        | TEXT        |                      |
-| last_name         | TEXT        | Nullable             |
-| email             | TEXT        | UQ                   |
-| phone             | TEXT        | Nullable             |
-| password_hash     | TEXT        |                      |
-| avatar_url        | TEXT        | Nullable             |
-| email_verified_at | TIMESTAMPTZ | Nullable             |
-| status            | TEXT        | Default: pending     |
-| last_login_at     | TIMESTAMPTZ | Nullable             |
-| created_at        | TIMESTAMPTZ |                      |
-| updated_at        | TIMESTAMPTZ |                      |
+| Column                      | Type        | Constraint / Default  |
+| --------------------------- | ----------- | --------------------- |
+| id                          | UUID        | PK                    |
+| first_name                  | TEXT        |                       |
+| last_name                   | TEXT        | Nullable              |
+| email                       | TEXT        | UQ                    |
+| phone                       | TEXT        | Nullable              |
+| password_hash               | TEXT        | Nullable while pending|
+| avatar_url                  | TEXT        | Nullable              |
+| email_verified_at           | TIMESTAMPTZ | Nullable              |
+| mfa_secret_encrypted        | TEXT        | Nullable              |
+| mfa_enabled_at              | TIMESTAMPTZ | Nullable              |
+| activation_token_hash       | TEXT        | Nullable              |
+| activation_token_expires_at | TIMESTAMPTZ | Nullable              |
+| activation_sent_at          | TIMESTAMPTZ | Nullable              |
+| status                      | TEXT        | Default: pending      |
+| last_login_at               | TIMESTAMPTZ | Nullable              |
+| created_at                  | TIMESTAMPTZ |                       |
+| updated_at                  | TIMESTAMPTZ |                       |
 
 **Statuses:** `pending`, `active`, `disabled`.
 
 **Constraints:**
 
 - Email must be normalized and globally unique within platform authentication.
-- Active authentication requires verified email and approved MFA enrollment.
+- Active authentication requires non-null `password_hash`, verified email, and approved MFA enrollment (`DEC-2026-009`).
 - Never store plaintext credentials.
 - Public registration is prohibited.
 - Platform authentication must remain independent of institute and student authentication.
@@ -54,10 +59,11 @@ Independent authentication and personal profiles for internal StudentConnect sta
 **Indexes:**
 
 - `(status)`
+- Partial unique index on `(activation_token_hash)` where `activation_token_hash` is not null.
 
 **Scope:** Global platform entity.
 
-MFA credential and recovery persistence depends on the approved authentication implementation.
+Implemented in `supabase/migrations/20261203150500_platform_auth_and_rbac.sql` with native RFC 6238 TOTP (`mfa_secret_encrypted` via AES-256-GCM) and single-use SHA-256 onboarding tokens (`DEC-2026-009`).
 
 ## 2. platform_auth_sessions
 
@@ -1401,11 +1407,8 @@ Apply required constraints, indexes and RLS policies according to the approved m
 
 ### Authentication and authorization
 
-- Platform MFA provider and credential persistence.
-- Internal account invitation and recovery.
-- Final role and permission catalog.
-- Protected system-role modification rules.
-- Exact support grant scope and revocation policies.
+- Resolved in `DEC-2026-009` for Part A baseline: native TOTP MFA persisted on `platform_auth`, SQL-seeded `super_admin` + 5 predefined roles, initial `platform.auth.manage` & `platform.roles.manage` permissions, and system-role protection triggers.
+- Remaining deferred items: password recovery / MFA reset flows, commercial/support permission catalog keys (`07-platform.md` Parts B–D), and exact support grant scope/revocation policies.
 
 ### Commercial policies
 
