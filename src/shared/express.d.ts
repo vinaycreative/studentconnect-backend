@@ -13,6 +13,41 @@ export interface InstituteContext {
   instituteStatus: 'pending' | 'active' | 'suspended';
 }
 
+export interface InstituteRbacContext {
+  instituteId: string;
+  memberId: string;
+  isOwner: boolean;
+  roles: Array<{
+    id: string;
+    name: string;
+    system_key: string | null;
+  }>;
+  permissions: string[];
+}
+
+export interface BranchSummary {
+  id: string;
+  code: string;
+  name: string;
+  is_default: boolean;
+  status: 'active' | 'inactive' | 'archived';
+}
+
+export interface BranchAccessContext {
+  instituteId: string;
+  memberId: string;
+  branchAccessType: 'all' | 'selected';
+  isAllBranches: boolean;
+  branches: BranchSummary[];
+  allowedBranchIds: string[];
+  activeBranchIds: string[];
+}
+
+export interface BranchContext {
+  branchId: string;
+  branch: BranchSummary;
+}
+
 export interface PlatformAuthContext {
   authId: string;
   sessionId: string;
@@ -40,6 +75,9 @@ declare global {
       requestId?: string;
       instituteAuth?: InstituteAuthContext;
       instituteContext?: InstituteContext;
+      instituteRbac?: InstituteRbacContext;
+      branchAccess?: BranchAccessContext;
+      branchContext?: BranchContext;
       subscriptionContext?: SubscriptionMiddlewareContext;
       platformAuth?: PlatformAuthContext;
       platformRbac?: PlatformRbacContext;

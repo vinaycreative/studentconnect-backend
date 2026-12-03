@@ -560,11 +560,20 @@ isOneToOne: false
             "activate_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
                            },
+"archive_institute_role":
+{ Args: { "p_institute_id": string,"p_role_id": string }; Returns: Json
+                           },
+"assign_institute_member_role":
+{ Args: { "p_institute_id": string,"p_member_id": string,"p_role_id": string }; Returns: Json
+                           },
 "cancel_owner_subscription":
 { Args: { "p_cancel_scheduled_renewals"?: boolean,"p_reason": string,"p_subscription_id": string }; Returns: Json
                            },
 "create_additional_institute":
 { Args: { "p_address"?: string,"p_auth_id": string,"p_branch_code"?: string,"p_branch_name"?: string,"p_city"?: string,"p_country_code"?: string,"p_currency"?: string,"p_description"?: string,"p_email"?: string,"p_enforce_entitlement"?: boolean,"p_gstin"?: string,"p_legal_name"?: string,"p_name": string,"p_owner_first_name"?: string,"p_owner_last_name"?: string,"p_phone"?: string,"p_postal_code"?: string,"p_slug"?: string,"p_state"?: string,"p_timezone"?: string }; Returns: Json
+                           },
+"create_institute_role":
+{ Args: { "p_description"?: string,"p_institute_id": string,"p_name": string,"p_permission_ids"?: (string)[] }; Returns: Json
                            },
 "create_platform_account":
 { Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_email": string,"p_first_name": string,"p_last_name": string,"p_phone": string,"p_role_ids": (string)[] }; Returns: Json
@@ -590,11 +599,20 @@ isOneToOne: false
 "renew_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_payment_confirmed"?: boolean,"p_payment_reference"?: string,"p_plan_version_id"?: string,"p_subscription_id": string }; Returns: Json
                            },
+"revoke_institute_member_role":
+{ Args: { "p_institute_id": string,"p_member_id": string,"p_role_id": string }; Returns: Json
+                           },
 "service_activate_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
                            },
 "service_renew_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_payment_confirmed"?: boolean,"p_payment_reference"?: string,"p_plan_version_id"?: string,"p_subscription_id": string }; Returns: Json
+                           },
+"set_institute_member_branch_access":
+{ Args: { "p_branch_access_type": string,"p_branch_ids"?: (string)[],"p_institute_id": string,"p_member_id": string }; Returns: Json
+                           },
+"set_institute_member_roles":
+{ Args: { "p_institute_id": string,"p_member_id": string,"p_role_ids": (string)[] }; Returns: Json
                            },
 "set_platform_auth_roles":
 { Args: { "p_auth_id": string,"p_role_ids": (string)[] }; Returns: undefined
@@ -607,6 +625,9 @@ isOneToOne: false
                            },
 "sync_platform_subscription_lifecycles":
 { Args: { "p_owner_auth_id"?: string }; Returns: Json
+                           },
+"update_institute_role":
+{ Args: { "p_description"?: string,"p_institute_id": string,"p_name"?: string,"p_permission_ids"?: (string)[],"p_role_id": string,"p_set_description"?: boolean,"p_status"?: string }; Returns: Json
                            },
 "upsert_subscription_override":
 { Args: { "p_feature_id": string,"p_is_enabled": boolean,"p_limit_value": number,"p_reason": string,"p_subscription_id": string }; Returns: Json

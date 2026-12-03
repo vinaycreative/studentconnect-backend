@@ -15,10 +15,13 @@ import {
   type InstitutesService,
   type InstitutesServiceOptions,
 } from './institutes.service.js';
+import { createInstituteRbacRouter } from './rbac/index.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
   contextMiddleware?: RequestHandler;
+  subscriptionMiddleware?: RequestHandler;
+  rbacRouter?: Router;
   service?: InstitutesService;
   subscriptions?: SubscriptionsService;
   sendActivation?: SendActivationFn;
@@ -93,6 +96,16 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
       res.status(200).json({ data });
     },
   );
+
+  // Institute RBAC & Branch Authorization (Task 08)
+  const rbacRouter =
+    options.rbacRouter ??
+    createInstituteRbacRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: options.subscriptionMiddleware,
+    });
+  router.use('/:instituteId', rbacRouter);
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);
