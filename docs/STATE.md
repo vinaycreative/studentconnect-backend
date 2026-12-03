@@ -20,10 +20,11 @@ Institute Foundation implementation.
 
 ## Implementation Status
 
-- Existing backend boilerplate retained (`npm run typecheck`, `lint`, `build`, and `5/5` test files / `22/22` tests passing against live Supabase).
+- Existing backend boilerplate retained (`npm run typecheck`, `lint`, `build`, and `5/5` test files / `24/24` tests passing against live Supabase).
 - Institute Foundation & Onboarding schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261201103634`–`20261201114544`) with 6 seeded Foundation `institute_permissions` and updated `src/types/supabase.ts`.
-- Institute Authentication endpoints active at `/v1/auth/institute/*` (`verify` restricted to active accounts, `resend-verification`, `login`, `refresh`, `logout`, `me`, `sessions`, `change-password`; standalone `/register` disabled).
-- Institute Onboarding & Workspace endpoints active and verified at `/v1/institutes/*` (`POST /register`, `POST /activate`, `POST /resend-activation`, `GET /onboarding/status`, `POST /:instituteId/setup`, `POST /` entitlement-gated, `GET /`, `GET /:instituteId`).
+- Institute Authentication & Workspace Switching endpoints active at `/v1/auth/institute/*` (`verify` restricted to active accounts, `resend-verification`, `login`, `switch`, `refresh` with optional `institute_id` scope, `logout`, `me`, `sessions`, `change-password`; standalone `/register` disabled).
+- Institute Context & Tenant Isolation verified across `requireInstituteContext` (`src/middleware/institute-context.middleware.ts`), Supabase RLS (`private.user_institute_ids()`, `private.is_institute_owner()`, `private.has_institute_permission()`), cross-institute isolation, and per-institute membership revocation isolation.
+- Institute Onboarding & Workspace endpoints active and verified at `/v1/institutes/*` (`POST /register`, `POST /activate`, `POST /resend-activation`, `GET /onboarding/status`, `POST /:instituteId/setup` guarded by `requireInstituteContext`, `POST /` entitlement-gated, `GET /`, `GET /:instituteId`).
 
 ## Current Task
 

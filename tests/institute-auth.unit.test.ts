@@ -10,6 +10,10 @@ import {
   type InstituteJwtClaims,
   type SessionCheck,
 } from '../src/middleware/institute-auth.middleware.js';
+import {
+  createInstituteContextMiddleware,
+  type InstituteContextLoaderResult,
+} from '../src/middleware/institute-context.middleware.js';
 import { rateLimit } from '../src/middleware/rate-limit.middleware.js';
 import {
   changePasswordSchema,
@@ -218,6 +222,85 @@ describe('institute auth unit tests', () => {
       expect(third.status).toBe(429);
       expect(third.headers['retry-after']).toBeTruthy();
       expect(third.body.error.code).toBe('RATE_LIMIT_EXCEEDED');
+    });
+  });
+
+  describe('requireInstituteContext middleware', () => {
+    const authId = randomUUID();
+    const instA = randomUUID();
+    const instB = randomUUID();
+    const memberId = randomUUID();
+
+    const buildContextApp = (
+      tokenInstituteId: string | undefined,
+      loaderResult: InstituteContextLoaderResult | null,
+    ) => {
+      const app = express();
+      app.use((req, _res, next) => {
+        req.instituteAuth = {
+          authId,
+          sessionId: randomUUID(),
+          accessToken: 'token',
+          ...(tokenInstituteId ? { instituteId: tokenInstituteId } : {}),
+        };
+        next();
+      });
+
+      const ctxMiddleware = createInstituteContextMiddleware({
+        loadContext: async () => loaderResult,
+      });
+
+      app.get('/institutes/:instituteId/scoped', ctxMiddleware, (req, res) => {
+        res.json({ data: req.instituteContext });
+      });
+      app.get('/header-scoped', ctxMiddleware, (req, res) => {
+        res.json({ data: req.instituteContext });
+      });
+      app.use(errorHandler);
+      return app;
+    };
+
+    it('resolves ownership, membership, and branch access from route or header', async () => {
+      const app = buildContextApp(instA, {
+        institute: { id: instA, owner_member_id: memberId, status: 'active' },
+        member: { id: memberId, branch_access_type: 'all', status: 'active' },
+      });
+
+      const viaParam = await request(app).get(`/institutes/${instA}/scoped`);
+      expect(viaParam.status).toBe(200);
+      expect(viaParam.body.data).toEqual({
+        instituteId: instA,
+        memberId,
+        branchAccessType: 'all',
+        isOwner: true,
+        instituteStatus: 'active',
+      });
+
+      const viaHeader = await request(app).get('/header-scoped').set('X-Institute-Id', instA);
+      expect(viaHeader.status).toBe(200);
+      expect(viaHeader.body.data.instituteId).toBe(instA);
+    });
+
+    it('denies cross-tenant scope mismatch, conflicting headers, and missing/inactive memberships', async () => {
+      const scopedApp = buildContextApp(instA, {
+        institute: { id: instA, owner_member_id: memberId, status: 'active' },
+        member: { id: memberId, branch_access_type: 'all', status: 'active' },
+      });
+
+      const crossTenant = await request(scopedApp).get(`/institutes/${instB}/scoped`);
+      expect(crossTenant.status).toBe(403);
+      expect(crossTenant.body.error.code).toBe('CROSS_TENANT_ACCESS_DENIED');
+
+      const conflicting = await request(scopedApp)
+        .get(`/institutes/${instA}/scoped`)
+        .set('X-Institute-Id', instB);
+      expect(conflicting.status).toBe(400);
+      expect(conflicting.body.error.code).toBe('CONFLICTING_INSTITUTE_CONTEXT');
+
+      const noMembershipApp = buildContextApp(undefined, null);
+      const denied = await request(noMembershipApp).get(`/institutes/${instA}/scoped`);
+      expect(denied.status).toBe(403);
+      expect(denied.body.error.code).toBe('INSTITUTE_ACCESS_DENIED');
     });
   });
 });

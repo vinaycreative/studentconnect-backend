@@ -9,6 +9,7 @@ import {
   resendSchema,
   revokeSessionsQuerySchema,
   sessionParamsSchema,
+  switchWorkspaceSchema,
   verifySchema,
 } from './institute-auth.schema.js';
 import { type AuthService, authService } from './institute-auth.service.js';
@@ -84,8 +85,15 @@ export const createAuthController = (service: AuthService = authService) => ({
       throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is required');
     }
 
-    const data = await service.refresh(refreshToken, getClientMeta(req));
+    const data = await service.refresh(refreshToken, getClientMeta(req), body.institute_id);
     setRefreshCookie(res, data.refresh_token);
+    res.status(200).json({ data });
+  },
+
+  switchWorkspace: async (req: Request, res: Response): Promise<void> => {
+    const auth = getAuth(req);
+    const { institute_id } = switchWorkspaceSchema.parse(req.body ?? {});
+    const data = await service.switchWorkspace(auth.authId, auth.sessionId, institute_id);
     res.status(200).json({ data });
   },
 

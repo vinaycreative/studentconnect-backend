@@ -1,5 +1,6 @@
 import { type RequestHandler, Router } from 'express';
 import { requireInstituteAuth } from '../../middleware/institute-auth.middleware.js';
+import { requireInstituteContext } from '../../middleware/institute-context.middleware.js';
 import { rateLimit } from '../../middleware/rate-limit.middleware.js';
 import { createAuthService, type SendActivationFn } from '../auth/institute/index.js';
 import { createInstitutesController } from './institutes.controller.js';
@@ -11,6 +12,7 @@ import {
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
+  contextMiddleware?: RequestHandler;
   service?: InstitutesService;
   sendActivation?: SendActivationFn;
   activationResendCooldownSeconds?: number;
@@ -37,6 +39,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
 
   const controller = createInstitutesController(service);
   const auth = options.authMiddleware ?? requireInstituteAuth;
+  const instituteContext = options.contextMiddleware ?? requireInstituteContext;
 
   const publicWriteLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -57,7 +60,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
 
   // Post-activation onboarding status & lightweight setup (Task 03 §3)
   router.get('/onboarding/status', auth, controller.getOnboardingStatus);
-  router.post('/:instituteId/setup', auth, controller.completeSetup);
+  router.post('/:instituteId/setup', auth, instituteContext, controller.completeSetup);
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);

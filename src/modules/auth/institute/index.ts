@@ -38,6 +38,7 @@ export type {
   SendActivationFn,
   SendVerifyFn,
   SessionView,
+  SwitchWorkspaceResult,
   TokenBundle,
   VerifyNotice,
 } from './institute-auth.types.js';

@@ -27,6 +27,7 @@ export const createInstituteAuthRouter = (options: InstituteAuthRouterOptions = 
   router.post('/refresh', limit, controller.refresh);
 
   router.post('/logout', auth, controller.logout);
+  router.post('/switch', auth, controller.switchWorkspace);
   router.get('/me', auth, controller.me);
   router.get('/sessions', auth, controller.listSessions);
   router.delete('/sessions/:sessionId', auth, controller.revokeSession);

@@ -1,8 +1,12 @@
+import express from 'express';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { adminDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
+import { errorHandler } from '../src/middleware/error.middleware.js';
+import { requireInstituteAuth } from '../src/middleware/institute-auth.middleware.js';
+import { requireInstituteContext } from '../src/middleware/institute-context.middleware.js';
 import {
   type ActivationNotice,
   createAuthService,
@@ -202,6 +206,7 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     expect(activateRes.body.data.account.email_verified_at).toBeTruthy();
     expect(activateRes.body.data.setup_required).toBe(true);
     const accessTokenA = activateRes.body.data.access_token as string;
+    const refreshTokenA = activateRes.body.data.refresh_token as string;
 
     // Single-use: replaying activation token fails
     const replayActivate = await request(app)
@@ -296,16 +301,143 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     expect(actB.status).toBe(200);
     const accessTokenB = actB.body.data.access_token as string;
 
-    const listB = await request(app)
-      .get('/v1/institutes')
-      .set('Authorization', `Bearer ${accessTokenB}`);
-    expect(listB.status).toBe(200);
-    expect(listB.body.data).toHaveLength(1);
-    expect(listB.body.data[0].id).toBe(regB.body.data.institute.id);
-
     await request(app)
       .get(`/v1/institutes/${instIdA}`)
       .set('Authorization', `Bearer ${accessTokenB}`)
       .expect(404);
-  }, 45_000);
+
+    // 10. Institute switching, workspace-scoped RLS, requireInstituteContext, and membership revocation isolation
+    const instIdA2 = addRes.body.data.institute.id as string;
+    const instIdB = regB.body.data.institute.id as string;
+
+    // Owner A cannot switch to unrelated User B's institute
+    const switchForbidden = await request(app)
+      .post('/v1/auth/institute/switch')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .send({ institute_id: instIdB });
+    expect(switchForbidden.status).toBe(403);
+    expect(switchForbidden.body.error.code).toBe('INSTITUTE_ACCESS_DENIED');
+
+    // Owner A switches to first institute (instIdA) -> receives workspace-scoped JWT
+    const switchA1 = await request(app)
+      .post('/v1/auth/institute/switch')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .send({ institute_id: instIdA });
+    expect(switchA1.status).toBe(200);
+    expect(switchA1.body.data.institute_id).toBe(instIdA);
+    expect(switchA1.body.data.membership.is_owner).toBe(true);
+    const scopedTokenA1 = switchA1.body.data.access_token as string;
+
+    // With instIdA-scoped JWT, Supabase RLS narrows GET /v1/institutes to only instIdA and hides instIdA2
+    const scopedListA1 = await request(app)
+      .get('/v1/institutes')
+      .set('Authorization', `Bearer ${scopedTokenA1}`);
+    expect(scopedListA1.status).toBe(200);
+    expect(scopedListA1.body.data).toHaveLength(1);
+    expect(scopedListA1.body.data[0].id).toBe(instIdA);
+
+    await request(app)
+      .get(`/v1/institutes/${instIdA2}`)
+      .set('Authorization', `Bearer ${scopedTokenA1}`)
+      .expect(404);
+
+    // Mount a protected test route using requireInstituteAuth + requireInstituteContext
+    const tenantApp = express();
+    tenantApp.get('/v1/test-tenant/:instituteId', requireInstituteAuth, requireInstituteContext, (req, res) => {
+      res.json({ data: req.instituteContext });
+    });
+    tenantApp.use(errorHandler);
+
+    const ctxOk = await request(tenantApp)
+      .get(`/v1/test-tenant/${instIdA}`)
+      .set('Authorization', `Bearer ${scopedTokenA1}`);
+    expect(ctxOk.status).toBe(200);
+    expect(ctxOk.body.data.instituteId).toBe(instIdA);
+    expect(ctxOk.body.data.isOwner).toBe(true);
+
+    const ctxCross = await request(tenantApp)
+      .get(`/v1/test-tenant/${instIdA2}`)
+      .set('Authorization', `Bearer ${scopedTokenA1}`);
+    expect(ctxCross.status).toBe(403);
+    expect(ctxCross.body.error.code).toBe('CROSS_TENANT_ACCESS_DENIED');
+
+    // Owner A can switch from instIdA-scoped JWT directly to instIdA2, or refresh with institute_id
+    const switchA2 = await request(app)
+      .post('/v1/auth/institute/switch')
+      .set('Authorization', `Bearer ${scopedTokenA1}`)
+      .send({ institute_id: instIdA2 });
+    expect(switchA2.status).toBe(200);
+    expect(switchA2.body.data.institute_id).toBe(instIdA2);
+
+    const refreshScoped = await request(app)
+      .post('/v1/auth/institute/refresh')
+      .send({ refresh_token: refreshTokenA, institute_id: instIdA2 });
+    expect(refreshScoped.status).toBe(200);
+    const refreshedScopedToken = refreshScoped.body.data.access_token as string;
+
+    const listA2 = await request(app)
+      .get('/v1/institutes')
+      .set('Authorization', `Bearer ${refreshedScopedToken}`);
+    expect(listA2.status).toBe(200);
+    expect(listA2.body.data).toHaveLength(1);
+    expect(listA2.body.data[0].id).toBe(instIdA2);
+
+    // Deactivating a non-owner membership in instIdA2 blocks instIdA2 while keeping instIdA accessible
+    // (Use User B invited as non-owner member in instIdA and instIdA2 to test membership revocation isolation)
+    await adminDb().from('institute_members').insert([
+      {
+        institute_id: instIdA,
+        auth_id: authIdB,
+        first_name: 'Maya',
+        last_name: 'Verma',
+        branch_access_type: 'selected',
+        status: 'active',
+      },
+      {
+        institute_id: instIdA2,
+        auth_id: authIdB,
+        first_name: 'Maya',
+        last_name: 'Verma',
+        branch_access_type: 'selected',
+        status: 'inactive',
+      },
+    ]);
+
+    const switchBToA1 = await request(app)
+      .post('/v1/auth/institute/switch')
+      .set('Authorization', `Bearer ${accessTokenB}`)
+      .send({ institute_id: instIdA });
+    expect(switchBToA1.status).toBe(200);
+    expect(switchBToA1.body.data.membership.is_owner).toBe(false);
+    expect(switchBToA1.body.data.membership.branch_access_type).toBe('selected');
+
+    const switchBToInactive = await request(app)
+      .post('/v1/auth/institute/switch')
+      .set('Authorization', `Bearer ${accessTokenB}`)
+      .send({ institute_id: instIdA2 });
+    expect(switchBToInactive.status).toBe(403);
+    expect(switchBToInactive.body.error.code).toBe('INSTITUTE_ACCESS_DENIED');
+
+    // User B still retains full access to instIdA and User B's own institute (instIdB)
+    const ctxBOnA1 = await request(tenantApp)
+      .get(`/v1/test-tenant/${instIdA}`)
+      .set('Authorization', `Bearer ${switchBToA1.body.data.access_token}`);
+    expect(ctxBOnA1.status).toBe(200);
+    expect(ctxBOnA1.body.data.isOwner).toBe(false);
+    expect(ctxBOnA1.body.data.branchAccessType).toBe('selected');
+
+    const listB = await request(app)
+      .get('/v1/institutes')
+      .set('Authorization', `Bearer ${accessTokenB}`);
+    expect(listB.status).toBe(200);
+    const bIds = (listB.body.data as Array<{ id: string }>).map((i) => i.id);
+    expect(bIds).toContain(instIdB);
+    expect(bIds).toContain(instIdA);
+    expect(bIds).not.toContain(instIdA2);
+
+    await request(tenantApp)
+      .get(`/v1/test-tenant/${instIdA2}`)
+      .set('Authorization', `Bearer ${accessTokenB}`)
+      .expect(403);
+  }, 120_000);
 });

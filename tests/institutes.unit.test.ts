@@ -309,7 +309,11 @@ describe('institutes unit tests', () => {
       };
 
       const app = createApp({
-        institutesRouter: createInstitutesRouter({ authMiddleware: stubAuth, service: mockService }),
+        institutesRouter: createInstitutesRouter({
+          authMiddleware: stubAuth,
+          contextMiddleware: (_req, _res, next) => next(),
+          service: mockService,
+        }),
       });
 
       const regRes = await request(app).post('/v1/institutes/register').send({

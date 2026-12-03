@@ -63,6 +63,11 @@ export const loginSchema = z.object({
 
 export const refreshSchema = z.object({
   refresh_token: z.string().trim().min(1).optional(),
+  institute_id: z.uuid('Invalid institute ID').optional(),
+});
+
+export const switchWorkspaceSchema = z.object({
+  institute_id: z.uuid('Invalid institute ID'),
 });
 
 export const changePasswordSchema = z

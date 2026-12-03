@@ -354,3 +354,36 @@ export const listMySessions = async (accessToken: string, limit = 50): Promise<A
   if (error) throw error;
   return data.map(toSession);
 };
+
+/** Validates active membership for workspace switching across institutes. */
+export const findActiveMembershipForSwitch = async (
+  authId: string,
+  instituteId: string,
+): Promise<{ id: string; branch_access_type: 'all' | 'selected'; is_owner: boolean } | null> => {
+  const [{ data: institute, error: instErr }, { data: member, error: memberErr }] =
+    await Promise.all([
+      adminDb()
+        .from('institutes')
+        .select('id, owner_member_id, status')
+        .eq('id', instituteId)
+        .neq('status', 'deactivated')
+        .maybeSingle(),
+      adminDb()
+        .from('institute_members')
+        .select('id, branch_access_type, status')
+        .eq('institute_id', instituteId)
+        .eq('auth_id', authId)
+        .eq('status', 'active')
+        .maybeSingle(),
+    ]);
+
+  if (instErr) throw instErr;
+  if (memberErr) throw memberErr;
+  if (!institute || !member) return null;
+
+  return {
+    id: member.id,
+    branch_access_type: member.branch_access_type as 'all' | 'selected',
+    is_owner: institute.owner_member_id === member.id,
+  };
+};

@@ -86,3 +86,15 @@ export interface RegisterResult {
   account: AuthAccount;
   verification_required: true;
 }
+
+export interface SwitchWorkspaceResult {
+  access_token: string;
+  token_type: 'Bearer';
+  expires_in: number;
+  institute_id: string;
+  membership: {
+    id: string;
+    branch_access_type: 'all' | 'selected';
+    is_owner: boolean;
+  };
+}

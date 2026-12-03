@@ -25,6 +25,7 @@ import type {
   SendActivationFn,
   SendVerifyFn,
   SessionView,
+  SwitchWorkspaceResult,
   TokenBundle,
 } from './institute-auth.types.js';
 
@@ -105,7 +106,7 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
   const resendCooldown =
     options.activationResendCooldownSeconds ?? env.INSTITUTE_ACTIVATION_RESEND_COOLDOWN_SECONDS;
 
-  const mintAccessToken = (authId: string, sessionId: string): string => {
+  const mintAccessToken = (authId: string, sessionId: string, instituteId?: string): string => {
     const now = Math.floor(Date.now() / 1000);
     return signJwt(
       {
@@ -117,7 +118,10 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
         exp: now + accessTtl,
         jti: randomUUID(),
         session_id: sessionId,
-        app_metadata: { actor_type: 'institute' },
+        app_metadata: {
+          actor_type: 'institute',
+          ...(instituteId ? { institute_id: instituteId } : {}),
+        },
       },
       getSecret(),
     );
@@ -377,7 +381,11 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     };
   };
 
-  const refresh = async (refreshToken: string, meta: ClientMeta): Promise<TokenBundle> => {
+  const refresh = async (
+    refreshToken: string,
+    meta: ClientMeta,
+    instituteId?: string,
+  ): Promise<TokenBundle> => {
     const oldHash = sha256(refreshToken);
     const session = await repo.findSessionByHash(oldHash);
 
@@ -397,6 +405,17 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
       throw new AppError(403, 'ACCOUNT_DISABLED', 'Authentication account is not active');
     }
 
+    if (instituteId) {
+      const membership = await repo.findActiveMembershipForSwitch(account.id, instituteId);
+      if (!membership) {
+        throw new AppError(
+          403,
+          'INSTITUTE_ACCESS_DENIED',
+          'Active membership in this institute is required',
+        );
+      }
+    }
+
     const nextRefreshToken = randomToken('sc_ir_');
     const rotated = await repo.rotateSessionToken({
       sessionId: session.id,
@@ -413,11 +432,34 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     }
 
     return {
-      access_token: mintAccessToken(account.id, rotated.id),
+      access_token: mintAccessToken(account.id, rotated.id, instituteId),
       token_type: 'Bearer',
       expires_in: accessTtl,
       refresh_token: nextRefreshToken,
       session: rotated,
+    };
+  };
+
+  const switchWorkspace = async (
+    authId: string,
+    sessionId: string,
+    instituteId: string,
+  ): Promise<SwitchWorkspaceResult> => {
+    const membership = await repo.findActiveMembershipForSwitch(authId, instituteId);
+    if (!membership) {
+      throw new AppError(
+        403,
+        'INSTITUTE_ACCESS_DENIED',
+        'Active membership in this institute is required',
+      );
+    }
+
+    return {
+      access_token: mintAccessToken(authId, sessionId, instituteId),
+      token_type: 'Bearer',
+      expires_in: accessTtl,
+      institute_id: instituteId,
+      membership,
     };
   };
 
@@ -482,6 +524,7 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     resendVerification,
     login,
     refresh,
+    switchWorkspace,
     logout,
     getCurrentAccount,
     listSessions,
