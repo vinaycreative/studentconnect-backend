@@ -68,9 +68,9 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
   it('executes public registration -> email activation -> prefilled setup -> unsubscribed state -> entitled additional institutes', async () => {
     const suffix = Date.now();
     const emailA = `owner.a.${suffix}@example.com`;
-    const phoneA = `+9198${String(suffix).slice(-8)}`;
+    const phoneA = `+9195${String(suffix).slice(-8)}`;
     const emailB = `owner.b.${suffix}@example.com`;
-    const phoneB = `+9197${String(suffix).slice(-8)}`;
+    const phoneB = `+9194${String(suffix).slice(-8)}`;
     const password = 'Password123!';
 
     // 1. Registration rejects passwords and operational/branch details

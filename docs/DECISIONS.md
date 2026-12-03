@@ -133,4 +133,13 @@ Record significant architectural changes using the following format.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/07-platform.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/platform-authentication-rbac.md`, `supabase/migrations/`, `src/middleware/platform-auth.middleware.ts`, `src/modules/auth/platform/`
 - **Supersedes:** None.
 
+### DEC-2026-010 — Subscription Plans, Feature Catalog Baseline, and Multiple Institute Ownership Reconciliation
+
+- **Date:** 2026-12-03
+- **Status:** Approved
+- **Decision:** Keep `platform_subscriptions` strictly `institute_id`-scoped (`07-platform.md` §12) without introducing an unapproved owner-level subscription table. Reconcile Multiple Institute Ownership by evaluating an owner's (`institute_auth.id`) quota to create additional institutes (`POST /v1/institutes`) against the highest effective `institutes.limit` entitlement across their owned institutes with active/eligible subscriptions, while ensuring every newly created additional institute starts in the `unsubscribed` state (`business_operations_enabled: false`) and never inherits operational activation from another institute's subscription. Seed the `plans.manage` permission and stable capability keys in `platform_features` (`institutes.limit`, `branches.limit`, `students.limit`, `employees.limit`, `academic.enabled`, `fees.enabled`, `student_portal.enabled`, `website.enabled`, `website.custom_domain`) with zero hardcoded commercial plans, prices, or usage limits, and enforce `platform_plan_versions` and `platform_plan_entitlements` immutability once published via PostgreSQL triggers.
+- **Reason:** Preserves tenant-isolated subscription billing (`07-platform.md` §12), prevents cross-institute activation leakage, and enables configurable multi-institute ownership limits prior to implementing customer subscription activation.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/07-platform.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/platform-plans-entitlements.md`, `supabase/migrations/20261203153500_platform_plans_and_entitlements.sql`, `src/modules/platform/plans/`
+- **Supersedes:** None.
+
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.

@@ -1408,18 +1408,21 @@ Apply required constraints, indexes and RLS policies according to the approved m
 ### Authentication and authorization
 
 - Resolved in `DEC-2026-009` for Part A baseline: native TOTP MFA persisted on `platform_auth`, SQL-seeded `super_admin` + 5 predefined roles, initial `platform.auth.manage` & `platform.roles.manage` permissions, and system-role protection triggers.
-- Remaining deferred items: password recovery / MFA reset flows, commercial/support permission catalog keys (`07-platform.md` Parts B–D), and exact support grant scope/revocation policies.
+- `plans.manage` permission added in `20261203153500_platform_plans_and_entitlements.sql` (`DEC-2026-010`).
+- Remaining deferred items: password recovery / MFA reset flows, customer/billing/support permission catalog keys (`07-platform.md` Parts B–D), and exact support grant scope/revocation policies.
 
 ### Commercial policies
 
-- Plan names, prices and feature catalog.
-- Usage limits and measurement periods.
-- Trial, grace-period and expiry policies.
-- Initial subscription provisioning.
-- Renewal, cancellation, upgrade and downgrade behavior.
-- Proration and entitlement transition rules.
-- Exact subscription effective-period enforcement.
-- Tenant-key representation for subscription overrides.
+- Resolved in `DEC-2026-010`: commercial schema (`platform_plans`, `platform_plan_versions`, `platform_features`, `platform_plan_entitlements`) implemented with immutable published versions/entitlements, baseline capability keys seeded without hardcoded prices or limits, and Multiple Institute Ownership reconciled against institute-scoped `platform_subscriptions` (evaluating `institutes.limit` across active owned-institute subscriptions while new additional institutes start `unsubscribed`).
+- Remaining deferred items (pending subscription activation & billing):
+  - Commercial plan names, prices, and numeric limits (configured dynamically via Platform Admin APIs).
+  - Usage limits and measurement periods.
+  - Trial, grace-period and expiry policies.
+  - Initial subscription provisioning.
+  - Renewal, cancellation, upgrade and downgrade behavior.
+  - Proration and entitlement transition rules.
+  - Exact subscription effective-period enforcement.
+  - Tenant-key representation for subscription overrides.
 
 ### SaaS billing
 

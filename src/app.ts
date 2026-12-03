@@ -8,12 +8,20 @@ import { AppError, errorHandler } from './middleware/error.middleware.js';
 import { instituteAuthRouter } from './modules/auth/institute/index.js';
 import { platformAuthRouter, platformRbacRouter } from './modules/auth/platform/index.js';
 import { institutesRouter } from './modules/institutes/index.js';
+import {
+  platformFeaturesRouter,
+  platformPlansRouter,
+  publicPlansRouter,
+} from './modules/platform/plans/index.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
   institutesRouter?: Router;
   platformAuthRouter?: Router;
   platformRbacRouter?: Router;
+  platformPlansRouter?: Router;
+  platformFeaturesRouter?: Router;
+  publicPlansRouter?: Router;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -36,6 +44,9 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/v1/auth/institute', options.instituteAuthRouter ?? instituteAuthRouter);
   app.use('/v1/auth/platform', options.platformAuthRouter ?? platformAuthRouter);
   app.use('/v1/platform/rbac', options.platformRbacRouter ?? platformRbacRouter);
+  app.use('/v1/platform/plans', options.platformPlansRouter ?? platformPlansRouter);
+  app.use('/v1/platform/features', options.platformFeaturesRouter ?? platformFeaturesRouter);
+  app.use('/v1/plans', options.publicPlansRouter ?? publicPlansRouter);
   app.use('/v1/institutes', options.institutesRouter ?? institutesRouter);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));

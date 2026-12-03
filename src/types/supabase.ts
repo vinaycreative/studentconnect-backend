@@ -347,6 +347,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"platform_features": {
+                  Row: {
+                    "created_at": string,"description": string | null,"feature_type": string,"id": string,"key": string,"name": string,"status": string,"unit": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description"?: string | null,"feature_type": string,"id"?: string,"key": string,"name": string,"status"?: string,"unit"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string | null,"feature_type"?: string,"id"?: string,"key"?: string,"name"?: string,"status"?: string,"unit"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"platform_permissions": {
                   Row: {
                     "description": string | null,"id": string,"key": string,"module": string
@@ -357,6 +371,72 @@ isOneToOne: false
                   }
                   Update: {
                     "description"?: string | null,"id"?: string,"key"?: string,"module"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"platform_plan_entitlements": {
+                  Row: {
+                    "feature_id": string,"is_enabled": boolean,"limit_value": number | null,"plan_version_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "feature_id": string,"is_enabled"?: boolean,"limit_value"?: number | null,"plan_version_id": string
+                  }
+                  Update: {
+                    "feature_id"?: string,"is_enabled"?: boolean,"limit_value"?: number | null,"plan_version_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_platform_plan_entitlements_feature"
+      columns: ["feature_id"]
+isOneToOne: false
+      referencedRelation: "platform_features"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_platform_plan_entitlements_version"
+      columns: ["plan_version_id"]
+isOneToOne: false
+      referencedRelation: "platform_plan_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"platform_plan_versions": {
+                  Row: {
+                    "billing_interval": string,"created_at": string,"created_by": string,"currency": string,"effective_from": string,"id": string,"plan_id": string,"price": number,"status": string,"trial_days": number,"version_number": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "billing_interval": string,"created_at"?: string,"created_by": string,"currency": string,"effective_from": string,"id"?: string,"plan_id": string,"price": number,"status"?: string,"trial_days"?: number,"version_number": number
+                  }
+                  Update: {
+                    "billing_interval"?: string,"created_at"?: string,"created_by"?: string,"currency"?: string,"effective_from"?: string,"id"?: string,"plan_id"?: string,"price"?: number,"status"?: string,"trial_days"?: number,"version_number"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_platform_plan_versions_created_by"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_platform_plan_versions_plan"
+      columns: ["plan_id"]
+isOneToOne: false
+      referencedRelation: "platform_plans"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"platform_plans": {
+                  Row: {
+                    "code": string,"created_at": string,"description": string | null,"id": string,"name": string,"sort_order": number,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"description"?: string | null,"id"?: string,"name": string,"sort_order"?: number,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"description"?: string | null,"id"?: string,"name"?: string,"sort_order"?: number,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -413,11 +493,20 @@ isOneToOne: false
 "create_platform_account":
 { Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_email": string,"p_first_name": string,"p_last_name": string,"p_phone": string,"p_role_ids": (string)[] }; Returns: Json
                            },
+"create_platform_plan_version":
+{ Args: { "p_billing_interval": string,"p_currency": string,"p_effective_from": string,"p_entitlements"?: Json,"p_plan_id": string,"p_price": number,"p_trial_days": number }; Returns: Json
+                           },
+"publish_platform_plan_version":
+{ Args: { "p_plan_id": string,"p_retire_previous"?: boolean,"p_version_id": string }; Returns: Json
+                           },
 "register_institute":
 { Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_city": string,"p_email": string,"p_first_name": string,"p_institute_name": string,"p_last_name": string,"p_phone": string,"p_state": string }; Returns: Json
                            },
 "set_platform_auth_roles":
 { Args: { "p_auth_id": string,"p_role_ids": (string)[] }; Returns: undefined
+                           },
+"set_platform_plan_version_entitlements":
+{ Args: { "p_entitlements": Json,"p_plan_id": string,"p_version_id": string }; Returns: undefined
                            },
 "set_platform_role_permissions":
 { Args: { "p_permission_ids": (string)[],"p_role_id": string }; Returns: undefined

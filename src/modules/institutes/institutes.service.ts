@@ -24,8 +24,10 @@ import type {
 } from './institutes.types.js';
 
 /**
- * Default entitlement check until platform_subscriptions & entitlements are implemented:
- * restricts creating additional institutes beyond existing onboarded workspaces.
+ * Default ownership-level workspace entitlement check (DEC-2026-010):
+ * Until platform_subscriptions & customer subscription activation are implemented,
+ * creating additional institutes remains restricted by default, and any newly created
+ * additional institute always initializes in the unsubscribed state.
  */
 const defaultAdditionalWorkspaceCheck: WorkspaceEntitlementChecker = () => false;
 
