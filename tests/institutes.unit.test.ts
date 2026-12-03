@@ -13,6 +13,7 @@ import {
   createAdditionalInstituteSchema,
   registerInstituteSchema,
   setupInstituteSchema,
+  updateInstituteSchema,
 } from '../src/modules/institutes/institutes.schema.js';
 
 const AUTH_ID = '01950000-0000-7000-8000-000000000001';
@@ -135,6 +136,61 @@ describe('institutes unit tests', () => {
       expect(add.timezone).toBe('Asia/Kolkata');
       expect(add.currency).toBe('INR');
       expect(add.default_branch).toEqual({ name: 'Main Branch', code: 'MAIN' });
+    });
+
+    it('validates institute profile update, branding/settings structures, and rejects protected fields', () => {
+      const valid = updateInstituteSchema.parse({
+        name: '  Apex Institute Updated ',
+        gstin: ' 27aabcu9603r1zm ',
+        branding: {
+          primary_color: ' #1a73e8 ',
+          logo_url: 'https://cdn.example.com/logo.png',
+          theme_mode: 'light',
+        },
+        settings: {
+          academic: {
+            academic_year_start_month: 6,
+            working_days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+            default_class_duration_minutes: 90,
+          },
+          communication: {
+            email_enabled: true,
+            reply_to_email: ' SUPPORT@Apex.com ',
+          },
+          reminders: {
+            fee_due_reminder_days_before: [7, 3, 1],
+            attendance_absence_alert: true,
+          },
+          operations: {
+            date_format: 'DD/MM/YYYY',
+            time_format: '12h',
+            student_code_prefix: ' std ',
+          },
+        },
+      });
+
+      expect(valid.name).toBe('Apex Institute Updated');
+      expect(valid.branding?.primary_color).toBe('#1A73E8');
+      expect(valid.settings?.communication?.reply_to_email).toBe('support@apex.com');
+      expect(valid.settings?.operations?.student_code_prefix).toBe('STD');
+
+      expect(() => updateInstituteSchema.parse({})).toThrow();
+      expect(() => updateInstituteSchema.parse({ code: 'INST-HACK' })).toThrow();
+      expect(() => updateInstituteSchema.parse({ slug: 'new-slug' })).toThrow();
+      expect(() => updateInstituteSchema.parse({ owner_member_id: MEMBER_ID })).toThrow();
+      expect(() => updateInstituteSchema.parse({ status: 'suspended' })).toThrow();
+      expect(() =>
+        updateInstituteSchema.parse({ branding: { primary_color: 'blue' } }),
+      ).toThrow();
+      expect(() =>
+        updateInstituteSchema.parse({ branding: { logo_url: 'javascript:alert(1)' } }),
+      ).toThrow();
+      expect(() =>
+        updateInstituteSchema.parse({ settings: { onboarding: { completed: false } } }),
+      ).toThrow();
+      expect(() =>
+        updateInstituteSchema.parse({ settings: { arbitrary_key: true } }),
+      ).toThrow();
     });
   });
 
@@ -306,12 +362,18 @@ describe('institutes unit tests', () => {
           pagination: { total: 1, limit: 50, offset: 0 },
         }),
         getForAccount: async () => activeInstitute,
+        updateInstitute: async (_token, _authId, _instId, input) => ({
+          ...activeInstitute,
+          ...(input.name ? { name: input.name } : {}),
+        }),
       };
 
       const app = createApp({
         institutesRouter: createInstitutesRouter({
           authMiddleware: stubAuth,
           contextMiddleware: (_req, _res, next) => next(),
+          subscriptionMiddleware: (_req, _res, next) => next(),
+          updatePermissionMiddleware: (_req, _res, next) => next(),
           service: mockService,
         }),
       });

@@ -1,5 +1,9 @@
 import { AppError } from '../../middleware/error.middleware.js';
 import {
+  type LoadInstituteAuthorizationFn,
+  loadInstituteAuthorization,
+} from '../../middleware/institute-rbac.middleware.js';
+import {
   type ActivateInput,
   type AuthService,
   authService,
@@ -12,6 +16,7 @@ import type {
   ListInstitutesQuery,
   RegisterInstituteInput,
   SetupInstituteInput,
+  UpdateInstituteInput,
 } from './institutes.schema.js';
 import type {
   ActivateInstituteResult,
@@ -34,6 +39,7 @@ const defaultAdditionalWorkspaceCheck: WorkspaceEntitlementChecker = (authId) =>
 export interface InstitutesServiceOptions {
   auth?: AuthService;
   canCreateAdditionalWorkspace?: WorkspaceEntitlementChecker;
+  loadAuthorization?: LoadInstituteAuthorizationFn;
 }
 
 export const createInstitutesService = (options: InstitutesServiceOptions = {}) => {
@@ -41,6 +47,7 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
   const hasCustomWorkspaceChecker = options.canCreateAdditionalWorkspace !== undefined;
   const canCreateAdditionalWorkspace =
     options.canCreateAdditionalWorkspace ?? defaultAdditionalWorkspaceCheck;
+  const loadAuthorization = options.loadAuthorization ?? loadInstituteAuthorization;
 
   const registerInstitute = async (
     input: RegisterInstituteInput,
@@ -215,7 +222,60 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
     if (!institute) {
       throw new AppError(404, 'INSTITUTE_NOT_FOUND', 'Institute not found');
     }
+    if (!institute.membership) {
+      throw new AppError(403, 'INSTITUTE_ACCESS_DENIED', 'Active membership in this institute is required');
+    }
+
+    if (!institute.membership.is_owner) {
+      const rbac = await loadAuthorization(accessToken, {
+        instituteId: institute.id,
+        memberId: institute.membership.id,
+        isOwner: false,
+      });
+      const held = new Set(rbac.permissions);
+      if (!held.has('institute.read') && !held.has('institute.update')) {
+        throw new AppError(
+          403,
+          'PERMISSION_DENIED',
+          'You do not have permission to view this institute profile',
+        );
+      }
+    }
+
     return institute;
+  };
+
+  const updateInstitute = async (
+    accessToken: string,
+    authId: string,
+    instituteId: string,
+    input: UpdateInstituteInput,
+  ): Promise<InstituteWithMembership> => {
+    const existing = await repo.findUserInstituteById(accessToken, authId, instituteId);
+    if (!existing || !existing.membership || existing.status === 'deactivated') {
+      throw new AppError(404, 'INSTITUTE_NOT_FOUND', 'Institute not found');
+    }
+    if (existing.status === 'pending') {
+      throw new AppError(
+        409,
+        'SETUP_REQUIRED',
+        'Complete initial institute setup before updating institute profile',
+      );
+    }
+    if (existing.status !== 'active') {
+      throw new AppError(
+        403,
+        'INSTITUTE_SUSPENDED',
+        'Suspended institutes cannot update profile information',
+      );
+    }
+
+    return repo.updateInstituteProfile(accessToken, instituteId, {
+      existingBranding: existing.branding,
+      existingSettings: existing.settings,
+      patch: input,
+      membership: existing.membership,
+    });
   };
 
   return {
@@ -227,6 +287,7 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
     createAdditionalInstitute,
     listForAccount,
     getForAccount,
+    updateInstitute,
   };
 };
 

@@ -553,13 +553,13 @@ Apply required indexes, constraints and RLS policies according to the approved m
 
 ## 17. Pending Implementation Decisions
 
-Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-008`, `DEC-2026-012`): Supabase client + RPC transaction strategy, custom auth with minted Supabase-compatible JWTs and `private` schema RLS helpers, database-generated primary keys (`gen_random_uuid()`), finalized `institute_employees` values, deferred owner FK, Foundation `institute_permissions` seeding, Institute Auth session TTLs (`900s` access / `2592000s` refresh) & single-use refresh rotation, password-less pending registration with hashed email activation links and post-activation setup, and Institute RBAC system-role protections, branch authorization predicates, and anti-escalation RLS/RPC enforcement.
+Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-008`, `DEC-2026-012`, `DEC-2026-013`): Supabase client + RPC transaction strategy, custom auth with minted Supabase-compatible JWTs and `private` schema RLS helpers, database-generated primary keys (`gen_random_uuid()`), finalized `institute_employees` values, deferred owner FK, Foundation `institute_permissions` seeding (including `institute.read` and `branches.read` with read-only predefined role mappings), Institute Auth session TTLs (`900s` access / `2592000s` refresh) & single-use refresh rotation, password-less pending registration with hashed email activation links and post-activation setup, Institute RBAC system-role protections, branch authorization predicates, anti-escalation RLS/RPC enforcement, and atomic branch lifecycle & quota RPCs.
 
 Remaining flow and operational decisions:
 
 - MFA enforcement, account invitation, and password recovery mechanisms.
 - Exact institute and membership lifecycle transitions.
-- Domain-specific predefined role permission mappings (`receptionist`, `accountant`, `counselor`, `professor`) as dependent modules are implemented.
+- Remaining domain-specific predefined role permission mappings (`receptionist`, `accountant`, `counselor`, `professor`) as dependent modules are implemented.
 - Ownership transfer authorization safeguards.
 - Initial subscription provisioning.
 - Profile avatar storage and access mechanism.

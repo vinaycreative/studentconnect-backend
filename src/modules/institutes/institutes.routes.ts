@@ -2,12 +2,15 @@ import { type Request, type RequestHandler, type Response, Router } from 'expres
 import { AppError } from '../../middleware/error.middleware.js';
 import { requireInstituteAuth } from '../../middleware/institute-auth.middleware.js';
 import { requireInstituteContext } from '../../middleware/institute-context.middleware.js';
+import { requireInstitutePermission } from '../../middleware/institute-rbac.middleware.js';
 import { rateLimit } from '../../middleware/rate-limit.middleware.js';
+import { requireActiveSubscription } from '../../middleware/subscription.middleware.js';
 import { createAuthService, type SendActivationFn } from '../auth/institute/index.js';
 import {
   type SubscriptionsService,
   subscriptionsService,
 } from '../platform/subscriptions/index.js';
+import { createBranchesRouter } from './branches/index.js';
 import { createInstitutesController } from './institutes.controller.js';
 import { instituteIdParamsSchema } from './institutes.schema.js';
 import {
@@ -21,7 +24,9 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
   contextMiddleware?: RequestHandler;
   subscriptionMiddleware?: RequestHandler;
+  updatePermissionMiddleware?: RequestHandler;
   rbacRouter?: Router;
+  branchesRouter?: Router;
   service?: InstitutesService;
   subscriptions?: SubscriptionsService;
   sendActivation?: SendActivationFn;
@@ -51,6 +56,9 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   const controller = createInstitutesController(service);
   const auth = options.authMiddleware ?? requireInstituteAuth;
   const instituteContext = options.contextMiddleware ?? requireInstituteContext;
+  const activeSubscription = options.subscriptionMiddleware ?? requireActiveSubscription;
+  const updatePermission =
+    options.updatePermissionMiddleware ?? requireInstitutePermission('institute.update');
 
   const publicWriteLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -103,14 +111,32 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     createInstituteRbacRouter({
       authMiddleware: auth,
       contextMiddleware: instituteContext,
-      subscriptionMiddleware: options.subscriptionMiddleware,
+      subscriptionMiddleware: activeSubscription,
     });
   router.use('/:instituteId', rbacRouter);
+
+  // Branch Management (Task 09)
+  const branchesRouter =
+    options.branchesRouter ??
+    createBranchesRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/branches', branchesRouter);
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);
   router.get('/', auth, controller.list);
   router.get('/:instituteId', auth, controller.getById);
+  router.patch(
+    '/:instituteId',
+    auth,
+    instituteContext,
+    activeSubscription,
+    updatePermission,
+    controller.updateById,
+  );
 
   return router;
 };

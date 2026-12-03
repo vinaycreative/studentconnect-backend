@@ -10,7 +10,7 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 - Backend architecture.
 - Eight business domain specifications.
 - Database architecture and 85 logical table specifications.
-- Architecture decisions (`DEC-2026-001` through `DEC-2026-012`).
+- Architecture decisions (`DEC-2026-001` through `DEC-2026-013`).
 - Agent instructions and development workflow.
 - Backend repository cleanup.
 - Institute Foundation SQL migrations implemented, applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`), and verified (12 tables, constraints, triggers, grants, RLS, and advisors).
@@ -21,22 +21,23 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 - Subscription Plans, Features and Entitlements (`supabase/migrations/20261203153500_platform_plans_and_entitlements.sql`, `src/modules/platform/plans/`, `/v1/platform/plans`, `/v1/platform/features`, `/v1/plans`) applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified (`DEC-2026-010`).
 - Owner-Level Subscription Management and Entitlement Enforcement (`supabase/migrations/20261203163000_platform_subscriptions_and_entitlements.sql`, `supabase/migrations/20261203170000_subscription_rpc_isolation.sql`, `src/modules/platform/subscriptions/`, `requireActiveSubscription` & `requireFeatureEntitlement`, `/v1/subscriptions/*`, `/v1/institutes/:instituteId/entitlements`, `/v1/institutes/:instituteId/usage`, `/v1/platform/subscriptions/*`, `/v1/platform/owners/*`) applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified (`DEC-2026-011`).
 - Institute RBAC and Branch Authorization (`supabase/migrations/20261203180000_institute_rbac_and_branch_auth.sql`, `src/modules/institutes/rbac/`, `src/middleware/institute-rbac.middleware.ts`, `src/middleware/branch-access.middleware.ts`, `src/middleware/institute-authorization.middleware.ts`, `/v1/institutes/:instituteId/permissions`, `/v1/institutes/:instituteId/roles*`, `/v1/institutes/:instituteId/me/authorization`, `/v1/institutes/:instituteId/members/:memberId/roles*`, `/v1/institutes/:instituteId/members/:memberId/permissions`, `/v1/institutes/:instituteId/members/:memberId/branches`) applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified (`DEC-2026-012`).
+- Institute and Branch Management (`supabase/migrations/20261203193000_institute_and_branch_management.sql`, `src/modules/institutes/`, `src/modules/institutes/branches/`, `PATCH /v1/institutes/:instituteId`, `/v1/institutes/:instituteId/branches*`) applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified (`DEC-2026-013`).
 
 ## Implementation Status
 
-- Existing backend checks pass (`npm run typecheck`, `npm run lint`, `npm run build`, and `13/13` test files / `51/51` tests passing sequentially against live Supabase).
-- Institute Foundation, Onboarding & RBAC schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261201103634`–`20261201114544`, `20261203180000`) with 6 seeded Foundation `institute_permissions`, 5 predefined `institute_roles` (`administrator`, `receptionist`, `accountant`, `counselor`, `professor`), system-role protection & integrity triggers, `private.has_branch_access` / `private.authorized_branch_ids` / anti-escalation RLS predicates, and `authenticated`-only `SECURITY DEFINER` RBAC/branch RPCs.
+- Existing backend checks pass (`npm run typecheck`, `npm run lint`, `npm run build`, and `15/15` test files / `59/59` tests passing sequentially against live Supabase).
+- Institute Foundation, Onboarding, RBAC & Branch Management schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261201103634`–`20261201114544`, `20261203180000`, `20261203193000`) with 8 Foundation `institute_permissions` (`institute.read`, `institute.update`, `branches.read`, `branches.manage`, `members.manage`, `employees.manage`, `professors.manage`, `roles.manage`), 5 predefined `institute_roles` (`administrator` with full catalog permissions; `receptionist`, `accountant`, `counselor`, `professor` with read-only `institute.read` and `branches.read`), system-role protection & integrity triggers, branch-scoped `institute_branches` RLS policies, `private.has_branch_access` / `private.authorized_branch_ids` / anti-escalation RLS predicates, and `authenticated`-only `SECURITY DEFINER` RBAC and branch lifecycle/quota RPCs.
 - Platform Auth, RBAC, Plans, Features & Owner Subscriptions schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261203150500`, `20261203153500`, `20261203163000`, `20261203170000`) with 12 platform tables, `entitlement_scope` (`owner` | `institute`) on `platform_features`, `btree_gist` non-overlapping period exclusion and partial unique active-subscription constraints on `platform_subscriptions`, protected system-role/immutability/quota triggers, 5 predefined `platform_roles`, 5 `platform_permissions` (`platform.auth.manage`, `platform.roles.manage`, `plans.manage`, `subscriptions.read`, `subscriptions.manage`), 9 seeded baseline capability keys in `platform_features`, and `private.*` RLS helpers.
 - Owner-level subscription endpoints active at `/v1/subscriptions/*`, institute capability/usage endpoints at `/v1/institutes/:instituteId/entitlements` and `/v1/institutes/:instituteId/usage`, and Platform Admin subscription & owner endpoints active at `/v1/platform/subscriptions/*` and `/v1/platform/owners/*`.
-- Institute Authentication, Onboarding, RBAC & Branch Authorization endpoints active at `/v1/auth/institute/*` and `/v1/institutes/*`, strictly isolated from platform authentication boundaries, with `requireInstituteAuth`, `requireInstituteContext`, `requireActiveSubscription`, `requireFeatureEntitlement`, `requireInstitutePermission`, `requireAnyInstitutePermission`, `requireBranchAccess`, `requireInstituteAuthorization`, and atomic `FOR UPDATE` limit enforcement resolved through the institute primary owner.
+- Institute Authentication, Onboarding, Profile/Branding/Settings Management, Branch Lifecycle Management, RBAC & Branch Authorization endpoints active at `/v1/auth/institute/*` and `/v1/institutes/*`, strictly isolated from platform authentication boundaries, with `requireInstituteAuth`, `requireInstituteContext`, `requireActiveSubscription`, `requireFeatureEntitlement`, `requireInstitutePermission`, `requireAnyInstitutePermission`, `requireBranchAccess`, `requireInstituteAuthorization`, and atomic `FOR UPDATE` limit enforcement resolved through the institute primary owner.
 
 ## Current Task
 
-Task 08 (Institute RBAC and Branch Authorization) complete on branch `feat/institute-rbac-branch-auth`.
+Task 09 (Institute and Branch Management) complete on branch `feat/institute-branch-management`.
 
 ## Pending
 
-- Branch CRUD, Member, Employee, and Professor management endpoints (`01-foundation.md`) and domain-wide permission catalog expansion as dependent modules are built.
+- Member, Employee, and Professor management endpoints (`01-foundation.md`) and domain-wide permission catalog expansion as dependent modules are built.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`).
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Subsequent domain schemas (`02-academic-structure.md`, etc.).
@@ -45,7 +46,7 @@ Task 08 (Institute RBAC and Branch Authorization) complete on branch `feat/insti
 
 ## Next Action
 
-Implement Branch, Member, Employee, and Professor management endpoints (`01-foundation.md`, wired to `requireInstituteAuthorization` and institute-level quota enforcement), or implement SaaS Billing (`platform_subscription_invoices`, `platform_subscription_payments`, `platform_subscription_payment_allocations`, `platform_subscription_refunds`) once payment provider/taxation decisions are approved.
+Implement Member, Employee, and Professor management endpoints (`01-foundation.md`, wired to `requireInstituteAuthorization` and institute-level `employees.limit` quota enforcement), or implement SaaS Billing (`platform_subscription_invoices`, `platform_subscription_payments`, `platform_subscription_payment_allocations`, `platform_subscription_refunds`) once payment provider/taxation decisions are approved.
 
 ## Blockers
 

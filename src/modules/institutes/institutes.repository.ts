@@ -6,6 +6,7 @@ import type {
   CreateAdditionalInstituteInput,
   RegisterInstituteInput,
   SetupInstituteInput,
+  UpdateInstituteInput,
 } from './institutes.schema.js';
 import type {
   AdditionalInstituteResult,
@@ -315,6 +316,121 @@ export const completeInstituteSetup = async (input: {
 
   if (!data) {
     throw new AppError(409, 'SETUP_ALREADY_COMPLETED', 'Institute setup has already been completed');
+  }
+
+  const workspaceState = await resolveSingleWorkspaceState(data);
+  return {
+    ...toInstitute(data),
+    membership: input.membership,
+    workspace_state: workspaceState,
+  };
+};
+
+const isJsonObject = (value: Json | undefined): value is Record<string, Json | undefined> =>
+  Boolean(value && typeof value === 'object' && !Array.isArray(value));
+
+const mergeJsonSection = (
+  existing: Record<string, Json | undefined>,
+  patch: Record<string, unknown>,
+): Record<string, Json | undefined> => {
+  const next: Record<string, Json | undefined> = { ...existing };
+  for (const [key, val] of Object.entries(patch)) {
+    if (val === undefined) continue;
+    if (val === null) {
+      delete next[key];
+      continue;
+    }
+    next[key] = val as Json;
+  }
+  return next;
+};
+
+const mergeBranding = (
+  existing: Json,
+  patch: NonNullable<UpdateInstituteInput['branding']>,
+): NonNullable<Json> => {
+  const base = isJsonObject(existing) ? existing : {};
+  return mergeJsonSection(base, patch as Record<string, unknown>) as NonNullable<Json>;
+};
+
+const mergeSettings = (
+  existing: Json,
+  patch: NonNullable<UpdateInstituteInput['settings']>,
+): NonNullable<Json> => {
+  const base = isJsonObject(existing) ? existing : {};
+  const next: Record<string, Json | undefined> = { ...base };
+
+  for (const sectionKey of ['academic', 'communication', 'reminders', 'operations'] as const) {
+    const sectionPatch = patch[sectionKey];
+    if (sectionPatch === undefined) continue;
+    const existingSection = isJsonObject(base[sectionKey]) ? base[sectionKey] : {};
+    next[sectionKey] = mergeJsonSection(
+      existingSection,
+      sectionPatch as Record<string, unknown>,
+    ) as Json;
+  }
+
+  // Always preserve system-managed onboarding metadata.
+  if (base.onboarding !== undefined) {
+    next.onboarding = base.onboarding;
+  }
+
+  return next as NonNullable<Json>;
+};
+
+/** Updates mutable institute profile, branding, and settings via RLS-enforced userDb. */
+export const updateInstituteProfile = async (
+  accessToken: string,
+  instituteId: string,
+  input: {
+    existingBranding: Json;
+    existingSettings: Json;
+    patch: UpdateInstituteInput;
+    membership: InstituteWithMembership['membership'];
+  },
+): Promise<InstituteWithMembership> => {
+  const updates: Database['public']['Tables']['institutes']['Update'] = {
+    ...(input.patch.name !== undefined ? { name: input.patch.name } : {}),
+    ...(input.patch.legal_name !== undefined ? { legal_name: input.patch.legal_name } : {}),
+    ...(input.patch.description !== undefined ? { description: input.patch.description } : {}),
+    ...(input.patch.email !== undefined ? { email: input.patch.email } : {}),
+    ...(input.patch.phone !== undefined ? { phone: input.patch.phone } : {}),
+    ...(input.patch.gstin !== undefined ? { gstin: input.patch.gstin } : {}),
+    ...(input.patch.address !== undefined ? { address: input.patch.address } : {}),
+    ...(input.patch.city !== undefined ? { city: input.patch.city } : {}),
+    ...(input.patch.state !== undefined ? { state: input.patch.state } : {}),
+    ...(input.patch.postal_code !== undefined ? { postal_code: input.patch.postal_code } : {}),
+    ...(input.patch.country_code !== undefined ? { country_code: input.patch.country_code } : {}),
+    ...(input.patch.timezone !== undefined ? { timezone: input.patch.timezone } : {}),
+    ...(input.patch.currency !== undefined ? { currency: input.patch.currency } : {}),
+    ...(input.patch.branding !== undefined
+      ? { branding: mergeBranding(input.existingBranding, input.patch.branding) }
+      : {}),
+    ...(input.patch.settings !== undefined
+      ? { settings: mergeSettings(input.existingSettings, input.patch.settings) }
+      : {}),
+  };
+
+  const { data, error } = await userDb(accessToken)
+    .from('institutes')
+    .update(updates)
+    .eq('id', instituteId)
+    .eq('status', 'active')
+    .select(INSTITUTE_FIELDS)
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === '42501') {
+      throw new AppError(403, 'PERMISSION_DENIED', 'You do not have permission to update this institute');
+    }
+    if (error.code === '23514' || error.code === '22P02') {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Invalid institute profile update data');
+    }
+    throw error;
+  }
+
+  if (!data) {
+    throw new AppError(404, 'INSTITUTE_NOT_FOUND', 'Institute not found');
   }
 
   const workspaceState = await resolveSingleWorkspaceState(data);

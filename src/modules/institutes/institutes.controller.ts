@@ -12,6 +12,7 @@ import {
   listInstitutesQuerySchema,
   registerInstituteSchema,
   setupInstituteSchema,
+  updateInstituteSchema,
 } from './institutes.schema.js';
 import { type InstitutesService, institutesService } from './institutes.service.js';
 
@@ -78,6 +79,14 @@ export const createInstitutesController = (service: InstitutesService = institut
     const auth = getAuth(req);
     const { instituteId } = instituteIdParamsSchema.parse(req.params);
     const institute = await service.getForAccount(auth.accessToken, auth.authId, instituteId);
+    res.status(200).json({ data: { institute } });
+  },
+
+  updateById: async (req: Request, res: Response): Promise<void> => {
+    const auth = getAuth(req);
+    const { instituteId } = instituteIdParamsSchema.parse(req.params);
+    const input = updateInstituteSchema.parse(req.body ?? {});
+    const institute = await service.updateInstitute(auth.accessToken, auth.authId, instituteId, input);
     res.status(200).json({ data: { institute } });
   },
 });

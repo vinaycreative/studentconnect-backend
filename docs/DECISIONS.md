@@ -160,4 +160,13 @@ Record significant architectural changes using the following format.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/institute-rbac-branch-authorization.md`, `supabase/migrations/20261203180000_institute_rbac_and_branch_auth.sql`, `src/middleware/`, `src/modules/institutes/rbac/`
 - **Supersedes:** None.
 
+### DEC-2026-013 — Institute & Branch Read Permissions, Strict JSONB Profile Configuration, and Atomic Branch Lifecycle RPCs
+
+- **Date:** 2026-12-03
+- **Status:** Approved
+- **Decision:** Register `institute.read` and `branches.read` in `institute_permissions`, grant all catalog permissions to predefined `administrator` roles, and grant only `institute.read` + `branches.read` to `receptionist`, `accountant`, `counselor`, and `professor` roles (with zero mutation permissions). Validate `institutes.branding` and `institutes.settings` via strict Zod schemas while preserving system-managed `settings.onboarding` metadata and blocking profile mutations to protected columns (`id`, `code`, `slug`, `owner_member_id`, `status`, timestamps). Tighten `institute_branches` RLS policies to enforce branch-scoped reads/writes (`private.has_branch_access` / `private.actor_has_all_branch_access` plus historical `institute_member_branches` visibility for archived branches) and execute branch mutations (`create_institute_branch`, `update_institute_branch`, `deactivate_institute_branch`, `activate_institute_branch`, `archive_institute_branch`, `set_default_institute_branch`) via `authenticated`-only `SECURITY DEFINER` RPCs with `FOR UPDATE` locking on `institutes` / `institute_branches`, system-generated `BR-XXXXXXXX` codes, per-institute `branches.limit` concurrency checks, and atomic default-branch replacement validation.
+- **Reason:** Enforces least-privilege read/write separation for predefined staff roles, protects system-managed onboarding and identifier fields, prevents direct-SQL branch scope bypasses, and guarantees atomic default-branch integrity and concurrency-safe branch quotas.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/institute-branch-management.md`, `supabase/migrations/20261203193000_institute_and_branch_management.sql`, `src/modules/institutes/`
+- **Supersedes:** None.
+
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.

@@ -30,4 +30,5 @@ export type {
   WorkspaceEntitlementChecker,
   WorkspaceState,
 } from './institutes.types.js';
+export * from './branches/index.js';
 export * from './rbac/index.js';
