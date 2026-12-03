@@ -531,6 +531,8 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     revokeSessionById,
     revokeOtherSessions,
     changePassword,
+    hashAccountPassword: hashPassword,
+    issueSessionForAccount: issueSession,
   };
 };
 

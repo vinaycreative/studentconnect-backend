@@ -18,6 +18,13 @@ import {
   type InstitutesService,
   type InstitutesServiceOptions,
 } from './institutes.service.js';
+import {
+  createInstituteMembersRouter,
+  createMembersService,
+  createPublicInvitationsRouter,
+  type MembersService,
+  type SendMemberInvitationFn,
+} from './members/index.js';
 import { createInstituteRbacRouter } from './rbac/index.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
@@ -27,10 +34,15 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   updatePermissionMiddleware?: RequestHandler;
   rbacRouter?: Router;
   branchesRouter?: Router;
+  membersRouter?: Router;
+  publicInvitationsRouter?: Router;
   service?: InstitutesService;
+  membersService?: MembersService;
   subscriptions?: SubscriptionsService;
   sendActivation?: SendActivationFn;
   activationResendCooldownSeconds?: number;
+  sendMemberInvitation?: SendMemberInvitationFn;
+  invitationResendCooldownSeconds?: number;
   rateLimitEnabled?: boolean;
 }
 
@@ -45,10 +57,23 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
         })
       : undefined);
 
+  const memberSvc =
+    options.membersService ??
+    (authService !== undefined ||
+    options.sendMemberInvitation !== undefined ||
+    options.invitationResendCooldownSeconds !== undefined
+      ? createMembersService({
+          auth: authService,
+          sendMemberInvitation: options.sendMemberInvitation,
+          invitationResendCooldownSeconds: options.invitationResendCooldownSeconds,
+        })
+      : undefined);
+
   const service =
     options.service ??
     createInstitutesService({
       auth: authService,
+      members: memberSvc,
       canCreateAdditionalWorkspace: options.canCreateAdditionalWorkspace,
     });
 
@@ -76,6 +101,16 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   router.post('/register', publicWriteLimiter, controller.register);
   router.post('/activate', publicWriteLimiter, controller.activate);
   router.post('/resend-activation', resendLimiter, controller.resendActivation);
+
+  // Public / authenticated member invitation inspection & acceptance (Task 10)
+  const publicInvitesRouter =
+    options.publicInvitationsRouter ??
+    createPublicInvitationsRouter({
+      service: memberSvc,
+      authMiddleware: auth,
+      rateLimitEnabled: options.rateLimitEnabled,
+    });
+  router.use('/invitations', publicInvitesRouter);
 
   // Post-activation onboarding status & lightweight setup (Task 03 §3)
   router.get('/onboarding/status', auth, controller.getOnboardingStatus);
@@ -124,6 +159,17 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
       subscriptionMiddleware: activeSubscription,
     });
   router.use('/:instituteId/branches', branchesRouter);
+
+  // Member Management & Invitations (Task 10)
+  const membersRouter =
+    options.membersRouter ??
+    createInstituteMembersRouter({
+      service: memberSvc,
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId', membersRouter);
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);

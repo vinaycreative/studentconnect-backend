@@ -31,4 +31,5 @@ export type {
   WorkspaceState,
 } from './institutes.types.js';
 export * from './branches/index.js';
+export * from './members/index.js';
 export * from './rbac/index.js';

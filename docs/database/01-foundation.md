@@ -1,8 +1,8 @@
 # Foundation Schema
 
-**Version:** 1.0
+**Version:** 1.1
 **Status:** Approved logical schema
-**Tables:** 12
+**Tables:** 13
 **Business requirements:** [Foundation Domain](../domains/foundation.md)
 **Standards:** [Database Standards](./STANDARDS.md)
 
@@ -222,6 +222,7 @@ Common institute-specific personal profile and membership.
 - One authentication account to many memberships across institutes.
 - One member to zero or one employee profile.
 - One member to zero or one professor profile.
+- One member to many invitations.
 - One member to many roles and authorized branches.
 
 **Indexes:**
@@ -455,23 +456,63 @@ Explicit branch access assignments for institute members.
 - `(institute_id, member_id)`
 - `(institute_id, branch_id)`
 
-## 13. Relationship Summary
+- `institute_members` → `institute_member_invitations` (1:N)
 
-| Parent            | Child                   | Cardinality |
-| ----------------- | ----------------------- | ----------- |
-| institute_auth    | institute_auth_sessions | 1:N         |
-| institute_auth    | institute_members       | 1:N         |
-| institutes        | institute_branches      | 1:N         |
-| institutes        | institute_members       | 1:N         |
-| institutes        | Owner membership        | 1:1         |
-| institute_members | institute_employees     | 1:0..1      |
-| institute_members | institute_professors    | 1:0..1      |
-| institutes        | institute_roles         | 1:N         |
-| institute_roles   | institute_permissions   | M:N         |
-| institute_members | institute_roles         | M:N         |
-| institute_members | institute_branches      | M:N         |
+## 13. institute_member_invitations
 
-## 14. Transactional Invariants
+Per-institute CRM access invitations for eligible institute members.
+
+| Column               | Type        | Constraint / Default                                                |
+| -------------------- | ----------- | ------------------------------------------------------------------- |
+| id                   | UUID        | PK                                                                  |
+| institute_id         | UUID        | FK → institutes.id                                                  |
+| member_id            | UUID        | FK → institute_members.id                                           |
+| email                | TEXT        | Normalized lowercase                                                |
+| token_hash           | TEXT        | Nullable, UQ when non-null                                          |
+| status               | TEXT        | Default: pending (`pending`, `accepted`, `revoked`, `expired`)      |
+| invited_by_member_id | UUID        | FK → institute_members.id                                           |
+| sent_at              | TIMESTAMPTZ | Default: now()                                                      |
+| expires_at           | TIMESTAMPTZ |                                                                     |
+| accepted_at          | TIMESTAMPTZ | Nullable                                                            |
+| accepted_auth_id     | UUID        | Nullable, FK → institute_auth.id                                    |
+| revoked_at           | TIMESTAMPTZ | Nullable                                                            |
+| revoked_by_member_id | UUID        | Nullable, FK → institute_members.id                                 |
+| created_at           | TIMESTAMPTZ |                                                                     |
+| updated_at           | TIMESTAMPTZ |                                                                     |
+
+**Constraints:**
+
+- Tenant-aware composite FKs `(institute_id, member_id)`, `(institute_id, invited_by_member_id)`, and `(institute_id, revoked_by_member_id)` → `institute_members(institute_id, id)`.
+- Partial UQ `(institute_id, member_id)` WHERE `status = 'pending'` (one pending invitation per member).
+- Partial UQ `(institute_id, email)` WHERE `status = 'pending'` (prevents duplicate pending invitations per email in an institute).
+- `token_hash` is required and non-empty when `status = 'pending'`, and cleared (`NULL`) once accepted, revoked, or expired.
+- `expires_at > sent_at`.
+- `accepted_at` and `accepted_auth_id` are both set iff `status = 'accepted'`; `revoked_at` and `revoked_by_member_id` are both set iff `status = 'revoked'`.
+
+**Indexes:**
+
+- `(institute_id, status)`
+- `(institute_id, member_id, created_at DESC)`
+- `(expires_at)` WHERE `status = 'pending'`
+
+## 14. Relationship Summary
+
+| Parent            | Child                       | Cardinality |
+| ----------------- | --------------------------- | ----------- |
+| institute_auth    | institute_auth_sessions     | 1:N         |
+| institute_auth    | institute_members           | 1:N         |
+| institutes        | institute_branches          | 1:N         |
+| institutes        | institute_members           | 1:N         |
+| institutes        | Owner membership            | 1:1         |
+| institute_members | institute_employees         | 1:0..1      |
+| institute_members | institute_professors        | 1:0..1      |
+| institute_members | institute_member_invitations | 1:N        |
+| institutes        | institute_roles             | 1:N         |
+| institute_roles   | institute_permissions       | M:N         |
+| institute_members | institute_roles             | M:N         |
+| institute_members | institute_branches          | M:N         |
+
+## 15. Transactional Invariants
 
 ### Institute onboarding
 
@@ -507,7 +548,7 @@ Subscription initialization follows the approved platform policy.
 - Preserve employment and academic history.
 - Record sensitive changes in the applicable audit domain.
 
-## 15. Tenant Isolation
+## 16. Tenant Isolation
 
 Tenant-scoped entities:
 
@@ -520,6 +561,7 @@ Tenant-scoped entities:
 - institute_role_permissions
 - institute_member_roles
 - institute_member_branches
+- institute_member_invitations
 
 For `institutes`, the primary key represents the tenant identifier.
 
@@ -533,7 +575,7 @@ Global authentication records require dedicated identity-based access policies r
 
 Tenant authorization must validate membership, institute context, permissions, branch scope and applicable subscription entitlements.
 
-## 16. Migration Dependency Order
+## 17. Migration Dependency Order
 
 1. `institute_auth`
 2. `institute_auth_sessions`
@@ -548,17 +590,18 @@ Tenant authorization must validate membership, institute context, permissions, b
 11. `institute_role_permissions`
 12. `institute_member_roles`
 13. `institute_member_branches`
+14. `institute_member_invitations`
 
 Apply required indexes, constraints and RLS policies according to the approved migration strategy.
 
-## 17. Pending Implementation Decisions
+## 18. Pending Implementation Decisions
 
-Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-008`, `DEC-2026-012`, `DEC-2026-013`): Supabase client + RPC transaction strategy, custom auth with minted Supabase-compatible JWTs and `private` schema RLS helpers, database-generated primary keys (`gen_random_uuid()`), finalized `institute_employees` values, deferred owner FK, Foundation `institute_permissions` seeding (including `institute.read` and `branches.read` with read-only predefined role mappings), Institute Auth session TTLs (`900s` access / `2592000s` refresh) & single-use refresh rotation, password-less pending registration with hashed email activation links and post-activation setup, Institute RBAC system-role protections, branch authorization predicates, anti-escalation RLS/RPC enforcement, and atomic branch lifecycle & quota RPCs.
+Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-008`, `DEC-2026-012` through `DEC-2026-014`): Supabase client + RPC transaction strategy, custom auth with minted Supabase-compatible JWTs and `private` schema RLS helpers, database-generated primary keys (`gen_random_uuid()`), finalized `institute_employees` values, deferred owner FK, Foundation `institute_permissions` seeding (including `institute.read`, `branches.read`, `members.read`, and `members.invite`), Institute Auth session TTLs (`900s` access / `2592000s` refresh) & single-use refresh rotation, password-less pending registration with hashed email activation links and post-activation setup, Institute RBAC system-role protections, branch authorization predicates, anti-escalation RLS/RPC enforcement, atomic branch lifecycle & quota RPCs, `institute_member_invitations` persistence, and dual-flow verified member invitation acceptance/linking.
 
 Remaining flow and operational decisions:
 
-- MFA enforcement, account invitation, and password recovery mechanisms.
-- Exact institute and membership lifecycle transitions.
+- MFA enforcement and password recovery mechanisms.
+- Exact institute lifecycle transitions beyond initial setup.
 - Remaining domain-specific predefined role permission mappings (`receptionist`, `accountant`, `counselor`, `professor`) as dependent modules are implemented.
 - Ownership transfer authorization safeguards.
 - Initial subscription provisioning.

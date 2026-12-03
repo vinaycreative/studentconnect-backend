@@ -124,7 +124,7 @@ export const createInstituteRbacController = (
   getMemberRoles: async (req: Request, res: Response): Promise<void> => {
     const { auth, context } = requireAuthAndContext(req);
     const { memberId } = rbacMemberParamsSchema.parse(req.params);
-    await assertSelfOrPermission(req, memberId, ['roles.manage', 'members.manage']);
+    await assertSelfOrPermission(req, memberId, ['roles.manage', 'members.manage', 'members.read']);
     const authz = await service.getMemberAuthorization(
       auth.accessToken,
       context.instituteId,
@@ -182,7 +182,7 @@ export const createInstituteRbacController = (
   getMemberEffectivePermissions: async (req: Request, res: Response): Promise<void> => {
     const { auth, context } = requireAuthAndContext(req);
     const { memberId } = rbacMemberParamsSchema.parse(req.params);
-    await assertSelfOrPermission(req, memberId, ['roles.manage', 'members.manage']);
+    await assertSelfOrPermission(req, memberId, ['roles.manage', 'members.manage', 'members.read']);
     const data = await service.getMemberAuthorization(
       auth.accessToken,
       context.instituteId,
@@ -195,6 +195,7 @@ export const createInstituteRbacController = (
     const { auth, context } = requireAuthAndContext(req);
     const { memberId } = rbacMemberParamsSchema.parse(req.params);
     await assertSelfOrPermission(req, memberId, [
+      'members.read',
       'members.manage',
       'branches.manage',
       'roles.manage',

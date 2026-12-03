@@ -11,6 +11,7 @@ import {
 } from '../auth/institute/index.js';
 import { subscriptionsService } from '../platform/subscriptions/index.js';
 import * as repo from './institutes.repository.js';
+import { type MembersService, membersService } from './members/index.js';
 import type {
   CreateAdditionalInstituteInput,
   ListInstitutesQuery,
@@ -38,12 +39,14 @@ const defaultAdditionalWorkspaceCheck: WorkspaceEntitlementChecker = (authId) =>
 
 export interface InstitutesServiceOptions {
   auth?: AuthService;
+  members?: MembersService;
   canCreateAdditionalWorkspace?: WorkspaceEntitlementChecker;
   loadAuthorization?: LoadInstituteAuthorizationFn;
 }
 
 export const createInstitutesService = (options: InstitutesServiceOptions = {}) => {
   const auth = options.auth ?? authService;
+  const members = options.members ?? membersService;
   const hasCustomWorkspaceChecker = options.canCreateAdditionalWorkspace !== undefined;
   const canCreateAdditionalWorkspace =
     options.canCreateAdditionalWorkspace ?? defaultAdditionalWorkspaceCheck;
@@ -73,6 +76,26 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
     input: ActivateInput,
     meta: ClientMeta,
   ): Promise<ActivateInstituteResult> => {
+    if (input.token.startsWith('sc_inv_')) {
+      const accepted = await members.acceptInvitationNewAccount(input.token, input.password, meta);
+      const { institutes } = await repo.listUserInstitutes(
+        accepted.access_token!,
+        accepted.account.id,
+        { limit: 50, offset: 0 },
+      );
+
+      return {
+        account: accepted.account,
+        access_token: accepted.access_token!,
+        token_type: 'Bearer',
+        expires_in: accepted.expires_in!,
+        refresh_token: accepted.refresh_token!,
+        session: accepted.session!,
+        setup_required: false,
+        institutes,
+      };
+    }
+
     const { account, tokens } = await auth.activateAccount(input, meta);
     const { institutes } = await repo.listUserInstitutes(tokens.access_token, account.id, {
       limit: 50,

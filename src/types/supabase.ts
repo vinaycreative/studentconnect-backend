@@ -117,6 +117,50 @@ isOneToOne: false
       referencedColumns: ["institute_id","id"]
     }
                   ]
+                },"institute_member_invitations": {
+                  Row: {
+                    "accepted_at": string | null,"accepted_auth_id": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"institute_id": string,"invited_by_member_id": string,"member_id": string,"revoked_at": string | null,"revoked_by_member_id": string | null,"sent_at": string,"status": string,"token_hash": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"accepted_auth_id"?: string | null,"created_at"?: string,"email": string,"expires_at": string,"id"?: string,"institute_id": string,"invited_by_member_id": string,"member_id": string,"revoked_at"?: string | null,"revoked_by_member_id"?: string | null,"sent_at"?: string,"status"?: string,"token_hash"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"accepted_auth_id"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"institute_id"?: string,"invited_by_member_id"?: string,"member_id"?: string,"revoked_at"?: string | null,"revoked_by_member_id"?: string | null,"sent_at"?: string,"status"?: string,"token_hash"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_institute_member_invitations_accepted_auth"
+      columns: ["accepted_auth_id"]
+isOneToOne: false
+      referencedRelation: "institute_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_institute_member_invitations_institute"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_institute_member_invitations_invited_by"
+      columns: ["institute_id","invited_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_institute_member_invitations_member"
+      columns: ["institute_id","member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_institute_member_invitations_revoked_by"
+      columns: ["institute_id","revoked_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
                 },"institute_member_roles": {
                   Row: {
                     "institute_id": string,"member_id": string,"role_id": string
@@ -557,7 +601,13 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "activate_institute_branch":
+            "accept_member_invitation_existing_account":
+{ Args: { "p_auth_id": string,"p_token_hash": string }; Returns: Json
+                           },
+"accept_member_invitation_new_account":
+{ Args: { "p_password_hash": string,"p_token_hash": string }; Returns: Json
+                           },
+"activate_institute_branch":
 { Args: { "p_branch_id": string,"p_institute_id": string }; Returns: Json
                            },
 "activate_owner_subscription":
@@ -565,6 +615,9 @@ isOneToOne: false
                            },
 "archive_institute_branch":
 { Args: { "p_branch_id": string,"p_institute_id": string,"p_replacement_branch_id"?: string }; Returns: Json
+                           },
+"archive_institute_member":
+{ Args: { "p_institute_id": string,"p_member_id": string }; Returns: Json
                            },
 "archive_institute_role":
 { Args: { "p_institute_id": string,"p_role_id": string }; Returns: Json
@@ -581,6 +634,12 @@ isOneToOne: false
 "create_institute_branch":
 { Args: { "p_address"?: string,"p_city"?: string,"p_email"?: string,"p_institute_id": string,"p_name": string,"p_phone"?: string,"p_postal_code"?: string,"p_state"?: string }; Returns: Json
                            },
+"create_institute_member":
+{ Args: { "p_address"?: string,"p_avatar_url"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_email"?: string,"p_first_name": string,"p_gender"?: string,"p_institute_id": string,"p_last_name"?: string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_role_ids"?: (string)[] }; Returns: Json
+                           },
+"create_institute_member_invitation":
+{ Args: { "p_email"?: string,"p_expires_at"?: string,"p_institute_id": string,"p_member_id": string,"p_token_hash"?: string }; Returns: Json
+                           },
 "create_institute_role":
 { Args: { "p_description"?: string,"p_institute_id": string,"p_name": string,"p_permission_ids"?: (string)[] }; Returns: Json
                            },
@@ -593,6 +652,9 @@ isOneToOne: false
 "deactivate_institute_branch":
 { Args: { "p_branch_id": string,"p_institute_id": string,"p_replacement_branch_id"?: string }; Returns: Json
                            },
+"deactivate_institute_member":
+{ Args: { "p_institute_id": string,"p_member_id": string }; Returns: Json
+                           },
 "delete_subscription_override":
 { Args: { "p_feature_id": string,"p_reason": string,"p_subscription_id": string }; Returns: undefined
                            },
@@ -602,14 +664,26 @@ isOneToOne: false
 "get_institute_entitlement_snapshot_internal":
 { Args: { "p_institute_id": string }; Returns: Json
                            },
+"inspect_institute_member_invitation":
+{ Args: { "p_token_hash": string }; Returns: Json
+                           },
 "publish_platform_plan_version":
 { Args: { "p_plan_id": string,"p_retire_previous"?: boolean,"p_version_id": string }; Returns: Json
+                           },
+"reactivate_institute_member":
+{ Args: { "p_institute_id": string,"p_member_id": string }; Returns: Json
                            },
 "register_institute":
 { Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_city": string,"p_email": string,"p_first_name": string,"p_institute_name": string,"p_last_name": string,"p_phone": string,"p_state": string }; Returns: Json
                            },
 "renew_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_payment_confirmed"?: boolean,"p_payment_reference"?: string,"p_plan_version_id"?: string,"p_subscription_id": string }; Returns: Json
+                           },
+"resend_institute_member_invitation":
+{ Args: { "p_cooldown_seconds"?: number,"p_expires_at": string,"p_institute_id": string,"p_invitation_id": string,"p_token_hash": string }; Returns: Json
+                           },
+"revoke_institute_member_invitation":
+{ Args: { "p_institute_id": string,"p_invitation_id": string }; Returns: Json
                            },
 "revoke_institute_member_role":
 { Args: { "p_institute_id": string,"p_member_id": string,"p_role_id": string }; Returns: Json
@@ -643,6 +717,9 @@ isOneToOne: false
                            },
 "update_institute_branch":
 { Args: { "p_address"?: string,"p_branch_id": string,"p_city"?: string,"p_email"?: string,"p_institute_id": string,"p_name"?: string,"p_phone"?: string,"p_postal_code"?: string,"p_set_address"?: boolean,"p_set_city"?: boolean,"p_set_email"?: boolean,"p_set_phone"?: boolean,"p_set_postal_code"?: boolean,"p_set_state"?: boolean,"p_state"?: string }; Returns: Json
+                           },
+"update_institute_member":
+{ Args: { "p_address"?: string,"p_avatar_url"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_email"?: string,"p_first_name"?: string,"p_gender"?: string,"p_institute_id": string,"p_last_name"?: string,"p_member_id": string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_role_ids"?: (string)[],"p_set_address"?: boolean,"p_set_avatar_url"?: boolean,"p_set_branches"?: boolean,"p_set_date_of_birth"?: boolean,"p_set_email"?: boolean,"p_set_gender"?: boolean,"p_set_last_name"?: boolean,"p_set_notification_preferences"?: boolean,"p_set_phone"?: boolean,"p_set_roles"?: boolean }; Returns: Json
                            },
 "update_institute_role":
 { Args: { "p_description"?: string,"p_institute_id": string,"p_name"?: string,"p_permission_ids"?: (string)[],"p_role_id": string,"p_set_description"?: boolean,"p_status"?: string }; Returns: Json

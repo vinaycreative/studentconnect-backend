@@ -169,4 +169,13 @@ Record significant architectural changes using the following format.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/institute-branch-management.md`, `supabase/migrations/20261203193000_institute_and_branch_management.sql`, `src/modules/institutes/`
 - **Supersedes:** None.
 
+### DEC-2026-014 — Institute Member Management, Invitation Persistence, Dual-Flow Account Linking, and Member Permissions
+
+- **Date:** 2026-12-03
+- **Status:** Approved
+- **Decision:** Add `public.institute_member_invitations` to the Foundation schema (bringing Foundation to 13 tables) to persist per-institute CRM invitations with SHA-256 `token_hash`, `status` (`pending` | `accepted` | `revoked` | `expired`), `invited_by_member_id`, `sent_at`, `expires_at`, `accepted_at`/`accepted_auth_id`, `revoked_at`/`revoked_by_member_id`, composite tenant-aware FKs to `institute_members`, and partial unique indexes preventing duplicate pending invitations per `(institute_id, member_id)` and `(institute_id, email)`. Register `members.read` and `members.invite` in `institute_permissions` alongside `members.manage`, grant them to predefined `administrator` roles while leaving other predefined role mappings unchanged, and tighten `institute_members` RLS policies (`SELECT`, `INSERT`, `UPDATE`) for branch-scope isolation, owner protection, and preventing direct `auth_id` linking bypasses. Enforce dual-flow invitation acceptance via `service_role`-only `SECURITY DEFINER` RPCs: new authentication accounts activate by verifying the email token and setting a password, while existing `active` authentication accounts require both a valid invitation token and an authenticated session matching the invited email without resetting existing passwords, creating duplicate accounts, or linking solely by contact match.
+- **Reason:** Global `institute_auth` activation columns cannot represent per-institute invitation lifecycles, revocation, resend rotation, duplicate prevention, or multi-institute linking for existing accounts, while separate `members.read`, `members.manage`, and `members.invite` permissions enforce least-privilege delegation.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/institute-member-management.md`, `supabase/migrations/20261203230000_institute_member_management_and_invitations.sql`, `src/modules/institutes/`
+- **Supersedes:** None.
+
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.
