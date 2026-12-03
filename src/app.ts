@@ -6,9 +6,11 @@ import { randomUUID } from 'node:crypto';
 import { env } from './config/env.js';
 import { AppError, errorHandler } from './middleware/error.middleware.js';
 import { instituteAuthRouter } from './modules/auth/institute/index.js';
+import { institutesRouter } from './modules/institutes/index.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
+  institutesRouter?: Router;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -29,6 +31,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' } }));
   app.use('/v1/auth/institute', options.instituteAuthRouter ?? instituteAuthRouter);
+  app.use('/v1/institutes', options.institutesRouter ?? institutesRouter);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
   app.use(errorHandler);

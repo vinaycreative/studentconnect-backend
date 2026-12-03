@@ -37,9 +37,20 @@ describe('clean foundation API', () => {
     });
 
     it('returns 404 NOT_FOUND for removed previous business routes', async () => {
-      const endpoints = ['/v1/students', '/v1/fees', '/v1/auth/login', '/v1/institutes', '/v1/me'];
+      const endpoints = ['/v1/students', '/v1/fees', '/v1/auth/login', '/v1/me'];
       for (const endpoint of endpoints) {
         const res = await request(app).get(endpoint);
+        expect(res.status).toBe(404);
+        expect(res.body.error.code).toBe('NOT_FOUND');
+      }
+
+      const removedPostRoutes = [
+        '/v1/auth/institute/register',
+        '/v1/institutes/onboarding/start',
+        '/v1/institutes/onboarding/complete',
+      ];
+      for (const endpoint of removedPostRoutes) {
+        const res = await request(app).post(endpoint).send({});
         expect(res.status).toBe(404);
         expect(res.body.error.code).toBe('NOT_FOUND');
       }

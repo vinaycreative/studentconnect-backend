@@ -16,12 +16,15 @@ export type Database = {
     Tables: {
       institute_auth: {
         Row: {
+          activation_sent_at: string | null
+          activation_token_expires_at: string | null
+          activation_token_hash: string | null
           created_at: string
           email: string | null
           email_verified_at: string | null
           id: string
           last_login_at: string | null
-          password_hash: string
+          password_hash: string | null
           phone: string | null
           phone_verified_at: string | null
           status: string
@@ -29,24 +32,30 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          activation_sent_at?: string | null
+          activation_token_expires_at?: string | null
+          activation_token_hash?: string | null
           created_at?: string
           email?: string | null
           email_verified_at?: string | null
           id?: string
           last_login_at?: string | null
-          password_hash: string
+          password_hash?: string | null
           phone?: string | null
           phone_verified_at?: string | null
           status?: string
           updated_at?: string
         }
         Update: {
+          activation_sent_at?: string | null
+          activation_token_expires_at?: string | null
+          activation_token_hash?: string | null
           created_at?: string
           email?: string | null
           email_verified_at?: string | null
           id?: string
           last_login_at?: string | null
-          password_hash?: string
+          password_hash?: string | null
           phone?: string | null
           phone_verified_at?: string | null
           status?: string
@@ -621,7 +630,44 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_additional_institute: {
+        Args: {
+          p_auth_id: string
+          p_name: string
+          p_owner_first_name?: string | null
+          p_owner_last_name?: string | null
+          p_slug?: string | null
+          p_legal_name?: string | null
+          p_description?: string | null
+          p_email?: string | null
+          p_phone?: string | null
+          p_gstin?: string | null
+          p_address?: string | null
+          p_city?: string | null
+          p_state?: string | null
+          p_postal_code?: string | null
+          p_country_code?: string
+          p_timezone?: string
+          p_currency?: string
+          p_branch_name?: string
+          p_branch_code?: string
+        }
+        Returns: Json
+      }
+      register_institute: {
+        Args: {
+          p_first_name: string
+          p_last_name: string
+          p_email: string
+          p_phone: string
+          p_institute_name: string
+          p_city: string
+          p_state: string
+          p_activation_token_hash: string
+          p_activation_expires_at: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

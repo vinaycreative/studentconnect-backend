@@ -17,6 +17,9 @@ const schema = z.object({
   INSTITUTE_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   INSTITUTE_REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(7776000).default(2592000),
   INSTITUTE_VERIFICATION_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
+  INSTITUTE_ACTIVATION_TTL_SECONDS: z.coerce.number().int().min(300).max(604800).default(86400),
+  INSTITUTE_ACTIVATION_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
+  INSTITUTE_ACTIVATION_BASE_URL: z.string().min(1).default("http://localhost:3000/activate"),
   INSTITUTE_REFRESH_COOKIE_NAME: z.string().min(1).default("sc_institute_refresh"),
 })
 

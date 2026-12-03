@@ -106,4 +106,22 @@ Record significant architectural changes using the following format.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/STANDARDS.md`, `docs/database/01-foundation.md`, `docs/features/institute-authentication.md`, `src/modules/auth/institute/`
 - **Supersedes:** `DEC-2026-003`.
 
+### DEC-2026-007 — Self-Service Multi-Step Institute Onboarding and Unsubscribed Workspace State
+
+- **Date:** 2026-12-01
+- **Status:** Superseded by `DEC-2026-008`
+- **Decision:** Replace standalone public institute registration (`POST /v1/auth/institute/register`) with a multi-step self-service onboarding flow under `/v1/institutes/onboarding/*` (`start` -> `verify` with session issuance on initial activation -> `complete`), backed by the atomic `public.onboard_institute` PostgreSQL RPC (`FOR UPDATE` auth lock to prevent duplicate onboarding). Establish newly onboarded workspaces in an initial unsubscribed state (`institutes.status = 'active'`, `settings.onboarding.completed = true`, derived `workspace_state = { subscription_status: 'unsubscribed', crm_dashboard_access: true, business_operations_enabled: false }`). Restrict creating additional institutes (`POST /v1/institutes`) by default via `WorkspaceEntitlementChecker` until `platform_subscriptions` and commercial entitlements (`07-platform.md`) are implemented.
+- **Reason:** Prevents un-onboarded standalone accounts and partial workspaces, keeps commercial policies uninvented while enabling CRM dashboard access, and enforces atomic multi-table creation and subscription workspace limits.
+- **Affected files:** `docs/DECISIONS.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/institute-onboarding.md`, `supabase/migrations/20261201114544_institute_onboarding_rpc.sql`, `src/modules/auth/institute/`, `src/modules/institutes/`
+- **Supersedes:** None.
+
+### DEC-2026-008 — Public Registration Without Password, Hashed Email Activation, and Post-Activation Setup
+
+- **Date:** 2026-12-03
+- **Status:** Approved
+- **Decision:** Implement public institute registration (`POST /v1/institutes/register`) collecting only `first_name`, `last_name`, `email`, `phone`, `institute_name`, `city`, and `state`, atomically creating via `public.register_institute` a pending password-less `institute_auth`, pending `institutes` record (`INST-XXXXXXXX` code + slug), active primary owner `institute_members` (`branch_access_type = 'all'`), default `MAIN` branch, 5 predefined `institute_roles`, and Foundation `institute_role_permissions` (seeding the 6 Foundation RLS keys into `institute_permissions`). Store SHA-256 hashed single-use activation tokens (`activation_token_hash`, `activation_token_expires_at`, `activation_sent_at`) directly on `institute_auth` and make `password_hash` nullable while `status = 'pending'` (required when `status = 'active'`). Owners activate via `POST /v1/institutes/activate` (verifying email, setting `argon2id` password hash, invalidating the token, and issuing CRM session tokens), then complete lightweight prefilled setup via `POST /v1/institutes/:instituteId/setup` to mark the institute `active` in the unsubscribed workspace state (`requireActiveSubscription` restricts business operations until an eligible subscription exists; `POST /v1/institutes` restricts additional institutes by default via `WorkspaceEntitlementChecker`). Restrict `POST /v1/auth/institute/verify` to active accounts verifying secondary identifiers.
+- **Reason:** Eliminates password/branch friction at registration while ensuring single-use hashed email activation, zero bypass endpoints, atomic workspace initialization, and backend-enforced subscription gating.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/01-foundation.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/institute-onboarding.md`, `supabase/migrations/20261201114544_institute_onboarding_rpc.sql`, `src/middleware/subscription.middleware.ts`, `src/modules/auth/institute/`, `src/modules/institutes/`
+- **Supersedes:** `DEC-2026-007`.
+
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.

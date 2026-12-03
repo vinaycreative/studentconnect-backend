@@ -1,0 +1,225 @@
+import { AppError } from '../../middleware/error.middleware.js';
+import {
+  type ActivateInput,
+  type AuthService,
+  authService,
+  type ClientMeta,
+} from '../auth/institute/index.js';
+import * as repo from './institutes.repository.js';
+import type {
+  CreateAdditionalInstituteInput,
+  ListInstitutesQuery,
+  RegisterInstituteInput,
+  SetupInstituteInput,
+} from './institutes.schema.js';
+import type {
+  ActivateInstituteResult,
+  AdditionalInstituteResult,
+  InstituteWithMembership,
+  OnboardingStatusResult,
+  PaginatedInstitutes,
+  RegisterInstituteResult,
+  SetupInstituteResult,
+  WorkspaceEntitlementChecker,
+} from './institutes.types.js';
+
+/**
+ * Default entitlement check until platform_subscriptions & entitlements are implemented:
+ * restricts creating additional institutes beyond existing onboarded workspaces.
+ */
+const defaultAdditionalWorkspaceCheck: WorkspaceEntitlementChecker = () => false;
+
+export interface InstitutesServiceOptions {
+  auth?: AuthService;
+  canCreateAdditionalWorkspace?: WorkspaceEntitlementChecker;
+}
+
+export const createInstitutesService = (options: InstitutesServiceOptions = {}) => {
+  const auth = options.auth ?? authService;
+  const canCreateAdditionalWorkspace =
+    options.canCreateAdditionalWorkspace ?? defaultAdditionalWorkspaceCheck;
+
+  const registerInstitute = async (
+    input: RegisterInstituteInput,
+  ): Promise<RegisterInstituteResult> => {
+    const { rawToken, tokenHash, expiresAt } = auth.createActivationTokenPayload();
+    const created = await repo.registerInstituteRpc(input, tokenHash, expiresAt);
+
+    await auth.dispatchActivation({
+      authId: created.account.id,
+      email: created.account.email ?? input.email,
+      rawToken,
+      expiresAt,
+    });
+
+    return {
+      ...created,
+      workspace_state: repo.getInitialWorkspaceState(),
+      activation_required: true,
+    };
+  };
+
+  const activateInstituteAccount = async (
+    input: ActivateInput,
+    meta: ClientMeta,
+  ): Promise<ActivateInstituteResult> => {
+    const { account, tokens } = await auth.activateAccount(input, meta);
+    const { institutes } = await repo.listUserInstitutes(tokens.access_token, account.id, {
+      limit: 50,
+      offset: 0,
+    });
+
+    return {
+      account,
+      ...tokens,
+      setup_required: institutes.some((inst) => inst.status === 'pending'),
+      institutes,
+    };
+  };
+
+  const resendActivation = (email: string): Promise<void> => auth.resendActivation(email);
+
+  const getOnboardingStatus = async (
+    accessToken: string,
+    authId: string,
+  ): Promise<OnboardingStatusResult> => {
+    const [account, { institutes, total }] = await Promise.all([
+      auth.getCurrentAccount(accessToken),
+      repo.listUserInstitutes(accessToken, authId, { limit: 100, offset: 0 }),
+    ]);
+
+    const pendingInstitute = institutes.find((inst) => inst.status === 'pending') ?? null;
+    const onboardingCompleted = institutes.some((inst) => inst.status === 'active');
+    const canCreateAdditional = onboardingCompleted
+      ? Boolean(await canCreateAdditionalWorkspace(authId, total))
+      : false;
+
+    return {
+      account,
+      setup_required: pendingInstitute !== null,
+      onboarding_completed: onboardingCompleted,
+      pending_institute: pendingInstitute,
+      can_create_additional_institute: canCreateAdditional,
+      workspace_count: total,
+      workspaces: institutes,
+    };
+  };
+
+  const completeSetup = async (
+    accessToken: string,
+    authId: string,
+    instituteId: string,
+    input: SetupInstituteInput,
+  ): Promise<SetupInstituteResult> => {
+    const existing = await repo.findUserInstituteById(accessToken, authId, instituteId);
+    if (!existing) {
+      throw new AppError(404, 'INSTITUTE_NOT_FOUND', 'Institute not found');
+    }
+    if (!existing.membership?.is_owner) {
+      throw new AppError(403, 'OWNER_REQUIRED', 'Only the institute primary owner can complete setup');
+    }
+    if (existing.status !== 'pending') {
+      throw new AppError(
+        409,
+        'SETUP_ALREADY_COMPLETED',
+        'Institute setup has already been completed',
+      );
+    }
+
+    const institute = await repo.completeInstituteSetup({
+      instituteId: existing.id,
+      ownerMemberId: existing.owner_member_id,
+      existingSettings: existing.settings,
+      patch: input,
+      membership: existing.membership,
+    });
+
+    return {
+      institute,
+      workspace_state: institute.workspace_state,
+    };
+  };
+
+  const createAdditionalInstitute = async (
+    accessToken: string,
+    authId: string,
+    input: CreateAdditionalInstituteInput,
+  ): Promise<AdditionalInstituteResult> => {
+    const { institutes, total } = await repo.listUserInstitutes(accessToken, authId, {
+      limit: 50,
+      offset: 0,
+    });
+
+    if (total === 0) {
+      throw new AppError(
+        403,
+        'ONBOARDING_REQUIRED',
+        'Complete initial registration and setup before creating additional institutes',
+      );
+    }
+    if (!institutes.some((i) => i.status === 'active')) {
+      throw new AppError(
+        403,
+        'SETUP_REQUIRED',
+        'Complete initial institute setup before creating additional institutes',
+      );
+    }
+
+    const allowed = await canCreateAdditionalWorkspace(authId, total);
+    if (!allowed) {
+      throw new AppError(
+        403,
+        'SUBSCRIPTION_ENTITLEMENT_REQUIRED',
+        'An active subscription with multi-institute entitlement is required to create additional institutes',
+      );
+    }
+
+    const created = await repo.createAdditionalInstituteRpc(authId, input);
+    return {
+      ...created,
+      workspace_state: repo.getInitialWorkspaceState(),
+    };
+  };
+
+  const listForAccount = async (
+    accessToken: string,
+    authId: string,
+    query: ListInstitutesQuery,
+  ): Promise<PaginatedInstitutes> => {
+    const { institutes, total } = await repo.listUserInstitutes(accessToken, authId, query);
+    return {
+      institutes,
+      pagination: {
+        total,
+        limit: query.limit,
+        offset: query.offset,
+      },
+    };
+  };
+
+  const getForAccount = async (
+    accessToken: string,
+    authId: string,
+    instituteId: string,
+  ): Promise<InstituteWithMembership> => {
+    const institute = await repo.findUserInstituteById(accessToken, authId, instituteId);
+    if (!institute) {
+      throw new AppError(404, 'INSTITUTE_NOT_FOUND', 'Institute not found');
+    }
+    return institute;
+  };
+
+  return {
+    registerInstitute,
+    activateInstituteAccount,
+    resendActivation,
+    getOnboardingStatus,
+    completeSetup,
+    createAdditionalInstitute,
+    listForAccount,
+    getForAccount,
+  };
+};
+
+export type InstitutesService = ReturnType<typeof createInstitutesService>;
+export const institutesService = createInstitutesService();

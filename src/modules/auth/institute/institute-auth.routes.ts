@@ -21,7 +21,6 @@ export const createInstituteAuthRouter = (options: InstituteAuthRouterOptions = 
     enabled: options.rateLimitEnabled,
   });
 
-  router.post('/register', limit, controller.register);
   router.post('/verify', limit, controller.verify);
   router.post('/resend-verification', limit, controller.resendVerification);
   router.post('/login', limit, controller.login);

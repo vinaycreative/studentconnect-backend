@@ -11,10 +11,10 @@ import { logger } from '../../../shared/logger.js';
 import { JwtError, purposeKey, randomToken, sha256, signJwt, verifyJwt } from '../../../utils/jwt.js';
 import * as repo from './institute-auth.repository.js';
 import {
+  type ActivateInput,
   type ChangePasswordInput,
   type LoginInput,
   parseIdentifier,
-  type RegisterInput,
   type ResendInput,
 } from './institute-auth.schema.js';
 import type {
@@ -22,7 +22,7 @@ import type {
   ClientMeta,
   IdentifierType,
   LoginResult,
-  RegisterResult,
+  SendActivationFn,
   SendVerifyFn,
   SessionView,
   TokenBundle,
@@ -42,6 +42,13 @@ const defaultSendVerify: SendVerifyFn = (notice) => {
   logger.info(
     { authId: notice.authId, type: notice.type, expiresAt: notice.expiresAt },
     'Institute verification token issued',
+  );
+};
+
+const defaultSendActivation: SendActivationFn = (notice) => {
+  logger.info(
+    { authId: notice.authId, expiresAt: notice.expiresAt },
+    'Institute activation link issued',
   );
 };
 
@@ -72,18 +79,31 @@ const verifyPassword = async (hash: string, password: string): Promise<boolean> 
   }
 };
 
+export const buildActivationUrl = (rawToken: string): string => {
+  const base = env.INSTITUTE_ACTIVATION_BASE_URL;
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}token=${encodeURIComponent(rawToken)}`;
+};
+
 export interface AuthServiceOptions {
   sendVerify?: SendVerifyFn;
+  sendActivation?: SendActivationFn;
   accessTtlSeconds?: number;
   refreshTtlSeconds?: number;
   verifyTtlSeconds?: number;
+  activationTtlSeconds?: number;
+  activationResendCooldownSeconds?: number;
 }
 
 export const createAuthService = (options: AuthServiceOptions = {}) => {
   const sendVerify = options.sendVerify ?? defaultSendVerify;
+  const sendActivation = options.sendActivation ?? defaultSendActivation;
   const accessTtl = options.accessTtlSeconds ?? env.INSTITUTE_ACCESS_TOKEN_TTL_SECONDS;
   const refreshTtl = options.refreshTtlSeconds ?? env.INSTITUTE_REFRESH_TOKEN_TTL_SECONDS;
   const verifyTtl = options.verifyTtlSeconds ?? env.INSTITUTE_VERIFICATION_TOKEN_TTL_SECONDS;
+  const activationTtl = options.activationTtlSeconds ?? env.INSTITUTE_ACTIVATION_TTL_SECONDS;
+  const resendCooldown =
+    options.activationResendCooldownSeconds ?? env.INSTITUTE_ACTIVATION_RESEND_COOLDOWN_SECONDS;
 
   const mintAccessToken = (authId: string, sessionId: string): string => {
     const now = Math.floor(Date.now() / 1000);
@@ -128,20 +148,131 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     });
   };
 
-  const register = async (input: RegisterInput): Promise<RegisterResult> => {
-    const passwordHash = await hashPassword(input.password);
-    const account = await repo.insertAccount({
-      email: input.email ?? null,
-      phone: input.phone ?? null,
-      passwordHash,
+  const issueSession = async (account: AuthAccount, meta: ClientMeta): Promise<TokenBundle> => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + refreshTtl * 1000).toISOString();
+    const refreshToken = randomToken('sc_ir_');
+
+    const session = await repo.insertSession({
+      authId: account.id,
+      refreshTokenHash: sha256(refreshToken),
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      expiresAt,
     });
 
-    if (account.email) await issueVerifyToken(account.id, 'email', account.email);
-    if (account.phone) await issueVerifyToken(account.id, 'phone', account.phone);
+    await repo.updateLastLogin(account.id, nowIso);
 
-    return { account, verification_required: true };
+    return {
+      access_token: mintAccessToken(account.id, session.id),
+      token_type: 'Bearer',
+      expires_in: accessTtl,
+      refresh_token: refreshToken,
+      session,
+    };
   };
 
+  const createActivationTokenPayload = () => {
+    const rawToken = randomToken('sc_act_', 32);
+    const expiresAt = new Date(Date.now() + activationTtl * 1000).toISOString();
+    return {
+      rawToken,
+      tokenHash: sha256(rawToken),
+      expiresAt,
+    };
+  };
+
+  const dispatchActivation = async (input: {
+    authId: string;
+    email: string;
+    rawToken: string;
+    expiresAt: string;
+  }): Promise<void> => {
+    await sendActivation({
+      authId: input.authId,
+      email: input.email,
+      token: input.rawToken,
+      activationUrl: buildActivationUrl(input.rawToken),
+      expiresAt: input.expiresAt,
+    });
+  };
+
+  const activateAccount = async (
+    input: ActivateInput,
+    meta: ClientMeta,
+  ): Promise<{ account: AuthAccount; tokens: TokenBundle }> => {
+    const tokenHash = sha256(input.token);
+    const pending = await repo.findByActivationTokenHash(tokenHash);
+
+    if (!pending || pending.status !== 'pending' || pending.email_verified_at !== null) {
+      throw new AppError(400, 'INVALID_ACTIVATION_TOKEN', 'Invalid or already used activation link');
+    }
+
+    if (
+      !pending.activation_token_expires_at ||
+      new Date(pending.activation_token_expires_at).getTime() <= Date.now()
+    ) {
+      throw new AppError(400, 'ACTIVATION_TOKEN_EXPIRED', 'Activation link has expired');
+    }
+
+    const passwordHash = await hashPassword(input.password);
+    const verifiedAt = new Date().toISOString();
+    const activated = await repo.activateAccountWithPassword({
+      authId: pending.id,
+      tokenHash,
+      passwordHash,
+      verifiedAt,
+    });
+
+    if (!activated) {
+      throw new AppError(400, 'INVALID_ACTIVATION_TOKEN', 'Invalid or already used activation link');
+    }
+
+    const tokens = await issueSession(activated, meta);
+    return {
+      account: { ...activated, last_login_at: tokens.session.created_at },
+      tokens,
+    };
+  };
+
+  const resendActivation = async (email: string): Promise<void> => {
+    const pending = await repo.findPendingByEmail(email);
+    if (!pending || !pending.email || pending.email_verified_at !== null) {
+      return;
+    }
+
+    if (pending.activation_sent_at && resendCooldown > 0) {
+      const elapsedMs = Date.now() - new Date(pending.activation_sent_at).getTime();
+      if (elapsedMs < resendCooldown * 1000) {
+        throw new AppError(
+          429,
+          'ACTIVATION_RESEND_COOLDOWN',
+          'Please wait before requesting another activation email',
+        );
+      }
+    }
+
+    const { rawToken, tokenHash, expiresAt } = createActivationTokenPayload();
+    const sentAt = new Date().toISOString();
+    const updated = await repo.updateActivationToken({
+      authId: pending.id,
+      tokenHash,
+      expiresAt,
+      sentAt,
+    });
+
+    if (!updated) return;
+
+    await dispatchActivation({
+      authId: pending.id,
+      email: pending.email,
+      rawToken,
+      expiresAt,
+    });
+  };
+
+  /** Verifies secondary identifiers on already-active accounts (never activates pending accounts). */
   const verifyIdentifier = async (token: string): Promise<AuthAccount> => {
     let payload: Record<string, unknown>;
     try {
@@ -165,6 +296,13 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     if (!account) {
       throw new AppError(400, 'INVALID_VERIFICATION_TOKEN', 'Invalid verification token');
     }
+    if (account.status === 'pending') {
+      throw new AppError(
+        403,
+        'ACTIVATION_REQUIRED',
+        'Pending accounts must activate via the email activation link and set a password',
+      );
+    }
     if (account.status === 'disabled') {
       throw new AppError(403, 'ACCOUNT_DISABLED', 'Authentication account is disabled');
     }
@@ -185,7 +323,7 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
       type,
       identifier,
       verifiedAt: new Date().toISOString(),
-      activate: account.status === 'pending',
+      activate: false,
     });
 
     if (!updated) {
@@ -194,12 +332,13 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     return updated;
   };
 
+  /** Resends verification only for active accounts with an unverified secondary identifier. */
   const resendVerification = async (input: ResendInput): Promise<void> => {
     const type: IdentifierType = input.email !== undefined ? 'email' : 'phone';
     const value = input.email ?? input.phone!;
     const account = await repo.findAccountByIdentifier(type, value);
 
-    if (!account || account.status === 'disabled') return;
+    if (!account || account.status !== 'active') return;
 
     const verifiedAt = type === 'email' ? account.email_verified_at : account.phone_verified_at;
     if (verifiedAt !== null) return;
@@ -211,7 +350,7 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     const { type, value } = parseIdentifier(input.identifier);
     const account = await repo.findAccountByIdentifier(type, value);
 
-    if (!account) {
+    if (!account || !account.password_hash) {
       await verifyPassword(await getDummyHash(), input.password);
       throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid credentials');
     }
@@ -229,29 +368,12 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
       throw new AppError(403, 'IDENTIFIER_NOT_VERIFIED', 'Login identifier must be verified first');
     }
 
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-    const expiresAt = new Date(nowMs + refreshTtl * 1000).toISOString();
-    const refreshToken = randomToken('sc_ir_');
-
-    const session = await repo.insertSession({
-      authId: account.id,
-      refreshTokenHash: sha256(refreshToken),
-      ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent,
-      expiresAt,
-    });
-
-    await repo.updateLastLogin(account.id, nowIso);
-
+    const tokens = await issueSession(account, meta);
     const { password_hash: _hash, ...publicAccount } = account;
+
     return {
-      access_token: mintAccessToken(account.id, session.id),
-      token_type: 'Bearer',
-      expires_in: accessTtl,
-      refresh_token: refreshToken,
-      session,
-      account: { ...publicAccount, last_login_at: nowIso },
+      ...tokens,
+      account: { ...publicAccount, last_login_at: tokens.session.created_at },
     };
   };
 
@@ -338,7 +460,7 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     input: ChangePasswordInput,
   ): Promise<void> => {
     const account = await repo.findAccountById(authId);
-    if (!account || account.status !== 'active') {
+    if (!account || account.status !== 'active' || !account.password_hash) {
       throw new AppError(403, 'ACCOUNT_DISABLED', 'Authentication account is not active');
     }
 
@@ -352,7 +474,10 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
   };
 
   return {
-    register,
+    createActivationTokenPayload,
+    dispatchActivation,
+    activateAccount,
+    resendActivation,
     verifyIdentifier,
     resendVerification,
     login,

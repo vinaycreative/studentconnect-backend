@@ -6,7 +6,6 @@ import {
   changePasswordSchema,
   loginSchema,
   refreshSchema,
-  registerSchema,
   resendSchema,
   revokeSessionsQuerySchema,
   sessionParamsSchema,
@@ -23,7 +22,7 @@ const cleanIp = (raw: string | undefined): string | null => {
   return isIP(ip) !== 0 ? ip : null;
 };
 
-const getClientMeta = (req: Request): ClientMeta => {
+export const getClientMeta = (req: Request): ClientMeta => {
   const ua = req.get('user-agent')?.trim();
   return {
     ipAddress: cleanIp(req.ip),
@@ -39,7 +38,7 @@ const cookieOptions = (): CookieOptions => ({
   maxAge: env.INSTITUTE_REFRESH_TOKEN_TTL_SECONDS * 1000,
 });
 
-const setRefreshCookie = (res: Response, token: string): void => {
+export const setRefreshCookie = (res: Response, token: string): void => {
   res.cookie(env.INSTITUTE_REFRESH_COOKIE_NAME, token, cookieOptions());
 };
 
@@ -56,12 +55,6 @@ const getAuth = (req: Request) => {
 };
 
 export const createAuthController = (service: AuthService = authService) => ({
-  register: async (req: Request, res: Response): Promise<void> => {
-    const input = registerSchema.parse(req.body ?? {});
-    const data = await service.register(input);
-    res.status(201).json({ data });
-  },
-
   verify: async (req: Request, res: Response): Promise<void> => {
     const { token } = verifySchema.parse(req.body ?? {});
     const account = await service.verifyIdentifier(token);

@@ -22,18 +22,21 @@
 
 Global authentication identity for institute CRM users.
 
-| Column            | Type        | Constraint / Default |
-| ----------------- | ----------- | -------------------- |
-| id                | UUID        | PK                   |
-| email             | TEXT        | Nullable, UQ         |
-| phone             | TEXT        | Nullable, UQ         |
-| password_hash     | TEXT        | Required             |
-| email_verified_at | TIMESTAMPTZ | Nullable             |
-| phone_verified_at | TIMESTAMPTZ | Nullable             |
-| status            | TEXT        | Default: pending     |
-| last_login_at     | TIMESTAMPTZ | Nullable             |
-| created_at        | TIMESTAMPTZ |                      |
-| updated_at        | TIMESTAMPTZ |                      |
+| Column                      | Type        | Constraint / Default       |
+| --------------------------- | ----------- | -------------------------- |
+| id                          | UUID        | PK                         |
+| email                       | TEXT        | Nullable, UQ               |
+| phone                       | TEXT        | Nullable, UQ               |
+| password_hash               | TEXT        | Nullable while `pending`   |
+| email_verified_at           | TIMESTAMPTZ | Nullable                   |
+| phone_verified_at           | TIMESTAMPTZ | Nullable                   |
+| activation_token_hash       | TEXT        | Nullable, UQ when non-null |
+| activation_token_expires_at | TIMESTAMPTZ | Nullable                   |
+| activation_sent_at          | TIMESTAMPTZ | Nullable                   |
+| status                      | TEXT        | Default: pending           |
+| last_login_at               | TIMESTAMPTZ | Nullable                   |
+| created_at                  | TIMESTAMPTZ |                            |
+| updated_at                  | TIMESTAMPTZ |                            |
 
 **Statuses:** `pending`, `active`, `disabled`.
 
@@ -41,6 +44,8 @@ Global authentication identity for institute CRM users.
 
 - At least one email or phone must be present.
 - Email and phone must be normalized before persistence.
+- `password_hash` is required whenever `status = 'active'`, and non-empty when present.
+- `activation_token_hash` and `activation_token_expires_at` must both be null or both be set; store only token hashes.
 - Login identifiers must be verified before authentication through that identifier.
 - Authentication credentials must never contain plaintext passwords.
 - No institute, branch, role or personal profile attributes.
@@ -548,7 +553,7 @@ Apply required indexes, constraints and RLS policies according to the approved m
 
 ## 17. Pending Implementation Decisions
 
-Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-006`): Supabase client + RPC transaction strategy, custom auth with minted Supabase-compatible JWTs and `private` schema RLS helpers, database-generated primary keys (`gen_random_uuid()`), finalized `institute_employees` values, deferred owner FK, deferred `institute_permissions` seeding, and Institute Auth session TTLs (`900s` access / `2592000s` refresh), single-use refresh rotation, and HMAC identifier verification.
+Resolved in [Architecture Decisions](../DECISIONS.md) (`DEC-2026-001` through `DEC-2026-008`): Supabase client + RPC transaction strategy, custom auth with minted Supabase-compatible JWTs and `private` schema RLS helpers, database-generated primary keys (`gen_random_uuid()`), finalized `institute_employees` values, deferred owner FK, Foundation `institute_permissions` seeding, Institute Auth session TTLs (`900s` access / `2592000s` refresh) & single-use refresh rotation, and password-less pending registration with hashed email activation links and post-activation setup.
 
 Remaining flow and operational decisions:
 

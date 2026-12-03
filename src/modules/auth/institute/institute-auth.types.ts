@@ -14,8 +14,27 @@ export interface AuthAccount {
 }
 
 export interface AuthAccountWithSecret extends AuthAccount {
-  password_hash: string;
+  password_hash: string | null;
 }
+
+export interface ActivationRecord {
+  id: string;
+  email: string | null;
+  status: AuthStatus;
+  email_verified_at: string | null;
+  activation_token_expires_at: string | null;
+  activation_sent_at: string | null;
+}
+
+export interface ActivationNotice {
+  authId: string;
+  email: string;
+  token: string;
+  activationUrl: string;
+  expiresAt: string;
+}
+
+export type SendActivationFn = (notice: ActivationNotice) => Promise<void> | void;
 
 export interface AuthSession {
   id: string;

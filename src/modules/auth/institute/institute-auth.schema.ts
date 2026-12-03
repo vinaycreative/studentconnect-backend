@@ -38,6 +38,15 @@ export const verifySchema = z.object({
   token: z.string().trim().min(1, 'Verification token is required'),
 });
 
+export const activateSchema = z.object({
+  token: z.string().trim().min(1, 'Activation token is required'),
+  password: passwordSchema,
+});
+
+export const resendActivationSchema = z.object({
+  email: emailSchema,
+});
+
 export const resendSchema = z
   .object({
     email: emailSchema.optional(),
@@ -84,6 +93,8 @@ export const parseIdentifier = (raw: string): { type: IdentifierType; value: str
 };
 
 export type RegisterInput = z.infer<typeof registerSchema>;
+export type ActivateInput = z.infer<typeof activateSchema>;
+export type ResendActivationInput = z.infer<typeof resendActivationSchema>;
 export type ResendInput = z.infer<typeof resendSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

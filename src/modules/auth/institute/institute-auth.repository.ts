@@ -2,6 +2,7 @@ import { adminDb, userDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import type { Database } from '../../../types/supabase.js';
 import type {
+  ActivationRecord,
   AuthAccount,
   AuthAccountWithSecret,
   AuthSession,
@@ -21,7 +22,20 @@ const SESSION_FIELDS =
   'id, auth_id, ip_address, user_agent, created_at, last_used_at, expires_at, revoked_at';
 const SESSION_FULL_FIELDS = `${SESSION_FIELDS}, refresh_token_hash`;
 
-const toAccount = (row: Omit<AuthRow, 'password_hash'>): AuthAccount => ({
+const toAccount = (
+  row: Pick<
+    AuthRow,
+    | 'id'
+    | 'email'
+    | 'phone'
+    | 'email_verified_at'
+    | 'phone_verified_at'
+    | 'status'
+    | 'last_login_at'
+    | 'created_at'
+    | 'updated_at'
+  >,
+): AuthAccount => ({
   id: row.id,
   email: row.email,
   phone: row.phone,
@@ -115,6 +129,82 @@ export const verifyAccountIdentifier = async (input: {
     .eq(input.type, input.identifier)
     .is(verifiedCol, null)
     .neq('status', 'disabled')
+    .select(ACCOUNT_FIELDS)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? toAccount(data) : null;
+};
+
+const ACTIVATION_FIELDS =
+  'id, email, status, email_verified_at, activation_token_expires_at, activation_sent_at';
+
+export const findByActivationTokenHash = async (
+  tokenHash: string,
+): Promise<ActivationRecord | null> => {
+  const { data, error } = await adminDb()
+    .from('institute_auth')
+    .select(ACTIVATION_FIELDS)
+    .eq('activation_token_hash', tokenHash)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? { ...data, status: data.status as AuthStatus } : null;
+};
+
+export const findPendingByEmail = async (email: string): Promise<ActivationRecord | null> => {
+  const { data, error } = await adminDb()
+    .from('institute_auth')
+    .select(ACTIVATION_FIELDS)
+    .eq('email', email)
+    .eq('status', 'pending')
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? { ...data, status: data.status as AuthStatus } : null;
+};
+
+export const updateActivationToken = async (input: {
+  authId: string;
+  tokenHash: string;
+  expiresAt: string;
+  sentAt: string;
+}): Promise<boolean> => {
+  const { data, error } = await adminDb()
+    .from('institute_auth')
+    .update({
+      activation_token_hash: input.tokenHash,
+      activation_token_expires_at: input.expiresAt,
+      activation_sent_at: input.sentAt,
+    })
+    .eq('id', input.authId)
+    .eq('status', 'pending')
+    .is('email_verified_at', null)
+    .select('id');
+
+  if (error) throw error;
+  return data.length > 0;
+};
+
+export const activateAccountWithPassword = async (input: {
+  authId: string;
+  tokenHash: string;
+  passwordHash: string;
+  verifiedAt: string;
+}): Promise<AuthAccount | null> => {
+  const { data, error } = await adminDb()
+    .from('institute_auth')
+    .update({
+      password_hash: input.passwordHash,
+      email_verified_at: input.verifiedAt,
+      status: 'active',
+      activation_token_hash: null,
+      activation_token_expires_at: null,
+    })
+    .eq('id', input.authId)
+    .eq('activation_token_hash', input.tokenHash)
+    .eq('status', 'pending')
+    .gt('activation_token_expires_at', input.verifiedAt)
     .select(ACCOUNT_FIELDS)
     .maybeSingle();
 
