@@ -1,6 +1,7 @@
 import { adminDb, userDb } from '../../config/db.js';
 import { AppError } from '../../middleware/error.middleware.js';
 import type { Database, Json } from '../../types/supabase.js';
+import { resolveWorkspaceStatesForInstitutes } from '../platform/subscriptions/index.js';
 import type {
   CreateAdditionalInstituteInput,
   RegisterInstituteInput,
@@ -43,6 +44,7 @@ const toInstitute = (row: InstituteRow): Institute => ({
 const toWithMembership = (
   institute: InstituteRow,
   member: Pick<MemberRow, 'id' | 'institute_id' | 'first_name' | 'last_name' | 'branch_access_type' | 'status'> | undefined,
+  workspaceState?: WorkspaceState,
 ): InstituteWithMembership => ({
   ...toInstitute(institute),
   membership: member
@@ -55,7 +57,7 @@ const toWithMembership = (
         is_owner: institute.owner_member_id === member.id,
       }
     : null,
-  workspace_state: getInitialWorkspaceState(),
+  workspace_state: workspaceState ?? getInitialWorkspaceState(),
 });
 
 export const registerInstituteRpc = async (
@@ -101,6 +103,7 @@ export const registerInstituteRpc = async (
 export const createAdditionalInstituteRpc = async (
   authId: string,
   input: CreateAdditionalInstituteInput,
+  enforceEntitlement: boolean = true,
 ): Promise<Omit<AdditionalInstituteResult, 'workspace_state'>> => {
   const { data, error } = await adminDb().rpc('create_additional_institute', {
     p_auth_id: authId,
@@ -122,6 +125,7 @@ export const createAdditionalInstituteRpc = async (
     p_currency: input.currency,
     p_branch_name: input.default_branch.name,
     p_branch_code: input.default_branch.code,
+    p_enforce_entitlement: enforceEntitlement,
   });
 
   if (error) {
@@ -139,6 +143,21 @@ export const createAdditionalInstituteRpc = async (
       throw new AppError(409, 'INSTITUTE_CONFLICT', 'Institute code or identifier already exists');
     }
     if (error.code === '42501') {
+      if (
+        error.message.includes('SUBSCRIPTION_REQUIRED') ||
+        error.message.includes('ENTITLEMENT_DISABLED') ||
+        error.message.includes('ENTITLEMENT_LIMIT_EXCEEDED')
+      ) {
+        throw new AppError(
+          403,
+          error.message.includes('ENTITLEMENT_LIMIT_EXCEEDED')
+            ? 'ENTITLEMENT_LIMIT_EXCEEDED'
+            : 'SUBSCRIPTION_ENTITLEMENT_REQUIRED',
+          error.message.includes('ENTITLEMENT_LIMIT_EXCEEDED')
+            ? 'Purchased institute limit reached for your active subscription'
+            : 'An active subscription with multi-institute entitlement is required to create additional institutes',
+        );
+      }
       throw new AppError(403, 'ACCOUNT_NOT_ACTIVE', 'Active authentication account is required');
     }
     if (error.code === '23514' || error.code === '22P02') {
@@ -175,18 +194,23 @@ export const listUserInstitutes = async (
   }
 
   const instituteIds = institutes.map((i) => i.id);
-  const { data: memberships, error: memberError } = await db
-    .from('institute_members')
-    .select(MEMBER_SUMMARY_FIELDS)
-    .in('institute_id', instituteIds)
-    .eq('auth_id', authId)
-    .eq('status', 'active');
+  const [{ data: memberships, error: memberError }, stateMap] = await Promise.all([
+    db
+      .from('institute_members')
+      .select(MEMBER_SUMMARY_FIELDS)
+      .in('institute_id', instituteIds)
+      .eq('auth_id', authId)
+      .eq('status', 'active'),
+    resolveWorkspaceStatesForInstitutes(institutes),
+  ]);
 
   if (memberError) throw memberError;
 
   const memberByInstitute = new Map(memberships.map((m) => [m.institute_id, m]));
   return {
-    institutes: institutes.map((inst) => toWithMembership(inst, memberByInstitute.get(inst.id))),
+    institutes: institutes.map((inst) =>
+      toWithMembership(inst, memberByInstitute.get(inst.id), stateMap.get(inst.id)),
+    ),
     total: count ?? institutes.length,
   };
 };
@@ -208,16 +232,28 @@ export const findUserInstituteById = async (
   if (error) throw error;
   if (!institute) return null;
 
-  const { data: member, error: memberError } = await db
-    .from('institute_members')
-    .select(MEMBER_SUMMARY_FIELDS)
-    .eq('institute_id', instituteId)
-    .eq('auth_id', authId)
-    .eq('status', 'active')
-    .maybeSingle();
+  const [{ data: member, error: memberError }, stateMap] = await Promise.all([
+    db
+      .from('institute_members')
+      .select(MEMBER_SUMMARY_FIELDS)
+      .eq('institute_id', instituteId)
+      .eq('auth_id', authId)
+      .eq('status', 'active')
+      .maybeSingle(),
+    resolveWorkspaceStatesForInstitutes([institute]),
+  ]);
 
   if (memberError) throw memberError;
-  return toWithMembership(institute, member ?? undefined);
+  return toWithMembership(institute, member ?? undefined, stateMap.get(institute.id));
+};
+
+export const resolveSingleWorkspaceState = async (institute: {
+  id: string;
+  owner_member_id: string;
+  status: string;
+}): Promise<WorkspaceState> => {
+  const map = await resolveWorkspaceStatesForInstitutes([institute]);
+  return map.get(institute.id) ?? getInitialWorkspaceState();
 };
 
 /** Completes initial setup for a pending institute owned by the caller and activates it. */
@@ -281,9 +317,10 @@ export const completeInstituteSetup = async (input: {
     throw new AppError(409, 'SETUP_ALREADY_COMPLETED', 'Institute setup has already been completed');
   }
 
+  const workspaceState = await resolveSingleWorkspaceState(data);
   return {
     ...toInstitute(data),
     membership: input.membership,
-    workspace_state: getInitialWorkspaceState(),
+    workspace_state: workspaceState,
   };
 };

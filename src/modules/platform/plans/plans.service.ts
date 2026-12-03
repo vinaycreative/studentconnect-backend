@@ -171,6 +171,8 @@ export const createPlansService = () => {
       name: input.name,
       description: input.description ?? null,
       feature_type: input.feature_type,
+      entitlement_scope:
+        input.entitlement_scope ?? (input.feature_type === 'boolean' ? 'owner' : 'institute'),
       unit: input.feature_type === 'boolean' ? null : (input.unit ?? null),
       status: input.status,
     });

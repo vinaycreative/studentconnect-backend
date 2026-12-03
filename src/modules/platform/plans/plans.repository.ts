@@ -3,6 +3,7 @@ import { AppError } from '../../../middleware/error.middleware.js';
 import type { Database } from '../../../types/supabase.js';
 import type {
   BillingInterval,
+  EntitlementScope,
   FeatureStatus,
   FeatureType,
   PlanStatus,
@@ -30,6 +31,7 @@ interface JoinedEntitlementRow {
     key: string;
     name: string;
     feature_type: string;
+    entitlement_scope: string;
     unit: string | null;
     status: string;
   } | null;
@@ -38,7 +40,8 @@ interface JoinedEntitlementRow {
 const PLAN_FIELDS = 'id, code, name, description, sort_order, status, created_at, updated_at';
 const VERSION_FIELDS =
   'id, plan_id, version_number, billing_interval, price, currency, trial_days, effective_from, status, created_by, created_at';
-const FEATURE_FIELDS = 'id, key, name, description, feature_type, unit, status, created_at';
+const FEATURE_FIELDS =
+  'id, key, name, description, feature_type, entitlement_scope, unit, status, created_at';
 
 const toPlan = (row: PlanRow): PlatformPlan => ({
   id: row.id,
@@ -71,6 +74,7 @@ const toFeature = (row: FeatureRow): PlatformFeature => ({
   name: row.name,
   description: row.description,
   feature_type: row.feature_type as FeatureType,
+  entitlement_scope: row.entitlement_scope as EntitlementScope,
   unit: row.unit,
   status: row.status as FeatureStatus,
   created_at: row.created_at,
@@ -136,7 +140,7 @@ const fetchEntitlementsByVersionIds = async (
   const { data, error } = await db
     .from('platform_plan_entitlements')
     .select(
-      'plan_version_id, feature_id, is_enabled, limit_value, platform_features (key, name, feature_type, unit, status)',
+      'plan_version_id, feature_id, is_enabled, limit_value, platform_features (key, name, feature_type, entitlement_scope, unit, status)',
     )
     .in('plan_version_id', versionIds);
 
@@ -151,6 +155,7 @@ const fetchEntitlementsByVersionIds = async (
       feature_key: row.platform_features.key,
       feature_name: row.platform_features.name,
       feature_type: row.platform_features.feature_type as FeatureType,
+      entitlement_scope: row.platform_features.entitlement_scope as EntitlementScope,
       unit: row.platform_features.unit,
       is_enabled: row.is_enabled,
       limit_value: row.limit_value,
@@ -408,7 +413,13 @@ export const retirePlanVersion = async (
 
 export const listFeatures = async (
   accessToken: string,
-  filters: { status?: FeatureStatus; feature_type?: FeatureType; limit: number; offset: number },
+  filters: {
+    status?: FeatureStatus;
+    feature_type?: FeatureType;
+    entitlement_scope?: EntitlementScope;
+    limit: number;
+    offset: number;
+  },
 ): Promise<{ features: PlatformFeature[]; total: number }> => {
   let query = userDb(accessToken)
     .from('platform_features')
@@ -418,6 +429,7 @@ export const listFeatures = async (
 
   if (filters.status) query = query.eq('status', filters.status);
   if (filters.feature_type) query = query.eq('feature_type', filters.feature_type);
+  if (filters.entitlement_scope) query = query.eq('entitlement_scope', filters.entitlement_scope);
 
   const { data, count, error } = await query;
   if (error) throw error;
@@ -448,6 +460,7 @@ export const createFeature = async (
     name: string;
     description: string | null;
     feature_type: FeatureType;
+    entitlement_scope: EntitlementScope;
     unit: string | null;
     status: 'active' | 'inactive';
   },
@@ -459,6 +472,7 @@ export const createFeature = async (
       name: input.name,
       description: input.description,
       feature_type: input.feature_type,
+      entitlement_scope: input.entitlement_scope,
       unit: input.unit,
       status: input.status,
     })
@@ -493,6 +507,7 @@ const toPublicEntitlement = (item: PlatformPlanEntitlement): PublicPlanEntitleme
   feature_key: item.feature_key,
   feature_name: item.feature_name,
   feature_type: item.feature_type,
+  entitlement_scope: item.entitlement_scope,
   unit: item.unit,
   is_enabled: item.is_enabled,
   limit_value: item.limit_value,

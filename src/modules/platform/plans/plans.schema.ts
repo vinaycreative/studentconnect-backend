@@ -119,6 +119,7 @@ export const publishPlanVersionSchema = z.object({
 export const listFeaturesQuerySchema = z.object({
   status: z.enum(['active', 'inactive', 'archived']).optional(),
   feature_type: z.enum(['boolean', 'limit']).optional(),
+  entitlement_scope: z.enum(['owner', 'institute']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -129,6 +130,7 @@ export const createFeatureSchema = z
     name: z.string().trim().min(2).max(120),
     description: z.string().trim().max(1000).nullable().optional(),
     feature_type: z.enum(['boolean', 'limit']),
+    entitlement_scope: z.enum(['owner', 'institute']).optional(),
     unit: z.string().trim().min(1).max(40).nullable().optional(),
     status: z.enum(['active', 'inactive']).default('active'),
   })
@@ -138,6 +140,13 @@ export const createFeatureSchema = z
         code: 'custom',
         path: ['unit'],
         message: 'Boolean features must not specify a unit',
+      });
+    }
+    if (d.feature_type === 'boolean' && d.entitlement_scope === 'institute') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['entitlement_scope'],
+        message: 'Boolean features apply across the owner subscription and must use owner scope',
       });
     }
     if (d.feature_type === 'limit' && (!d.unit || d.unit.trim() === '')) {

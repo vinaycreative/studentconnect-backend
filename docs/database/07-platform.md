@@ -323,18 +323,21 @@ Versioned commercial terms for subscription plans.
 
 Global catalog of subscription-controlled product capabilities.
 
-| Column       | Type        | Constraint / Default |
-| ------------ | ----------- | -------------------- |
-| id           | UUID        | PK                   |
-| key          | TEXT        | UQ                   |
-| name         | TEXT        |                      |
-| description  | TEXT        | Nullable             |
-| feature_type | TEXT        |                      |
-| unit         | TEXT        | Nullable             |
-| status       | TEXT        | Default: active      |
-| created_at   | TIMESTAMPTZ |                      |
+| Column            | Type        | Constraint / Default   |
+| ----------------- | ----------- | ---------------------- |
+| id                | UUID        | PK                     |
+| key               | TEXT        | UQ                     |
+| name              | TEXT        |                        |
+| description       | TEXT        | Nullable               |
+| feature_type      | TEXT        |                        |
+| entitlement_scope | TEXT        | Default: institute     |
+| unit              | TEXT        | Nullable               |
+| status            | TEXT        | Default: active        |
+| created_at        | TIMESTAMPTZ |                        |
 
 **Feature types:** `boolean`, `limit`.
+
+**Entitlement scopes:** `owner` (owner-level limits such as maximum owned institutes and subscription-wide boolean features), `institute` (per-institute resource limits such as branches, students, and employees).
 
 **Proposed statuses:** `active`, `inactive`, `archived`.
 
@@ -342,21 +345,22 @@ Global catalog of subscription-controlled product capabilities.
 
 - Feature keys must remain stable.
 - Numeric limit features require meaningful measurement units.
-- Boolean features must not require numeric usage values.
-- Feature type changes must not invalidate existing commercial terms.
+- Boolean features must use `owner` scope (applying across all institutes covered by the owner's subscription) and must not require numeric usage values.
+- Feature type, key, and entitlement scope changes must not invalidate existing commercial terms.
 
 Example feature keys:
 
-- `students.limit`
-- `branches.limit`
-- `employees.limit`
-- `storage.limit`
-- `communication.email`
-- `communication.email_limit`
-- `website.enabled`
-- `website.custom_domain`
+- `institutes.limit` (`owner` scope)
+- `branches.limit` (`institute` scope)
+- `students.limit` (`institute` scope)
+- `employees.limit` (`institute` scope)
+- `academic.enabled` (`owner` scope, boolean)
+- `fees.enabled` (`owner` scope, boolean)
+- `student_portal.enabled` (`owner` scope, boolean)
+- `website.enabled` (`owner` scope, boolean)
+- `website.custom_domain` (`owner` scope, boolean)
 
-Feature keys above are illustrative, not an approved commercial catalog.
+Feature keys above are baseline capability identifiers, not a hardcoded commercial pricing catalog.
 
 **Indexes:**
 
@@ -385,6 +389,7 @@ Features included within individual commercial plan versions.
 - An enabled numeric entitlement with null `limit_value` represents unlimited usage.
 - Missing entitlement records represent disabled features.
 - Published plan entitlements must not be modified.
+- `owner`-scoped limit entitlements constrain the owner account's total owned resources (e.g., `institutes.limit`); `institute`-scoped limit entitlements apply independently to each institute covered by the owner's subscription.
 
 **Indexes:**
 
@@ -392,12 +397,12 @@ Features included within individual commercial plan versions.
 
 ## 12. platform_subscriptions
 
-Historical subscription periods and agreed customer commercial terms.
+Historical owner-level subscription periods and agreed customer commercial terms.
 
 | Column                   | Type          | Constraint / Default                     |
 | ------------------------ | ------------- | ---------------------------------------- |
 | id                       | UUID          | PK                                       |
-| institute_id             | UUID          | FK → institutes.id                       |
+| owner_auth_id            | UUID          | FK → institute_auth.id                   |
 | plan_version_id          | UUID          | FK → platform_plan_versions.id           |
 | previous_subscription_id | UUID          | Nullable, FK → platform_subscriptions.id |
 | subscription_code        | TEXT          | UQ                                       |
@@ -422,42 +427,42 @@ Historical subscription periods and agreed customer commercial terms.
 
 **Constraints:**
 
-- UQ `(institute_id, id)`.
+- UQ `(owner_auth_id, id)`.
 - `agreed_price >= 0`.
 - `ends_at > starts_at`.
-- Trial expiration must fall within the applicable trial period.
-- Grace expiration must follow the applicable expiration boundary.
-- Previous subscription must belong to the same institute.
+- Trial expiration must fall within the applicable trial period (must be null under initial zero-trial policy).
+- Grace expiration must follow the applicable expiration boundary (must be null under initial zero-grace policy).
+- Previous subscription must belong to the same owner authentication account via composite FK `(owner_auth_id, previous_subscription_id)`.
 - Prevent circular subscription history.
-- Plan version must be eligible when creating a new subscription.
+- Plan version must be `published`, effective (`effective_from <= now()`), and belong to an `active` plan when creating a new subscription.
 - Billing interval and currency must match approved commercial terms.
 - Cancelled subscriptions require cancellation timestamp and reason.
-- Prevent overlapping effective subscription periods.
-- Allow only one effective subscription per institute at any given time.
+- Prevent overlapping effective subscription periods via `EXCLUDE USING gist (owner_auth_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status IN ('scheduled', 'trial', 'active', 'past_due'))`.
+- Allow only one current subscription (`status IN ('active', 'trial', 'past_due')`) per owner account at any given time.
 - Preserve agreed commercial terms after subscription activation.
-- System-created subscriptions may have a null `created_by`.
+- System-created or payment-workflow-created subscriptions may have a null `created_by`.
 
 ### Subscription transitions
 
-Renewals, upgrades and downgrades establish new historical subscription periods.
+Renewals establish chained historical subscription periods (`previous_subscription_id`).
 
-Immediate transitions must close or supersede the preceding effective period atomically.
+Under the initial commercial policy (`DEC-2026-011`):
 
-Grace access must not create conflicting effective entitlement sets.
-
-Subscription expiry must not delete institute records.
+- Activation requires confirmed payment through authorized platform or trusted payment-confirmation workflows (never client-controlled).
+- No free trial (`trial_ends_at` null) and no grace period (`grace_ends_at` null).
+- Manual renewal (`auto_renew = false`); early renewal creates a `scheduled` period starting at the current subscription's `ends_at`.
+- Immediate mid-cycle upgrades/downgrades requiring proration remain deferred.
+- Subscription expiry immediately restricts paid business operations after `ends_at` without deleting customer or institute records.
 
 **Indexes:**
 
-- `(institute_id, status)`
-- `(institute_id, starts_at, ends_at)`
+- Partial unique `(owner_auth_id)` where `status in ('active', 'trial', 'past_due')`
+- `(owner_auth_id, status)`
+- `(owner_auth_id, starts_at, ends_at)`
 - `(status, ends_at)`
-- `(status, trial_ends_at)`
-- `(status, grace_ends_at)`
 - `(plan_version_id)`
-- `(previous_subscription_id)`
-
-Exact effective-period and grace-period semantics require approved database-backed temporal enforcement.
+- `(previous_subscription_id)` where `previous_subscription_id is not null`
+- `(created_by)` where `created_by is not null`
 
 ## 13. platform_subscription_overrides
 
@@ -466,6 +471,7 @@ Customer-specific subscription entitlement overrides.
 | Column          | Type        | Constraint / Default           |
 | --------------- | ----------- | ------------------------------ |
 | subscription_id | UUID        | FK → platform_subscriptions.id |
+| owner_auth_id   | UUID        | FK → institute_auth.id         |
 | feature_id      | UUID        | FK → platform_features.id      |
 | is_enabled      | BOOLEAN     |                                |
 | limit_value     | BIGINT      | Nullable                       |
@@ -478,39 +484,41 @@ Customer-specific subscription entitlement overrides.
 
 **Constraints:**
 
+- Composite FK `(owner_auth_id, subscription_id) → platform_subscriptions (owner_auth_id, id)`.
 - Prevent duplicate feature overrides.
 - Numeric limits must be nonnegative.
 - Boolean features require a null `limit_value`.
 - Enabled numeric overrides with null limits represent unlimited usage.
-- Override changes require explicit authorization and a reason.
-- Preserve override modification history through audit records.
-- Override access scope derives through the owning subscription.
-
-This is a subscription-dependent relationship entity. Tenant isolation must be enforced through its parent subscription or an approved explicit tenant-key implementation.
+- Override changes require explicit platform authorization (`subscriptions.manage`) and a nonempty reason.
+- Overrides cannot be modified on terminal (`expired`, `cancelled`, `superseded`) subscriptions.
+- Owner isolation is enforced via `owner_auth_id` and its composite FK to `platform_subscriptions`.
 
 ### Effective entitlement resolution
 
-1. Resolve the applicable effective subscription.
-2. Resolve any subscription-specific feature override.
-3. Otherwise, resolve the published plan-version entitlement.
-4. Treat missing entitlements as disabled.
-5. Apply subscription lifecycle restrictions.
-6. Independently enforce user authorization.
+1. Resolve the institute's primary owner authentication account (`institutes.owner_member_id → institute_members.auth_id`), never the logged-in member's personal subscription.
+2. Resolve the owner's applicable effective subscription (`platform_subscriptions`).
+3. Resolve any subscription-specific feature override (`platform_subscription_overrides`).
+4. Otherwise, resolve the published plan-version entitlement (`platform_plan_entitlements`).
+5. Treat missing entitlements as disabled.
+6. Enforce `owner`-scoped limits across all non-deactivated owned institutes, `institute`-scoped limits per institute, and boolean features across all covered institutes.
+7. Apply subscription lifecycle restrictions.
+8. Independently enforce user membership, branch access and RBAC authorization.
 
 **Indexes:**
 
 - `(feature_id)`
+- `(owner_auth_id, subscription_id)`
 
 ## Part C — SaaS Subscription Billing
 
 ## 14. platform_subscription_invoices
 
-Issued subscription billing obligations and historical invoice snapshots.
+Issued owner-level subscription billing obligations and historical invoice snapshots.
 
 | Column          | Type          | Constraint / Default            |
 | --------------- | ------------- | ------------------------------- |
 | id              | UUID          | PK                              |
-| institute_id    | UUID          | FK → institutes.id              |
+| owner_auth_id   | UUID          | FK → institute_auth.id          |
 | subscription_id | UUID          | FK → platform_subscriptions.id  |
 | invoice_number  | TEXT          | UQ                              |
 | currency        | TEXT          |                                 |
@@ -529,8 +537,9 @@ Issued subscription billing obligations and historical invoice snapshots.
 
 **Constraints:**
 
-- UQ `(institute_id, id)`.
-- Subscription and optional file must belong to the same institute.
+- UQ `(owner_auth_id, id)`.
+- Composite FK `(owner_auth_id, subscription_id) → platform_subscriptions (owner_auth_id, id)`.
+- Optional invoice file must remain protected as a platform/owner billing document (`shared_files` with null tenant or authorized owner access).
 - All monetary amounts must be nonnegative.
 - Discount cannot exceed the applicable subtotal.
 - Currency must match applicable subscription billing terms.
@@ -552,7 +561,7 @@ Exact tax calculation, rounding and statutory invoice requirements remain pendin
 `invoice_data` preserves:
 
 - StudentConnect billing identity.
-- Customer legal and billing information.
+- Customer owner account and legal billing information.
 - Applicable tax identifiers.
 - Subscription plan and billing period.
 - Line items, discounts and applicable taxes.
@@ -564,19 +573,19 @@ Derive unpaid, partially paid, paid and overdue status from effective allocation
 
 **Indexes:**
 
-- `(institute_id, subscription_id)`
-- `(institute_id, issued_at)`
+- `(owner_auth_id, subscription_id)`
+- `(owner_auth_id, issued_at)`
 - `(due_date)` for effective invoices.
-- `(institute_id, file_id)`
+- `(file_id)`
 
 ## 15. platform_subscription_payments
 
-Actual SaaS subscription collections from customer institutes.
+Actual SaaS subscription collections from customer owner accounts.
 
 | Column                | Type          | Constraint / Default            |
 | --------------------- | ------------- | ------------------------------- |
 | id                    | UUID          | PK                              |
-| institute_id          | UUID          | FK → institutes.id              |
+| owner_auth_id         | UUID          | FK → institute_auth.id          |
 | payment_code          | TEXT          | UQ                              |
 | amount                | NUMERIC(14,2) |                                 |
 | currency              | TEXT          |                                 |
@@ -585,7 +594,7 @@ Actual SaaS subscription collections from customer institutes.
 | transaction_reference | TEXT          | Nullable                        |
 | payment_date          | DATE          |                                 |
 | status                | TEXT          |                                 |
-| idempotency_key       | TEXT          | UQ within institute             |
+| idempotency_key       | TEXT          | UQ within owner account         |
 | recorded_by           | UUID          | Nullable, FK → platform_auth.id |
 | recorded_at           | TIMESTAMPTZ   | Default: now()                  |
 | voided_at             | TIMESTAMPTZ   | Nullable                        |
@@ -595,8 +604,8 @@ Actual SaaS subscription collections from customer institutes.
 
 **Constraints:**
 
-- UQ `(institute_id, id)`.
-- UQ `(institute_id, idempotency_key)`.
+- UQ `(owner_auth_id, id)`.
+- UQ `(owner_auth_id, idempotency_key)`.
 - `amount > 0`.
 - Currency must use a supported identifier.
 - Only confirmed, non-voided payments contribute to collections.
@@ -608,14 +617,14 @@ Actual SaaS subscription collections from customer institutes.
 
 **Indexes:**
 
-- `(institute_id, payment_date)`
-- `(institute_id, status, payment_date)`
+- `(owner_auth_id, payment_date)`
+- `(owner_auth_id, status, payment_date)`
 - `(provider, transaction_reference)`
 - `(status, payment_date)`
 
 SaaS payment provider selection remains pending.
 
-Unlike student payments, a subscription payment may cover multiple eligible invoices belonging to the same institute and currency.
+Unlike student payments, a subscription payment may cover multiple eligible invoices belonging to the same owner account and currency.
 
 ## 16. platform_subscription_payment_allocations
 
@@ -624,7 +633,7 @@ Append-only allocation and reversal entries connecting subscription payments and
 | Column                 | Type          | Constraint / Default                                        |
 | ---------------------- | ------------- | ----------------------------------------------------------- |
 | id                     | UUID          | PK                                                          |
-| institute_id           | UUID          | FK → institutes.id                                          |
+| owner_auth_id          | UUID          | FK → institute_auth.id                                      |
 | payment_id             | UUID          | FK → platform_subscription_payments.id                      |
 | invoice_id             | UUID          | FK → platform_subscription_invoices.id                      |
 | amount                 | NUMERIC(14,2) |                                                             |
@@ -637,9 +646,9 @@ Append-only allocation and reversal entries connecting subscription payments and
 
 **Constraints:**
 
-- UQ `(institute_id, id)`.
+- UQ `(owner_auth_id, id)`.
 - `amount > 0`.
-- Payment and invoice must belong to the same institute.
+- Payment and invoice must belong to the same owner account via composite FKs `(owner_auth_id, payment_id)` and `(owner_auth_id, invoice_id)`.
 - Payment and invoice currencies must match.
 - Allocation requires an eligible confirmed payment and effective invoice.
 - Reversal entries require an original allocation reference.
@@ -653,10 +662,10 @@ Append-only allocation and reversal entries connecting subscription payments and
 
 **Indexes:**
 
-- `(institute_id, payment_id)`
-- `(institute_id, invoice_id)`
-- `(institute_id, reverses_allocation_id)`
-- `(institute_id, refund_id)`
+- `(owner_auth_id, payment_id)`
+- `(owner_auth_id, invoice_id)`
+- `(owner_auth_id, reverses_allocation_id)`
+- `(owner_auth_id, refund_id)`
 
 Responsible actors must remain traceable through the originating financial operation and applicable audit records.
 
@@ -667,7 +676,7 @@ Actual money returned against confirmed SaaS subscription payments.
 | Column                | Type          | Constraint / Default                   |
 | --------------------- | ------------- | -------------------------------------- |
 | id                    | UUID          | PK                                     |
-| institute_id          | UUID          | FK → institutes.id                     |
+| owner_auth_id         | UUID          | FK → institute_auth.id                 |
 | payment_id            | UUID          | FK → platform_subscription_payments.id |
 | refund_code           | TEXT          | UQ                                     |
 | amount                | NUMERIC(14,2) |                                        |
@@ -675,16 +684,16 @@ Actual money returned against confirmed SaaS subscription payments.
 | transaction_reference | TEXT          | Nullable                               |
 | refund_date           | DATE          |                                        |
 | reason                | TEXT          |                                        |
-| idempotency_key       | TEXT          | UQ within institute                    |
+| idempotency_key       | TEXT          | UQ within owner account                |
 | recorded_by           | UUID          | Nullable, FK → platform_auth.id        |
 | created_at            | TIMESTAMPTZ   |                                        |
 
 **Constraints:**
 
-- UQ `(institute_id, id)`.
-- UQ `(institute_id, idempotency_key)`.
+- UQ `(owner_auth_id, id)`.
+- UQ `(owner_auth_id, idempotency_key)`.
 - `amount > 0`.
-- Original payment must belong to the same institute.
+- Original payment must belong to the same owner account via composite FK `(owner_auth_id, payment_id)`.
 - Refund currency derives from the original payment.
 - Refunds require eligible confirmed payments.
 - Cumulative refunds cannot exceed available refundable amounts.
@@ -695,8 +704,8 @@ Actual money returned against confirmed SaaS subscription payments.
 
 **Indexes:**
 
-- `(institute_id, payment_id)`
-- `(institute_id, refund_date)`
+- `(owner_auth_id, payment_id)`
+- `(owner_auth_id, refund_date)`
 - `(transaction_reference)`
 
 Refund correction, credit notes and statutory adjustment mechanisms remain pending.
@@ -1149,31 +1158,29 @@ Subscription activation and renewal decisions must follow approved commercial se
 
 ### Effective subscription
 
-Resolve subscription access using:
+Resolve institute subscription access through the institute's primary owner (`institutes.owner_member_id → institute_members.auth_id`), never the logged-in member's personal subscription, using:
 
-- Subscription status.
-- Effective start and end timestamps.
-- Trial eligibility.
-- Grace-period eligibility.
-- Institute operational status.
-- Approved commercial access restrictions.
+- Owner subscription status (`active`, or `scheduled` period whose `[starts_at, ends_at)` covers `now()`).
+- Effective start and end timestamps (`starts_at <= now() < ends_at`).
+- Institute operational status (`active` required for paid business operations).
+- Initial commercial policy (no free trial, no grace period, manual renewal).
 
 ### Usage measurements
 
-Derive usage from the applicable authoritative entities.
+Derive usage from the applicable authoritative entities, distinguishing owner-level from institute-level scope:
 
-| Usage category      | Source                                                                |
-| ------------------- | --------------------------------------------------------------------- |
-| Student usage       | `students` or applicable enrollment records under the approved metric |
-| Branch usage        | `institute_branches`                                                  |
-| Employee usage      | `institute_employees`                                                 |
-| Professor usage     | `institute_professors`                                                |
-| Storage usage       | Eligible `shared_files.size_bytes`                                    |
-| Communication usage | Applicable delivery records                                           |
-| Website usage       | `institute_websites`                                                  |
-| Domain usage        | `institute_website_domains`                                           |
+| Usage category      | Scope     | Source                                                                    |
+| ------------------- | --------- | ------------------------------------------------------------------------- |
+| Institute usage     | Owner     | Owned non-deactivated `institutes` (`status <> 'deactivated'`)            |
+| Branch usage        | Institute | Active `institute_branches` (`status = 'active'`)                         |
+| Employee usage      | Institute | Active `institute_employees` (`status = 'active'`)                        |
+| Student usage       | Institute | Active `students` or applicable enrollment records (`status = 'active'`)  |
+| Storage usage       | Institute | Eligible `shared_files.size_bytes`                                        |
+| Communication usage | Institute | Applicable delivery records                                               |
+| Website usage       | Institute | `institute_websites`                                                      |
+| Domain usage        | Institute | `institute_website_domains`                                               |
 
-Exact inclusion rules and usage periods require commercial approval.
+Exact inclusion rules and communication/storage measurement periods require commercial approval as those modules are implemented.
 
 ### SaaS metrics
 
@@ -1181,7 +1188,7 @@ Exact inclusion rules and usage periods require commercial approval.
 - ARR represents annualized recurring revenue under the approved reporting definition.
 - Annual subscriptions must be normalized consistently for MRR calculations.
 - Trials, expired subscriptions and non-recurring charges require explicit reporting treatment.
-- Paying institutes, retention and churn derive from approved historical subscription definitions.
+- Paying owner accounts/institutes, retention and churn derive from approved historical subscription definitions.
 - Cash collections remain separate from contracted recurring revenue.
 
 Do not introduce independent usage counter or SaaS metric tables without a demonstrated requirement.
@@ -1197,10 +1204,11 @@ Do not introduce independent usage counter or SaaS metric tables without a demon
 | platform_plans                 | platform_plan_versions                    | 1:N                     |
 | platform_plan_versions         | platform_features                         | M:N                     |
 | platform_plan_versions         | platform_subscriptions                    | 1:N                     |
-| institutes                     | platform_subscriptions                    | 1:N historical          |
+| institute_auth                 | platform_subscriptions                    | 1:N historical          |
 | platform_subscriptions         | platform_subscription_overrides           | 1:N                     |
 | platform_subscriptions         | platform_subscription_invoices            | 1:N                     |
-| institutes                     | platform_subscription_payments            | 1:N                     |
+| institute_auth                 | platform_subscription_invoices            | 1:N                     |
+| institute_auth                 | platform_subscription_payments            | 1:N                     |
 | platform_subscription_payments | platform_subscription_payment_allocations | 1:N                     |
 | platform_subscription_invoices | platform_subscription_payment_allocations | 1:N                     |
 | platform_subscription_payments | platform_subscription_refunds             | 1:N                     |
@@ -1225,30 +1233,27 @@ Do not introduce independent usage counter or SaaS metric tables without a demon
 
 ### Subscription activation and transition
 
-- Lock the applicable institute or approved subscription concurrency boundary.
-- Validate plan-version eligibility.
-- Validate commercial and settlement requirements.
-- Prevent overlapping effective subscription periods.
-- Establish the new subscription period.
-- Supersede the preceding period when applicable.
+- Lock the owner `institute_auth` row (`FOR UPDATE`) as the concurrency boundary.
+- Sync overdue active or ready scheduled periods for that owner atomically.
+- Validate plan-version eligibility (`published`, `effective_from <= now()`, `active` parent plan) and payment confirmation.
+- Prevent overlapping effective subscription periods (`excl_platform_subscriptions_no_overlap`).
+- Establish the new subscription period (`active` immediately, or `scheduled` from current expiry on early renewal).
 - Establish approved customer-specific overrides.
-- Create applicable billing records and business events.
 - Preserve subscription history.
 
 ### Subscription expiry
 
-- Revalidate subscription state and effective dates.
-- Apply approved grace-period and access restriction policies.
-- Record lifecycle changes and communication events.
+- Revalidate subscription state and effective dates (`ends_at > now()`).
+- Restrict paid business operations immediately after expiry with zero grace period initially.
 - Prevent repeated expiry processing from duplicating effects.
-- Never automatically delete customer data.
+- Never automatically delete customer or institute data.
 
 ### Entitlement enforcement
 
-- Resolve the effective subscription and feature configuration.
+- Resolve the institute's primary owner `owner_auth_id`, effective subscription and feature configuration.
 - Validate user permissions independently.
 - Determine authoritative current usage.
-- Serialize competing operations against relevant limits.
+- Lock `institute_auth` (`FOR UPDATE`) for `owner`-scoped limits and `institutes` (`FOR UPDATE`) for `institute`-scoped limits to serialize competing operations.
 - Prevent concurrent operations from exceeding approved quotas.
 
 ### SaaS payment recording
@@ -1313,26 +1318,27 @@ Global platform entities require dedicated internal authorization policies.
 
 ### Customer-associated platform entities
 
-- platform_customer_notes
-- platform_subscriptions
-- platform_subscription_overrides
-- platform_subscription_invoices
-- platform_subscription_payments
-- platform_subscription_payment_allocations
-- platform_subscription_refunds
-- platform_support_tickets
-- platform_support_messages
-- platform_support_access_grants
+- platform_customer_notes (institute-associated)
+- platform_subscriptions (owner-associated via `owner_auth_id`)
+- platform_subscription_overrides (owner-associated via `(owner_auth_id, subscription_id)`)
+- platform_subscription_invoices (owner-associated via `owner_auth_id`)
+- platform_subscription_payments (owner-associated via `owner_auth_id`)
+- platform_subscription_payment_allocations (owner-associated via `owner_auth_id`)
+- platform_subscription_refunds (owner-associated via `owner_auth_id`)
+- platform_support_tickets (institute-associated)
+- platform_support_messages (institute-associated)
+- platform_support_access_grants (institute-associated)
 
 Customer association does not automatically imply customer visibility.
 
 Apply explicit resource-level access policies.
 
 - Customer notes remain internal.
-- Institutes may access their own approved subscription and billing information.
+- Owner accounts (`owner_auth_id`) may access their own subscription and billing information; non-owner institute members must not access the owner's private commercial billing terms or unrelated institutes.
+- Institute operational access and entitlement checks derive through the institute's primary owner without exposing owner-level commercial records to non-owners.
 - Internal support messages remain inaccessible to customers.
 - Customers may access only authorized support tickets and messages.
-- Subscription overrides derive tenant context from the owning subscription.
+- Subscription overrides derive owner context via `owner_auth_id` and composite FK to `platform_subscriptions`.
 - Platform billing permissions do not grant access to student financial records.
 
 ### Audit and shared entities
@@ -1409,20 +1415,19 @@ Apply required constraints, indexes and RLS policies according to the approved m
 
 - Resolved in `DEC-2026-009` for Part A baseline: native TOTP MFA persisted on `platform_auth`, SQL-seeded `super_admin` + 5 predefined roles, initial `platform.auth.manage` & `platform.roles.manage` permissions, and system-role protection triggers.
 - `plans.manage` permission added in `20261203153500_platform_plans_and_entitlements.sql` (`DEC-2026-010`).
+- `subscriptions.read` and `subscriptions.manage` permissions added in `20261203163000_platform_subscriptions_and_entitlements.sql` (`DEC-2026-011`).
 - Remaining deferred items: password recovery / MFA reset flows, customer/billing/support permission catalog keys (`07-platform.md` Parts B–D), and exact support grant scope/revocation policies.
 
 ### Commercial policies
 
-- Resolved in `DEC-2026-010`: commercial schema (`platform_plans`, `platform_plan_versions`, `platform_features`, `platform_plan_entitlements`) implemented with immutable published versions/entitlements, baseline capability keys seeded without hardcoded prices or limits, and Multiple Institute Ownership reconciled against institute-scoped `platform_subscriptions` (evaluating `institutes.limit` across active owned-institute subscriptions while new additional institutes start `unsubscribed`).
-- Remaining deferred items (pending subscription activation & billing):
-  - Commercial plan names, prices, and numeric limits (configured dynamically via Platform Admin APIs).
-  - Usage limits and measurement periods.
-  - Trial, grace-period and expiry policies.
-  - Initial subscription provisioning.
-  - Renewal, cancellation, upgrade and downgrade behavior.
-  - Proration and entitlement transition rules.
-  - Exact subscription effective-period enforcement.
-  - Tenant-key representation for subscription overrides.
+- Resolved in `DEC-2026-010` and `DEC-2026-011`: commercial catalog (`platform_plans`, `platform_plan_versions`, `platform_features` with `entitlement_scope`, `platform_plan_entitlements`), owner-level `platform_subscriptions` (`owner_auth_id -> institute_auth.id`) and `platform_subscription_overrides`, and initial commercial lifecycle policy (monthly/annual billing, no free trial of business ops, payment-confirmed activation only, no grace period, manual renewal, early renewal extending from current expiry as a `scheduled` period, non-destructive expiry restriction).
+- Remaining deferred items & edge cases requiring explicit business approval:
+  - Immediate mid-cycle upgrades/downgrades and proration calculations.
+  - Ownership transfer quota validation (when transferring `institutes.owner_member_id` between `institute_auth` accounts with different subscriptions or limits).
+  - Institute deactivation quota release / anti-abuse cooldowns and permanent customer offboarding.
+  - Downgrade over-quota operational behavior (whether existing excess institutes/branches/students beyond a lower renewed limit remain read-write or become restricted until brought within quota).
+  - Future trial-period, grace-period, and automated renewal policies.
+  - Communication/storage usage measurement periods.
 
 ### SaaS billing
 

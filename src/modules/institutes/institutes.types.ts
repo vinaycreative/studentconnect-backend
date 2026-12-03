@@ -8,7 +8,7 @@ export type BranchStatus = 'active' | 'inactive' | 'archived';
 export type RoleStatus = 'active' | 'inactive' | 'archived';
 
 export interface WorkspaceState {
-  subscription_status: 'unsubscribed';
+  subscription_status: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
   crm_dashboard_access: boolean;
   business_operations_enabled: boolean;
 }

@@ -28,12 +28,19 @@ export interface PlatformRbacContext {
   permissions: string[];
 }
 
+export interface SubscriptionMiddlewareContext {
+  instituteId: string;
+  subscriptionStatus: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
+  subscriptionId: string | null;
+}
+
 declare global {
   namespace Express {
     interface Request {
       requestId?: string;
       instituteAuth?: InstituteAuthContext;
       instituteContext?: InstituteContext;
+      subscriptionContext?: SubscriptionMiddlewareContext;
       platformAuth?: PlatformAuthContext;
       platformRbac?: PlatformRbacContext;
     }

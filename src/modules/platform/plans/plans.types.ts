@@ -2,6 +2,7 @@ export type PlanStatus = 'active' | 'inactive' | 'archived';
 export type PlanVersionStatus = 'draft' | 'published' | 'retired';
 export type BillingInterval = 'monthly' | 'annual';
 export type FeatureType = 'boolean' | 'limit';
+export type EntitlementScope = 'owner' | 'institute';
 export type FeatureStatus = 'active' | 'inactive' | 'archived';
 
 export interface PlatformPlan {
@@ -21,6 +22,7 @@ export interface PlatformFeature {
   name: string;
   description: string | null;
   feature_type: FeatureType;
+  entitlement_scope: EntitlementScope;
   unit: string | null;
   status: FeatureStatus;
   created_at: string;
@@ -32,6 +34,7 @@ export interface PlatformPlanEntitlement {
   feature_key: string;
   feature_name: string;
   feature_type: FeatureType;
+  entitlement_scope: EntitlementScope;
   unit: string | null;
   is_enabled: boolean;
   limit_value: number | null;
@@ -63,6 +66,7 @@ export interface PublicPlanEntitlement {
   feature_key: string;
   feature_name: string;
   feature_type: FeatureType;
+  entitlement_scope: EntitlementScope;
   unit: string | null;
   is_enabled: boolean;
   limit_value: number | null;

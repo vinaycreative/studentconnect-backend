@@ -5,6 +5,7 @@ import {
   authService,
   type ClientMeta,
 } from '../auth/institute/index.js';
+import { subscriptionsService } from '../platform/subscriptions/index.js';
 import * as repo from './institutes.repository.js';
 import type {
   CreateAdditionalInstituteInput,
@@ -24,12 +25,11 @@ import type {
 } from './institutes.types.js';
 
 /**
- * Default ownership-level workspace entitlement check (DEC-2026-010):
- * Until platform_subscriptions & customer subscription activation are implemented,
- * creating additional institutes remains restricted by default, and any newly created
- * additional institute always initializes in the unsubscribed state.
+ * Owner-level workspace entitlement check (DEC-2026-011):
+ * Evaluates the owner's active subscription and `institutes.limit` entitlement.
  */
-const defaultAdditionalWorkspaceCheck: WorkspaceEntitlementChecker = () => false;
+const defaultAdditionalWorkspaceCheck: WorkspaceEntitlementChecker = (authId) =>
+  subscriptionsService.canOwnerCreateAdditionalInstitute(authId);
 
 export interface InstitutesServiceOptions {
   auth?: AuthService;
@@ -38,6 +38,7 @@ export interface InstitutesServiceOptions {
 
 export const createInstitutesService = (options: InstitutesServiceOptions = {}) => {
   const auth = options.auth ?? authService;
+  const hasCustomWorkspaceChecker = options.canCreateAdditionalWorkspace !== undefined;
   const canCreateAdditionalWorkspace =
     options.canCreateAdditionalWorkspace ?? defaultAdditionalWorkspaceCheck;
 
@@ -167,7 +168,8 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
       );
     }
 
-    const allowed = await canCreateAdditionalWorkspace(authId, total);
+    const ownedCount = institutes.filter((inst) => inst.membership?.is_owner).length;
+    const allowed = await canCreateAdditionalWorkspace(authId, ownedCount);
     if (!allowed) {
       throw new AppError(
         403,
@@ -176,10 +178,15 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
       );
     }
 
-    const created = await repo.createAdditionalInstituteRpc(authId, input);
+    const created = await repo.createAdditionalInstituteRpc(
+      authId,
+      input,
+      !hasCustomWorkspaceChecker,
+    );
+    const workspaceState = await repo.resolveSingleWorkspaceState(created.institute);
     return {
       ...created,
-      workspace_state: repo.getInitialWorkspaceState(),
+      workspace_state: workspaceState,
     };
   };
 

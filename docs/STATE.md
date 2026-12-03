@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Platform Commercial Catalog & Administration Foundation implementation.
+Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operations.
 
 ## Completed
 
@@ -10,7 +10,7 @@ Platform Commercial Catalog & Administration Foundation implementation.
 - Backend architecture.
 - Eight business domain specifications.
 - Database architecture and 85 logical table specifications.
-- Architecture decisions (`DEC-2026-001` through `DEC-2026-010`).
+- Architecture decisions (`DEC-2026-001` through `DEC-2026-011`).
 - Agent instructions and development workflow.
 - Backend repository cleanup.
 - Institute Foundation SQL migrations implemented, applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`), and verified (12 tables, constraints, triggers, grants, RLS, and advisors).
@@ -18,35 +18,37 @@ Platform Commercial Catalog & Administration Foundation implementation.
 - Institute Authentication module (`src/modules/auth/institute/`) and reusable `requireInstituteAuth` middleware (`src/middleware/institute-auth.middleware.ts`) integrated with activation-first onboarding (`DEC-2026-005`, `DEC-2026-006`, `DEC-2026-008`).
 - Adjusted Public Registration, Email Activation, Prefilled Setup & Additional Institute Onboarding (`src/modules/institutes/`), `requireActiveSubscription` (`src/middleware/subscription.middleware.ts`), and `supabase/migrations/20261201114544_institute_onboarding_rpc.sql` applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified end-to-end (`DEC-2026-008`).
 - Platform Admin Authentication and RBAC (`supabase/migrations/20261203150500_platform_auth_and_rbac.sql`, `src/modules/auth/platform/`, `src/middleware/platform-auth.middleware.ts`, `src/middleware/platform-rbac.middleware.ts`, `src/utils/totp.ts`) applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified (`DEC-2026-009`).
-- Subscription Plans, Features and Entitlements (`supabase/migrations/20261203153500_platform_plans_and_entitlements.sql`, `src/modules/platform/plans/`, `/v1/platform/plans`, `/v1/platform/features`, `/v1/plans`) applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified, with Multiple Institute Ownership reconciled (`DEC-2026-010`).
+- Subscription Plans, Features and Entitlements (`supabase/migrations/20261203153500_platform_plans_and_entitlements.sql`, `src/modules/platform/plans/`, `/v1/platform/plans`, `/v1/platform/features`, `/v1/plans`) applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified (`DEC-2026-010`).
+- Owner-Level Subscription Management and Entitlement Enforcement (`supabase/migrations/20261203163000_platform_subscriptions_and_entitlements.sql`, `supabase/migrations/20261203170000_subscription_rpc_isolation.sql`, `src/modules/platform/subscriptions/`, `requireActiveSubscription` & `requireFeatureEntitlement`, `/v1/subscriptions/*`, `/v1/institutes/:instituteId/entitlements`, `/v1/institutes/:instituteId/usage`, `/v1/platform/subscriptions/*`, `/v1/platform/owners/*`) applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified (`DEC-2026-011`).
 
 ## Implementation Status
 
-- Existing backend checks pass (`npm run typecheck`, `npm run lint`, `npm run build`, and `9/9` test files / `36/36` tests passing against live Supabase, plus rolled-back PostgreSQL constraint/trigger verification).
+- Existing backend checks pass (`npm run typecheck`, `npm run lint`, `npm run build`, and `11/11` test files / `43/43` tests passing against live Supabase).
 - Institute Foundation & Onboarding schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261201103634`–`20261201114544`) with 6 seeded Foundation `institute_permissions`.
-- Platform Auth, RBAC, Plans & Entitlements schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261203150500`, `20261203153500`) with 10 platform tables, protected system-role/immutability triggers, 5 predefined `platform_roles`, 3 `platform_permissions` (`platform.auth.manage`, `platform.roles.manage`, `plans.manage`), 9 seeded baseline capability keys in `platform_features` (without hardcoded commercial plans/prices/limits), seeded pending `super_admin` account, and `private.*` RLS helpers.
-- Platform Auth & RBAC endpoints active at `/v1/auth/platform/*` and `/v1/platform/rbac/*`; Platform Plans & Feature catalog endpoints active at `/v1/platform/plans/*`, `/v1/platform/features/*`, and public `/v1/plans/*`.
-- Institute Authentication & Onboarding endpoints active at `/v1/auth/institute/*` and `/v1/institutes/*`, strictly isolated from platform authentication boundaries.
+- Platform Auth, RBAC, Plans, Features & Owner Subscriptions schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261203150500`, `20261203153500`, `20261203163000`, `20261203170000`) with 12 platform tables, `entitlement_scope` (`owner` | `institute`) on `platform_features`, `btree_gist` non-overlapping period exclusion and partial unique active-subscription constraints on `platform_subscriptions`, protected system-role/immutability/quota triggers, 5 predefined `platform_roles`, 5 `platform_permissions` (`platform.auth.manage`, `platform.roles.manage`, `plans.manage`, `subscriptions.read`, `subscriptions.manage`), 9 seeded baseline capability keys in `platform_features`, and `private.*` RLS helpers.
+- Owner-level subscription endpoints active at `/v1/subscriptions/*`, institute capability/usage endpoints at `/v1/institutes/:instituteId/entitlements` and `/v1/institutes/:instituteId/usage`, and Platform Admin subscription & owner endpoints active at `/v1/platform/subscriptions/*` and `/v1/platform/owners/*`.
+- Institute Authentication & Onboarding endpoints active at `/v1/auth/institute/*` and `/v1/institutes/*`, strictly isolated from platform authentication boundaries, with `requireActiveSubscription` and atomic `FOR UPDATE` limit enforcement resolved through the institute primary owner.
 
 ## Current Task
 
-Implement Customer Subscriptions & Entitlement Enforcement (`platform_subscriptions`, `platform_subscription_overrides`, `07-platform.md` Part B) or Institute RBAC, Branch, and Member management endpoints (`01-foundation.md`).
+Task 07 (Owner-Level Subscription Management and Entitlement Enforcement) complete on branch `feat/platform-subscriptions-entitlements`.
 
 ## Pending
 
-- Domain-wide roles/permissions catalog expansion and Institute RBAC/branch/member management endpoints.
-- Customer Subscriptions & Entitlement Enforcement (`platform_subscriptions`, `platform_subscription_overrides`), SaaS billing, customer management, and support modules (`07-platform.md` Parts B–F).
+- Domain-wide roles/permissions catalog expansion and Institute RBAC, Branch, and Member/Employee/Professor management endpoints (`01-foundation.md`).
+- SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`).
+- Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Subsequent domain schemas (`02-academic-structure.md`, etc.).
 - External email/SMS provider integration for activation/verification delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 
 ## Next Action
 
-Resolve commercial lifecycle policies (trial, grace period, proration/transitions) and implement `platform_subscriptions` + `platform_subscription_overrides`, or implement Institute RBAC, Branch, and Member management endpoints (`01-foundation.md`).
+Implement Institute RBAC, Branch, and Member/Employee/Professor management endpoints (`01-foundation.md`, wired to `requireActiveSubscription` and institute-level quota enforcement), or implement SaaS Billing (`platform_subscription_invoices`, `platform_subscription_payments`, `platform_subscription_payment_allocations`, `platform_subscription_refunds`) once payment provider/taxation decisions are approved.
 
 ## Blockers
 
-- Customer subscription activation & SaaS billing require finalizing trial/grace/proration/payment-provider commercial policies (`07-platform.md`).
+- Immediate mid-cycle upgrades/proration, ownership transfer quota rules, downgrade over-quota policies, and SaaS payment provider / taxation policies remain pending commercial decisions (`07-platform.md` §32).
 - Remote database migrations continue to require explicit approval before execution.
 
 ## Maintenance

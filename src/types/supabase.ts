@@ -349,14 +349,14 @@ isOneToOne: false
                   ]
                 },"platform_features": {
                   Row: {
-                    "created_at": string,"description": string | null,"feature_type": string,"id": string,"key": string,"name": string,"status": string,"unit": string | null
+                    "created_at": string,"description": string | null,"entitlement_scope": string,"feature_type": string,"id": string,"key": string,"name": string,"status": string,"unit": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string | null,"feature_type": string,"id"?: string,"key": string,"name": string,"status"?: string,"unit"?: string | null
+                    "created_at"?: string,"description"?: string | null,"entitlement_scope"?: string,"feature_type": string,"id"?: string,"key": string,"name": string,"status"?: string,"unit"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string | null,"feature_type"?: string,"id"?: string,"key"?: string,"name"?: string,"status"?: string,"unit"?: string | null
+                    "created_at"?: string,"description"?: string | null,"entitlement_scope"?: string,"feature_type"?: string,"id"?: string,"key"?: string,"name"?: string,"status"?: string,"unit"?: string | null
                   }
                   Relationships: [
                     
@@ -481,14 +481,90 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"platform_subscription_overrides": {
+                  Row: {
+                    "created_at": string,"created_by": string,"feature_id": string,"is_enabled": boolean,"limit_value": number | null,"owner_auth_id": string,"reason": string,"subscription_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"feature_id": string,"is_enabled": boolean,"limit_value"?: number | null,"owner_auth_id": string,"reason": string,"subscription_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"feature_id"?: string,"is_enabled"?: boolean,"limit_value"?: number | null,"owner_auth_id"?: string,"reason"?: string,"subscription_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_platform_subscription_overrides_created_by"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_platform_subscription_overrides_feature"
+      columns: ["feature_id"]
+isOneToOne: false
+      referencedRelation: "platform_features"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_platform_subscription_overrides_subscription"
+      columns: ["owner_auth_id","subscription_id"]
+isOneToOne: false
+      referencedRelation: "platform_subscriptions"
+      referencedColumns: ["owner_auth_id","id"]
+    }
+                  ]
+                },"platform_subscriptions": {
+                  Row: {
+                    "agreed_price": number,"auto_renew": boolean,"billing_interval": string,"cancellation_reason": string | null,"cancelled_at": string | null,"created_at": string,"created_by": string | null,"currency": string,"ends_at": string,"grace_ends_at": string | null,"id": string,"owner_auth_id": string,"plan_version_id": string,"previous_subscription_id": string | null,"starts_at": string,"status": string,"subscription_code": string,"trial_ends_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agreed_price": number,"auto_renew"?: boolean,"billing_interval": string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency": string,"ends_at": string,"grace_ends_at"?: string | null,"id"?: string,"owner_auth_id": string,"plan_version_id": string,"previous_subscription_id"?: string | null,"starts_at": string,"status": string,"subscription_code": string,"trial_ends_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "agreed_price"?: number,"auto_renew"?: boolean,"billing_interval"?: string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"ends_at"?: string,"grace_ends_at"?: string | null,"id"?: string,"owner_auth_id"?: string,"plan_version_id"?: string,"previous_subscription_id"?: string | null,"starts_at"?: string,"status"?: string,"subscription_code"?: string,"trial_ends_at"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_platform_subscriptions_created_by"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_platform_subscriptions_owner_auth"
+      columns: ["owner_auth_id"]
+isOneToOne: false
+      referencedRelation: "institute_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_platform_subscriptions_plan_version"
+      columns: ["plan_version_id"]
+isOneToOne: false
+      referencedRelation: "platform_plan_versions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_platform_subscriptions_previous"
+      columns: ["owner_auth_id","previous_subscription_id"]
+isOneToOne: false
+      referencedRelation: "platform_subscriptions"
+      referencedColumns: ["owner_auth_id","id"]
+    }
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "create_additional_institute":
-{ Args: { "p_address"?: string,"p_auth_id": string,"p_branch_code"?: string,"p_branch_name"?: string,"p_city"?: string,"p_country_code"?: string,"p_currency"?: string,"p_description"?: string,"p_email"?: string,"p_gstin"?: string,"p_legal_name"?: string,"p_name": string,"p_owner_first_name"?: string,"p_owner_last_name"?: string,"p_phone"?: string,"p_postal_code"?: string,"p_slug"?: string,"p_state"?: string,"p_timezone"?: string }; Returns: Json
+            "activate_owner_subscription":
+{ Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
+                           },
+"cancel_owner_subscription":
+{ Args: { "p_cancel_scheduled_renewals"?: boolean,"p_reason": string,"p_subscription_id": string }; Returns: Json
+                           },
+"create_additional_institute":
+{ Args: { "p_address"?: string,"p_auth_id": string,"p_branch_code"?: string,"p_branch_name"?: string,"p_city"?: string,"p_country_code"?: string,"p_currency"?: string,"p_description"?: string,"p_email"?: string,"p_enforce_entitlement"?: boolean,"p_gstin"?: string,"p_legal_name"?: string,"p_name": string,"p_owner_first_name"?: string,"p_owner_last_name"?: string,"p_phone"?: string,"p_postal_code"?: string,"p_slug"?: string,"p_state"?: string,"p_timezone"?: string }; Returns: Json
                            },
 "create_platform_account":
 { Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_email": string,"p_first_name": string,"p_last_name": string,"p_phone": string,"p_role_ids": (string)[] }; Returns: Json
@@ -496,11 +572,29 @@ isOneToOne: false
 "create_platform_plan_version":
 { Args: { "p_billing_interval": string,"p_currency": string,"p_effective_from": string,"p_entitlements"?: Json,"p_plan_id": string,"p_price": number,"p_trial_days": number }; Returns: Json
                            },
+"delete_subscription_override":
+{ Args: { "p_feature_id": string,"p_reason": string,"p_subscription_id": string }; Returns: undefined
+                           },
+"get_institute_entitlement_snapshot":
+{ Args: { "p_institute_id": string }; Returns: Json
+                           },
+"get_institute_entitlement_snapshot_internal":
+{ Args: { "p_institute_id": string }; Returns: Json
+                           },
 "publish_platform_plan_version":
 { Args: { "p_plan_id": string,"p_retire_previous"?: boolean,"p_version_id": string }; Returns: Json
                            },
 "register_institute":
 { Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_city": string,"p_email": string,"p_first_name": string,"p_institute_name": string,"p_last_name": string,"p_phone": string,"p_state": string }; Returns: Json
+                           },
+"renew_owner_subscription":
+{ Args: { "p_agreed_price"?: number,"p_payment_confirmed"?: boolean,"p_payment_reference"?: string,"p_plan_version_id"?: string,"p_subscription_id": string }; Returns: Json
+                           },
+"service_activate_owner_subscription":
+{ Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
+                           },
+"service_renew_owner_subscription":
+{ Args: { "p_agreed_price"?: number,"p_payment_confirmed"?: boolean,"p_payment_reference"?: string,"p_plan_version_id"?: string,"p_subscription_id": string }; Returns: Json
                            },
 "set_platform_auth_roles":
 { Args: { "p_auth_id": string,"p_role_ids": (string)[] }; Returns: undefined
@@ -510,6 +604,12 @@ isOneToOne: false
                            },
 "set_platform_role_permissions":
 { Args: { "p_permission_ids": (string)[],"p_role_id": string }; Returns: undefined
+                           },
+"sync_platform_subscription_lifecycles":
+{ Args: { "p_owner_auth_id"?: string }; Returns: Json
+                           },
+"upsert_subscription_override":
+{ Args: { "p_feature_id": string,"p_is_enabled": boolean,"p_limit_value": number,"p_reason": string,"p_subscription_id": string }; Returns: Json
                            }
           }
           Enums: {

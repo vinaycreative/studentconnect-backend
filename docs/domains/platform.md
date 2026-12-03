@@ -30,11 +30,11 @@ Internal roles must not automatically grant access to private institute records.
 
 ## 2. Customer Management
 
-- Existing institutes represent StudentConnect customers.
+- Existing institutes and their primary owner authentication accounts (`institute_auth`) represent StudentConnect customer entities.
 - Do not maintain duplicate customer profiles.
 - Support self-service and assisted institute onboarding.
 - Maintain customer onboarding progress and operational status.
-- Provide authorized access to customer contact, subscription and usage information.
+- Provide authorized access to customer contact, owner subscription and usage information.
 - Support internal customer notes and interaction history.
 - Internal customer notes must remain private to authorized platform staff.
 
@@ -56,68 +56,74 @@ Exact plan names, pricing and commercial offerings remain separate business deci
 
 ## 4. Features and Entitlements
 
-Maintain a common catalog of available product capabilities.
+Maintain a common catalog of available product capabilities with explicit entitlement scope:
 
-Support:
+- Owner-level limits (such as maximum owned institutes).
+- Institute-level limits (such as maximum branches, students and employees per institute).
+- Boolean feature availability (applying across all institutes covered by the owner's subscription).
+- Unlimited usage where explicitly configured (`limit_value` null when enabled).
 
-- Boolean feature availability.
-- Numeric usage limits.
-- Unlimited usage where explicitly configured.
-
-Entitlements may control student limits, branch limits, employee limits, storage, communication usage, website capabilities and other approved features.
+Entitlements may control institute limits, student limits, branch limits, employee limits, storage, communication usage, website capabilities and other approved features.
 
 - Each plan version defines its included entitlements.
-- Customer-specific agreements may override individual entitlements.
+- Customer-specific agreements may override individual entitlements on a subscription.
 - Do not duplicate complete plans for minor customer-specific variations.
+- Resolve subscription access through an institute's primary owner account, never the logged-in member's personal subscription.
 - Enforce effective entitlements independently of user permissions.
-- Institute ownership must not bypass subscription restrictions.
+- Institute ownership and RBAC roles must not bypass subscription restrictions.
 - Entitlement enforcement must occur at the backend.
 
 ## 5. Subscription Management
 
-- Each institute may have one effective subscription at a given time.
-- Subscriptions reference approved commercial plan versions.
+- Subscriptions belong to the global institute owner account (`institute_auth.id`), not individual institutes.
+- Each owner account may have at most one effective subscription at a given time, covering all non-deactivated institutes owned by that account within purchased plan limits.
+- Employees, professors and other institute members do not require independent subscriptions.
+- Subscriptions reference approved published commercial plan versions.
 - Preserve agreed pricing, billing interval and subscription dates.
-- Support trials, activation, renewal, upgrades and downgrades.
+- Support monthly and annual billing intervals.
+- Enforce the initial commercial policy:
+  - No free trial of real business operations (first institute registration, setup and restricted dashboard exploration remain permitted without payment).
+  - Subscription activation strictly after confirmed payment via trusted, authorized workflows (never client-controlled).
+  - No grace period initially.
+  - Manual renewal (`auto_renew = false`).
+  - Early renewal extends from the current subscription expiry as a chained scheduled period.
+  - Expired subscriptions restrict paid business operations without deleting customer data.
 - Support negotiated customer pricing and entitlement overrides.
-- Preserve historical subscription periods.
-- Prevent overlapping effective subscriptions.
-- Support renewal preferences and cancellation reasons.
+- Preserve historical subscription periods and prevent overlapping effective subscriptions.
+- Support cancellation reasons and auditability; immediate mid-cycle upgrades/downgrades requiring proration remain deferred.
 
 ### Subscription lifecycle
 
 - Scheduled
-- Trial
+- Trial (schema-supported; disallowed under initial commercial policy)
 - Active
-- Past due
+- Past due (schema-supported; disallowed under initial zero-grace policy)
 - Expired
 - Cancelled
 - Superseded
 
-Grace periods may temporarily preserve applicable access after payment becomes due.
-
-Expired subscriptions receive access restrictions according to approved commercial policies.
+Expired subscriptions restrict paid business operations immediately after `ends_at` without deleting customer records.
 
 Renewal or reactivation must not require recreation of existing institute records.
 
 ## 6. Usage Management
 
 - Derive initial usage measurements from authoritative operational records.
-- Define which records count toward each commercial usage limit.
-- Prevent concurrent operations from exceeding configured limits.
+- Distinguish owner-level resource usage (owned non-deactivated institutes) from institute-level resource usage (active branches, active employees, active students, etc. per institute).
+- Prevent concurrent operations from exceeding configured limits via transactional locking.
 - Do not maintain duplicate usage counters without a demonstrated requirement.
-- Preserve historical records when customers reach or exceed downgraded limits.
+- Preserve historical records when customers reach or exceed downgraded limits or when subscriptions expire.
 - Apply approved restrictions to new operations rather than automatically deleting existing records.
 
-Exact quota measurement and downgrade policies require commercial approval.
+Ownership transfer, institute deactivation cooldowns and downgrade over-quota operational policies require commercial approval before implementation.
 
 ## 7. SaaS Billing
 
-StudentConnect subscription billing is independent of student fee management.
+StudentConnect subscription billing is independent of student fee management and operates at the owner account (`institute_auth`) level.
 
 ### Invoices
 
-- Generate subscription invoices for applicable commercial obligations.
+- Generate subscription invoices for applicable owner-level commercial obligations.
 - Maintain unique invoice numbers.
 - Preserve issued billing information, line items, discounts and applicable taxes.
 - Support invoice due dates and historical invoice documents.
@@ -126,10 +132,10 @@ StudentConnect subscription billing is independent of student fee management.
 
 ### Payments
 
-- Record payments received from customer institutes.
+- Record payments received from customer owner accounts.
 - Support partial and advance payments.
 - Maintain payment methods, dates and transaction references.
-- Support allocation of payments across applicable invoices.
+- Support allocation of payments across applicable invoices belonging to the same owner account.
 - Exclude pending, failed or voided payments from confirmed collections.
 - Prevent duplicate payment records.
 
@@ -271,9 +277,9 @@ Support operational monitoring, automated backups and tested recovery procedures
 ## 15. Business Invariants
 
 - Platform authentication and institute authorization remain independent.
-- Existing institutes are the authoritative customer entities.
+- Existing institutes and their primary owner authentication accounts remain the authoritative customer entities.
 - Published commercial plan versions must remain historically accurate.
-- Only one effective subscription applies to an institute at a given time.
+- Only one effective subscription applies to an owner account at a given time, covering all owned institutes within purchased limits.
 - Entitlements and user permissions are independent.
 - Subscription expiry must not automatically delete customer records.
 - SaaS billing and student finance must remain separate.
@@ -294,13 +300,14 @@ Support operational monitoring, automated backups and tested recovery procedures
 
 ## 17. Pending Decisions
 
-- Commercial plan names, pricing and usage limits.
-- Trial periods, grace periods and restricted-access policies.
-- Renewal, upgrade, downgrade and proration rules.
+- Commercial plan names, pricing and usage limits (configured via Platform Admin APIs).
+- Immediate mid-cycle upgrade, downgrade, over-quota restriction and proration policies.
+- Ownership transfer and institute deactivation cooldown / quota-release policies.
+- Future trial-period and grace-period enablement policies (initial policy disables both).
 - SaaS payment providers and automated billing.
 - Invoice taxation and credit-note requirements.
 - Subscription refund correction policies.
-- Usage measurement and billing periods.
+- Communication/storage usage measurement periods.
 - Customer support access approval policies.
 - Object storage provider.
 - Worker, scheduler and queue implementation.

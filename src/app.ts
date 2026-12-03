@@ -13,14 +13,22 @@ import {
   platformPlansRouter,
   publicPlansRouter,
 } from './modules/platform/plans/index.js';
+import {
+  ownerSubscriptionsRouter,
+  platformOwnersRouter,
+  platformSubscriptionsRouter,
+} from './modules/platform/subscriptions/index.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
   institutesRouter?: Router;
+  ownerSubscriptionsRouter?: Router;
   platformAuthRouter?: Router;
   platformRbacRouter?: Router;
   platformPlansRouter?: Router;
   platformFeaturesRouter?: Router;
+  platformSubscriptionsRouter?: Router;
+  platformOwnersRouter?: Router;
   publicPlansRouter?: Router;
 }
 
@@ -46,7 +54,13 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/v1/platform/rbac', options.platformRbacRouter ?? platformRbacRouter);
   app.use('/v1/platform/plans', options.platformPlansRouter ?? platformPlansRouter);
   app.use('/v1/platform/features', options.platformFeaturesRouter ?? platformFeaturesRouter);
+  app.use(
+    '/v1/platform/subscriptions',
+    options.platformSubscriptionsRouter ?? platformSubscriptionsRouter,
+  );
+  app.use('/v1/platform/owners', options.platformOwnersRouter ?? platformOwnersRouter);
   app.use('/v1/plans', options.publicPlansRouter ?? publicPlansRouter);
+  app.use('/v1/subscriptions', options.ownerSubscriptionsRouter ?? ownerSubscriptionsRouter);
   app.use('/v1/institutes', options.institutesRouter ?? institutesRouter);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));

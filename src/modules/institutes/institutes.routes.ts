@@ -1,9 +1,15 @@
-import { type RequestHandler, Router } from 'express';
+import { type Request, type RequestHandler, type Response, Router } from 'express';
+import { AppError } from '../../middleware/error.middleware.js';
 import { requireInstituteAuth } from '../../middleware/institute-auth.middleware.js';
 import { requireInstituteContext } from '../../middleware/institute-context.middleware.js';
 import { rateLimit } from '../../middleware/rate-limit.middleware.js';
 import { createAuthService, type SendActivationFn } from '../auth/institute/index.js';
+import {
+  type SubscriptionsService,
+  subscriptionsService,
+} from '../platform/subscriptions/index.js';
 import { createInstitutesController } from './institutes.controller.js';
+import { instituteIdParamsSchema } from './institutes.schema.js';
 import {
   createInstitutesService,
   type InstitutesService,
@@ -14,6 +20,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
   contextMiddleware?: RequestHandler;
   service?: InstitutesService;
+  subscriptions?: SubscriptionsService;
   sendActivation?: SendActivationFn;
   activationResendCooldownSeconds?: number;
   rateLimitEnabled?: boolean;
@@ -37,6 +44,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
       canCreateAdditionalWorkspace: options.canCreateAdditionalWorkspace,
     });
 
+  const subs = options.subscriptions ?? subscriptionsService;
   const controller = createInstitutesController(service);
   const auth = options.authMiddleware ?? requireInstituteAuth;
   const instituteContext = options.contextMiddleware ?? requireInstituteContext;
@@ -61,6 +69,30 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   // Post-activation onboarding status & lightweight setup (Task 03 §3)
   router.get('/onboarding/status', auth, controller.getOnboardingStatus);
   router.post('/:instituteId/setup', auth, instituteContext, controller.completeSetup);
+
+  // Institute-scoped effective entitlements & usage (resolved via primary owner)
+  router.get(
+    '/:instituteId/entitlements',
+    auth,
+    instituteContext,
+    async (req: Request, res: Response): Promise<void> => {
+      if (!req.instituteAuth) throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+      const { instituteId } = instituteIdParamsSchema.parse(req.params);
+      const data = await subs.getInstituteEntitlements(req.instituteAuth.accessToken, instituteId);
+      res.status(200).json({ data });
+    },
+  );
+  router.get(
+    '/:instituteId/usage',
+    auth,
+    instituteContext,
+    async (req: Request, res: Response): Promise<void> => {
+      if (!req.instituteAuth) throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+      const { instituteId } = instituteIdParamsSchema.parse(req.params);
+      const data = await subs.getInstituteUsage(req.instituteAuth.accessToken, instituteId);
+      res.status(200).json({ data });
+    },
+  );
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);
