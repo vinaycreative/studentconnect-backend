@@ -70,11 +70,14 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
     matchTable([
       ['SESSION_NOT_FOUND', 404, 'SESSION_NOT_FOUND', 'Academic session not found in this institute'],
       ['COURSE_SUBJECT_NOT_FOUND', 404, 'COURSE_SUBJECT_NOT_FOUND', 'Subject is not assigned to this course'],
+      ['PROFESSOR_SUBJECT_NOT_FOUND', 404, 'PROFESSOR_SUBJECT_NOT_FOUND', 'Subject expertise is not assigned to this professor'],
       ['COURSE_NOT_FOUND', 404, 'COURSE_NOT_FOUND', 'Course not found in this institute'],
       ['SUBJECT_NOT_FOUND', 404, 'SUBJECT_NOT_FOUND', 'Subject not found in this institute'],
       ['BATCH_NOT_FOUND', 404, 'BATCH_NOT_FOUND', 'Batch not found in this institute'],
       ['CLASSROOM_NOT_FOUND', 404, 'CLASSROOM_NOT_FOUND', 'Classroom not found in this institute'],
       ['BRANCH_NOT_FOUND', 404, 'BRANCH_NOT_FOUND', 'Branch not found in this institute'],
+      ['PROFESSOR_NOT_FOUND', 404, 'PROFESSOR_NOT_FOUND', 'Professor not found in this institute'],
+      ['ASSIGNMENT_NOT_FOUND', 404, 'ASSIGNMENT_NOT_FOUND', 'Teaching assignment not found in this institute'],
     ]);
     throw new AppError(404, 'NOT_FOUND', 'Academic resource not found');
   }
@@ -94,6 +97,7 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
     matchTable([
       ['uq_academic_sessions_institute_id_name', 409, 'SESSION_NAME_CONFLICT', 'An academic session with this name already exists in this institute'],
       ['pk_academic_course_subjects', 409, 'COURSE_SUBJECT_ALREADY_ASSIGNED', 'This subject is already assigned to the course'],
+      ['pk_academic_professor_subjects', 409, 'PROFESSOR_SUBJECT_ALREADY_ASSIGNED', 'This subject expertise is already assigned to the professor'],
       ['uq_academic_courses_institute_id_code', 409, 'COURSE_CONFLICT', 'Course code conflict in this institute'],
       ['COURSE_CODE_ALLOCATION_FAILED', 409, 'COURSE_CONFLICT', 'Course code conflict in this institute'],
       ['uq_academic_subjects_institute_id_code', 409, 'SUBJECT_CONFLICT', 'Subject code conflict in this institute'],
@@ -104,6 +108,14 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['CLASSROOM_CODE_ALLOCATION_FAILED', 409, 'CLASSROOM_CONFLICT', 'Classroom code conflict in this branch'],
     ]);
     throw new AppError(409, 'CONFLICT', 'Academic resource conflict');
+  }
+
+  if (error.code === '23P01') {
+    matchTable([
+      ['excl_academic_prof_batch_assign_with_subject', 409, 'ASSIGNMENT_OVERLAP', 'Professor already has an overlapping active teaching assignment for this batch and subject'],
+      ['excl_academic_prof_batch_assign_without_subject', 409, 'ASSIGNMENT_OVERLAP', 'Professor already has an overlapping active teaching assignment for this batch'],
+    ]);
+    throw new AppError(409, 'ASSIGNMENT_OVERLAP', 'Overlapping active teaching assignment');
   }
 
   if (error.code === '23514') {
@@ -124,7 +136,11 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['SUBJECT_ALREADY_ARCHIVED', 409, 'SUBJECT_ALREADY_ARCHIVED', 'Subject is already archived'],
       ['SUBJECT_ALREADY_INACTIVE', 409, 'SUBJECT_ALREADY_INACTIVE', 'Subject is already inactive'],
       ['SUBJECT_ALREADY_ACTIVE', 409, 'SUBJECT_ALREADY_ACTIVE', 'Subject is already active'],
-      ['SUBJECT_NOT_ACTIVE', 409, 'SUBJECT_NOT_ACTIVE', 'Only active subjects can be assigned to a course'],
+      ['SUBJECT_NOT_ACTIVE', 409, 'SUBJECT_NOT_ACTIVE', 'Only active subjects can be assigned'],
+      ['SUBJECT_NOT_IN_BATCH_COURSE', 409, 'SUBJECT_NOT_IN_BATCH_COURSE', 'Specified subject does not belong to the batch course'],
+      ['PROFESSOR_NOT_ACTIVE', 409, 'PROFESSOR_NOT_ACTIVE', 'Operation requires an active professor'],
+      ['PROFESSOR_ARCHIVED', 409, 'PROFESSOR_ARCHIVED', 'Archived professors cannot be modified'],
+      ['MEMBER_NOT_ACTIVE', 409, 'MEMBER_NOT_ACTIVE', 'Professor member account must be active'],
       ['BATCH_ARCHIVED', 409, 'BATCH_ARCHIVED', 'Archived batches cannot be modified'],
       ['BATCH_ALREADY_ARCHIVED', 409, 'BATCH_ALREADY_ARCHIVED', 'Batch is already archived'],
       ['BATCH_COMPLETED', 409, 'BATCH_COMPLETED', 'Completed batches cannot be modified and can only be archived'],
@@ -133,9 +149,14 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['BATCH_ALREADY_CANCELLED', 409, 'BATCH_ALREADY_CANCELLED', 'Batch is already cancelled'],
       ['BATCH_ALREADY_ACTIVE', 409, 'BATCH_ALREADY_ACTIVE', 'Batch is already active'],
       ['BATCH_NOT_ACTIVE', 409, 'BATCH_NOT_ACTIVE', 'Only active batches can be marked completed'],
-      ['BATCH_NOT_ASSIGNABLE', 409, 'BATCH_NOT_ASSIGNABLE', 'Students cannot be assigned to completed, cancelled, or archived batches'],
+      ['BATCH_NOT_ASSIGNABLE', 409, 'BATCH_NOT_ASSIGNABLE', 'Cannot assign to completed, cancelled, or archived batches'],
       ['BATCH_CAPACITY_BELOW_OCCUPANCY', 409, 'BATCH_CAPACITY_BELOW_OCCUPANCY', 'Batch capacity cannot be reduced below current effective occupancy'],
       ['BATCH_CAPACITY_EXCEEDED', 409, 'BATCH_CAPACITY_EXCEEDED', 'Batch capacity would be exceeded'],
+      ['ASSIGNMENT_COMPLETED', 409, 'ASSIGNMENT_COMPLETED', 'Completed teaching assignments cannot be modified'],
+      ['ASSIGNMENT_CANCELLED', 409, 'ASSIGNMENT_CANCELLED', 'Cancelled teaching assignments cannot be modified'],
+      ['ASSIGNMENT_ALREADY_INACTIVE', 409, 'ASSIGNMENT_ALREADY_INACTIVE', 'Teaching assignment is already inactive'],
+      ['ASSIGNMENT_ALREADY_ACTIVE', 409, 'ASSIGNMENT_ALREADY_ACTIVE', 'Teaching assignment is already active'],
+      ['INVALID_ASSIGNMENT_STATUS', 400, 'VALIDATION_ERROR', 'New teaching assignments must start as active or inactive'],
       ['CLASSROOM_ARCHIVED', 409, 'CLASSROOM_ARCHIVED', 'Archived classrooms cannot be modified'],
       ['CLASSROOM_ALREADY_ARCHIVED', 409, 'CLASSROOM_ALREADY_ARCHIVED', 'Classroom is already archived'],
       ['CLASSROOM_ALREADY_INACTIVE', 409, 'CLASSROOM_ALREADY_INACTIVE', 'Classroom is already inactive'],
@@ -163,6 +184,9 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['INVALID_SORT_ORDER', 400, 'VALIDATION_ERROR', 'sort_order must be a nonnegative integer'],
       ['INVALID_BRANCH_ID', 400, 'VALIDATION_ERROR', 'Invalid branch_id'],
       ['INVALID_COURSE_ID', 400, 'VALIDATION_ERROR', 'Invalid course_id'],
+      ['INVALID_PROFESSOR_ID', 400, 'VALIDATION_ERROR', 'Invalid professor_id'],
+      ['INVALID_BATCH_ID', 400, 'VALIDATION_ERROR', 'Invalid batch_id'],
+      ['INVALID_ASSIGNMENT_DATES', 400, 'VALIDATION_ERROR', 'end_date cannot precede start_date'],
       ['INVALID_BATCH_NAME', 400, 'VALIDATION_ERROR', 'Batch name cannot be empty'],
       ['INVALID_BATCH_CAPACITY', 400, 'VALIDATION_ERROR', 'Batch capacity must be a positive integer'],
       ['INVALID_BATCH_DATES', 400, 'VALIDATION_ERROR', 'end_date cannot precede start_date'],

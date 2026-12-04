@@ -243,6 +243,116 @@ export type Database = {
           },
         ]
       }
+      academic_professor_batch_assignments: {
+        Row: {
+          batch_id: string
+          created_at: string
+          end_date: string | null
+          id: string
+          institute_id: string
+          professor_id: string
+          start_date: string
+          status: string
+          subject_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          institute_id: string
+          professor_id: string
+          start_date: string
+          status?: string
+          subject_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          batch_id?: string
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          institute_id?: string
+          professor_id?: string
+          start_date?: string
+          status?: string
+          subject_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_academic_prof_batch_assign_batch"
+            columns: ["institute_id", "batch_id"]
+            isOneToOne: false
+            referencedRelation: "academic_batches"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_academic_prof_batch_assign_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_academic_prof_batch_assign_professor"
+            columns: ["institute_id", "professor_id"]
+            isOneToOne: false
+            referencedRelation: "institute_professors"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_academic_prof_batch_assign_subject"
+            columns: ["institute_id", "subject_id"]
+            isOneToOne: false
+            referencedRelation: "academic_subjects"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      academic_professor_subjects: {
+        Row: {
+          institute_id: string
+          professor_id: string
+          subject_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          institute_id: string
+          professor_id: string
+          subject_id: string
+        }
+        Update: {
+          institute_id?: string
+          professor_id?: string
+          subject_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_academic_professor_subjects_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_academic_professor_subjects_professor"
+            columns: ["institute_id", "professor_id"]
+            isOneToOne: false
+            referencedRelation: "institute_professors"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_academic_professor_subjects_subject"
+            columns: ["institute_id", "subject_id"]
+            isOneToOne: false
+            referencedRelation: "academic_subjects"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
       academic_sessions: {
         Row: {
           created_at: string
@@ -1722,6 +1832,14 @@ export type Database = {
         Args: { p_institute_id: string; p_member_id: string; p_role_id: string }
         Returns: Json
       }
+      assign_professor_subject: {
+        Args: {
+          p_institute_id: string
+          p_professor_id: string
+          p_subject_id: string
+        }
+        Returns: Json
+      }
       cancel_academic_batch: {
         Args: { p_batch_id: string; p_institute_id: string }
         Returns: Json
@@ -1734,12 +1852,25 @@ export type Database = {
         }
         Returns: Json
       }
+      cancel_professor_batch_assignment: {
+        Args: { p_assignment_id: string; p_institute_id: string }
+        Returns: Json
+      }
       complete_academic_batch: {
         Args: { p_batch_id: string; p_institute_id: string }
         Returns: Json
       }
       complete_academic_session: {
         Args: { p_institute_id: string; p_session_id: string }
+        Returns: Json
+      }
+      complete_professor_batch_assignment: {
+        Args: {
+          p_assignment_id: string
+          p_end_date?: string
+          p_institute_id: string
+          p_set_end_date?: boolean
+        }
         Returns: Json
       }
       create_academic_batch: {
@@ -1939,6 +2070,18 @@ export type Database = {
         }
         Returns: Json
       }
+      create_professor_batch_assignment: {
+        Args: {
+          p_batch_id: string
+          p_end_date?: string
+          p_institute_id: string
+          p_professor_id: string
+          p_start_date: string
+          p_status?: string
+          p_subject_id?: string
+        }
+        Returns: Json
+      }
       deactivate_academic_course: {
         Args: { p_course_id: string; p_institute_id: string }
         Returns: Json
@@ -1971,6 +2114,10 @@ export type Database = {
         Args: { p_institute_id: string; p_professor_id: string }
         Returns: Json
       }
+      deactivate_professor_batch_assignment: {
+        Args: { p_assignment_id: string; p_institute_id: string }
+        Returns: Json
+      }
       delete_subscription_override: {
         Args: {
           p_feature_id: string
@@ -1989,6 +2136,10 @@ export type Database = {
       }
       inspect_institute_member_invitation: {
         Args: { p_token_hash: string }
+        Returns: Json
+      }
+      list_academic_professor_summaries: {
+        Args: { p_institute_id: string; p_professor_ids?: string[] }
         Returns: Json
       }
       publish_platform_plan_version: {
@@ -2023,6 +2174,10 @@ export type Database = {
         Args: { p_institute_id: string; p_professor_id: string }
         Returns: Json
       }
+      reactivate_professor_batch_assignment: {
+        Args: { p_assignment_id: string; p_institute_id: string }
+        Returns: Json
+      }
       register_institute: {
         Args: {
           p_activation_expires_at: string
@@ -2041,6 +2196,14 @@ export type Database = {
         Args: {
           p_course_id: string
           p_institute_id: string
+          p_subject_id: string
+        }
+        Returns: undefined
+      }
+      remove_professor_subject: {
+        Args: {
+          p_institute_id: string
+          p_professor_id: string
           p_subject_id: string
         }
         Returns: undefined
@@ -2314,6 +2477,18 @@ export type Database = {
           p_role_id: string
           p_set_description?: boolean
           p_status?: string
+        }
+        Returns: Json
+      }
+      update_professor_batch_assignment: {
+        Args: {
+          p_assignment_id: string
+          p_end_date?: string
+          p_institute_id: string
+          p_set_end_date?: boolean
+          p_set_subject?: boolean
+          p_start_date?: string
+          p_subject_id?: string
         }
         Returns: Json
       }

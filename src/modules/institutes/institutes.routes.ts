@@ -12,8 +12,12 @@ import {
 } from '../platform/subscriptions/index.js';
 import {
   createBatchesRouter,
+  createBatchScopedProfessorRouter,
   createClassroomsRouter,
   createCoursesRouter,
+  createProfessorAssignmentsRouter,
+  createProfessorScopedAcademicRouter,
+  createProfessorSubjectsRouter,
   createSessionsRouter,
   createSubjectsRouter,
 } from '../academic/index.js';
@@ -51,6 +55,10 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   subjectsRouter?: Router;
   batchesRouter?: Router;
   classroomsRouter?: Router;
+  professorAssignmentsRouter?: Router;
+  professorSubjectsRouter?: Router;
+  professorScopedAcademicRouter?: Router;
+  batchScopedProfessorRouter?: Router;
   publicInvitationsRouter?: Router;
   service?: InstitutesService;
   membersService?: MembersService;
@@ -206,6 +214,15 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     });
   router.use('/:instituteId/professors', professorsRouter);
 
+  const professorScopedAcademicRouter =
+    options.professorScopedAcademicRouter ??
+    createProfessorScopedAcademicRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/professors', professorScopedAcademicRouter);
+
   // Academic Sessions, Courses and Subjects (Task 12)
   const academicSessionsRouter =
     options.academicSessionsRouter ??
@@ -244,6 +261,15 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     });
   router.use('/:instituteId/batches', batchesRouter);
 
+  const batchScopedProfessorRouter =
+    options.batchScopedProfessorRouter ??
+    createBatchScopedProfessorRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/batches', batchScopedProfessorRouter);
+
   const classroomsRouter =
     options.classroomsRouter ??
     createClassroomsRouter({
@@ -252,6 +278,25 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
       subscriptionMiddleware: activeSubscription,
     });
   router.use('/:instituteId/classrooms', classroomsRouter);
+
+  // Professor Subject Expertise & Batch Teaching Assignments (Task 14)
+  const professorSubjectsRouter =
+    options.professorSubjectsRouter ??
+    createProfessorSubjectsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/professor-subjects', professorSubjectsRouter);
+
+  const professorAssignmentsRouter =
+    options.professorAssignmentsRouter ??
+    createProfessorAssignmentsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/professor-assignments', professorAssignmentsRouter);
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);
