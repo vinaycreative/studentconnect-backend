@@ -1,0 +1,14 @@
+// Runs before any test module can create clients or register destructive cleanup.
+if (process.env.TEST_MODE !== 'unit') {
+  const { env } = await import('../../src/config/env.js');
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY ||
+      !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY) || !env.SUPABASE_JWT_SECRET) {
+    throw new Error('Integration configuration is incomplete; refusing to skip suites');
+  }
+  const target = new URL(env.SUPABASE_URL);
+  if (target.hostname !== '127.0.0.1' && target.hostname !== 'localhost' &&
+      !(process.env.TEST_MODE === 'remote' && process.env.ALLOW_REMOTE_TEST_CLEANUP === 'I_ACCEPT_REMOTE_TEST_WRITES')) {
+    throw new Error('Remote test writes and cleanup are forbidden without explicit opt-in');
+  }
+}
+export {};

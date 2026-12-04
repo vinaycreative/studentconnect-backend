@@ -429,8 +429,12 @@ describeLive('Task 10 — Institute Member Management & Invitations (live Supaba
       .expect(409);
     expect(dupEmailInv.body.error.code).toBe('INVITATION_ALREADY_PENDING');
 
-    // Wait for 3s cooldown to pass, then resend -> rotates token
-    await new Promise((r) => setTimeout(r, 2500));
+    // Expire this fixture's cooldown deterministically, independent of network latency.
+    const { error: cooldownError } = await adminDb()
+      .from('institute_member_invitations')
+      .update({ sent_at: new Date(Date.now() - 10_000).toISOString() })
+      .eq('id', inv1Id);
+    expect(cooldownError).toBeNull();
     await request(app)
       .post(`/v1/institutes/${instA.instituteId}/invitations/${inv1Id}/resend`)
       .set('Authorization', `Bearer ${instA.accessToken}`)

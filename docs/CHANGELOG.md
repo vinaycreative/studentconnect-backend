@@ -3,6 +3,7 @@
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
 ## Unreleased
+- Made local Supabase the default development/test environment, added guarded local lifecycle commands and explicit remote test opt-in, verified clean migration replay and all 95 tests locally in 26.21 seconds. Fixed the invitation cooldown test's dependency on remote request latency.
 - Initial reusable backend foundation (not a configured product).
 - Reset backend to clean foundation: removed outdated business implementations, identity endpoints, legacy auth/tenant/RBAC middleware, obsolete migrations, and domain tests pending updated product and logical database architecture specifications.
 - Approved core technical decisions (`DEC-2026-001` through `DEC-2026-004`), implemented and verified the 12-table Institute Foundation database schema (`supabase/migrations/`), generated typed database definitions (`src/types/supabase.ts`), and added typed Supabase client configuration (`src/config/db.ts`).
