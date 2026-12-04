@@ -1,776 +1,2118 @@
-
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
 
 export type Database = {
-  
-  "public": {
-          Tables: {
-            "institute_auth": {
-                  Row: {
-                    "activation_sent_at": string | null,"activation_token_expires_at": string | null,"activation_token_hash": string | null,"created_at": string,"email": string | null,"email_verified_at": string | null,"id": string,"last_login_at": string | null,"password_hash": string | null,"phone": string | null,"phone_verified_at": string | null,"status": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "activation_sent_at"?: string | null,"activation_token_expires_at"?: string | null,"activation_token_hash"?: string | null,"created_at"?: string,"email"?: string | null,"email_verified_at"?: string | null,"id"?: string,"last_login_at"?: string | null,"password_hash"?: string | null,"phone"?: string | null,"phone_verified_at"?: string | null,"status"?: string,"updated_at"?: string
-                  }
-                  Update: {
-                    "activation_sent_at"?: string | null,"activation_token_expires_at"?: string | null,"activation_token_hash"?: string | null,"created_at"?: string,"email"?: string | null,"email_verified_at"?: string | null,"id"?: string,"last_login_at"?: string | null,"password_hash"?: string | null,"phone"?: string | null,"phone_verified_at"?: string | null,"status"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"institute_auth_sessions": {
-                  Row: {
-                    "auth_id": string,"created_at": string,"expires_at": string,"id": string,"ip_address": unknown,"last_used_at": string,"refresh_token_hash": string,"revoked_at": string | null,"user_agent": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "auth_id": string,"created_at"?: string,"expires_at": string,"id"?: string,"ip_address"?: unknown,"last_used_at"?: string,"refresh_token_hash": string,"revoked_at"?: string | null,"user_agent"?: string | null
-                  }
-                  Update: {
-                    "auth_id"?: string,"created_at"?: string,"expires_at"?: string,"id"?: string,"ip_address"?: unknown,"last_used_at"?: string,"refresh_token_hash"?: string,"revoked_at"?: string | null,"user_agent"?: string | null
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_auth_sessions_auth"
-      columns: ["auth_id"]
-isOneToOne: false
-      referencedRelation: "institute_auth"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"institute_branches": {
-                  Row: {
-                    "address": string | null,"city": string | null,"code": string,"created_at": string,"email": string | null,"id": string,"institute_id": string,"is_default": boolean,"name": string,"phone": string | null,"postal_code": string | null,"state": string | null,"status": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "address"?: string | null,"city"?: string | null,"code": string,"created_at"?: string,"email"?: string | null,"id"?: string,"institute_id": string,"is_default"?: boolean,"name": string,"phone"?: string | null,"postal_code"?: string | null,"state"?: string | null,"status"?: string,"updated_at"?: string
-                  }
-                  Update: {
-                    "address"?: string | null,"city"?: string | null,"code"?: string,"created_at"?: string,"email"?: string | null,"id"?: string,"institute_id"?: string,"is_default"?: boolean,"name"?: string,"phone"?: string | null,"postal_code"?: string | null,"state"?: string | null,"status"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_branches_institute"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"institute_employees": {
-                  Row: {
-                    "created_at": string,"designation": string,"employee_code": string,"employment_type": string,"id": string,"institute_id": string,"joining_date": string | null,"leaving_date": string | null,"member_id": string,"status": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"designation": string,"employee_code": string,"employment_type": string,"id"?: string,"institute_id": string,"joining_date"?: string | null,"leaving_date"?: string | null,"member_id": string,"status"?: string,"updated_at"?: string
-                  }
-                  Update: {
-                    "created_at"?: string,"designation"?: string,"employee_code"?: string,"employment_type"?: string,"id"?: string,"institute_id"?: string,"joining_date"?: string | null,"leaving_date"?: string | null,"member_id"?: string,"status"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_employees_institute"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_institute_employees_member"
-      columns: ["institute_id","member_id"]
-isOneToOne: true
-      referencedRelation: "institute_members"
-      referencedColumns: ["institute_id","id"]
-    }
-                  ]
-                },"institute_member_branches": {
-                  Row: {
-                    "branch_id": string,"institute_id": string,"member_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "branch_id": string,"institute_id": string,"member_id": string
-                  }
-                  Update: {
-                    "branch_id"?: string,"institute_id"?: string,"member_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_member_branches_branch"
-      columns: ["institute_id","branch_id"]
-isOneToOne: false
-      referencedRelation: "institute_branches"
-      referencedColumns: ["institute_id","id"]
-    },{
-      foreignKeyName: "fk_institute_member_branches_institute"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_institute_member_branches_member"
-      columns: ["institute_id","member_id"]
-isOneToOne: false
-      referencedRelation: "institute_members"
-      referencedColumns: ["institute_id","id"]
-    }
-                  ]
-                },"institute_member_invitations": {
-                  Row: {
-                    "accepted_at": string | null,"accepted_auth_id": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"institute_id": string,"invited_by_member_id": string,"member_id": string,"revoked_at": string | null,"revoked_by_member_id": string | null,"sent_at": string,"status": string,"token_hash": string | null,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "accepted_at"?: string | null,"accepted_auth_id"?: string | null,"created_at"?: string,"email": string,"expires_at": string,"id"?: string,"institute_id": string,"invited_by_member_id": string,"member_id": string,"revoked_at"?: string | null,"revoked_by_member_id"?: string | null,"sent_at"?: string,"status"?: string,"token_hash"?: string | null,"updated_at"?: string
-                  }
-                  Update: {
-                    "accepted_at"?: string | null,"accepted_auth_id"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"institute_id"?: string,"invited_by_member_id"?: string,"member_id"?: string,"revoked_at"?: string | null,"revoked_by_member_id"?: string | null,"sent_at"?: string,"status"?: string,"token_hash"?: string | null,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_member_invitations_accepted_auth"
-      columns: ["accepted_auth_id"]
-isOneToOne: false
-      referencedRelation: "institute_auth"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_institute_member_invitations_institute"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_institute_member_invitations_invited_by"
-      columns: ["institute_id","invited_by_member_id"]
-isOneToOne: false
-      referencedRelation: "institute_members"
-      referencedColumns: ["institute_id","id"]
-    },{
-      foreignKeyName: "fk_institute_member_invitations_member"
-      columns: ["institute_id","member_id"]
-isOneToOne: false
-      referencedRelation: "institute_members"
-      referencedColumns: ["institute_id","id"]
-    },{
-      foreignKeyName: "fk_institute_member_invitations_revoked_by"
-      columns: ["institute_id","revoked_by_member_id"]
-isOneToOne: false
-      referencedRelation: "institute_members"
-      referencedColumns: ["institute_id","id"]
-    }
-                  ]
-                },"institute_member_roles": {
-                  Row: {
-                    "institute_id": string,"member_id": string,"role_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "institute_id": string,"member_id": string,"role_id": string
-                  }
-                  Update: {
-                    "institute_id"?: string,"member_id"?: string,"role_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_member_roles_institute"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_institute_member_roles_member"
-      columns: ["institute_id","member_id"]
-isOneToOne: false
-      referencedRelation: "institute_members"
-      referencedColumns: ["institute_id","id"]
-    },{
-      foreignKeyName: "fk_institute_member_roles_role"
-      columns: ["institute_id","role_id"]
-isOneToOne: false
-      referencedRelation: "institute_roles"
-      referencedColumns: ["institute_id","id"]
-    }
-                  ]
-                },"institute_members": {
-                  Row: {
-                    "address": string | null,"auth_id": string | null,"avatar_url": string | null,"branch_access_type": string,"created_at": string,"date_of_birth": string | null,"email": string | null,"first_name": string,"gender": string | null,"id": string,"institute_id": string,"last_name": string | null,"notification_preferences": NonNullable<Json>,"phone": string | null,"status": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "address"?: string | null,"auth_id"?: string | null,"avatar_url"?: string | null,"branch_access_type"?: string,"created_at"?: string,"date_of_birth"?: string | null,"email"?: string | null,"first_name": string,"gender"?: string | null,"id"?: string,"institute_id": string,"last_name"?: string | null,"notification_preferences"?: NonNullable<Json>,"phone"?: string | null,"status"?: string,"updated_at"?: string
-                  }
-                  Update: {
-                    "address"?: string | null,"auth_id"?: string | null,"avatar_url"?: string | null,"branch_access_type"?: string,"created_at"?: string,"date_of_birth"?: string | null,"email"?: string | null,"first_name"?: string,"gender"?: string | null,"id"?: string,"institute_id"?: string,"last_name"?: string | null,"notification_preferences"?: NonNullable<Json>,"phone"?: string | null,"status"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_members_auth"
-      columns: ["auth_id"]
-isOneToOne: false
-      referencedRelation: "institute_auth"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_institute_members_institute"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"institute_permissions": {
-                  Row: {
-                    "description": string | null,"id": string,"key": string,"module": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "description"?: string | null,"id"?: string,"key": string,"module": string
-                  }
-                  Update: {
-                    "description"?: string | null,"id"?: string,"key"?: string,"module"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"institute_professors": {
-                  Row: {
-                    "bio": string | null,"created_at": string,"id": string,"institute_id": string,"member_id": string,"professor_code": string,"qualifications": string | null,"status": string,"teaching_experience_months": number | null,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "bio"?: string | null,"created_at"?: string,"id"?: string,"institute_id": string,"member_id": string,"professor_code": string,"qualifications"?: string | null,"status"?: string,"teaching_experience_months"?: number | null,"updated_at"?: string
-                  }
-                  Update: {
-                    "bio"?: string | null,"created_at"?: string,"id"?: string,"institute_id"?: string,"member_id"?: string,"professor_code"?: string,"qualifications"?: string | null,"status"?: string,"teaching_experience_months"?: number | null,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_professors_institute"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_institute_professors_member"
-      columns: ["institute_id","member_id"]
-isOneToOne: true
-      referencedRelation: "institute_members"
-      referencedColumns: ["institute_id","id"]
-    }
-                  ]
-                },"institute_role_permissions": {
-                  Row: {
-                    "institute_id": string,"permission_id": string,"role_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "institute_id": string,"permission_id": string,"role_id": string
-                  }
-                  Update: {
-                    "institute_id"?: string,"permission_id"?: string,"role_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_role_permissions_institute"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_institute_role_permissions_permission"
-      columns: ["permission_id"]
-isOneToOne: false
-      referencedRelation: "institute_permissions"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_institute_role_permissions_role"
-      columns: ["institute_id","role_id"]
-isOneToOne: false
-      referencedRelation: "institute_roles"
-      referencedColumns: ["institute_id","id"]
-    }
-                  ]
-                },"institute_roles": {
-                  Row: {
-                    "created_at": string,"description": string | null,"id": string,"institute_id": string,"name": string,"status": string,"system_key": string | null,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"institute_id": string,"name": string,"status"?: string,"system_key"?: string | null,"updated_at"?: string
-                  }
-                  Update: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"institute_id"?: string,"name"?: string,"status"?: string,"system_key"?: string | null,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institute_roles_institute"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"institutes": {
-                  Row: {
-                    "address": string | null,"branding": NonNullable<Json>,"city": string | null,"code": string,"country_code": string,"created_at": string,"currency": string,"description": string | null,"email": string | null,"gstin": string | null,"id": string,"legal_name": string | null,"name": string,"owner_member_id": string,"phone": string | null,"postal_code": string | null,"settings": NonNullable<Json>,"slug": string,"state": string | null,"status": string,"timezone": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "address"?: string | null,"branding"?: NonNullable<Json>,"city"?: string | null,"code": string,"country_code"?: string,"created_at"?: string,"currency"?: string,"description"?: string | null,"email"?: string | null,"gstin"?: string | null,"id"?: string,"legal_name"?: string | null,"name": string,"owner_member_id": string,"phone"?: string | null,"postal_code"?: string | null,"settings"?: NonNullable<Json>,"slug": string,"state"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string
-                  }
-                  Update: {
-                    "address"?: string | null,"branding"?: NonNullable<Json>,"city"?: string | null,"code"?: string,"country_code"?: string,"created_at"?: string,"currency"?: string,"description"?: string | null,"email"?: string | null,"gstin"?: string | null,"id"?: string,"legal_name"?: string | null,"name"?: string,"owner_member_id"?: string,"phone"?: string | null,"postal_code"?: string | null,"settings"?: NonNullable<Json>,"slug"?: string,"state"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_institutes_owner_member"
-      columns: ["id","owner_member_id"]
-isOneToOne: false
-      referencedRelation: "institute_members"
-      referencedColumns: ["institute_id","id"]
-    }
-                  ]
-                },"platform_auth": {
-                  Row: {
-                    "activation_sent_at": string | null,"activation_token_expires_at": string | null,"activation_token_hash": string | null,"avatar_url": string | null,"created_at": string,"email": string,"email_verified_at": string | null,"first_name": string,"id": string,"last_login_at": string | null,"last_name": string | null,"mfa_enabled_at": string | null,"mfa_secret_encrypted": string | null,"password_hash": string | null,"phone": string | null,"status": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "activation_sent_at"?: string | null,"activation_token_expires_at"?: string | null,"activation_token_hash"?: string | null,"avatar_url"?: string | null,"created_at"?: string,"email": string,"email_verified_at"?: string | null,"first_name": string,"id"?: string,"last_login_at"?: string | null,"last_name"?: string | null,"mfa_enabled_at"?: string | null,"mfa_secret_encrypted"?: string | null,"password_hash"?: string | null,"phone"?: string | null,"status"?: string,"updated_at"?: string
-                  }
-                  Update: {
-                    "activation_sent_at"?: string | null,"activation_token_expires_at"?: string | null,"activation_token_hash"?: string | null,"avatar_url"?: string | null,"created_at"?: string,"email"?: string,"email_verified_at"?: string | null,"first_name"?: string,"id"?: string,"last_login_at"?: string | null,"last_name"?: string | null,"mfa_enabled_at"?: string | null,"mfa_secret_encrypted"?: string | null,"password_hash"?: string | null,"phone"?: string | null,"status"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"platform_auth_roles": {
-                  Row: {
-                    "auth_id": string,"role_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "auth_id": string,"role_id": string
-                  }
-                  Update: {
-                    "auth_id"?: string,"role_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_platform_auth_roles_auth"
-      columns: ["auth_id"]
-isOneToOne: false
-      referencedRelation: "platform_auth"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_platform_auth_roles_role"
-      columns: ["role_id"]
-isOneToOne: false
-      referencedRelation: "platform_roles"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"platform_auth_sessions": {
-                  Row: {
-                    "auth_id": string,"created_at": string,"expires_at": string,"id": string,"ip_address": unknown,"last_used_at": string,"refresh_token_hash": string,"revoked_at": string | null,"user_agent": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "auth_id": string,"created_at"?: string,"expires_at": string,"id"?: string,"ip_address"?: unknown,"last_used_at"?: string,"refresh_token_hash": string,"revoked_at"?: string | null,"user_agent"?: string | null
-                  }
-                  Update: {
-                    "auth_id"?: string,"created_at"?: string,"expires_at"?: string,"id"?: string,"ip_address"?: unknown,"last_used_at"?: string,"refresh_token_hash"?: string,"revoked_at"?: string | null,"user_agent"?: string | null
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_platform_auth_sessions_auth"
-      columns: ["auth_id"]
-isOneToOne: false
-      referencedRelation: "platform_auth"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"platform_features": {
-                  Row: {
-                    "created_at": string,"description": string | null,"entitlement_scope": string,"feature_type": string,"id": string,"key": string,"name": string,"status": string,"unit": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"description"?: string | null,"entitlement_scope"?: string,"feature_type": string,"id"?: string,"key": string,"name": string,"status"?: string,"unit"?: string | null
-                  }
-                  Update: {
-                    "created_at"?: string,"description"?: string | null,"entitlement_scope"?: string,"feature_type"?: string,"id"?: string,"key"?: string,"name"?: string,"status"?: string,"unit"?: string | null
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"platform_permissions": {
-                  Row: {
-                    "description": string | null,"id": string,"key": string,"module": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "description"?: string | null,"id"?: string,"key": string,"module": string
-                  }
-                  Update: {
-                    "description"?: string | null,"id"?: string,"key"?: string,"module"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"platform_plan_entitlements": {
-                  Row: {
-                    "feature_id": string,"is_enabled": boolean,"limit_value": number | null,"plan_version_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "feature_id": string,"is_enabled"?: boolean,"limit_value"?: number | null,"plan_version_id": string
-                  }
-                  Update: {
-                    "feature_id"?: string,"is_enabled"?: boolean,"limit_value"?: number | null,"plan_version_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_platform_plan_entitlements_feature"
-      columns: ["feature_id"]
-isOneToOne: false
-      referencedRelation: "platform_features"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_platform_plan_entitlements_version"
-      columns: ["plan_version_id"]
-isOneToOne: false
-      referencedRelation: "platform_plan_versions"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"platform_plan_versions": {
-                  Row: {
-                    "billing_interval": string,"created_at": string,"created_by": string,"currency": string,"effective_from": string,"id": string,"plan_id": string,"price": number,"status": string,"trial_days": number,"version_number": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "billing_interval": string,"created_at"?: string,"created_by": string,"currency": string,"effective_from": string,"id"?: string,"plan_id": string,"price": number,"status"?: string,"trial_days"?: number,"version_number": number
-                  }
-                  Update: {
-                    "billing_interval"?: string,"created_at"?: string,"created_by"?: string,"currency"?: string,"effective_from"?: string,"id"?: string,"plan_id"?: string,"price"?: number,"status"?: string,"trial_days"?: number,"version_number"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_platform_plan_versions_created_by"
-      columns: ["created_by"]
-isOneToOne: false
-      referencedRelation: "platform_auth"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_platform_plan_versions_plan"
-      columns: ["plan_id"]
-isOneToOne: false
-      referencedRelation: "platform_plans"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"platform_plans": {
-                  Row: {
-                    "code": string,"created_at": string,"description": string | null,"id": string,"name": string,"sort_order": number,"status": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "code": string,"created_at"?: string,"description"?: string | null,"id"?: string,"name": string,"sort_order"?: number,"status"?: string,"updated_at"?: string
-                  }
-                  Update: {
-                    "code"?: string,"created_at"?: string,"description"?: string | null,"id"?: string,"name"?: string,"sort_order"?: number,"status"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"platform_role_permissions": {
-                  Row: {
-                    "permission_id": string,"role_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "permission_id": string,"role_id": string
-                  }
-                  Update: {
-                    "permission_id"?: string,"role_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_platform_role_permissions_permission"
-      columns: ["permission_id"]
-isOneToOne: false
-      referencedRelation: "platform_permissions"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_platform_role_permissions_role"
-      columns: ["role_id"]
-isOneToOne: false
-      referencedRelation: "platform_roles"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"platform_roles": {
-                  Row: {
-                    "created_at": string,"description": string | null,"id": string,"name": string,"status": string,"system_key": string | null,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"name": string,"status"?: string,"system_key"?: string | null,"updated_at"?: string
-                  }
-                  Update: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"name"?: string,"status"?: string,"system_key"?: string | null,"updated_at"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"platform_subscription_overrides": {
-                  Row: {
-                    "created_at": string,"created_by": string,"feature_id": string,"is_enabled": boolean,"limit_value": number | null,"owner_auth_id": string,"reason": string,"subscription_id": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"created_by": string,"feature_id": string,"is_enabled": boolean,"limit_value"?: number | null,"owner_auth_id": string,"reason": string,"subscription_id": string,"updated_at"?: string
-                  }
-                  Update: {
-                    "created_at"?: string,"created_by"?: string,"feature_id"?: string,"is_enabled"?: boolean,"limit_value"?: number | null,"owner_auth_id"?: string,"reason"?: string,"subscription_id"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_platform_subscription_overrides_created_by"
-      columns: ["created_by"]
-isOneToOne: false
-      referencedRelation: "platform_auth"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_platform_subscription_overrides_feature"
-      columns: ["feature_id"]
-isOneToOne: false
-      referencedRelation: "platform_features"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_platform_subscription_overrides_subscription"
-      columns: ["owner_auth_id","subscription_id"]
-isOneToOne: false
-      referencedRelation: "platform_subscriptions"
-      referencedColumns: ["owner_auth_id","id"]
-    }
-                  ]
-                },"platform_subscriptions": {
-                  Row: {
-                    "agreed_price": number,"auto_renew": boolean,"billing_interval": string,"cancellation_reason": string | null,"cancelled_at": string | null,"created_at": string,"created_by": string | null,"currency": string,"ends_at": string,"grace_ends_at": string | null,"id": string,"owner_auth_id": string,"plan_version_id": string,"previous_subscription_id": string | null,"starts_at": string,"status": string,"subscription_code": string,"trial_ends_at": string | null,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "agreed_price": number,"auto_renew"?: boolean,"billing_interval": string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency": string,"ends_at": string,"grace_ends_at"?: string | null,"id"?: string,"owner_auth_id": string,"plan_version_id": string,"previous_subscription_id"?: string | null,"starts_at": string,"status": string,"subscription_code": string,"trial_ends_at"?: string | null,"updated_at"?: string
-                  }
-                  Update: {
-                    "agreed_price"?: number,"auto_renew"?: boolean,"billing_interval"?: string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"ends_at"?: string,"grace_ends_at"?: string | null,"id"?: string,"owner_auth_id"?: string,"plan_version_id"?: string,"previous_subscription_id"?: string | null,"starts_at"?: string,"status"?: string,"subscription_code"?: string,"trial_ends_at"?: string | null,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "fk_platform_subscriptions_created_by"
-      columns: ["created_by"]
-isOneToOne: false
-      referencedRelation: "platform_auth"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_platform_subscriptions_owner_auth"
-      columns: ["owner_auth_id"]
-isOneToOne: false
-      referencedRelation: "institute_auth"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_platform_subscriptions_plan_version"
-      columns: ["plan_version_id"]
-isOneToOne: false
-      referencedRelation: "platform_plan_versions"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "fk_platform_subscriptions_previous"
-      columns: ["owner_auth_id","previous_subscription_id"]
-isOneToOne: false
-      referencedRelation: "platform_subscriptions"
-      referencedColumns: ["owner_auth_id","id"]
-    }
-                  ]
-                }
-          }
-          Views: {
-            [_ in never]: never
-          }
-          Functions: {
-            "accept_member_invitation_existing_account":
-{ Args: { "p_auth_id": string,"p_token_hash": string }; Returns: Json
-                           },
-"accept_member_invitation_new_account":
-{ Args: { "p_password_hash": string,"p_token_hash": string }; Returns: Json
-                           },
-"activate_institute_branch":
-{ Args: { "p_branch_id": string,"p_institute_id": string }; Returns: Json
-                           },
-"activate_owner_subscription":
-{ Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
-                           },
-"archive_institute_branch":
-{ Args: { "p_branch_id": string,"p_institute_id": string,"p_replacement_branch_id"?: string }; Returns: Json
-                           },
-"archive_institute_employee":
-{ Args: { "p_employee_id": string,"p_institute_id": string }; Returns: Json
-                           },
-"archive_institute_member":
-{ Args: { "p_institute_id": string,"p_member_id": string }; Returns: Json
-                           },
-"archive_institute_professor":
-{ Args: { "p_institute_id": string,"p_professor_id": string }; Returns: Json
-                           },
-"archive_institute_role":
-{ Args: { "p_institute_id": string,"p_role_id": string }; Returns: Json
-                           },
-"assign_institute_member_role":
-{ Args: { "p_institute_id": string,"p_member_id": string,"p_role_id": string }; Returns: Json
-                           },
-"cancel_owner_subscription":
-{ Args: { "p_cancel_scheduled_renewals"?: boolean,"p_reason": string,"p_subscription_id": string }; Returns: Json
-                           },
-"create_additional_institute":
-{ Args: { "p_address"?: string,"p_auth_id": string,"p_branch_code"?: string,"p_branch_name"?: string,"p_city"?: string,"p_country_code"?: string,"p_currency"?: string,"p_description"?: string,"p_email"?: string,"p_enforce_entitlement"?: boolean,"p_gstin"?: string,"p_legal_name"?: string,"p_name": string,"p_owner_first_name"?: string,"p_owner_last_name"?: string,"p_phone"?: string,"p_postal_code"?: string,"p_slug"?: string,"p_state"?: string,"p_timezone"?: string }; Returns: Json
-                           },
-"create_institute_branch":
-{ Args: { "p_address"?: string,"p_city"?: string,"p_email"?: string,"p_institute_id": string,"p_name": string,"p_phone"?: string,"p_postal_code"?: string,"p_state"?: string }; Returns: Json
-                           },
-"create_institute_employee":
-{ Args: { "p_address"?: string,"p_avatar_url"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_designation": string,"p_email"?: string,"p_employment_type": string,"p_first_name"?: string,"p_gender"?: string,"p_institute_id": string,"p_joining_date"?: string,"p_last_name"?: string,"p_leaving_date"?: string,"p_member_id"?: string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_role_ids"?: (string)[] }; Returns: Json
-                           },
-"create_institute_member":
-{ Args: { "p_address"?: string,"p_avatar_url"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_email"?: string,"p_first_name": string,"p_gender"?: string,"p_institute_id": string,"p_last_name"?: string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_role_ids"?: (string)[] }; Returns: Json
-                           },
-"create_institute_member_invitation":
-{ Args: { "p_email"?: string,"p_expires_at"?: string,"p_institute_id": string,"p_member_id": string,"p_token_hash"?: string }; Returns: Json
-                           },
-"create_institute_professor":
-{ Args: { "p_address"?: string,"p_avatar_url"?: string,"p_bio"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_email"?: string,"p_first_name"?: string,"p_gender"?: string,"p_institute_id": string,"p_last_name"?: string,"p_member_id"?: string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_qualifications"?: string,"p_role_ids"?: (string)[],"p_teaching_experience_months"?: number }; Returns: Json
-                           },
-"create_institute_role":
-{ Args: { "p_description"?: string,"p_institute_id": string,"p_name": string,"p_permission_ids"?: (string)[] }; Returns: Json
-                           },
-"create_platform_account":
-{ Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_email": string,"p_first_name": string,"p_last_name": string,"p_phone": string,"p_role_ids": (string)[] }; Returns: Json
-                           },
-"create_platform_plan_version":
-{ Args: { "p_billing_interval": string,"p_currency": string,"p_effective_from": string,"p_entitlements"?: Json,"p_plan_id": string,"p_price": number,"p_trial_days": number }; Returns: Json
-                           },
-"deactivate_institute_branch":
-{ Args: { "p_branch_id": string,"p_institute_id": string,"p_replacement_branch_id"?: string }; Returns: Json
-                           },
-"deactivate_institute_employee":
-{ Args: { "p_employee_id": string,"p_institute_id": string }; Returns: Json
-                           },
-"deactivate_institute_member":
-{ Args: { "p_institute_id": string,"p_member_id": string }; Returns: Json
-                           },
-"deactivate_institute_professor":
-{ Args: { "p_institute_id": string,"p_professor_id": string }; Returns: Json
-                           },
-"delete_subscription_override":
-{ Args: { "p_feature_id": string,"p_reason": string,"p_subscription_id": string }; Returns: undefined
-                           },
-"get_institute_entitlement_snapshot":
-{ Args: { "p_institute_id": string }; Returns: Json
-                           },
-"get_institute_entitlement_snapshot_internal":
-{ Args: { "p_institute_id": string }; Returns: Json
-                           },
-"inspect_institute_member_invitation":
-{ Args: { "p_token_hash": string }; Returns: Json
-                           },
-"publish_platform_plan_version":
-{ Args: { "p_plan_id": string,"p_retire_previous"?: boolean,"p_version_id": string }; Returns: Json
-                           },
-"reactivate_institute_employee":
-{ Args: { "p_employee_id": string,"p_institute_id": string }; Returns: Json
-                           },
-"reactivate_institute_member":
-{ Args: { "p_institute_id": string,"p_member_id": string }; Returns: Json
-                           },
-"reactivate_institute_professor":
-{ Args: { "p_institute_id": string,"p_professor_id": string }; Returns: Json
-                           },
-"register_institute":
-{ Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_city": string,"p_email": string,"p_first_name": string,"p_institute_name": string,"p_last_name": string,"p_phone": string,"p_state": string }; Returns: Json
-                           },
-"renew_owner_subscription":
-{ Args: { "p_agreed_price"?: number,"p_payment_confirmed"?: boolean,"p_payment_reference"?: string,"p_plan_version_id"?: string,"p_subscription_id": string }; Returns: Json
-                           },
-"resend_institute_member_invitation":
-{ Args: { "p_cooldown_seconds"?: number,"p_expires_at": string,"p_institute_id": string,"p_invitation_id": string,"p_token_hash": string }; Returns: Json
-                           },
-"revoke_institute_member_invitation":
-{ Args: { "p_institute_id": string,"p_invitation_id": string }; Returns: Json
-                           },
-"revoke_institute_member_role":
-{ Args: { "p_institute_id": string,"p_member_id": string,"p_role_id": string }; Returns: Json
-                           },
-"service_activate_owner_subscription":
-{ Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
-                           },
-"service_renew_owner_subscription":
-{ Args: { "p_agreed_price"?: number,"p_payment_confirmed"?: boolean,"p_payment_reference"?: string,"p_plan_version_id"?: string,"p_subscription_id": string }; Returns: Json
-                           },
-"set_default_institute_branch":
-{ Args: { "p_branch_id": string,"p_institute_id": string }; Returns: Json
-                           },
-"set_institute_member_branch_access":
-{ Args: { "p_branch_access_type": string,"p_branch_ids"?: (string)[],"p_institute_id": string,"p_member_id": string }; Returns: Json
-                           },
-"set_institute_member_roles":
-{ Args: { "p_institute_id": string,"p_member_id": string,"p_role_ids": (string)[] }; Returns: Json
-                           },
-"set_platform_auth_roles":
-{ Args: { "p_auth_id": string,"p_role_ids": (string)[] }; Returns: undefined
-                           },
-"set_platform_plan_version_entitlements":
-{ Args: { "p_entitlements": Json,"p_plan_id": string,"p_version_id": string }; Returns: undefined
-                           },
-"set_platform_role_permissions":
-{ Args: { "p_permission_ids": (string)[],"p_role_id": string }; Returns: undefined
-                           },
-"sync_platform_subscription_lifecycles":
-{ Args: { "p_owner_auth_id"?: string }; Returns: Json
-                           },
-"terminate_institute_employee":
-{ Args: { "p_employee_id": string,"p_institute_id": string,"p_leaving_date"?: string }; Returns: Json
-                           },
-"update_institute_branch":
-{ Args: { "p_address"?: string,"p_branch_id": string,"p_city"?: string,"p_email"?: string,"p_institute_id": string,"p_name"?: string,"p_phone"?: string,"p_postal_code"?: string,"p_set_address"?: boolean,"p_set_city"?: boolean,"p_set_email"?: boolean,"p_set_phone"?: boolean,"p_set_postal_code"?: boolean,"p_set_state"?: boolean,"p_state"?: string }; Returns: Json
-                           },
-"update_institute_employee":
-{ Args: { "p_designation"?: string,"p_employee_id": string,"p_employment_type"?: string,"p_institute_id": string,"p_joining_date"?: string,"p_leaving_date"?: string,"p_set_joining_date"?: boolean,"p_set_leaving_date"?: boolean }; Returns: Json
-                           },
-"update_institute_member":
-{ Args: { "p_address"?: string,"p_avatar_url"?: string,"p_branch_access_type"?: string,"p_branch_ids"?: (string)[],"p_date_of_birth"?: string,"p_email"?: string,"p_first_name"?: string,"p_gender"?: string,"p_institute_id": string,"p_last_name"?: string,"p_member_id": string,"p_notification_preferences"?: Json,"p_phone"?: string,"p_role_ids"?: (string)[],"p_set_address"?: boolean,"p_set_avatar_url"?: boolean,"p_set_branches"?: boolean,"p_set_date_of_birth"?: boolean,"p_set_email"?: boolean,"p_set_gender"?: boolean,"p_set_last_name"?: boolean,"p_set_notification_preferences"?: boolean,"p_set_phone"?: boolean,"p_set_roles"?: boolean }; Returns: Json
-                           },
-"update_institute_professor":
-{ Args: { "p_bio"?: string,"p_institute_id": string,"p_professor_id": string,"p_qualifications"?: string,"p_set_bio"?: boolean,"p_set_qualifications"?: boolean,"p_set_teaching_experience_months"?: boolean,"p_teaching_experience_months"?: number }; Returns: Json
-                           },
-"update_institute_role":
-{ Args: { "p_description"?: string,"p_institute_id": string,"p_name"?: string,"p_permission_ids"?: (string)[],"p_role_id": string,"p_set_description"?: boolean,"p_status"?: string }; Returns: Json
-                           },
-"upsert_subscription_override":
-{ Args: { "p_feature_id": string,"p_is_enabled": boolean,"p_limit_value": number,"p_reason": string,"p_subscription_id": string }; Returns: Json
-                           }
-          }
-          Enums: {
-            [_ in never]: never
-          }
-          CompositeTypes: {
-            [_ in never]: never
-          }
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      academic_course_branches: {
+        Row: {
+          branch_id: string
+          course_id: string
+          created_at: string
+          fee_override: number | null
+          institute_id: string
+          updated_at: string
         }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          course_id: string
+          created_at?: string
+          fee_override?: number | null
+          institute_id: string
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: string
+          course_id?: string
+          created_at?: string
+          fee_override?: number | null
+          institute_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_academic_course_branches_branch"
+            columns: ["institute_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "institute_branches"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_academic_course_branches_course"
+            columns: ["institute_id", "course_id"]
+            isOneToOne: false
+            referencedRelation: "academic_courses"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_academic_course_branches_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academic_course_subjects: {
+        Row: {
+          course_id: string
+          institute_id: string
+          sort_order: number
+          subject_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id: string
+          institute_id: string
+          sort_order?: number
+          subject_id: string
+        }
+        Update: {
+          course_id?: string
+          institute_id?: string
+          sort_order?: number
+          subject_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_academic_course_subjects_course"
+            columns: ["institute_id", "course_id"]
+            isOneToOne: false
+            referencedRelation: "academic_courses"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_academic_course_subjects_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_academic_course_subjects_subject"
+            columns: ["institute_id", "subject_id"]
+            isOneToOne: false
+            referencedRelation: "academic_subjects"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      academic_courses: {
+        Row: {
+          base_fee: number
+          branch_availability_type: string
+          code: string
+          created_at: string
+          description: string | null
+          duration_unit: string | null
+          duration_value: number | null
+          id: string
+          institute_id: string
+          name: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_fee: number
+          branch_availability_type?: string
+          code: string
+          created_at?: string
+          description?: string | null
+          duration_unit?: string | null
+          duration_value?: number | null
+          id?: string
+          institute_id: string
+          name: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          base_fee?: number
+          branch_availability_type?: string
+          code?: string
+          created_at?: string
+          description?: string | null
+          duration_unit?: string | null
+          duration_value?: number | null
+          id?: string
+          institute_id?: string
+          name?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_academic_courses_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academic_sessions: {
+        Row: {
+          created_at: string
+          end_date: string
+          id: string
+          institute_id: string
+          name: string
+          start_date: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_date: string
+          id?: string
+          institute_id: string
+          name: string
+          start_date: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          id?: string
+          institute_id?: string
+          name?: string
+          start_date?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_academic_sessions_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academic_subjects: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          institute_id: string
+          name: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          institute_id: string
+          name: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          institute_id?: string
+          name?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_academic_subjects_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institute_auth: {
+        Row: {
+          activation_sent_at: string | null
+          activation_token_expires_at: string | null
+          activation_token_hash: string | null
+          created_at: string
+          email: string | null
+          email_verified_at: string | null
+          id: string
+          last_login_at: string | null
+          password_hash: string | null
+          phone: string | null
+          phone_verified_at: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activation_sent_at?: string | null
+          activation_token_expires_at?: string | null
+          activation_token_hash?: string | null
+          created_at?: string
+          email?: string | null
+          email_verified_at?: string | null
+          id?: string
+          last_login_at?: string | null
+          password_hash?: string | null
+          phone?: string | null
+          phone_verified_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          activation_sent_at?: string | null
+          activation_token_expires_at?: string | null
+          activation_token_hash?: string | null
+          created_at?: string
+          email?: string | null
+          email_verified_at?: string | null
+          id?: string
+          last_login_at?: string | null
+          password_hash?: string | null
+          phone?: string | null
+          phone_verified_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      institute_auth_sessions: {
+        Row: {
+          auth_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          ip_address: unknown
+          last_used_at: string
+          refresh_token_hash: string
+          revoked_at: string | null
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auth_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          ip_address?: unknown
+          last_used_at?: string
+          refresh_token_hash: string
+          revoked_at?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          auth_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          ip_address?: unknown
+          last_used_at?: string
+          refresh_token_hash?: string
+          revoked_at?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_auth_sessions_auth"
+            columns: ["auth_id"]
+            isOneToOne: false
+            referencedRelation: "institute_auth"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institute_branches: {
+        Row: {
+          address: string | null
+          city: string | null
+          code: string
+          created_at: string
+          email: string | null
+          id: string
+          institute_id: string
+          is_default: boolean
+          name: string
+          phone: string | null
+          postal_code: string | null
+          state: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          city?: string | null
+          code: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          institute_id: string
+          is_default?: boolean
+          name: string
+          phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          code?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          institute_id?: string
+          is_default?: boolean
+          name?: string
+          phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_branches_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institute_employees: {
+        Row: {
+          created_at: string
+          designation: string
+          employee_code: string
+          employment_type: string
+          id: string
+          institute_id: string
+          joining_date: string | null
+          leaving_date: string | null
+          member_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          designation: string
+          employee_code: string
+          employment_type: string
+          id?: string
+          institute_id: string
+          joining_date?: string | null
+          leaving_date?: string | null
+          member_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          designation?: string
+          employee_code?: string
+          employment_type?: string
+          id?: string
+          institute_id?: string
+          joining_date?: string | null
+          leaving_date?: string | null
+          member_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_employees_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_employees_member"
+            columns: ["institute_id", "member_id"]
+            isOneToOne: true
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_member_branches: {
+        Row: {
+          branch_id: string
+          institute_id: string
+          member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          institute_id: string
+          member_id: string
+        }
+        Update: {
+          branch_id?: string
+          institute_id?: string
+          member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_member_branches_branch"
+            columns: ["institute_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "institute_branches"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_branches_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_branches_member"
+            columns: ["institute_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_member_invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_auth_id: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          institute_id: string
+          invited_by_member_id: string
+          member_id: string
+          revoked_at: string | null
+          revoked_by_member_id: string | null
+          sent_at: string
+          status: string
+          token_hash: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          accepted_auth_id?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          institute_id: string
+          invited_by_member_id: string
+          member_id: string
+          revoked_at?: string | null
+          revoked_by_member_id?: string | null
+          sent_at?: string
+          status?: string
+          token_hash?: string | null
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_auth_id?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          institute_id?: string
+          invited_by_member_id?: string
+          member_id?: string
+          revoked_at?: string | null
+          revoked_by_member_id?: string | null
+          sent_at?: string
+          status?: string
+          token_hash?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_member_invitations_accepted_auth"
+            columns: ["accepted_auth_id"]
+            isOneToOne: false
+            referencedRelation: "institute_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_invitations_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_invitations_invited_by"
+            columns: ["institute_id", "invited_by_member_id"]
+            isOneToOne: false
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_invitations_member"
+            columns: ["institute_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_invitations_revoked_by"
+            columns: ["institute_id", "revoked_by_member_id"]
+            isOneToOne: false
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_member_roles: {
+        Row: {
+          institute_id: string
+          member_id: string
+          role_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          institute_id: string
+          member_id: string
+          role_id: string
+        }
+        Update: {
+          institute_id?: string
+          member_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_member_roles_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_roles_member"
+            columns: ["institute_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_institute_member_roles_role"
+            columns: ["institute_id", "role_id"]
+            isOneToOne: false
+            referencedRelation: "institute_roles"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_members: {
+        Row: {
+          address: string | null
+          auth_id: string | null
+          avatar_url: string | null
+          branch_access_type: string
+          created_at: string
+          date_of_birth: string | null
+          email: string | null
+          first_name: string
+          gender: string | null
+          id: string
+          institute_id: string
+          last_name: string | null
+          notification_preferences: NonNullable<Json>
+          phone: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          auth_id?: string | null
+          avatar_url?: string | null
+          branch_access_type?: string
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          first_name: string
+          gender?: string | null
+          id?: string
+          institute_id: string
+          last_name?: string | null
+          notification_preferences?: NonNullable<Json>
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          auth_id?: string | null
+          avatar_url?: string | null
+          branch_access_type?: string
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          first_name?: string
+          gender?: string | null
+          id?: string
+          institute_id?: string
+          last_name?: string | null
+          notification_preferences?: NonNullable<Json>
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_members_auth"
+            columns: ["auth_id"]
+            isOneToOne: false
+            referencedRelation: "institute_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_members_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institute_permissions: {
+        Row: {
+          description: string | null
+          id: string
+          key: string
+          module: string
+        }
+        ComputedFields: never
+        Insert: {
+          description?: string | null
+          id?: string
+          key: string
+          module: string
+        }
+        Update: {
+          description?: string | null
+          id?: string
+          key?: string
+          module?: string
+        }
+        Relationships: []
+      }
+      institute_professors: {
+        Row: {
+          bio: string | null
+          created_at: string
+          id: string
+          institute_id: string
+          member_id: string
+          professor_code: string
+          qualifications: string | null
+          status: string
+          teaching_experience_months: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string | null
+          created_at?: string
+          id?: string
+          institute_id: string
+          member_id: string
+          professor_code: string
+          qualifications?: string | null
+          status?: string
+          teaching_experience_months?: number | null
+          updated_at?: string
+        }
+        Update: {
+          bio?: string | null
+          created_at?: string
+          id?: string
+          institute_id?: string
+          member_id?: string
+          professor_code?: string
+          qualifications?: string | null
+          status?: string
+          teaching_experience_months?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_professors_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_professors_member"
+            columns: ["institute_id", "member_id"]
+            isOneToOne: true
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_role_permissions: {
+        Row: {
+          institute_id: string
+          permission_id: string
+          role_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          institute_id: string
+          permission_id: string
+          role_id: string
+        }
+        Update: {
+          institute_id?: string
+          permission_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_role_permissions_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_role_permissions_permission"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "institute_permissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_role_permissions_role"
+            columns: ["institute_id", "role_id"]
+            isOneToOne: false
+            referencedRelation: "institute_roles"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      institute_roles: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          institute_id: string
+          name: string
+          status: string
+          system_key: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          institute_id: string
+          name: string
+          status?: string
+          system_key?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          institute_id?: string
+          name?: string
+          status?: string
+          system_key?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_roles_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institutes: {
+        Row: {
+          address: string | null
+          branding: NonNullable<Json>
+          city: string | null
+          code: string
+          country_code: string
+          created_at: string
+          currency: string
+          description: string | null
+          email: string | null
+          gstin: string | null
+          id: string
+          legal_name: string | null
+          name: string
+          owner_member_id: string
+          phone: string | null
+          postal_code: string | null
+          settings: NonNullable<Json>
+          slug: string
+          state: string | null
+          status: string
+          timezone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          branding?: NonNullable<Json>
+          city?: string | null
+          code: string
+          country_code?: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          email?: string | null
+          gstin?: string | null
+          id?: string
+          legal_name?: string | null
+          name: string
+          owner_member_id: string
+          phone?: string | null
+          postal_code?: string | null
+          settings?: NonNullable<Json>
+          slug: string
+          state?: string | null
+          status?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          branding?: NonNullable<Json>
+          city?: string | null
+          code?: string
+          country_code?: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          email?: string | null
+          gstin?: string | null
+          id?: string
+          legal_name?: string | null
+          name?: string
+          owner_member_id?: string
+          phone?: string | null
+          postal_code?: string | null
+          settings?: NonNullable<Json>
+          slug?: string
+          state?: string | null
+          status?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institutes_owner_member"
+            columns: ["id", "owner_member_id"]
+            isOneToOne: false
+            referencedRelation: "institute_members"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
+      platform_auth: {
+        Row: {
+          activation_sent_at: string | null
+          activation_token_expires_at: string | null
+          activation_token_hash: string | null
+          avatar_url: string | null
+          created_at: string
+          email: string
+          email_verified_at: string | null
+          first_name: string
+          id: string
+          last_login_at: string | null
+          last_name: string | null
+          mfa_enabled_at: string | null
+          mfa_secret_encrypted: string | null
+          password_hash: string | null
+          phone: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activation_sent_at?: string | null
+          activation_token_expires_at?: string | null
+          activation_token_hash?: string | null
+          avatar_url?: string | null
+          created_at?: string
+          email: string
+          email_verified_at?: string | null
+          first_name: string
+          id?: string
+          last_login_at?: string | null
+          last_name?: string | null
+          mfa_enabled_at?: string | null
+          mfa_secret_encrypted?: string | null
+          password_hash?: string | null
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          activation_sent_at?: string | null
+          activation_token_expires_at?: string | null
+          activation_token_hash?: string | null
+          avatar_url?: string | null
+          created_at?: string
+          email?: string
+          email_verified_at?: string | null
+          first_name?: string
+          id?: string
+          last_login_at?: string | null
+          last_name?: string | null
+          mfa_enabled_at?: string | null
+          mfa_secret_encrypted?: string | null
+          password_hash?: string | null
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_auth_roles: {
+        Row: {
+          auth_id: string
+          role_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_id: string
+          role_id: string
+        }
+        Update: {
+          auth_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_platform_auth_roles_auth"
+            columns: ["auth_id"]
+            isOneToOne: false
+            referencedRelation: "platform_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_auth_roles_role"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "platform_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_auth_sessions: {
+        Row: {
+          auth_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          ip_address: unknown
+          last_used_at: string
+          refresh_token_hash: string
+          revoked_at: string | null
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auth_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          ip_address?: unknown
+          last_used_at?: string
+          refresh_token_hash: string
+          revoked_at?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          auth_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          ip_address?: unknown
+          last_used_at?: string
+          refresh_token_hash?: string
+          revoked_at?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_platform_auth_sessions_auth"
+            columns: ["auth_id"]
+            isOneToOne: false
+            referencedRelation: "platform_auth"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_features: {
+        Row: {
+          created_at: string
+          description: string | null
+          entitlement_scope: string
+          feature_type: string
+          id: string
+          key: string
+          name: string
+          status: string
+          unit: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          entitlement_scope?: string
+          feature_type: string
+          id?: string
+          key: string
+          name: string
+          status?: string
+          unit?: string | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          entitlement_scope?: string
+          feature_type?: string
+          id?: string
+          key?: string
+          name?: string
+          status?: string
+          unit?: string | null
+        }
+        Relationships: []
+      }
+      platform_permissions: {
+        Row: {
+          description: string | null
+          id: string
+          key: string
+          module: string
+        }
+        ComputedFields: never
+        Insert: {
+          description?: string | null
+          id?: string
+          key: string
+          module: string
+        }
+        Update: {
+          description?: string | null
+          id?: string
+          key?: string
+          module?: string
+        }
+        Relationships: []
+      }
+      platform_plan_entitlements: {
+        Row: {
+          feature_id: string
+          is_enabled: boolean
+          limit_value: number | null
+          plan_version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          feature_id: string
+          is_enabled?: boolean
+          limit_value?: number | null
+          plan_version_id: string
+        }
+        Update: {
+          feature_id?: string
+          is_enabled?: boolean
+          limit_value?: number | null
+          plan_version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_platform_plan_entitlements_feature"
+            columns: ["feature_id"]
+            isOneToOne: false
+            referencedRelation: "platform_features"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_plan_entitlements_version"
+            columns: ["plan_version_id"]
+            isOneToOne: false
+            referencedRelation: "platform_plan_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_plan_versions: {
+        Row: {
+          billing_interval: string
+          created_at: string
+          created_by: string
+          currency: string
+          effective_from: string
+          id: string
+          plan_id: string
+          price: number
+          status: string
+          trial_days: number
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          billing_interval: string
+          created_at?: string
+          created_by: string
+          currency: string
+          effective_from: string
+          id?: string
+          plan_id: string
+          price: number
+          status?: string
+          trial_days?: number
+          version_number: number
+        }
+        Update: {
+          billing_interval?: string
+          created_at?: string
+          created_by?: string
+          currency?: string
+          effective_from?: string
+          id?: string
+          plan_id?: string
+          price?: number
+          status?: string
+          trial_days?: number
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_platform_plan_versions_created_by"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "platform_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_plan_versions_plan"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "platform_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_plans: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          sort_order: number
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          sort_order?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          sort_order?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_role_permissions: {
+        Row: {
+          permission_id: string
+          role_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          permission_id: string
+          role_id: string
+        }
+        Update: {
+          permission_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_platform_role_permissions_permission"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "platform_permissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_role_permissions_role"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "platform_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_roles: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          status: string
+          system_key: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          status?: string
+          system_key?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          status?: string
+          system_key?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_subscription_overrides: {
+        Row: {
+          created_at: string
+          created_by: string
+          feature_id: string
+          is_enabled: boolean
+          limit_value: number | null
+          owner_auth_id: string
+          reason: string
+          subscription_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          feature_id: string
+          is_enabled: boolean
+          limit_value?: number | null
+          owner_auth_id: string
+          reason: string
+          subscription_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          feature_id?: string
+          is_enabled?: boolean
+          limit_value?: number | null
+          owner_auth_id?: string
+          reason?: string
+          subscription_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_platform_subscription_overrides_created_by"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "platform_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_subscription_overrides_feature"
+            columns: ["feature_id"]
+            isOneToOne: false
+            referencedRelation: "platform_features"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_subscription_overrides_subscription"
+            columns: ["owner_auth_id", "subscription_id"]
+            isOneToOne: false
+            referencedRelation: "platform_subscriptions"
+            referencedColumns: ["owner_auth_id", "id"]
+          },
+        ]
+      }
+      platform_subscriptions: {
+        Row: {
+          agreed_price: number
+          auto_renew: boolean
+          billing_interval: string
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          ends_at: string
+          grace_ends_at: string | null
+          id: string
+          owner_auth_id: string
+          plan_version_id: string
+          previous_subscription_id: string | null
+          starts_at: string
+          status: string
+          subscription_code: string
+          trial_ends_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agreed_price: number
+          auto_renew?: boolean
+          billing_interval: string
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          ends_at: string
+          grace_ends_at?: string | null
+          id?: string
+          owner_auth_id: string
+          plan_version_id: string
+          previous_subscription_id?: string | null
+          starts_at: string
+          status: string
+          subscription_code: string
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agreed_price?: number
+          auto_renew?: boolean
+          billing_interval?: string
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          ends_at?: string
+          grace_ends_at?: string | null
+          id?: string
+          owner_auth_id?: string
+          plan_version_id?: string
+          previous_subscription_id?: string | null
+          starts_at?: string
+          status?: string
+          subscription_code?: string
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_platform_subscriptions_created_by"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "platform_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_subscriptions_owner_auth"
+            columns: ["owner_auth_id"]
+            isOneToOne: false
+            referencedRelation: "institute_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_subscriptions_plan_version"
+            columns: ["plan_version_id"]
+            isOneToOne: false
+            referencedRelation: "platform_plan_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_subscriptions_previous"
+            columns: ["owner_auth_id", "previous_subscription_id"]
+            isOneToOne: false
+            referencedRelation: "platform_subscriptions"
+            referencedColumns: ["owner_auth_id", "id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      accept_member_invitation_existing_account: {
+        Args: { p_auth_id: string; p_token_hash: string }
+        Returns: Json
+      }
+      accept_member_invitation_new_account: {
+        Args: { p_password_hash: string; p_token_hash: string }
+        Returns: Json
+      }
+      activate_academic_session: {
+        Args: { p_institute_id: string; p_session_id: string }
+        Returns: Json
+      }
+      activate_institute_branch: {
+        Args: { p_branch_id: string; p_institute_id: string }
+        Returns: Json
+      }
+      activate_owner_subscription: {
+        Args: {
+          p_agreed_price?: number
+          p_owner_auth_id: string
+          p_payment_confirmed: boolean
+          p_payment_reference: string
+          p_plan_version_id: string
+          p_starts_at?: string
+        }
+        Returns: Json
+      }
+      archive_academic_course: {
+        Args: { p_course_id: string; p_institute_id: string }
+        Returns: Json
+      }
+      archive_academic_session: {
+        Args: { p_institute_id: string; p_session_id: string }
+        Returns: Json
+      }
+      archive_academic_subject: {
+        Args: { p_institute_id: string; p_subject_id: string }
+        Returns: Json
+      }
+      archive_institute_branch: {
+        Args: {
+          p_branch_id: string
+          p_institute_id: string
+          p_replacement_branch_id?: string
+        }
+        Returns: Json
+      }
+      archive_institute_employee: {
+        Args: { p_employee_id: string; p_institute_id: string }
+        Returns: Json
+      }
+      archive_institute_member: {
+        Args: { p_institute_id: string; p_member_id: string }
+        Returns: Json
+      }
+      archive_institute_professor: {
+        Args: { p_institute_id: string; p_professor_id: string }
+        Returns: Json
+      }
+      archive_institute_role: {
+        Args: { p_institute_id: string; p_role_id: string }
+        Returns: Json
+      }
+      assign_academic_course_subject: {
+        Args: {
+          p_course_id: string
+          p_institute_id: string
+          p_sort_order?: number
+          p_subject_id: string
+        }
+        Returns: Json
+      }
+      assign_institute_member_role: {
+        Args: { p_institute_id: string; p_member_id: string; p_role_id: string }
+        Returns: Json
+      }
+      cancel_owner_subscription: {
+        Args: {
+          p_cancel_scheduled_renewals?: boolean
+          p_reason: string
+          p_subscription_id: string
+        }
+        Returns: Json
+      }
+      complete_academic_session: {
+        Args: { p_institute_id: string; p_session_id: string }
+        Returns: Json
+      }
+      create_academic_course: {
+        Args: {
+          p_base_fee: number
+          p_branch_availability_type?: string
+          p_branches?: Json
+          p_description?: string
+          p_duration_unit?: string
+          p_duration_value?: number
+          p_institute_id: string
+          p_name: string
+          p_subjects?: Json
+        }
+        Returns: Json
+      }
+      create_academic_session: {
+        Args: {
+          p_end_date: string
+          p_institute_id: string
+          p_name: string
+          p_start_date: string
+        }
+        Returns: Json
+      }
+      create_academic_subject: {
+        Args: { p_description?: string; p_institute_id: string; p_name: string }
+        Returns: Json
+      }
+      create_additional_institute: {
+        Args: {
+          p_address?: string
+          p_auth_id: string
+          p_branch_code?: string
+          p_branch_name?: string
+          p_city?: string
+          p_country_code?: string
+          p_currency?: string
+          p_description?: string
+          p_email?: string
+          p_enforce_entitlement?: boolean
+          p_gstin?: string
+          p_legal_name?: string
+          p_name: string
+          p_owner_first_name?: string
+          p_owner_last_name?: string
+          p_phone?: string
+          p_postal_code?: string
+          p_slug?: string
+          p_state?: string
+          p_timezone?: string
+        }
+        Returns: Json
+      }
+      create_institute_branch: {
+        Args: {
+          p_address?: string
+          p_city?: string
+          p_email?: string
+          p_institute_id: string
+          p_name: string
+          p_phone?: string
+          p_postal_code?: string
+          p_state?: string
+        }
+        Returns: Json
+      }
+      create_institute_employee: {
+        Args: {
+          p_address?: string
+          p_avatar_url?: string
+          p_branch_access_type?: string
+          p_branch_ids?: string[]
+          p_date_of_birth?: string
+          p_designation: string
+          p_email?: string
+          p_employment_type: string
+          p_first_name?: string
+          p_gender?: string
+          p_institute_id: string
+          p_joining_date?: string
+          p_last_name?: string
+          p_leaving_date?: string
+          p_member_id?: string
+          p_notification_preferences?: Json
+          p_phone?: string
+          p_role_ids?: string[]
+        }
+        Returns: Json
+      }
+      create_institute_member: {
+        Args: {
+          p_address?: string
+          p_avatar_url?: string
+          p_branch_access_type?: string
+          p_branch_ids?: string[]
+          p_date_of_birth?: string
+          p_email?: string
+          p_first_name: string
+          p_gender?: string
+          p_institute_id: string
+          p_last_name?: string
+          p_notification_preferences?: Json
+          p_phone?: string
+          p_role_ids?: string[]
+        }
+        Returns: Json
+      }
+      create_institute_member_invitation: {
+        Args: {
+          p_email?: string
+          p_expires_at?: string
+          p_institute_id: string
+          p_member_id: string
+          p_token_hash?: string
+        }
+        Returns: Json
+      }
+      create_institute_professor: {
+        Args: {
+          p_address?: string
+          p_avatar_url?: string
+          p_bio?: string
+          p_branch_access_type?: string
+          p_branch_ids?: string[]
+          p_date_of_birth?: string
+          p_email?: string
+          p_first_name?: string
+          p_gender?: string
+          p_institute_id: string
+          p_last_name?: string
+          p_member_id?: string
+          p_notification_preferences?: Json
+          p_phone?: string
+          p_qualifications?: string
+          p_role_ids?: string[]
+          p_teaching_experience_months?: number
+        }
+        Returns: Json
+      }
+      create_institute_role: {
+        Args: {
+          p_description?: string
+          p_institute_id: string
+          p_name: string
+          p_permission_ids?: string[]
+        }
+        Returns: Json
+      }
+      create_platform_account: {
+        Args: {
+          p_activation_expires_at: string
+          p_activation_token_hash: string
+          p_email: string
+          p_first_name: string
+          p_last_name: string
+          p_phone: string
+          p_role_ids: string[]
+        }
+        Returns: Json
+      }
+      create_platform_plan_version: {
+        Args: {
+          p_billing_interval: string
+          p_currency: string
+          p_effective_from: string
+          p_entitlements?: Json
+          p_plan_id: string
+          p_price: number
+          p_trial_days: number
+        }
+        Returns: Json
+      }
+      deactivate_academic_course: {
+        Args: { p_course_id: string; p_institute_id: string }
+        Returns: Json
+      }
+      deactivate_academic_subject: {
+        Args: { p_institute_id: string; p_subject_id: string }
+        Returns: Json
+      }
+      deactivate_institute_branch: {
+        Args: {
+          p_branch_id: string
+          p_institute_id: string
+          p_replacement_branch_id?: string
+        }
+        Returns: Json
+      }
+      deactivate_institute_employee: {
+        Args: { p_employee_id: string; p_institute_id: string }
+        Returns: Json
+      }
+      deactivate_institute_member: {
+        Args: { p_institute_id: string; p_member_id: string }
+        Returns: Json
+      }
+      deactivate_institute_professor: {
+        Args: { p_institute_id: string; p_professor_id: string }
+        Returns: Json
+      }
+      delete_subscription_override: {
+        Args: {
+          p_feature_id: string
+          p_reason: string
+          p_subscription_id: string
+        }
+        Returns: undefined
+      }
+      get_institute_entitlement_snapshot: {
+        Args: { p_institute_id: string }
+        Returns: Json
+      }
+      get_institute_entitlement_snapshot_internal: {
+        Args: { p_institute_id: string }
+        Returns: Json
+      }
+      inspect_institute_member_invitation: {
+        Args: { p_token_hash: string }
+        Returns: Json
+      }
+      publish_platform_plan_version: {
+        Args: {
+          p_plan_id: string
+          p_retire_previous?: boolean
+          p_version_id: string
+        }
+        Returns: Json
+      }
+      reactivate_academic_course: {
+        Args: { p_course_id: string; p_institute_id: string }
+        Returns: Json
+      }
+      reactivate_academic_subject: {
+        Args: { p_institute_id: string; p_subject_id: string }
+        Returns: Json
+      }
+      reactivate_institute_employee: {
+        Args: { p_employee_id: string; p_institute_id: string }
+        Returns: Json
+      }
+      reactivate_institute_member: {
+        Args: { p_institute_id: string; p_member_id: string }
+        Returns: Json
+      }
+      reactivate_institute_professor: {
+        Args: { p_institute_id: string; p_professor_id: string }
+        Returns: Json
+      }
+      register_institute: {
+        Args: {
+          p_activation_expires_at: string
+          p_activation_token_hash: string
+          p_city: string
+          p_email: string
+          p_first_name: string
+          p_institute_name: string
+          p_last_name: string
+          p_phone: string
+          p_state: string
+        }
+        Returns: Json
+      }
+      remove_academic_course_subject: {
+        Args: {
+          p_course_id: string
+          p_institute_id: string
+          p_subject_id: string
+        }
+        Returns: undefined
+      }
+      renew_owner_subscription: {
+        Args: {
+          p_agreed_price?: number
+          p_payment_confirmed?: boolean
+          p_payment_reference?: string
+          p_plan_version_id?: string
+          p_subscription_id: string
+        }
+        Returns: Json
+      }
+      reorder_academic_course_subjects: {
+        Args: { p_course_id: string; p_institute_id: string; p_subjects: Json }
+        Returns: undefined
+      }
+      resend_institute_member_invitation: {
+        Args: {
+          p_cooldown_seconds?: number
+          p_expires_at: string
+          p_institute_id: string
+          p_invitation_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      revoke_institute_member_invitation: {
+        Args: { p_institute_id: string; p_invitation_id: string }
+        Returns: Json
+      }
+      revoke_institute_member_role: {
+        Args: { p_institute_id: string; p_member_id: string; p_role_id: string }
+        Returns: Json
+      }
+      service_activate_owner_subscription: {
+        Args: {
+          p_agreed_price?: number
+          p_owner_auth_id: string
+          p_payment_confirmed: boolean
+          p_payment_reference: string
+          p_plan_version_id: string
+          p_starts_at?: string
+        }
+        Returns: Json
+      }
+      service_renew_owner_subscription: {
+        Args: {
+          p_agreed_price?: number
+          p_payment_confirmed?: boolean
+          p_payment_reference?: string
+          p_plan_version_id?: string
+          p_subscription_id: string
+        }
+        Returns: Json
+      }
+      set_academic_course_branch_pricing: {
+        Args: {
+          p_branch_id: string
+          p_course_id: string
+          p_fee_override?: number
+          p_institute_id: string
+        }
+        Returns: Json
+      }
+      set_academic_course_branches: {
+        Args: {
+          p_branch_availability_type: string
+          p_branches?: Json
+          p_course_id: string
+          p_institute_id: string
+        }
+        Returns: Json
+      }
+      set_default_institute_branch: {
+        Args: { p_branch_id: string; p_institute_id: string }
+        Returns: Json
+      }
+      set_institute_member_branch_access: {
+        Args: {
+          p_branch_access_type: string
+          p_branch_ids?: string[]
+          p_institute_id: string
+          p_member_id: string
+        }
+        Returns: Json
+      }
+      set_institute_member_roles: {
+        Args: {
+          p_institute_id: string
+          p_member_id: string
+          p_role_ids: string[]
+        }
+        Returns: Json
+      }
+      set_platform_auth_roles: {
+        Args: { p_auth_id: string; p_role_ids: string[] }
+        Returns: undefined
+      }
+      set_platform_plan_version_entitlements: {
+        Args: { p_entitlements: Json; p_plan_id: string; p_version_id: string }
+        Returns: undefined
+      }
+      set_platform_role_permissions: {
+        Args: { p_permission_ids: string[]; p_role_id: string }
+        Returns: undefined
+      }
+      sync_platform_subscription_lifecycles: {
+        Args: { p_owner_auth_id?: string }
+        Returns: Json
+      }
+      terminate_institute_employee: {
+        Args: {
+          p_employee_id: string
+          p_institute_id: string
+          p_leaving_date?: string
+        }
+        Returns: Json
+      }
+      update_academic_course: {
+        Args: {
+          p_base_fee?: number
+          p_branch_availability_type?: string
+          p_branches?: Json
+          p_course_id: string
+          p_description?: string
+          p_duration_unit?: string
+          p_duration_value?: number
+          p_institute_id: string
+          p_name?: string
+          p_set_branches?: boolean
+          p_set_description?: boolean
+          p_set_duration?: boolean
+        }
+        Returns: Json
+      }
+      update_academic_session: {
+        Args: {
+          p_end_date?: string
+          p_institute_id: string
+          p_name?: string
+          p_session_id: string
+          p_start_date?: string
+        }
+        Returns: Json
+      }
+      update_academic_subject: {
+        Args: {
+          p_description?: string
+          p_institute_id: string
+          p_name?: string
+          p_set_description?: boolean
+          p_subject_id: string
+        }
+        Returns: Json
+      }
+      update_institute_branch: {
+        Args: {
+          p_address?: string
+          p_branch_id: string
+          p_city?: string
+          p_email?: string
+          p_institute_id: string
+          p_name?: string
+          p_phone?: string
+          p_postal_code?: string
+          p_set_address?: boolean
+          p_set_city?: boolean
+          p_set_email?: boolean
+          p_set_phone?: boolean
+          p_set_postal_code?: boolean
+          p_set_state?: boolean
+          p_state?: string
+        }
+        Returns: Json
+      }
+      update_institute_employee: {
+        Args: {
+          p_designation?: string
+          p_employee_id: string
+          p_employment_type?: string
+          p_institute_id: string
+          p_joining_date?: string
+          p_leaving_date?: string
+          p_set_joining_date?: boolean
+          p_set_leaving_date?: boolean
+        }
+        Returns: Json
+      }
+      update_institute_member: {
+        Args: {
+          p_address?: string
+          p_avatar_url?: string
+          p_branch_access_type?: string
+          p_branch_ids?: string[]
+          p_date_of_birth?: string
+          p_email?: string
+          p_first_name?: string
+          p_gender?: string
+          p_institute_id: string
+          p_last_name?: string
+          p_member_id: string
+          p_notification_preferences?: Json
+          p_phone?: string
+          p_role_ids?: string[]
+          p_set_address?: boolean
+          p_set_avatar_url?: boolean
+          p_set_branches?: boolean
+          p_set_date_of_birth?: boolean
+          p_set_email?: boolean
+          p_set_gender?: boolean
+          p_set_last_name?: boolean
+          p_set_notification_preferences?: boolean
+          p_set_phone?: boolean
+          p_set_roles?: boolean
+        }
+        Returns: Json
+      }
+      update_institute_professor: {
+        Args: {
+          p_bio?: string
+          p_institute_id: string
+          p_professor_id: string
+          p_qualifications?: string
+          p_set_bio?: boolean
+          p_set_qualifications?: boolean
+          p_set_teaching_experience_months?: boolean
+          p_teaching_experience_months?: number
+        }
+        Returns: Json
+      }
+      update_institute_role: {
+        Args: {
+          p_description?: string
+          p_institute_id: string
+          p_name?: string
+          p_permission_ids?: string[]
+          p_role_id: string
+          p_set_description?: boolean
+          p_status?: string
+        }
+        Returns: Json
+      }
+      upsert_subscription_override: {
+        Args: {
+          p_feature_id: string
+          p_is_enabled: boolean
+          p_limit_value: number
+          p_reason: string
+          p_subscription_id: string
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
 }
 
-type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
 
 type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
@@ -778,107 +2120,117 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-      Row: infer R
-    }
-    ? R
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
     : never
-  : never
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I
     }
     ? I
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-      Insert: infer I
-    }
-    ? I
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
     : never
-  : never
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U
     }
     ? U
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-      Update: infer U
-    }
-    ? U
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
     : never
-  : never
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never
-> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-  : never
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never
-> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-  : never
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
 
 export const Constants = {
-  "public": {
-          Enums: {
-            
-          }
-        }
+  public: {
+    Enums: {},
+  },
 } as const

@@ -10,6 +10,11 @@ import {
   type SubscriptionsService,
   subscriptionsService,
 } from '../platform/subscriptions/index.js';
+import {
+  createCoursesRouter,
+  createSessionsRouter,
+  createSubjectsRouter,
+} from '../academic/index.js';
 import { createBranchesRouter } from './branches/index.js';
 import { createEmployeesRouter } from './employees/index.js';
 import { createInstitutesController } from './institutes.controller.js';
@@ -39,6 +44,9 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   membersRouter?: Router;
   employeesRouter?: Router;
   professorsRouter?: Router;
+  academicSessionsRouter?: Router;
+  coursesRouter?: Router;
+  subjectsRouter?: Router;
   publicInvitationsRouter?: Router;
   service?: InstitutesService;
   membersService?: MembersService;
@@ -193,6 +201,34 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
       subscriptionMiddleware: activeSubscription,
     });
   router.use('/:instituteId/professors', professorsRouter);
+
+  // Academic Sessions, Courses and Subjects (Task 12)
+  const academicSessionsRouter =
+    options.academicSessionsRouter ??
+    createSessionsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/academic-sessions', academicSessionsRouter);
+
+  const coursesRouter =
+    options.coursesRouter ??
+    createCoursesRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/courses', coursesRouter);
+
+  const subjectsRouter =
+    options.subjectsRouter ??
+    createSubjectsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/subjects', subjectsRouter);
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);

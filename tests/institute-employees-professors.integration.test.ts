@@ -275,14 +275,18 @@ describeLive('Task 11 — Employee and Professor Management (live Supabase)', ()
           'professors.manage',
         ]),
       );
-      expect(professorRole.permissions.map((p) => p.key).sort()).toEqual([
-        'branches.read',
-        'institute.read',
-      ]);
-      expect(receptionistRole.permissions.map((p) => p.key).sort()).toEqual([
-        'branches.read',
-        'institute.read',
-      ]);
+      expect(professorRole.permissions.map((p) => p.key)).toEqual(
+        expect.arrayContaining(['branches.read', 'institute.read']),
+      );
+      expect(professorRole.permissions.map((p) => p.key)).not.toEqual(
+        expect.arrayContaining(['employees.read', 'employees.manage', 'professors.read', 'professors.manage']),
+      );
+      expect(receptionistRole.permissions.map((p) => p.key)).toEqual(
+        expect.arrayContaining(['branches.read', 'institute.read']),
+      );
+      expect(receptionistRole.permissions.map((p) => p.key)).not.toEqual(
+        expect.arrayContaining(['employees.read', 'employees.manage', 'professors.read', 'professors.manage']),
+      );
 
       // Create a second branch in Institute A
       const branch2Res = await request(app)

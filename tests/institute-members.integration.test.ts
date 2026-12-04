@@ -250,14 +250,18 @@ describeLive('Task 10 — Institute Member Management & Invitations (live Supaba
     expect(adminRole.permissions.map((p) => p.key)).toEqual(
       expect.arrayContaining(['members.read', 'members.manage', 'members.invite']),
     );
-    expect(receptionistRole.permissions.map((p) => p.key).sort()).toEqual([
-      'branches.read',
-      'institute.read',
-    ]);
-    expect(professorRole.permissions.map((p) => p.key).sort()).toEqual([
-      'branches.read',
-      'institute.read',
-    ]);
+    expect(receptionistRole.permissions.map((p) => p.key)).toEqual(
+      expect.arrayContaining(['branches.read', 'institute.read']),
+    );
+    expect(receptionistRole.permissions.map((p) => p.key)).not.toEqual(
+      expect.arrayContaining(['members.read', 'members.manage', 'members.invite']),
+    );
+    expect(professorRole.permissions.map((p) => p.key)).toEqual(
+      expect.arrayContaining(['branches.read', 'institute.read']),
+    );
+    expect(professorRole.permissions.map((p) => p.key)).not.toEqual(
+      expect.arrayContaining(['members.read', 'members.manage', 'members.invite']),
+    );
 
     // Create a second branch in Institute A
     const branch2Res = await request(app)

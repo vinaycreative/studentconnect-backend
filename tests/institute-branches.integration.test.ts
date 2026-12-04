@@ -301,8 +301,10 @@ describeLive('Task 09 — Institute & Branch Management (live Supabase)', () => 
       expect.arrayContaining(['institute.read', 'institute.update', 'branches.read', 'branches.manage']),
     );
     for (const nonAdmin of [receptionistRole, accountantRole, counselorRole, professorRole]) {
-      const keys = nonAdmin.permissions.map((p) => p.key).sort();
-      expect(keys).toEqual(['branches.read', 'institute.read']);
+      const keys = nonAdmin.permissions.map((p) => p.key);
+      expect(keys).toEqual(expect.arrayContaining(['branches.read', 'institute.read']));
+      expect(keys).not.toContain('branches.manage');
+      expect(keys).not.toContain('institute.update');
     }
 
     // 2. Unsubscribed access restrictions: dashboard reads allowed, mutations blocked
