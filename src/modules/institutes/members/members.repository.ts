@@ -375,12 +375,12 @@ export const listMembers = async (
   );
   if (filterErr) throw filterErr;
 
-  const matched = pageRows ?? [];
+  const total = Number(pageRows?.[0]?.total_count ?? 0);
+  const matched = (pageRows ?? []).filter((row) => row.id !== null);
   if (matched.length === 0) {
-    return { members: [], total: 0 };
+    return { members: [], total };
   }
 
-  const total = Number(matched[0]?.total_count ?? matched.length);
   const pageIds = matched.map((r) => r.id);
 
   const { data, error } = await db

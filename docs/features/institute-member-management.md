@@ -21,6 +21,7 @@
   - Ownership transfer and external email/SMS provider integration.
 
 ## Contracts (only applicable entries)
+- Member pagination totals remain accurate on out-of-range pages. `include_archived=false` excludes archived members; only boolean values or the strings `true`/`false` are accepted.
 - API:
   - `GET /v1/institutes/:instituteId/members` -> `200 { data: { members }, pagination }`
   - `GET /v1/institutes/:instituteId/members/:memberId` -> `200 { data: { member } }`

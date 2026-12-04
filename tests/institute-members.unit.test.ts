@@ -19,6 +19,11 @@ import {
 import type { InstituteContext } from '../src/shared/express.d.js';
 
 const INSTITUTE_ID = randomUUID();
+it('parses explicit include_archived=false without treating the string as truthy', () => {
+  expect(listMembersQuerySchema.parse({ include_archived: 'false' }).include_archived).toBe(false);
+  expect(listMembersQuerySchema.parse({ include_archived: 'true' }).include_archived).toBe(true);
+  expect(listMembersQuerySchema.safeParse({ include_archived: 'invalid' }).success).toBe(false);
+});
 const MEMBER_ID = randomUUID();
 const INVITATION_ID = randomUUID();
 const AUTH_ID = randomUUID();

@@ -21,6 +21,11 @@
   - Payment gateways, `platform_plans` / `platform_subscriptions` tables, and domain-level RBAC permission keys beyond Foundation RLS.
 
 ## Acceptance criteria & verification
+
+### Current discovery contract
+
+`GET /v1/institutes` returns `{ data: { institutes: InstituteWithMembership[] }, pagination: { total, limit, offset } }`. Exact fields and query validation are maintained in `src/modules/institutes/institutes.types.ts` and `institutes.schema.ts`. Institute-scoped access tokens narrow discovery via RLS; use `/v1/auth/institute/switch` for a different workspace. `GET /v1/institutes/:instituteId` now enforces institute context and rejects foreign scoped tokens with `403 CROSS_TENANT_ACCESS_DENIED`, and absent active membership with `403 INSTITUTE_ACCESS_DENIED`.
+
 | ID | Observable result | Test / evidence | Status |
 | --- | --- | --- | --- |
 | AC-01 | Public registration accepts only the 7 required fields (no password/branch config) and atomically creates pending auth/institute, owner, branch, roles, and permissions | `tests/institutes.unit.test.ts`, `tests/institutes.integration.test.ts` (applied & verified on `ghgspbdhbwkqrkcagtvo`) | Verified |

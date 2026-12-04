@@ -234,18 +234,31 @@ describeLive('platform auth & RBAC (live Supabase integration)', () => {
       .set('Cookie', [refreshCookie])
       .send({});
     expect(refreshRes.status).toBe(200);
-    const accessToken2 = refreshRes.body.data.access_token as string;
-    const refreshToken2 = refreshRes.body.data.refresh_token as string;
+    let accessToken2 = refreshRes.body.data.access_token as string;
+    let refreshToken2 = refreshRes.body.data.refresh_token as string;
     const session2Id = refreshRes.body.data.session.id as string;
     expect(refreshToken2).not.toBe(refreshToken1);
+
+    const secondRotation = await request(app).post('/v1/auth/platform/refresh')
+      .send({ refresh_token: refreshToken2 }).expect(200);
+    accessToken2 = secondRotation.body.data.access_token;
+    refreshToken2 = secondRotation.body.data.refresh_token;
+
+    const concurrent = await Promise.all([0, 1].map(() => request(app)
+      .post('/v1/auth/platform/refresh').send({ refresh_token: refreshToken2 })));
+    expect(concurrent.map((r) => r.status).sort()).toEqual([200, 401]);
+    expect(concurrent.find((r) => r.status === 401)!.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+    accessToken2 = concurrent.find((r) => r.status === 200)!.body.data.access_token;
+    refreshToken2 = concurrent.find((r) => r.status === 200)!.body.data.refresh_token;
 
     // Replay of old refresh token is rejected
     const replayRes = await request(app)
       .post('/v1/auth/platform/refresh')
       .send({ refresh_token: refreshToken1 });
     expect(replayRes.status).toBe(401);
+    expect(replayRes.body.error.code).toBe('REFRESH_TOKEN_REUSED');
 
-    // Explicitly revoke session2 and confirm immediate access & refresh denial
+    // Replay-revoked sessions cannot manage sessions or use access/refresh tokens.
     await request(app)
       .delete(`/v1/auth/platform/sessions/${session2Id}`)
       .set('Authorization', `Bearer ${accessToken2}`)
@@ -320,6 +333,44 @@ describeLive('platform auth & RBAC (live Supabase integration)', () => {
     expect(customRoleRes.status).toBe(201);
     const customRoleId = customRoleRes.body.data.role.id as string;
     createdRoleIds.push(customRoleId);
+
+    // H2: a delegated manager cannot acquire or delegate permissions they lack.
+    const plansPerm = (seededPerms ?? []).find((p) => p.key === 'plans.manage')!;
+    const delegatedDb = userDb(adminTokenForRbac);
+    await request(app).put(`/v1/platform/rbac/roles/${customRoleId}/permissions`)
+      .set('Authorization', `Bearer ${adminTokenForRbac}`)
+      .send({ permission_ids: [plansPerm.id] }).expect(403);
+    const escalation = await delegatedDb.rpc('set_platform_role_permissions', {
+      p_role_id: customRoleId, p_permission_ids: [plansPerm.id],
+    });
+    expect(escalation.error?.message).toContain('PRIVILEGE_ESCALATION');
+    await request(app).put(`/v1/platform/rbac/accounts/${supportAuthId}/roles`)
+      .set('Authorization', `Bearer ${adminTokenForRbac}`)
+      .send({ role_ids: [superAdminRole.id] }).expect(403);
+    expect((await delegatedDb.rpc('set_platform_auth_roles', {
+      p_auth_id: supportAuthId, p_role_ids: [superAdminRole.id],
+    })).error?.message).toContain('SUPER_ADMIN_PROTECTED');
+    expect((await delegatedDb.from('platform_auth_roles').insert({ auth_id: supportAuthId, role_id: superAdminRole.id })).error).not.toBeNull();
+    expect((await delegatedDb.from('platform_role_permissions').insert({ role_id: customRoleId, permission_id: plansPerm.id })).error).not.toBeNull();
+    expect((await delegatedDb.rpc('set_platform_role_permissions', {
+      p_role_id: superAdminRole.id, p_permission_ids: [],
+    })).error?.message).toContain('SUPER_ADMIN_PROTECTED');
+    const protectedAccount = await adminDb().from('platform_auth_roles').select('auth_id').eq('role_id', superAdminRole.id).limit(1).single();
+    expect(protectedAccount.error).toBeNull();
+    expect((await delegatedDb.rpc('set_platform_auth_roles', {
+      p_auth_id: protectedAccount.data!.auth_id, p_role_ids: [],
+    })).error?.message).toContain('SUPER_ADMIN_PROTECTED');
+    expect((await delegatedDb.rpc('create_platform_account', {
+      p_first_name: 'Forged', p_last_name: 'Actor', p_email: `forged.${suffix}@example.com`,
+      p_phone: '', p_role_ids: [superAdminRole.id], p_activation_token_hash: 'not-a-token',
+      p_activation_expires_at: new Date(Date.now() + 60_000).toISOString(),
+      p_actor_auth_id: protectedAccount.data!.auth_id,
+    })).error?.code).toBe('42501');
+    const forgedActor = await request(app).post('/v1/platform/rbac/accounts')
+      .set('Authorization', `Bearer ${adminTokenForRbac}`)
+      .send({ first_name: 'Forged', last_name: 'Actor', email: `forged.${suffix}@example.com`,
+        role_ids: [superAdminRole.id], actor_auth_id: protectedAccount.data!.auth_id }).expect(403);
+    expect(forgedActor.body.error.code).toBe('SUPER_ADMIN_PROTECTED');
 
     const assignRoleRes = await request(app)
       .put(`/v1/platform/rbac/accounts/${supportAuthId}/roles`)
@@ -407,11 +458,16 @@ describeLive('platform auth & RBAC (live Supabase integration)', () => {
       .expect(200);
     expect(newLoginRes.body.data.mfa_required).toBe(true);
 
-    // 13. Logout revokes session immediately
-    const logoutRes = await request(app)
-      .post('/v1/auth/platform/logout')
-      .set('Authorization', `Bearer ${adminTokenForRbac}`);
-    expect(logoutRes.status).toBe(204);
+    // 13. Logout racing refresh revokes the session and any rotated successor.
+    const [raceRefresh] = await Promise.all([
+      request(app).post('/v1/auth/platform/refresh').send({ refresh_token: confirmRes.body.data.refresh_token }),
+      request(app).post('/v1/auth/platform/logout')
+        .set('Authorization', `Bearer ${adminTokenForRbac}`).expect(204),
+    ]);
+    expect([200, 401]).toContain(raceRefresh.status);
+    const successor = raceRefresh.status === 200 ? raceRefresh.body.data : confirmRes.body.data;
+    await request(app).get('/v1/auth/platform/me').set('Authorization', `Bearer ${successor.access_token}`).expect(401);
+    await request(app).post('/v1/auth/platform/refresh').send({ refresh_token: successor.refresh_token }).expect(401);
 
     const afterLogoutMe = await request(app)
       .get('/v1/auth/platform/me')

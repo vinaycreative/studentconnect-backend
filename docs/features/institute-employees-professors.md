@@ -20,6 +20,7 @@
   - Payroll, employee attendance, leave management, professor subject assignments (`academic_professor_subjects`), batch assignments (`academic_professor_batch_assignments`), and lecture scheduling.
 
 ## Contracts (only applicable entries)
+- Employee/professor pagination totals describe the authorized filtered dataset even when no page records are returned. Authenticated direct table writes are forbidden, including column grants; supported mutations use the existing RPCs.
 - API:
   - `GET /v1/institutes/:instituteId/employees` -> `200 { data: { employees }, pagination }`
   - `GET /v1/institutes/:instituteId/employees/:employeeId` -> `200 { data: { employee } }`

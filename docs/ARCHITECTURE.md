@@ -229,7 +229,7 @@ Paginated response:
 
 ```json
 {
-  "data": [],
+  "data": { "resource_plural": [] },
   "pagination": {}
 }
 ```

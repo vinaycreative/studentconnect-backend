@@ -42,6 +42,7 @@
   - Reads are dashboard-accessible (`requireSubscription: false`) and scoped to authorized branches via RLS and service-level checks.
   - Mutations require active subscription, `academic.enabled` entitlement, `academic.professor_assignments.manage`, and authorized branch scope (`batch.branch_id` for batch assignments; professor branch containment / all-branch access for subject expertise).
   - Teaching assignments and subject expertise never grant CRM permissions or administrative branch access.
+  - A professor whose member has selected-branch access with no assigned branches requires an actor with all-branch authority for expertise mutations. Assignment-only custom roles receive authorized professor/batch/subject summaries without unrelated module read permissions.
 - Data:
   - Tables: `academic_professor_subjects`, `academic_professor_batch_assignments`.
   - Composite tenant-aware FKs (`ON DELETE RESTRICT`), no `DELETE` on `academic_professor_batch_assignments`, `completed` and `cancelled` assignments immutable.

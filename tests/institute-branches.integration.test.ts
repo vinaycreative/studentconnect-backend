@@ -744,6 +744,11 @@ describeLive('Task 09 — Institute & Branch Management (live Supabase)', () => 
       .eq('branch_id', instA.mainBranchId);
     expect(histAssign).toHaveLength(1);
 
+    const explicitlyExcluded = await request(app)
+      .get(`/v1/institutes/${instA.instituteId}/branches?include_archived=false`)
+      .set('Authorization', `Bearer ${instA.accessToken}`).expect(200);
+    expect(explicitlyExcluded.body.data.branches.map((b: { id: string }) => b.id)).not.toContain(instA.mainBranchId);
+
     // Archived branch excluded from default list, included when status=archived or include_archived=true
     const defaultList = await request(app)
       .get(`/v1/institutes/${instA.instituteId}/branches`)

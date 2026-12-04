@@ -372,6 +372,10 @@ describeLive('Task 10 — Institute Member Management & Invitations (live Supaba
       .set('Authorization', `Bearer ${instA.accessToken}`)
       .expect(200);
     expect(archM1.body.data.member.status).toBe('archived');
+    const explicitlyExcluded = await request(app)
+      .get(`/v1/institutes/${instA.instituteId}/members?include_archived=false`)
+      .set('Authorization', `Bearer ${instA.accessToken}`).expect(200);
+    expect(explicitlyExcluded.body.data.members.map((m: { id: string }) => m.id)).not.toContain(member1Id);
 
     // Archived member cannot be modified or reactivated
     await request(app)

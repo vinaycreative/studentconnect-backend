@@ -208,12 +208,12 @@ export const listCourses = async (
   });
   if (filterErr) throw filterErr;
 
-  const matched = pageRows ?? [];
+  const total = Number(pageRows?.[0]?.total_count ?? 0);
+  const matched = (pageRows ?? []).filter((row) => row.id !== null);
   if (matched.length === 0) {
-    return { courses: [], total: 0 };
+    return { courses: [], total };
   }
 
-  const total = Number(matched[0]?.total_count ?? matched.length);
   const pageIds = matched.map((r) => r.id);
 
   const [coursesRes, branchOverridesRes] = await Promise.all([

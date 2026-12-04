@@ -11,6 +11,7 @@
     "supabase:start": "node scripts/local.mjs start",
     "supabase:stop": "node scripts/local.mjs stop",
     "supabase:reset": "node scripts/local.mjs reset",
+    "supabase:seed": "node --import tsx scripts/seed-local.mjs",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",

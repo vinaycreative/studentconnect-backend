@@ -27,6 +27,7 @@
   - Ownership transfer and new business tables.
 
 ## Contracts (only applicable entries)
+- Branch mutations use RPCs exclusively; authenticated direct column writes are revoked. Institute profile updates retain their RLS client path with a database trigger enforcing active status and subscription eligibility. `include_archived=false` excludes archived branches.
 - API:
   - `GET /v1/institutes/:instituteId` -> `200 { data: { institute } }`
   - `PATCH /v1/institutes/:instituteId` -> `200 { data: { institute } }`

@@ -66,7 +66,7 @@ export const listMembersQuerySchema = z.object({
     .optional()
     .transform((v) => (v && v.length > 0 ? v : undefined)),
   status: z.enum(['active', 'inactive', 'archived']).optional(),
-  include_archived: z.coerce.boolean().default(false),
+  include_archived: z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]).default(false),
   branch_access_type: z.enum(['all', 'selected']).optional(),
   branch_id: z.uuid('Invalid branch ID').optional(),
   role_id: z.uuid('Invalid role ID').optional(),

@@ -3,6 +3,8 @@
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
 ## Unreleased
+- Closed local Milestone 01 remediation: fixed filtered pagination totals, entitlement usage leakage, direct column-write subscription bypasses and false-valued archive filters; added targeted security regressions and catalog checks. Clean migration replay, typecheck/lint/build, all 102 tests (28.37s) and frontend seed smoke passed. Reconciled 181 endpoint contracts. Hosted advisor deployment checks and nonblocking SQL lint cleanup remain explicitly deferred; new migrations were applied locally only.
+- Added private local frontend seed accounts/scenarios and source-linked API contract navigation; verified clean migration replay and 95 passing local tests with multi-rotation replay checks. Final milestone acceptance remains blocked by a reproduced out-of-range pagination total defect and documented verification gaps.
 - Made local Supabase the default development/test environment, added guarded local lifecycle commands and explicit remote test opt-in, verified clean migration replay and all 95 tests locally in 26.21 seconds. Fixed the invitation cooldown test's dependency on remote request latency.
 - Initial reusable backend foundation (not a configured product).
 - Reset backend to clean foundation: removed outdated business implementations, identity endpoints, legacy auth/tenant/RBAC middleware, obsolete migrations, and domain tests pending updated product and logical database architecture specifications.

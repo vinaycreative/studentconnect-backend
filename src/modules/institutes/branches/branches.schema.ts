@@ -31,7 +31,7 @@ export const branchParamsSchema = z.object({
 
 export const listBranchesQuerySchema = z.object({
   status: z.enum(['active', 'inactive', 'archived']).optional(),
-  include_archived: z.coerce.boolean().default(false),
+  include_archived: z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]).default(false),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });

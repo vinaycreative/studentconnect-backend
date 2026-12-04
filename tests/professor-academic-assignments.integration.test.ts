@@ -28,6 +28,7 @@ describeLive('Task 14 — Professor Academic Assignments (live Supabase)', () =>
   const createdProfessorIds: string[] = [];
   const createdMemberIds: string[] = [];
   const createdAssignmentIds: string[] = [];
+  const closureSessionIds: string[] = [];
   const createdProfessorSubjectKeys: Array<{ professorId: string; subjectId: string }> = [];
   const createdOverrideKeys: Array<{ subscriptionId: string; featureId: string }> = [];
 
@@ -634,6 +635,9 @@ describeLive('Task 14 — Professor Academic Assignments (live Supabase)', () =>
     if (createdBatchIds.length > 0) {
       await adminDb().from('academic_batches').delete().in('id', createdBatchIds);
     }
+    if (closureSessionIds.length > 0) {
+      await adminDb().from('academic_sessions').delete().in('id', closureSessionIds);
+    }
     if (createdCourseIds.length > 0) {
       await adminDb().from('academic_course_subjects').delete().in('course_id', createdCourseIds);
       await adminDb().from('academic_course_branches').delete().in('course_id', createdCourseIds);
@@ -650,6 +654,45 @@ describeLive('Task 14 — Professor Academic Assignments (live Supabase)', () =>
       await adminDb().from('institute_member_roles').delete().in('member_id', createdMemberIds);
       await adminDb().from('institute_members').delete().in('id', createdMemberIds);
     }
+  });
+
+  it('H1: hydrates course and batch mutation responses with only their own manage permission', async () => {
+    const base = `/v1/institutes/${instA.instituteId}`;
+    const ownerAuth = `Bearer ${instA.accessToken}`;
+    const { data: permissions, error } = await adminDb().from('institute_permissions').select('id,key')
+      .in('key', ['academic.courses.manage', 'academic.batches.manage']);
+    expect(error).toBeNull();
+    const role = await request(app).post(`${base}/roles`).set('Authorization', ownerAuth)
+      .send({ name: `Hydration ${uid}`, permission_ids: [permissions!.find((p) => p.key === 'academic.courses.manage')!.id] }).expect(201);
+    const actor = await ensureReusableStaffMember({ instituteId: instA.instituteId,
+      ownerAccessToken: instA.accessToken, firstName: 'Hydration', lastName: uid,
+      email: `hydration.${uid}@example.com`, branchAccessType: 'all', roleIds: [role.body.data.role.id] });
+    const auth = `Bearer ${actor.accessToken}`;
+    const course = await request(app).post(`${base}/courses`).set('Authorization', auth)
+      .send({ name: `Hydration ${uid}`, base_fee: 100, branch_availability_type: 'selected',
+        branches: [{ branch_id: instA.mainBranchId }], subjects: [{ subject_id: subjBioId, sort_order: 1 }] }).expect(201);
+    const courseId = course.body.data.course.id;
+    createdCourseIds.push(courseId);
+    expect(course.body.data.course.branches[0].branch_id).toBe(instA.mainBranchId);
+    expect(course.body.data.course.subjects[0].subject_id).toBe(subjBioId);
+    for (const endpoint of ['branches', 'subjects']) await request(app).get(`${base}/${endpoint}`).set('Authorization', auth).expect(403);
+    await request(app).patch(`${base}/courses/${courseId}`).set('Authorization', auth)
+      .send({ description: 'Committed with hydrated response' }).expect(200);
+    const session = await request(app).post(`${base}/academic-sessions`).set('Authorization', ownerAuth)
+      .send({ name: `Hydration ${uid}`, start_date: '2027-01-01', end_date: '2027-12-31' }).expect(201);
+    closureSessionIds.push(session.body.data.session.id);
+    await request(app).patch(`${base}/roles/${role.body.data.role.id}`).set('Authorization', ownerAuth)
+      .send({ permission_ids: [permissions!.find((p) => p.key === 'academic.batches.manage')!.id] }).expect(200);
+    const batch = await request(app).post(`${base}/batches`).set('Authorization', auth)
+      .send({ name: `Hydration ${uid}`, course_id: courseId, branch_id: instA.mainBranchId,
+        session_id: session.body.data.session.id }).expect(201);
+    createdBatchIds.push(batch.body.data.batch.id);
+    expect(batch.body.data.batch.course.id).toBe(courseId);
+    expect(batch.body.data.batch.branch.id).toBe(instA.mainBranchId);
+    expect(batch.body.data.batch.session.id).toBe(session.body.data.session.id);
+    await request(app).patch(`${base}/batches/${batch.body.data.batch.id}`).set('Authorization', auth)
+      .send({ description: 'Committed with hydrated response' }).expect(200);
+    for (const endpoint of ['courses', 'academic-sessions']) await request(app).get(`${base}/${endpoint}`).set('Authorization', auth).expect(403);
   });
 
   it(
@@ -1194,6 +1237,48 @@ describeLive('Task 14 — Professor Academic Assignments (live Supabase)', () =>
           roleIds: [profRoleId],
         }),
       ]);
+
+      // M6: teaching assignments never confer administrative branch authority.
+      const noBranchExpertise = await request(app)
+        .post(`/v1/institutes/${instA.instituteId}/professors/${profExternalId}/subjects`)
+        .set('Authorization', `Bearer ${branchMgr.accessToken}`)
+        .send({ subject_id: subjBioId }).expect(403);
+      expect(noBranchExpertise.body.error.code).toBe('BRANCH_ACCESS_DENIED');
+      const deniedDirect = await userDb(branchMgr.accessToken).rpc('assign_professor_subject', {
+        p_institute_id: instA.instituteId, p_professor_id: profExternalId, p_subject_id: subjBioId,
+      });
+      expect(deniedDirect.error?.message).toContain('BRANCH_ACCESS_DENIED');
+
+      // H1: assignment-only custom permissions hydrate summaries without cross-module reads.
+      const { data: assignmentPermissions, error: permissionsError } = await adminDb().from('institute_permissions')
+        .select('id').in('key', ['academic.professor_assignments.read', 'academic.professor_assignments.manage']);
+      expect(permissionsError).toBeNull();
+      const limitedRole = await request(app).post(`/v1/institutes/${instA.instituteId}/roles`)
+        .set('Authorization', `Bearer ${instA.accessToken}`)
+        .send({ name: `Assignment only ${uid}`, permission_ids: assignmentPermissions!.map((p) => p.id) }).expect(201);
+      const limited = await ensureReusableStaffMember({
+        instituteId: instA.instituteId, ownerAccessToken: instA.accessToken,
+        firstName: 'Limited', lastName: uid, email: `limited.${uid}@example.com`,
+        branchAccessType: 'all', roleIds: [limitedRole.body.data.role.id],
+      });
+      const base = `/v1/institutes/${instA.instituteId}`;
+      for (const collection of ['professors', 'subjects', 'courses', 'batches', 'branches']) {
+        await request(app).get(`${base}/${collection}`).set('Authorization', `Bearer ${limited.accessToken}`).expect(403);
+      }
+      const expertise = await request(app).post(`${base}/professors/${profExternalId}/subjects`)
+        .set('Authorization', `Bearer ${limited.accessToken}`).send({ subject_id: subjBioId }).expect(201);
+      expect(expertise.body.data.subject.subject_id).toBe(subjBioId);
+      createdProfessorSubjectKeys.push({ professorId: profExternalId, subjectId: subjBioId });
+      const assignment = await request(app).post(`${base}/professor-assignments`)
+        .set('Authorization', `Bearer ${limited.accessToken}`)
+        .send({ professor_id: profExternalId, batch_id: batchMainWithSubjId, subject_id: subjChemId, start_date: '2027-01-01' }).expect(201);
+      createdAssignmentIds.push(assignment.body.data.assignment.id);
+      expect(assignment.body.data.assignment.professor.id).toBe(profExternalId);
+      expect(assignment.body.data.assignment.batch.id).toBe(batchMainWithSubjId);
+      expect(assignment.body.data.assignment.subject.id).toBe(subjChemId);
+      const filtered = await request(app).get(`${base}/professor-assignments?branch_id=${instA.mainBranchId}&professor_id=${profExternalId}`)
+        .set('Authorization', `Bearer ${limited.accessToken}`).expect(200);
+      expect(filtered.body.data.assignments.map((a: { id: string }) => a.id)).toContain(assignment.body.data.assignment.id);
 
       // Predefined Professor role has academic.professor_assignments.read (reads succeed) and lacks .manage (writes 403)
       const [profReadAssigns, profReadExp, profWriteAssign, profWriteExp] = await Promise.all([

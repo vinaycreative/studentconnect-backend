@@ -19,6 +19,7 @@
   - Batches (`academic_batches`), classrooms (`institute_classrooms`), professor subject expertise (`academic_professor_subjects`), professor batch assignments (`academic_professor_batch_assignments`), timetables, admissions, and student fee agreements.
 
 ## Contracts (only applicable entries)
+- Course pagination totals describe the full authorized filtered dataset, including empty and out-of-range pages. Academic related summaries hydrate with the caller's relevant module permission; unrelated module read permissions are not required.
 - API:
   - `/v1/institutes/:instituteId/academic-sessions`:
     - `GET /` -> `200 { data: { sessions }, pagination }`

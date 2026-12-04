@@ -190,14 +190,27 @@ describeLive('institute authentication (live Supabase integration)', () => {
       .set('Cookie', [refreshCookie])
       .send({});
     expect(refreshRes.status).toBe(200);
-    const rotatedRefresh = refreshRes.body.data.refresh_token as string;
-    const rotatedAccess = refreshRes.body.data.access_token as string;
+    let rotatedRefresh = refreshRes.body.data.refresh_token as string;
+    let rotatedAccess = refreshRes.body.data.access_token as string;
     expect(rotatedRefresh).not.toBe(refresh_token);
+
+    const secondRotation = await request(app).post('/v1/auth/institute/refresh')
+      .send({ refresh_token: rotatedRefresh }).expect(200);
+    rotatedRefresh = secondRotation.body.data.refresh_token;
+    rotatedAccess = secondRotation.body.data.access_token;
+
+    const concurrent = await Promise.all([0, 1].map(() => request(app)
+      .post('/v1/auth/institute/refresh').send({ refresh_token: rotatedRefresh })));
+    expect(concurrent.map((r) => r.status).sort()).toEqual([200, 401]);
+    expect(concurrent.find((r) => r.status === 401)!.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+    rotatedRefresh = concurrent.find((r) => r.status === 200)!.body.data.refresh_token;
+    rotatedAccess = concurrent.find((r) => r.status === 200)!.body.data.access_token;
 
     const replayRefresh = await request(app)
       .post('/v1/auth/institute/refresh')
       .send({ refresh_token });
     expect(replayRefresh.status).toBe(401);
+    expect(replayRefresh.body.error.code).toBe('REFRESH_TOKEN_REUSED');
 
     // Replay detection revokes the entire session, including the rotated access token.
     await request(app)
@@ -214,6 +227,19 @@ describeLive('institute authentication (live Supabase integration)', () => {
       .post('/v1/auth/institute/refresh')
       .send({ refresh_token: rotatedRefresh })
       .expect(401);
+
+    // Explicit logout racing a rotation must never leave a usable successor.
+    const raceLogin = await request(app).post('/v1/auth/institute/login')
+      .send({ identifier: normalizedEmail, password }).expect(200);
+    const [raceRefresh] = await Promise.all([
+      request(app).post('/v1/auth/institute/refresh').send({ refresh_token: raceLogin.body.data.refresh_token }),
+      request(app).post('/v1/auth/institute/logout')
+        .set('Authorization', `Bearer ${raceLogin.body.data.access_token}`).expect(204),
+    ]);
+    expect([200, 401]).toContain(raceRefresh.status);
+    const successor = raceRefresh.status === 200 ? raceRefresh.body.data : raceLogin.body.data;
+    await request(app).get('/v1/auth/institute/me').set('Authorization', `Bearer ${successor.access_token}`).expect(401);
+    await request(app).post('/v1/auth/institute/refresh').send({ refresh_token: successor.refresh_token }).expect(401);
   }, 30_000);
 
   it('rejects unverified phone login, enforces cross-user session isolation, password change, and disabled status', async () => {

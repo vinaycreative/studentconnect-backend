@@ -167,6 +167,7 @@ describeLive('Task 08 — Institute RBAC & Branch Authorization (live Supabase)'
     ownerAuthId: string,
     codePrefix: string,
     academicEnabled: boolean,
+    startsAt?: string,
   ): Promise<string> => {
     const { data: plan, error: planErr } = await adminDb()
       .from('platform_plans')
@@ -234,6 +235,7 @@ describeLive('Task 08 — Institute RBAC & Branch Authorization (live Supabase)'
         p_plan_version_id: version.id,
         p_payment_confirmed: true,
         p_payment_reference: `TEST-PAY-${codePrefix}`,
+        ...(startsAt ? { p_starts_at: startsAt } : {}),
       },
     );
     if (subErr || !sub) throw subErr ?? new Error('Subscription activation failed');
@@ -241,6 +243,144 @@ describeLive('Task 08 — Institute RBAC & Branch Authorization (live Supabase)'
     createdSubscriptionIds.push(subObj.id);
     return subObj.id;
   };
+
+  it('H3: rejects all seven direct RBAC RPCs without eligibility', async () => {
+    const uid = randomUUID().slice(0, 8);
+    const owner = await registerActivateAndSetup(`gates.${uid}@example.com`, `+9181${randomInt(10_000_000, 99_999_999)}`, `Gates ${uid}`);
+    const db = userDb(owner.accessToken);
+    const institute = { p_institute_id: owner.instituteId };
+    const role = { ...institute, p_role_id: randomUUID() };
+    const member = { ...institute, p_member_id: owner.ownerMemberId };
+    const attempts = () => [
+      db.rpc('create_institute_role', { ...institute, p_name: 'Must not exist' }),
+      db.rpc('update_institute_role', { ...role, p_name: 'Forbidden' }),
+      db.rpc('archive_institute_role', role),
+      db.rpc('set_institute_member_roles', { ...member, p_role_ids: [] }),
+      db.rpc('assign_institute_member_role', { ...member, p_role_id: role.p_role_id }),
+      db.rpc('revoke_institute_member_role', { ...member, p_role_id: role.p_role_id }),
+      db.rpc('set_institute_member_branch_access', { ...member, p_branch_access_type: 'all' }),
+    ];
+    for (const result of await Promise.all(attempts())) {
+      expect(result.error?.message).toContain('SUBSCRIPTION_REQUIRED');
+    }
+    // Direct PostgREST must not bypass the RPC subscription gate.
+    expect((await db.from('institute_branches').update({ name: 'Bypassed' }).eq('id', owner.mainBranchId)).error).not.toBeNull();
+    expect((await db.from('institute_employees').insert({ institute_id: owner.instituteId,
+      member_id: owner.ownerMemberId, employee_code: 'BYPASS', designation: 'Teacher', employment_type: 'full_time' })).error).not.toBeNull();
+    expect((await db.from('institute_professors').insert({ institute_id: owner.instituteId,
+      member_id: owner.ownerMemberId, professor_code: 'BYPASS' })).error).not.toBeNull();
+    expect((await db.from('institutes').update({ description: 'Bypassed' }).eq('id', owner.instituteId)).error).not.toBeNull();
+    const nearExpiry = new Date(Date.now() + 3000);
+    nearExpiry.setUTCMonth(nearExpiry.getUTCMonth() - 1);
+    const subscriptionId = await createPlanAndActivateOwnerSub(owner.authId, `gate-${uid}`, true, nearExpiry.toISOString());
+    await new Promise((resolve) => setTimeout(resolve, 3100));
+    for (const result of await Promise.all(attempts())) {
+      expect(result.error?.message).toContain('SUBSCRIPTION_REQUIRED');
+    }
+    expect((await adminDb().from('platform_subscriptions').update({ status: 'expired' }).eq('id', subscriptionId)).error).toBeNull();
+    await createPlanAndActivateOwnerSub(owner.authId, `gate-active-${uid}`, true);
+    for (const status of ['suspended', 'deactivated']) {
+      expect((await adminDb().from('institutes').update({ status }).eq('id', owner.instituteId)).error).toBeNull();
+      for (const result of await Promise.all(attempts())) {
+        // Deactivated institutes are also removed by membership/permission helpers.
+        expect(result.error?.code).toBe('42501');
+        expect(result.error?.message).toMatch(/INSTITUTE_NOT_ACTIVE|PERMISSION_DENIED/);
+      }
+    }
+  });
+
+  it('M3: preserves discovery and entitlements but restricts usage and conflicting contexts', async () => {
+    const uid = randomUUID().slice(0, 8);
+    const owner = await registerActivateAndSetup(`context.${uid}@example.com`, `+9184${randomInt(10_000_000, 99_999_999)}`, `Context ${uid}`);
+    await createPlanAndActivateOwnerSub(owner.authId, `context-${uid}`, true);
+    const member = await createActiveMemberWithLogin({ instituteId: owner.instituteId,
+      email: `minimal.${uid}@example.com`, phone: `+9185${randomInt(10_000_000, 99_999_999)}`, firstName: 'Minimal' });
+    const base = `/v1/institutes/${owner.instituteId}`;
+    const auth = `Bearer ${member.accessToken}`;
+    const discovery = await request(app).get('/v1/institutes').set('Authorization', auth).expect(200);
+    expect(discovery.body.data.institutes.map((i: { id: string }) => i.id)).toContain(owner.instituteId);
+    const entitlements = await request(app).get(`${base}/entitlements`).set('Authorization', auth).expect(200);
+    expect(entitlements.body.data.entitlements.length).toBeGreaterThan(0);
+    expect(entitlements.body.data.usage).toEqual([]);
+    const snapshot = await userDb(member.accessToken).rpc('get_institute_entitlement_snapshot', { p_institute_id: owner.instituteId });
+    expect(snapshot.error).toBeNull();
+    expect((snapshot.data as { usage: object }).usage).toEqual({});
+    await request(app).get(`${base}/usage`).set('Authorization', auth).expect(403);
+    await request(app).get(`${base}/usage`).set('Authorization', `Bearer ${owner.accessToken}`).expect(200);
+    const switched = await request(app).post('/v1/auth/institute/switch').set('Authorization', auth)
+      .send({ institute_id: owner.instituteId }).expect(200);
+    const scopedAuth = `Bearer ${switched.body.data.access_token}`;
+    await request(app).get(`${base}/entitlements`).set('Authorization', scopedAuth).expect(200);
+    const conflict = await request(app).get(`${base}/entitlements`).set('Authorization', scopedAuth)
+      .set('X-Institute-Id', randomUUID()).expect(400);
+    expect(conflict.body.error.code).toBe('CONFLICTING_INSTITUTE_CONTEXT');
+    const cross = await request(app).get(`/v1/institutes/${randomUUID()}/entitlements`).set('Authorization', scopedAuth).expect(403);
+    expect(cross.body.error.code).toBe('CROSS_TENANT_ACCESS_DENIED');
+    const minimalDb = userDb(member.accessToken);
+    const permission = await adminDb().from('institute_permissions').select('id').eq('key', 'institute.read').single();
+    expect(permission.error).toBeNull();
+    const role = await request(app).post(`${base}/roles`).set('Authorization', `Bearer ${owner.accessToken}`)
+      .send({ name: 'Usage viewer', permission_ids: [permission.data!.id] }).expect(201);
+    await request(app).put(`${base}/members/${member.memberId}/roles`).set('Authorization', `Bearer ${owner.accessToken}`)
+      .send({ role_ids: [role.body.data.role.id] }).expect(200);
+    await request(app).get(`${base}/usage`).set('Authorization', auth).expect(200);
+    // An authenticated member still cannot directly grant themselves extra authority.
+    expect((await minimalDb.from('institute_member_roles').insert({ institute_id: owner.instituteId,
+      member_id: member.memberId, role_id: role.body.data.role.id })).error).not.toBeNull();
+  });
+
+  it('M5: preserves filtered totals across empty and out-of-range pages for every filtered list', async () => {
+    const uid = randomUUID().slice(0, 8);
+    const owner = await registerActivateAndSetup(`pages.${uid}@example.com`, `+9182${randomInt(10_000_000, 99_999_999)}`, `Pages ${uid}`);
+    await createPlanAndActivateOwnerSub(owner.authId, `page-${uid}`, true);
+    const base = `/v1/institutes/${owner.instituteId}`;
+    const auth = `Bearer ${owner.accessToken}`;
+    for (const collection of ['courses', 'employees', 'professors']) {
+      const empty = await request(app).get(`${base}/${collection}?limit=1&offset=100`).set('Authorization', auth).expect(200);
+      expect(empty.body.data[collection]).toEqual([]);
+      expect(empty.body.pagination).toEqual({ total: 0, limit: 1, offset: 100 });
+    }
+    await request(app).post(`${base}/courses`).set('Authorization', auth).send({ name: 'Needle Course', base_fee: 0 }).expect(201);
+    await request(app).post(`${base}/employees`).set('Authorization', auth).send({
+      member: { first_name: 'Needle Employee', branch_access_type: 'all' }, designation: 'Teacher', employment_type: 'full_time',
+    }).expect(201);
+    await request(app).post(`${base}/professors`).set('Authorization', auth).send({
+      member: { first_name: 'Needle Professor', branch_access_type: 'all' },
+    }).expect(201);
+    for (const collection of ['courses', 'members', 'employees', 'professors']) {
+      const first = await request(app).get(`${base}/${collection}?limit=1&search=Needle`).set('Authorization', auth).expect(200);
+      expect(first.body.data[collection]).toHaveLength(1);
+      expect(first.body.pagination.total).toBe(collection === 'members' ? 2 : 1);
+      const beyond = await request(app).get(`${base}/${collection}?limit=1&offset=100&search=Needle`).set('Authorization', auth).expect(200);
+      expect(beyond.body.data[collection]).toEqual([]);
+      expect(beyond.body.pagination).toEqual({ total: first.body.pagination.total, limit: 1, offset: 100 });
+      const absent = await request(app).get(`${base}/${collection}?search=Absent-${uid}`).set('Authorization', auth).expect(200);
+      expect(absent.body.data[collection]).toEqual([]);
+      expect(absent.body.pagination.total).toBe(0);
+    }
+  });
+
+  it('M1: protects every predefined lifecycle and Administrator permissions while allowing owner customization', async () => {
+    const uid = randomUUID().slice(0, 8);
+    const owner = await registerActivateAndSetup(`roles.${uid}@example.com`, `+9183${randomInt(10_000_000, 99_999_999)}`, `Roles ${uid}`);
+    await createPlanAndActivateOwnerSub(owner.authId, `roles-${uid}`, true);
+    const base = `/v1/institutes/${owner.instituteId}/roles`;
+    const auth = `Bearer ${owner.accessToken}`;
+    const roles = await request(app).get(base).set('Authorization', auth).expect(200);
+    for (const role of roles.body.data.roles as { id: string; system_key: string }[]) {
+      await request(app).patch(`${base}/${role.id}`).set('Authorization', auth).send({ status: 'inactive' }).expect(403);
+      await request(app).post(`${base}/${role.id}/archive`).set('Authorization', auth).expect(403);
+      const deleted = await adminDb().from('institute_roles').delete().eq('id', role.id);
+      expect(deleted.error?.message).toContain('SYSTEM_ROLE_PROTECTED');
+      await request(app).patch(`${base}/${role.id}`).set('Authorization', auth).send({ permission_ids: [] })
+        .expect(role.system_key === 'administrator' ? 403 : 200);
+      const direct = await userDb(owner.accessToken).rpc('update_institute_role', {
+        p_institute_id: owner.instituteId, p_role_id: role.id, p_permission_ids: [],
+      });
+      if (role.system_key === 'administrator') expect(direct.error).not.toBeNull();
+      else expect(direct.error).toBeNull();
+    }
+  });
 
   afterAll(async () => {
     if (createdSubscriptionIds.length > 0) {

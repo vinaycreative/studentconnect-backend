@@ -623,6 +623,7 @@ const formatInstituteSnapshot = (
 ): InstituteEntitlementSnapshot => {
   const usageMetrics = raw.entitlements
     .filter((e) => e.feature_type === 'limit' && e.entitlement_scope === 'institute')
+    .filter((e) => Object.prototype.hasOwnProperty.call(raw.usage, e.feature_key))
     .map((ent) => {
       const used = Object.prototype.hasOwnProperty.call(raw.usage, ent.feature_key)
         ? raw.usage[ent.feature_key]!

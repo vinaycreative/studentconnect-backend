@@ -836,7 +836,7 @@ describeLive('Task 11 — Employee and Professor Management (live Supabase)', ()
         .update({ designation: 'Unarchive' })
         .eq('id', emp1.id)
         .select('id');
-      expect(rlsArchErr).toBeNull();
+      expect(rlsArchErr?.code).toBe('42501');
       expect(rlsArchRows ?? []).toEqual([]);
 
       const { error: triggerArchErr } = await adminDb()
