@@ -56,200 +56,121 @@ export const fetchBranchStatus = async (
 export const mapAcademicPgError = (error: { code?: string; message?: string }): never => {
   const msg = error.message ?? '';
 
+  const matchTable = (
+    entries: ReadonlyArray<readonly [string, number, string, string]>,
+  ): void => {
+    for (const [needle, status, code, message] of entries) {
+      if (msg.includes(needle)) {
+        throw new AppError(status, code, message);
+      }
+    }
+  };
+
   if (error.code === 'P0002') {
-    if (msg.includes('SESSION_NOT_FOUND')) {
-      throw new AppError(404, 'SESSION_NOT_FOUND', 'Academic session not found in this institute');
-    }
-    if (msg.includes('COURSE_SUBJECT_NOT_FOUND')) {
-      throw new AppError(
-        404,
-        'COURSE_SUBJECT_NOT_FOUND',
-        'Subject is not assigned to this course',
-      );
-    }
-    if (msg.includes('COURSE_NOT_FOUND')) {
-      throw new AppError(404, 'COURSE_NOT_FOUND', 'Course not found in this institute');
-    }
-    if (msg.includes('SUBJECT_NOT_FOUND')) {
-      throw new AppError(404, 'SUBJECT_NOT_FOUND', 'Subject not found in this institute');
-    }
-    if (msg.includes('BRANCH_NOT_FOUND')) {
-      throw new AppError(404, 'BRANCH_NOT_FOUND', 'Branch not found in this institute');
-    }
+    matchTable([
+      ['SESSION_NOT_FOUND', 404, 'SESSION_NOT_FOUND', 'Academic session not found in this institute'],
+      ['COURSE_SUBJECT_NOT_FOUND', 404, 'COURSE_SUBJECT_NOT_FOUND', 'Subject is not assigned to this course'],
+      ['COURSE_NOT_FOUND', 404, 'COURSE_NOT_FOUND', 'Course not found in this institute'],
+      ['SUBJECT_NOT_FOUND', 404, 'SUBJECT_NOT_FOUND', 'Subject not found in this institute'],
+      ['BATCH_NOT_FOUND', 404, 'BATCH_NOT_FOUND', 'Batch not found in this institute'],
+      ['CLASSROOM_NOT_FOUND', 404, 'CLASSROOM_NOT_FOUND', 'Classroom not found in this institute'],
+      ['BRANCH_NOT_FOUND', 404, 'BRANCH_NOT_FOUND', 'Branch not found in this institute'],
+    ]);
     throw new AppError(404, 'NOT_FOUND', 'Academic resource not found');
   }
 
   if (error.code === '42501') {
-    if (msg.includes('BRANCH_ACCESS_DENIED')) {
-      throw new AppError(403, 'BRANCH_ACCESS_DENIED', 'You do not have access to this branch or scope');
-    }
-    if (msg.includes('SUBSCRIPTION_REQUIRED')) {
-      throw new AppError(
-        403,
-        'SUBSCRIPTION_REQUIRED',
-        'An active subscription is required to perform this business operation',
-      );
-    }
-    if (msg.includes('ENTITLEMENT_DISABLED')) {
-      throw new AppError(
-        403,
-        'ENTITLEMENT_DISABLED',
-        'Your active subscription does not include academic.enabled',
-      );
-    }
-    if (msg.includes('INSTITUTE_NOT_ACTIVE')) {
-      throw new AppError(
-        409,
-        'INSTITUTE_NOT_ACTIVE',
-        'Institute must be active to manage academic configuration',
-      );
-    }
+    matchTable([
+      ['BRANCH_ACCESS_DENIED', 403, 'BRANCH_ACCESS_DENIED', 'You do not have access to this branch or scope'],
+      ['SUBSCRIPTION_REQUIRED', 403, 'SUBSCRIPTION_REQUIRED', 'An active subscription is required to perform this business operation'],
+      ['ENTITLEMENT_DISABLED', 403, 'ENTITLEMENT_DISABLED', 'Your active subscription does not include academic.enabled'],
+      ['INSTITUTE_NOT_ACTIVE', 409, 'INSTITUTE_NOT_ACTIVE', 'Institute must be active to manage academic configuration'],
+      ['IMMUTABLE_IDENTIFIER', 403, 'IMMUTABLE_IDENTIFIER', 'Protected academic identifiers cannot be changed'],
+    ]);
     throw new AppError(403, 'PERMISSION_DENIED', 'You do not have permission to perform this operation');
   }
 
   if (error.code === '23505') {
-    if (msg.includes('uq_academic_sessions_institute_id_name')) {
-      throw new AppError(
-        409,
-        'SESSION_NAME_CONFLICT',
-        'An academic session with this name already exists in this institute',
-      );
-    }
-    if (msg.includes('pk_academic_course_subjects')) {
-      throw new AppError(
-        409,
-        'COURSE_SUBJECT_ALREADY_ASSIGNED',
-        'This subject is already assigned to the course',
-      );
-    }
-    if (
-      msg.includes('uq_academic_courses_institute_id_code') ||
-      msg.includes('COURSE_CODE_ALLOCATION_FAILED')
-    ) {
-      throw new AppError(409, 'COURSE_CONFLICT', 'Course code conflict in this institute');
-    }
-    if (
-      msg.includes('uq_academic_subjects_institute_id_code') ||
-      msg.includes('SUBJECT_CODE_ALLOCATION_FAILED')
-    ) {
-      throw new AppError(409, 'SUBJECT_CONFLICT', 'Subject code conflict in this institute');
-    }
+    matchTable([
+      ['uq_academic_sessions_institute_id_name', 409, 'SESSION_NAME_CONFLICT', 'An academic session with this name already exists in this institute'],
+      ['pk_academic_course_subjects', 409, 'COURSE_SUBJECT_ALREADY_ASSIGNED', 'This subject is already assigned to the course'],
+      ['uq_academic_courses_institute_id_code', 409, 'COURSE_CONFLICT', 'Course code conflict in this institute'],
+      ['COURSE_CODE_ALLOCATION_FAILED', 409, 'COURSE_CONFLICT', 'Course code conflict in this institute'],
+      ['uq_academic_subjects_institute_id_code', 409, 'SUBJECT_CONFLICT', 'Subject code conflict in this institute'],
+      ['SUBJECT_CODE_ALLOCATION_FAILED', 409, 'SUBJECT_CONFLICT', 'Subject code conflict in this institute'],
+      ['uq_academic_batches_institute_id_code', 409, 'BATCH_CONFLICT', 'Batch code conflict in this institute'],
+      ['BATCH_CODE_ALLOCATION_FAILED', 409, 'BATCH_CONFLICT', 'Batch code conflict in this institute'],
+      ['uq_institute_classrooms_institute_branch_code', 409, 'CLASSROOM_CONFLICT', 'Classroom code conflict in this branch'],
+      ['CLASSROOM_CODE_ALLOCATION_FAILED', 409, 'CLASSROOM_CONFLICT', 'Classroom code conflict in this branch'],
+    ]);
     throw new AppError(409, 'CONFLICT', 'Academic resource conflict');
   }
 
   if (error.code === '23514') {
-    if (msg.includes('SESSION_ARCHIVED')) {
-      throw new AppError(409, 'SESSION_ARCHIVED', 'Archived academic sessions cannot be modified');
-    }
-    if (msg.includes('SESSION_ALREADY_ARCHIVED')) {
-      throw new AppError(409, 'SESSION_ALREADY_ARCHIVED', 'Academic session is already archived');
-    }
-    if (msg.includes('SESSION_COMPLETED')) {
-      throw new AppError(
-        409,
-        'SESSION_COMPLETED',
-        'Completed academic sessions cannot transition to active or upcoming',
-      );
-    }
-    if (msg.includes('SESSION_ALREADY_COMPLETED')) {
-      throw new AppError(409, 'SESSION_ALREADY_COMPLETED', 'Academic session is already completed');
-    }
-    if (msg.includes('SESSION_ALREADY_ACTIVE')) {
-      throw new AppError(409, 'SESSION_ALREADY_ACTIVE', 'Academic session is already active');
-    }
-    if (msg.includes('COURSE_ARCHIVED')) {
-      throw new AppError(409, 'COURSE_ARCHIVED', 'Archived courses cannot be modified');
-    }
-    if (msg.includes('COURSE_ALREADY_ARCHIVED')) {
-      throw new AppError(409, 'COURSE_ALREADY_ARCHIVED', 'Course is already archived');
-    }
-    if (msg.includes('COURSE_ALREADY_INACTIVE')) {
-      throw new AppError(409, 'COURSE_ALREADY_INACTIVE', 'Course is already inactive');
-    }
-    if (msg.includes('COURSE_ALREADY_ACTIVE')) {
-      throw new AppError(409, 'COURSE_ALREADY_ACTIVE', 'Course is already active');
-    }
-    if (msg.includes('SUBJECT_ARCHIVED')) {
-      throw new AppError(409, 'SUBJECT_ARCHIVED', 'Archived subjects cannot be modified');
-    }
-    if (msg.includes('SUBJECT_ALREADY_ARCHIVED')) {
-      throw new AppError(409, 'SUBJECT_ALREADY_ARCHIVED', 'Subject is already archived');
-    }
-    if (msg.includes('SUBJECT_ALREADY_INACTIVE')) {
-      throw new AppError(409, 'SUBJECT_ALREADY_INACTIVE', 'Subject is already inactive');
-    }
-    if (msg.includes('SUBJECT_ALREADY_ACTIVE')) {
-      throw new AppError(409, 'SUBJECT_ALREADY_ACTIVE', 'Subject is already active');
-    }
-    if (msg.includes('BRANCH_NOT_ACTIVE')) {
-      throw new AppError(409, 'BRANCH_NOT_ACTIVE', 'Course branch operations require an active branch');
-    }
-    if (msg.includes('SUBJECT_NOT_ACTIVE')) {
-      throw new AppError(
-        409,
-        'SUBJECT_NOT_ACTIVE',
-        'Only active subjects can be assigned to a course',
-      );
-    }
-    if (msg.includes('COURSE_NOT_AVAILABLE_AT_BRANCH')) {
-      throw new AppError(
-        409,
-        'COURSE_NOT_AVAILABLE_AT_BRANCH',
-        'Course is not assigned to this branch',
-      );
-    }
+    matchTable([
+      ['SESSION_ARCHIVED', 409, 'SESSION_ARCHIVED', 'Archived academic sessions cannot be modified'],
+      ['SESSION_ALREADY_ARCHIVED', 409, 'SESSION_ALREADY_ARCHIVED', 'Academic session is already archived'],
+      ['SESSION_COMPLETED', 409, 'SESSION_COMPLETED', 'Completed academic sessions cannot transition to active or upcoming'],
+      ['SESSION_ALREADY_COMPLETED', 409, 'SESSION_ALREADY_COMPLETED', 'Academic session is already completed'],
+      ['SESSION_ALREADY_ACTIVE', 409, 'SESSION_ALREADY_ACTIVE', 'Academic session is already active'],
+      ['SESSION_NOT_ASSIGNABLE', 409, 'SESSION_NOT_ASSIGNABLE', 'Batches cannot be assigned to a completed or archived academic session'],
+      ['COURSE_ARCHIVED', 409, 'COURSE_ARCHIVED', 'Archived courses cannot be modified'],
+      ['COURSE_ALREADY_ARCHIVED', 409, 'COURSE_ALREADY_ARCHIVED', 'Course is already archived'],
+      ['COURSE_ALREADY_INACTIVE', 409, 'COURSE_ALREADY_INACTIVE', 'Course is already inactive'],
+      ['COURSE_ALREADY_ACTIVE', 409, 'COURSE_ALREADY_ACTIVE', 'Course is already active'],
+      ['COURSE_NOT_ACTIVE', 409, 'COURSE_NOT_ACTIVE', 'Batches can only be created for an active course'],
+      ['COURSE_NOT_AVAILABLE_AT_BRANCH', 409, 'COURSE_NOT_AVAILABLE_AT_BRANCH', 'Course is not available at the selected branch'],
+      ['SUBJECT_ARCHIVED', 409, 'SUBJECT_ARCHIVED', 'Archived subjects cannot be modified'],
+      ['SUBJECT_ALREADY_ARCHIVED', 409, 'SUBJECT_ALREADY_ARCHIVED', 'Subject is already archived'],
+      ['SUBJECT_ALREADY_INACTIVE', 409, 'SUBJECT_ALREADY_INACTIVE', 'Subject is already inactive'],
+      ['SUBJECT_ALREADY_ACTIVE', 409, 'SUBJECT_ALREADY_ACTIVE', 'Subject is already active'],
+      ['SUBJECT_NOT_ACTIVE', 409, 'SUBJECT_NOT_ACTIVE', 'Only active subjects can be assigned to a course'],
+      ['BATCH_ARCHIVED', 409, 'BATCH_ARCHIVED', 'Archived batches cannot be modified'],
+      ['BATCH_ALREADY_ARCHIVED', 409, 'BATCH_ALREADY_ARCHIVED', 'Batch is already archived'],
+      ['BATCH_COMPLETED', 409, 'BATCH_COMPLETED', 'Completed batches cannot be modified and can only be archived'],
+      ['BATCH_ALREADY_COMPLETED', 409, 'BATCH_ALREADY_COMPLETED', 'Batch is already completed'],
+      ['BATCH_CANCELLED', 409, 'BATCH_CANCELLED', 'Cancelled batches cannot be modified and can only be archived'],
+      ['BATCH_ALREADY_CANCELLED', 409, 'BATCH_ALREADY_CANCELLED', 'Batch is already cancelled'],
+      ['BATCH_ALREADY_ACTIVE', 409, 'BATCH_ALREADY_ACTIVE', 'Batch is already active'],
+      ['BATCH_NOT_ACTIVE', 409, 'BATCH_NOT_ACTIVE', 'Only active batches can be marked completed'],
+      ['BATCH_NOT_ASSIGNABLE', 409, 'BATCH_NOT_ASSIGNABLE', 'Students cannot be assigned to completed, cancelled, or archived batches'],
+      ['BATCH_CAPACITY_BELOW_OCCUPANCY', 409, 'BATCH_CAPACITY_BELOW_OCCUPANCY', 'Batch capacity cannot be reduced below current effective occupancy'],
+      ['BATCH_CAPACITY_EXCEEDED', 409, 'BATCH_CAPACITY_EXCEEDED', 'Batch capacity would be exceeded'],
+      ['CLASSROOM_ARCHIVED', 409, 'CLASSROOM_ARCHIVED', 'Archived classrooms cannot be modified'],
+      ['CLASSROOM_ALREADY_ARCHIVED', 409, 'CLASSROOM_ALREADY_ARCHIVED', 'Classroom is already archived'],
+      ['CLASSROOM_ALREADY_INACTIVE', 409, 'CLASSROOM_ALREADY_INACTIVE', 'Classroom is already inactive'],
+      ['CLASSROOM_ALREADY_ACTIVE', 409, 'CLASSROOM_ALREADY_ACTIVE', 'Classroom is already active'],
+      ['CLASSROOM_NOT_ACTIVE', 409, 'CLASSROOM_NOT_ACTIVE', 'Inactive and archived classrooms cannot be used for lecture scheduling'],
+      ['BRANCH_ARCHIVED', 409, 'BRANCH_ARCHIVED', 'Cannot modify resources belonging to an archived branch'],
+      ['BRANCH_NOT_ACTIVE', 409, 'BRANCH_NOT_ACTIVE', 'This operation requires an active branch'],
+    ]);
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid academic lifecycle or constraint state');
   }
 
   if (error.code === '22023' || error.code === '22P02') {
-    if (msg.includes('INVALID_SESSION_DATES')) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'end_date cannot precede start_date');
-    }
-    if (msg.includes('INVALID_SESSION_NAME')) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Session name cannot be empty');
-    }
-    if (msg.includes('INVALID_COURSE_NAME')) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Course name cannot be empty');
-    }
-    if (msg.includes('INVALID_BASE_FEE')) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'base_fee must be nonnegative');
-    }
-    if (msg.includes('INVALID_DURATION')) {
-      throw new AppError(
-        400,
-        'VALIDATION_ERROR',
-        'duration_value and duration_unit must be provided together with valid positive duration',
-      );
-    }
-    if (msg.includes('INVALID_AVAILABILITY_TYPE')) {
-      throw new AppError(
-        400,
-        'VALIDATION_ERROR',
-        'branch_availability_type must be all or selected',
-      );
-    }
-    if (msg.includes('COURSE_BRANCHES_REQUIRED')) {
-      throw new AppError(
-        400,
-        'VALIDATION_ERROR',
-        'Explicit branches list is required when switching availability to selected',
-      );
-    }
-    if (msg.includes('DUPLICATE_BRANCH_ASSIGNMENT')) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Duplicate branch_id in branches');
-    }
-    if (msg.includes('INVALID_FEE_OVERRIDE')) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'fee_override must be nonnegative');
-    }
-    if (msg.includes('INVALID_SUBJECT_NAME')) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Subject name cannot be empty');
-    }
-    if (msg.includes('DUPLICATE_COURSE_SUBJECT')) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Duplicate subject_id in subjects');
-    }
-    if (msg.includes('INVALID_SORT_ORDER')) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'sort_order must be a nonnegative integer');
-    }
+    matchTable([
+      ['INVALID_SESSION_DATES', 400, 'VALIDATION_ERROR', 'end_date cannot precede start_date'],
+      ['INVALID_SESSION_NAME', 400, 'VALIDATION_ERROR', 'Session name cannot be empty'],
+      ['INVALID_COURSE_NAME', 400, 'VALIDATION_ERROR', 'Course name cannot be empty'],
+      ['INVALID_BASE_FEE', 400, 'VALIDATION_ERROR', 'base_fee must be nonnegative'],
+      ['INVALID_DURATION', 400, 'VALIDATION_ERROR', 'duration_value and duration_unit must be provided together with valid positive duration'],
+      ['INVALID_AVAILABILITY_TYPE', 400, 'VALIDATION_ERROR', 'branch_availability_type must be all or selected'],
+      ['COURSE_BRANCHES_REQUIRED', 400, 'VALIDATION_ERROR', 'Explicit branches list is required when switching availability to selected'],
+      ['DUPLICATE_BRANCH_ASSIGNMENT', 400, 'VALIDATION_ERROR', 'Duplicate branch_id in branches'],
+      ['INVALID_FEE_OVERRIDE', 400, 'VALIDATION_ERROR', 'fee_override must be nonnegative'],
+      ['INVALID_SUBJECT_NAME', 400, 'VALIDATION_ERROR', 'Subject name cannot be empty'],
+      ['DUPLICATE_COURSE_SUBJECT', 400, 'VALIDATION_ERROR', 'Duplicate subject_id in subjects'],
+      ['INVALID_SORT_ORDER', 400, 'VALIDATION_ERROR', 'sort_order must be a nonnegative integer'],
+      ['INVALID_BRANCH_ID', 400, 'VALIDATION_ERROR', 'Invalid branch_id'],
+      ['INVALID_COURSE_ID', 400, 'VALIDATION_ERROR', 'Invalid course_id'],
+      ['INVALID_BATCH_NAME', 400, 'VALIDATION_ERROR', 'Batch name cannot be empty'],
+      ['INVALID_BATCH_CAPACITY', 400, 'VALIDATION_ERROR', 'Batch capacity must be a positive integer'],
+      ['INVALID_BATCH_DATES', 400, 'VALIDATION_ERROR', 'end_date cannot precede start_date'],
+      ['INVALID_BATCH_STATUS', 400, 'VALIDATION_ERROR', 'New batches must start as upcoming or active'],
+      ['INVALID_CLASSROOM_NAME', 400, 'VALIDATION_ERROR', 'Classroom name cannot be empty'],
+      ['INVALID_CLASSROOM_CAPACITY', 400, 'VALIDATION_ERROR', 'Classroom capacity must be a positive integer'],
+      ['INVALID_CLASSROOM_AMENITIES', 400, 'VALIDATION_ERROR', 'Classroom amenities do not match the approved schema'],
+    ]);
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid academic input');
   }
 

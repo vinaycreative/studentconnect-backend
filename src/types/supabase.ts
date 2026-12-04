@@ -14,6 +14,87 @@ export type Database = {
   }
   public: {
     Tables: {
+      academic_batches: {
+        Row: {
+          branch_id: string
+          capacity: number | null
+          code: string
+          course_id: string
+          created_at: string
+          description: string | null
+          end_date: string | null
+          id: string
+          institute_id: string
+          name: string
+          session_id: string | null
+          start_date: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          capacity?: number | null
+          code: string
+          course_id: string
+          created_at?: string
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          institute_id: string
+          name: string
+          session_id?: string | null
+          start_date?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: string
+          capacity?: number | null
+          code?: string
+          course_id?: string
+          created_at?: string
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          institute_id?: string
+          name?: string
+          session_id?: string | null
+          start_date?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_academic_batches_branch"
+            columns: ["institute_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "institute_branches"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_academic_batches_course"
+            columns: ["institute_id", "course_id"]
+            isOneToOne: false
+            referencedRelation: "academic_courses"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_academic_batches_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_academic_batches_session"
+            columns: ["institute_id", "session_id"]
+            isOneToOne: false
+            referencedRelation: "academic_sessions"
+            referencedColumns: ["institute_id", "id"]
+          },
+        ]
+      }
       academic_course_branches: {
         Row: {
           branch_id: string
@@ -393,6 +474,64 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "fk_institute_branches_institute"
+            columns: ["institute_id"]
+            isOneToOne: false
+            referencedRelation: "institutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institute_classrooms: {
+        Row: {
+          amenities: NonNullable<Json>
+          branch_id: string
+          capacity: number | null
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          institute_id: string
+          name: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amenities?: NonNullable<Json>
+          branch_id: string
+          capacity?: number | null
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          institute_id: string
+          name: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amenities?: NonNullable<Json>
+          branch_id?: string
+          capacity?: number | null
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          institute_id?: string
+          name?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_classrooms_branch"
+            columns: ["institute_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "institute_branches"
+            referencedColumns: ["institute_id", "id"]
+          },
+          {
+            foreignKeyName: "fk_institute_classrooms_institute"
             columns: ["institute_id"]
             isOneToOne: false
             referencedRelation: "institutes"
@@ -1503,6 +1642,10 @@ export type Database = {
         Args: { p_password_hash: string; p_token_hash: string }
         Returns: Json
       }
+      activate_academic_batch: {
+        Args: { p_batch_id: string; p_institute_id: string }
+        Returns: Json
+      }
       activate_academic_session: {
         Args: { p_institute_id: string; p_session_id: string }
         Returns: Json
@@ -1520,6 +1663,10 @@ export type Database = {
           p_plan_version_id: string
           p_starts_at?: string
         }
+        Returns: Json
+      }
+      archive_academic_batch: {
+        Args: { p_batch_id: string; p_institute_id: string }
         Returns: Json
       }
       archive_academic_course: {
@@ -1540,6 +1687,10 @@ export type Database = {
           p_institute_id: string
           p_replacement_branch_id?: string
         }
+        Returns: Json
+      }
+      archive_institute_classroom: {
+        Args: { p_classroom_id: string; p_institute_id: string }
         Returns: Json
       }
       archive_institute_employee: {
@@ -1571,6 +1722,10 @@ export type Database = {
         Args: { p_institute_id: string; p_member_id: string; p_role_id: string }
         Returns: Json
       }
+      cancel_academic_batch: {
+        Args: { p_batch_id: string; p_institute_id: string }
+        Returns: Json
+      }
       cancel_owner_subscription: {
         Args: {
           p_cancel_scheduled_renewals?: boolean
@@ -1579,8 +1734,27 @@ export type Database = {
         }
         Returns: Json
       }
+      complete_academic_batch: {
+        Args: { p_batch_id: string; p_institute_id: string }
+        Returns: Json
+      }
       complete_academic_session: {
         Args: { p_institute_id: string; p_session_id: string }
+        Returns: Json
+      }
+      create_academic_batch: {
+        Args: {
+          p_branch_id: string
+          p_capacity?: number
+          p_course_id: string
+          p_description?: string
+          p_end_date?: string
+          p_institute_id: string
+          p_name: string
+          p_session_id?: string
+          p_start_date?: string
+          p_status?: string
+        }
         Returns: Json
       }
       create_academic_course: {
@@ -1645,6 +1819,17 @@ export type Database = {
           p_phone?: string
           p_postal_code?: string
           p_state?: string
+        }
+        Returns: Json
+      }
+      create_institute_classroom: {
+        Args: {
+          p_amenities?: Json
+          p_branch_id: string
+          p_capacity?: number
+          p_description?: string
+          p_institute_id: string
+          p_name: string
         }
         Returns: Json
       }
@@ -1770,6 +1955,10 @@ export type Database = {
         }
         Returns: Json
       }
+      deactivate_institute_classroom: {
+        Args: { p_classroom_id: string; p_institute_id: string }
+        Returns: Json
+      }
       deactivate_institute_employee: {
         Args: { p_employee_id: string; p_institute_id: string }
         Returns: Json
@@ -1816,6 +2005,10 @@ export type Database = {
       }
       reactivate_academic_subject: {
         Args: { p_institute_id: string; p_subject_id: string }
+        Returns: Json
+      }
+      reactivate_institute_classroom: {
+        Args: { p_classroom_id: string; p_institute_id: string }
         Returns: Json
       }
       reactivate_institute_employee: {
@@ -1968,6 +2161,24 @@ export type Database = {
         }
         Returns: Json
       }
+      update_academic_batch: {
+        Args: {
+          p_batch_id: string
+          p_capacity?: number
+          p_description?: string
+          p_end_date?: string
+          p_institute_id: string
+          p_name?: string
+          p_session_id?: string
+          p_set_capacity?: boolean
+          p_set_description?: boolean
+          p_set_end_date?: boolean
+          p_set_session?: boolean
+          p_set_start_date?: boolean
+          p_start_date?: string
+        }
+        Returns: Json
+      }
       update_academic_course: {
         Args: {
           p_base_fee?: number
@@ -2022,6 +2233,20 @@ export type Database = {
           p_set_postal_code?: boolean
           p_set_state?: boolean
           p_state?: string
+        }
+        Returns: Json
+      }
+      update_institute_classroom: {
+        Args: {
+          p_amenities?: Json
+          p_capacity?: number
+          p_classroom_id: string
+          p_description?: string
+          p_institute_id: string
+          p_name?: string
+          p_set_amenities?: boolean
+          p_set_capacity?: boolean
+          p_set_description?: boolean
         }
         Returns: Json
       }

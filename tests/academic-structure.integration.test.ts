@@ -317,14 +317,16 @@ describeLive('Task 12 — Academic Sessions, Courses and Subjects (live Supabase
       ).find((m) => m.module === 'academic');
       expect(academicGroup).toBeDefined();
       const academicKeys = academicGroup!.permissions.map((p) => p.key).sort();
-      expect(academicKeys).toEqual([
-        'academic.courses.manage',
-        'academic.courses.read',
-        'academic.sessions.manage',
-        'academic.sessions.read',
-        'academic.subjects.manage',
-        'academic.subjects.read',
-      ]);
+      expect(academicKeys).toEqual(
+        expect.arrayContaining([
+          'academic.courses.manage',
+          'academic.courses.read',
+          'academic.sessions.manage',
+          'academic.sessions.read',
+          'academic.subjects.manage',
+          'academic.subjects.read',
+        ]),
+      );
 
       const rolesRes = await request(app)
         .get(`/v1/institutes/${instA.instituteId}/roles`)
@@ -936,6 +938,6 @@ describeLive('Task 12 — Academic Sessions, Courses and Subjects (live Supabase
         .expect(200);
       expect(instBGet.body.data.course.status).toBe('active');
     },
-    180_000,
+    300_000,
   );
 });

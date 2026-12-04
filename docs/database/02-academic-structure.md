@@ -444,13 +444,11 @@ Apply applicable foreign keys, uniqueness constraints, indexes and RLS policies.
 ## 14. Pending Implementation Decisions
 
 - Implemented in `supabase/migrations/20261204001000_academic_sessions_courses_subjects.sql` and `DEC-2026-016`: `academic_sessions` (`upcoming`, `active`, `completed`, `archived`), `academic_courses` (`CRS-XXXXXXXX` codes, `active`/`inactive`/`archived`), `academic_course_branches`, `academic_subjects` (`SUB-XXXXXXXX` codes, `active`/`inactive`/`archived`), and `academic_course_subjects`, with `academic.sessions.*`/`academic.courses.*`/`academic.subjects.*` permissions, `academic.enabled` entitlement gating, and `all` vs `selected` branch-scope enforcement.
+- Implemented in `supabase/migrations/20261204090000_academic_batches_and_classrooms.sql`, `supabase/migrations/20261204091500_grant_batch_classroom_rls_helper.sql`, and `DEC-2026-017`: `academic_batches` (`BAT-XXXXXXXX` institute-unique codes; `upcoming`, `active`, `completed`, `cancelled`, `archived`, default `active`; active branch + active course availability validation; optional `upcoming`/`active` session association; historical preservation when course availability changes; derived effective occupancy & transactional capacity-reduction/assignment readiness helpers) and `institute_classrooms` (`CLS-XXXXXXXX` branch-unique codes; `active`/`inactive`/`archived`; strict validated `amenities` JSONB contract; scheduling availability helper), with `academic.batches.*` / `academic.classrooms.*` permissions, `academic.enabled` entitlement gating, and branch-scoped RLS.
 - Remaining pending decisions:
-  - Final batch and professor assignment status values.
-  - Exact status transition policies for batches and assignments.
+  - Final professor assignment status values and exact transition policies (`academic_professor_batch_assignments`).
   - Historical course curriculum preservation.
   - Historical branch pricing requirements beyond fee agreement snapshots.
-  - Existing batch handling when course availability changes.
-  - Capacity reduction below current occupancy.
   - Effective professor assignment overlap and date-boundary rules.
   - Academic session consistency between batches and enrollments.
   - Classroom capacity enforcement during lecture scheduling.

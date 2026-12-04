@@ -11,6 +11,8 @@ import {
   subscriptionsService,
 } from '../platform/subscriptions/index.js';
 import {
+  createBatchesRouter,
+  createClassroomsRouter,
   createCoursesRouter,
   createSessionsRouter,
   createSubjectsRouter,
@@ -47,6 +49,8 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   academicSessionsRouter?: Router;
   coursesRouter?: Router;
   subjectsRouter?: Router;
+  batchesRouter?: Router;
+  classroomsRouter?: Router;
   publicInvitationsRouter?: Router;
   service?: InstitutesService;
   membersService?: MembersService;
@@ -229,6 +233,25 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
       subscriptionMiddleware: activeSubscription,
     });
   router.use('/:instituteId/subjects', subjectsRouter);
+
+  // Batch & Classroom Management (Task 13)
+  const batchesRouter =
+    options.batchesRouter ??
+    createBatchesRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/batches', batchesRouter);
+
+  const classroomsRouter =
+    options.classroomsRouter ??
+    createClassroomsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/classrooms', classroomsRouter);
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);
