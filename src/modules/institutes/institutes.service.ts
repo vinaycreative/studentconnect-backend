@@ -116,15 +116,16 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
     accessToken: string,
     authId: string,
   ): Promise<OnboardingStatusResult> => {
-    const [account, { institutes, total }] = await Promise.all([
+    const [account, counts, { institutes }] = await Promise.all([
       auth.getCurrentAccount(accessToken),
+      repo.getMyOnboardingCounts(accessToken),
       repo.listUserInstitutes(accessToken, authId, { limit: 100, offset: 0 }),
     ]);
 
     const pendingInstitute = institutes.find((inst) => inst.status === 'pending') ?? null;
-    const onboardingCompleted = institutes.some((inst) => inst.status === 'active');
+    const onboardingCompleted = counts.active_count > 0;
     const canCreateAdditional = onboardingCompleted
-      ? Boolean(await canCreateAdditionalWorkspace(authId, total))
+      ? Boolean(await canCreateAdditionalWorkspace(authId, counts.owned_count))
       : false;
 
     return {
@@ -133,7 +134,7 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
       onboarding_completed: onboardingCompleted,
       pending_institute: pendingInstitute,
       can_create_additional_institute: canCreateAdditional,
-      workspace_count: total,
+      workspace_count: counts.total_count,
       workspaces: institutes,
     };
   };
@@ -174,23 +175,20 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
   };
 
   const createAdditionalInstitute = async (
-    accessToken: string,
+    _accessToken: string,
     authId: string,
     input: CreateAdditionalInstituteInput,
   ): Promise<AdditionalInstituteResult> => {
-    const { institutes, total } = await repo.listUserInstitutes(accessToken, authId, {
-      limit: 50,
-      offset: 0,
-    });
+    const counts = await repo.getMyOnboardingCounts(_accessToken);
 
-    if (total === 0) {
+    if (counts.total_count === 0) {
       throw new AppError(
         403,
         'ONBOARDING_REQUIRED',
         'Complete initial registration and setup before creating additional institutes',
       );
     }
-    if (!institutes.some((i) => i.status === 'active')) {
+    if (counts.active_count === 0) {
       throw new AppError(
         403,
         'SETUP_REQUIRED',
@@ -198,8 +196,7 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
       );
     }
 
-    const ownedCount = institutes.filter((inst) => inst.membership?.is_owner).length;
-    const allowed = await canCreateAdditionalWorkspace(authId, ownedCount);
+    const allowed = await canCreateAdditionalWorkspace(authId, counts.owned_count);
     if (!allowed) {
       throw new AppError(
         403,

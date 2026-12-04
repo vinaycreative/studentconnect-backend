@@ -199,11 +199,11 @@ describeLive('institute authentication (live Supabase integration)', () => {
       .send({ refresh_token });
     expect(replayRefresh.status).toBe(401);
 
-    // Logout revokes access & refresh immediately
+    // Replay detection revokes the entire session, including the rotated access token.
     await request(app)
       .post('/v1/auth/institute/logout')
       .set('Authorization', `Bearer ${rotatedAccess}`)
-      .expect(204);
+      .expect(401);
 
     await request(app)
       .get('/v1/auth/institute/me')

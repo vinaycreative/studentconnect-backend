@@ -11,7 +11,6 @@ import type {
   PlatformRoleSummary,
   PlatformRoleWithPermissions,
   PlatformSession,
-  PlatformSessionWithHash,
 } from './platform-auth.types.js';
 
 type PlatformAuthRow = Database['public']['Tables']['platform_auth']['Row'];
@@ -26,7 +25,6 @@ const AUTH_SECRET_FIELDS =
 
 const SESSION_FIELDS =
   'id, auth_id, ip_address, user_agent, created_at, last_used_at, expires_at, revoked_at';
-const SESSION_FULL_FIELDS = `${SESSION_FIELDS}, refresh_token_hash`;
 
 const ROLE_FIELDS = 'id, name, system_key, description, status, created_at, updated_at';
 const PERMISSION_FIELDS = 'id, key, module, description';
@@ -131,11 +129,32 @@ const mapPgError = (error: { code?: string; message?: string }): never => {
     if (msg.includes('SYSTEM_ROLE_PROTECTED')) {
       throw new AppError(403, 'SYSTEM_ROLE_PROTECTED', 'System platform roles cannot be modified or archived');
     }
+    if (msg.includes('SUPER_ADMIN_PROTECTED')) {
+      throw new AppError(
+        403,
+        'SUPER_ADMIN_PROTECTED',
+        'Only a super_admin can modify super_admin roles or accounts',
+      );
+    }
     if (msg.includes('SUPER_ADMIN_PERMISSION_PROTECTED')) {
       throw new AppError(
         403,
         'SUPER_ADMIN_PERMISSION_PROTECTED',
         'Core super_admin permissions cannot be revoked',
+      );
+    }
+    if (msg.includes('PRIVILEGE_ESCALATION')) {
+      throw new AppError(
+        403,
+        'PRIVILEGE_ESCALATION',
+        'Cannot manage platform roles or permissions beyond your own authority',
+      );
+    }
+    if (msg.includes('PLATFORM_PERMISSION_DENIED')) {
+      throw new AppError(
+        403,
+        'PLATFORM_PERMISSION_DENIED',
+        'Missing required platform permission',
       );
     }
     if (msg.includes('LAST_ACTIVE_SUPER_ADMIN_REQUIRED')) {
@@ -350,43 +369,34 @@ export const insertSession = async (input: {
   return toSession(data);
 };
 
-export const findSessionByHash = async (
-  refreshTokenHash: string,
-): Promise<PlatformSessionWithHash | null> => {
-  const { data, error } = await adminDb()
-    .from('platform_auth_sessions')
-    .select(SESSION_FULL_FIELDS)
-    .eq('refresh_token_hash', refreshTokenHash)
-    .maybeSingle();
+export type PlatformRefreshRotationResult =
+  | { outcome: 'rotated'; authId: string; session: PlatformSession }
+  | { outcome: 'replay_detected' | 'session_revoked' | 'session_expired' | 'account_disabled' | 'invalid' };
 
-  if (error) throw error;
-  return data ? { ...toSession(data), refresh_token_hash: data.refresh_token_hash } : null;
-};
-
-export const rotateSessionToken = async (input: {
-  sessionId: string;
+export const rotateRefreshSessionRpc = async (input: {
   oldHash: string;
   newHash: string;
-  lastUsedAt: string;
   ipAddress: string | null;
   userAgent: string | null;
-}): Promise<PlatformSession | null> => {
-  const { data, error } = await adminDb()
-    .from('platform_auth_sessions')
-    .update({
-      refresh_token_hash: input.newHash,
-      last_used_at: input.lastUsedAt,
-      ip_address: input.ipAddress,
-      user_agent: input.userAgent,
-    })
-    .eq('id', input.sessionId)
-    .eq('refresh_token_hash', input.oldHash)
-    .is('revoked_at', null)
-    .select(SESSION_FIELDS)
-    .maybeSingle();
+}): Promise<PlatformRefreshRotationResult> => {
+  const { data, error } = await adminDb().rpc('rotate_platform_refresh_session', {
+    p_old_hash: input.oldHash,
+    p_new_hash: input.newHash,
+    p_ip_address: input.ipAddress ?? undefined,
+    p_user_agent: input.userAgent ?? undefined,
+  });
 
   if (error) throw error;
-  return data ? toSession(data) : null;
+  const payload = data as unknown as {
+    outcome: PlatformRefreshRotationResult['outcome'];
+    auth_id?: string;
+    session?: PlatformSession;
+  };
+
+  if (payload.outcome === 'rotated' && payload.auth_id && payload.session) {
+    return { outcome: 'rotated', authId: payload.auth_id, session: payload.session };
+  }
+  return { outcome: payload.outcome === 'rotated' ? 'invalid' : payload.outcome };
 };
 
 export const revokeSession = async (sessionId: string, authId?: string): Promise<boolean> => {
@@ -599,10 +609,11 @@ export const updateRole = async (
 };
 
 export const setRolePermissionsRpc = async (
+  accessToken: string,
   roleId: string,
   permissionIds: string[],
 ): Promise<void> => {
-  const { error } = await adminDb().rpc('set_platform_role_permissions', {
+  const { error } = await userDb(accessToken).rpc('set_platform_role_permissions', {
     p_role_id: roleId,
     p_permission_ids: permissionIds,
   });
@@ -618,6 +629,7 @@ export const createPlatformAccountRpc = async (input: {
   roleIds: string[];
   activationTokenHash: string;
   activationExpiresAt: string;
+  actorAuthId?: string;
 }): Promise<PlatformAccount> => {
   const { data, error } = await adminDb().rpc('create_platform_account', {
     p_first_name: input.firstName,
@@ -627,6 +639,7 @@ export const createPlatformAccountRpc = async (input: {
     p_role_ids: input.roleIds,
     p_activation_token_hash: input.activationTokenHash,
     p_activation_expires_at: input.activationExpiresAt,
+    ...(input.actorAuthId ? { p_actor_auth_id: input.actorAuthId } : {}),
   });
 
   if (error) mapPgError(error);
@@ -650,8 +663,12 @@ export const getRolesForAccount = async (
     .sort((a, b) => a.name.localeCompare(b.name));
 };
 
-export const setAuthRolesRpc = async (authId: string, roleIds: string[]): Promise<void> => {
-  const { error } = await adminDb().rpc('set_platform_auth_roles', {
+export const setAuthRolesRpc = async (
+  accessToken: string,
+  authId: string,
+  roleIds: string[],
+): Promise<void> => {
+  const { error } = await userDb(accessToken).rpc('set_platform_auth_roles', {
     p_auth_id: authId,
     p_role_ids: roleIds,
   });

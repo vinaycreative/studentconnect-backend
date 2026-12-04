@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { emailSchema, isValidHttpUrl, phoneSchema } from '../../utils/validation.js';
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const E164_PHONE_REGEX = /^\+[1-9]\d{6,14}$/;
 const BRANCH_CODE_REGEX = /^[A-Z0-9_-]{1,32}$/;
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 const PREFIX_CODE_REGEX = /^[A-Z0-9_-]{1,12}$/;
@@ -24,15 +24,6 @@ const isValidCurrency = (code: string): boolean => {
   }
 };
 
-const isValidHttpUrl = (value: string): boolean => {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-};
-
 const requiredText = (label: string, max: number) =>
   z.string().trim().min(1, `${label} is required`).max(max);
 
@@ -50,16 +41,6 @@ const optionalNullableText = (max: number) =>
     .pipe(z.string().min(1).max(max))
     .nullable()
     .optional();
-
-const emailSchema = z
-  .string()
-  .transform((v) => v.trim().toLowerCase())
-  .pipe(z.email('Invalid email address').max(320));
-
-const phoneSchema = z
-  .string()
-  .transform((v) => v.trim().replace(/[\s()-]+/g, ''))
-  .pipe(z.string().regex(E164_PHONE_REGEX, 'Phone must be in E.164 format (e.g. +919876543210)'));
 
 const gstinSchema = z
   .string()

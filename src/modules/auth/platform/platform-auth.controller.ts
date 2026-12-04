@@ -150,7 +150,7 @@ export const createPlatformAuthController = (
   createRole: async (req: Request, res: Response): Promise<void> => {
     const auth = getPlatformAuth(req);
     const input = createPlatformRoleSchema.parse(req.body ?? {});
-    const role = await service.createRole(auth.accessToken, input);
+    const role = await service.createRole(auth.accessToken, input, auth.authId);
     res.status(201).json({ data: { role } });
   },
 
@@ -158,7 +158,7 @@ export const createPlatformAuthController = (
     const auth = getPlatformAuth(req);
     const { roleId } = roleParamsSchema.parse(req.params);
     const input = updatePlatformRoleSchema.parse(req.body ?? {});
-    const role = await service.updateRole(auth.accessToken, roleId, input);
+    const role = await service.updateRole(auth.accessToken, roleId, input, auth.authId);
     res.status(200).json({ data: { role } });
   },
 
@@ -166,14 +166,22 @@ export const createPlatformAuthController = (
     const auth = getPlatformAuth(req);
     const { roleId } = roleParamsSchema.parse(req.params);
     const { permission_ids } = setRolePermissionsSchema.parse(req.body ?? {});
-    const role = await service.setRolePermissions(auth.accessToken, roleId, permission_ids);
+    const role = await service.setRolePermissions(
+      auth.accessToken,
+      roleId,
+      permission_ids,
+      auth.authId,
+    );
     res.status(200).json({ data: { role } });
   },
 
   provisionAccount: async (req: Request, res: Response): Promise<void> => {
-    getPlatformAuth(req);
+    const auth = getPlatformAuth(req);
     const input = createPlatformAccountSchema.parse(req.body ?? {});
-    const data = await service.provisionAccount(input);
+    const data = await service.provisionAccount(input, {
+      authId: auth.authId,
+      accessToken: auth.accessToken,
+    });
     res.status(201).json({ data });
   },
 
@@ -188,7 +196,7 @@ export const createPlatformAuthController = (
     const auth = getPlatformAuth(req);
     const { authId } = authParamsSchema.parse(req.params);
     const { role_ids } = setAuthRolesSchema.parse(req.body ?? {});
-    const roles = await service.setAccountRoles(auth.accessToken, authId, role_ids);
+    const roles = await service.setAccountRoles(auth.accessToken, authId, role_ids, auth.authId);
     res.status(200).json({ data: { roles } });
   },
 });

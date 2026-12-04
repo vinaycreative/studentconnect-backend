@@ -72,7 +72,7 @@ export const createInstitutesController = (service: InstitutesService = institut
       auth.authId,
       query,
     );
-    res.status(200).json({ data: institutes, pagination });
+    res.status(200).json({ data: { institutes }, pagination });
   },
 
   getById: async (req: Request, res: Response): Promise<void> => {

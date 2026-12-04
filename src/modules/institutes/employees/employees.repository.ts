@@ -3,10 +3,7 @@ import type { Database, Json } from '../../../types/supabase.js';
 import type { EmployeeStatus, EmploymentType, ProfessorStatus } from '../institutes.types.js';
 import {
   fetchStaffMemberSummaries,
-  findMemberIdsForBranch,
   mapStaffPgError,
-  sanitizeSearch,
-  searchInstituteMemberIds,
 } from '../staff-member.helper.js';
 import type {
   CreateEmployeeInput,
@@ -72,101 +69,47 @@ export const listEmployees = async (
 ): Promise<{ employees: InstituteEmployeeDetail[]; total: number }> => {
   const db = userDb(accessToken);
 
-  let branchMemberIds: string[] | null = null;
-  if (filters.branch_id) {
-    branchMemberIds = await findMemberIdsForBranch(accessToken, instituteId, filters.branch_id);
-    if (branchMemberIds.length === 0) {
-      return { employees: [], total: 0 };
-    }
+  const { data: pageRows, error: filterErr } = await db.rpc(
+    'list_filtered_institute_employee_ids',
+    {
+      p_institute_id: instituteId,
+      p_status: filters.status,
+      p_include_archived: filters.include_archived ?? false,
+      p_branch_id: filters.branch_id,
+      p_employment_type: filters.employment_type,
+      p_member_id: filters.member_id,
+      p_is_professor: filters.is_professor,
+      p_joining_date_from: filters.joining_date_from,
+      p_joining_date_to: filters.joining_date_to,
+      p_search: filters.search?.trim() || undefined,
+      p_limit: filters.limit,
+      p_offset: filters.offset,
+    },
+  );
+  if (filterErr) throw filterErr;
+
+  const matched = pageRows ?? [];
+  if (matched.length === 0) {
+    return { employees: [], total: 0 };
   }
 
-  let professorMemberIds: string[] | null = null;
-  if (filters.is_professor !== undefined) {
-    const { data: profRows, error: profErr } = await db
-      .from('institute_professors')
-      .select('member_id')
-      .eq('institute_id', instituteId);
+  const total = Number(matched[0]?.total_count ?? matched.length);
+  const pageIds = matched.map((r) => r.id);
 
-    if (profErr) throw profErr;
-    professorMemberIds = (profRows ?? []).map((p) => p.member_id);
-
-    if (filters.is_professor && professorMemberIds.length === 0) {
-      return { employees: [], total: 0 };
-    }
-  }
-
-  let searchMemberIds: string[] = [];
-  let safeSearch = '';
-  if (filters.search) {
-    safeSearch = sanitizeSearch(filters.search);
-    if (safeSearch.length > 0) {
-      searchMemberIds = await searchInstituteMemberIds(accessToken, instituteId, filters.search);
-    }
-  }
-
-  let query = db
+  const { data, error } = await db
     .from('institute_employees')
-    .select(EMPLOYEE_FIELDS, { count: 'exact' })
+    .select(EMPLOYEE_FIELDS)
     .eq('institute_id', instituteId)
+    .in('id', pageIds)
     .order('created_at', { ascending: false })
     .order('employee_code', { ascending: true })
-    .order('id', { ascending: true })
-    .range(filters.offset, filters.offset + filters.limit - 1);
+    .order('id', { ascending: true });
 
-  if (filters.status) {
-    query = query.eq('status', filters.status);
-  } else if (!filters.include_archived) {
-    query = query.neq('status', 'archived');
-  }
-
-  if (filters.employment_type) {
-    query = query.eq('employment_type', filters.employment_type);
-  }
-
-  if (filters.member_id) {
-    query = query.eq('member_id', filters.member_id);
-  }
-
-  if (filters.joining_date_from) {
-    query = query.gte('joining_date', filters.joining_date_from);
-  }
-
-  if (filters.joining_date_to) {
-    query = query.lte('joining_date', filters.joining_date_to);
-  }
-
-  if (branchMemberIds !== null) {
-    query = query.in('member_id', branchMemberIds);
-  }
-
-  if (professorMemberIds !== null) {
-    if (filters.is_professor === true) {
-      query = query.in('member_id', professorMemberIds);
-    } else if (filters.is_professor === false && professorMemberIds.length > 0) {
-      query = query.not('member_id', 'in', `(${professorMemberIds.join(',')})`);
-    }
-  }
-
-  if (safeSearch.length > 0) {
-    const orParts = [
-      `employee_code.ilike."%${safeSearch}%"`,
-      `designation.ilike."%${safeSearch}%"`,
-    ];
-    if (searchMemberIds.length > 0) {
-      orParts.push(`member_id.in.(${searchMemberIds.join(',')})`);
-    }
-    query = query.or(orParts.join(','));
-  }
-
-  const { data, count, error } = await query;
   if (error) throw error;
 
   const rows = (data ?? []) as EmployeeRow[];
   const employees = await hydrateEmployeeDetails(accessToken, instituteId, rows);
-  return {
-    employees,
-    total: count ?? employees.length,
-  };
+  return { employees, total };
 };
 
 export const findEmployeeById = async (

@@ -1,11 +1,5 @@
 import { z } from 'zod';
-
-const priceSchema = z
-  .union([z.number(), z.string().trim()])
-  .transform((val) => (typeof val === 'number' ? val : Number(val)))
-  .refine((num) => Number.isFinite(num) && num >= 0 && Math.round(num * 100) === num * 100, {
-    message: 'Price must be a nonnegative amount with at most 2 decimal places',
-  });
+import { priceSchema } from '../../../utils/validation.js';
 
 export const subscriptionStatusEnum = z.enum([
   'scheduled',

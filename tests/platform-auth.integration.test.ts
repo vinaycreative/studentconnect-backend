@@ -249,7 +249,7 @@ describeLive('platform auth & RBAC (live Supabase integration)', () => {
     await request(app)
       .delete(`/v1/auth/platform/sessions/${session2Id}`)
       .set('Authorization', `Bearer ${accessToken2}`)
-      .expect(204);
+      .expect(401);
 
     const revokedMe = await request(app)
       .get('/v1/auth/platform/me')
@@ -340,7 +340,7 @@ describeLive('platform auth & RBAC (live Supabase integration)', () => {
       .set('Authorization', `Bearer ${adminTokenForRbac}`)
       .send({ permission_ids: [] });
     expect(stripSuperAdminPerms.status).toBe(403);
-    expect(stripSuperAdminPerms.body.error.code).toBe('SUPER_ADMIN_PERMISSION_PROTECTED');
+    expect(stripSuperAdminPerms.body.error.code).toBe('SUPER_ADMIN_PROTECTED');
 
     // 11. Cross-boundary isolation: platform token cannot access institute endpoints or RLS data
     const platformOnInstituteEndpoint = await request(app)

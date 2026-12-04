@@ -1,6 +1,12 @@
 import { userDb } from '../../../config/db.js';
 import type { Database, Json } from '../../../types/supabase.js';
-import { mapAcademicPgError, sanitizeSearch } from '../academic.helper.js';
+import {
+  fetchAcademicBranchSummaries,
+  fetchAcademicCourseSummaries,
+  fetchAcademicSessionSummaries,
+  mapAcademicPgError,
+  sanitizeSearch,
+} from '../academic.helper.js';
 import type {
   CreateBatchInput,
   ListBatchesQuery,
@@ -26,39 +32,23 @@ const hydrateBatchDetails = async (
 ): Promise<AcademicBatch[]> => {
   if (rows.length === 0) return [];
 
-  const db = userDb(accessToken);
   const branchIds = [...new Set(rows.map((r) => r.branch_id))];
   const courseIds = [...new Set(rows.map((r) => r.course_id))];
   const sessionIds = [
     ...new Set(rows.map((r) => r.session_id).filter((id): id is string => id !== null)),
   ];
 
-  const [branchesRes, coursesRes, sessionsRes] = await Promise.all([
-    db
-      .from('institute_branches')
-      .select('id, code, name, status')
-      .eq('institute_id', instituteId)
-      .in('id', branchIds),
-    db
-      .from('academic_courses')
-      .select('id, code, name, status')
-      .eq('institute_id', instituteId)
-      .in('id', courseIds),
-    sessionIds.length > 0
-      ? db
-          .from('academic_sessions')
-          .select('id, name, start_date, end_date, status')
-          .eq('institute_id', instituteId)
-          .in('id', sessionIds)
-      : Promise.resolve({ data: [], error: null }),
+  const [branches, courses, sessions] = await Promise.all([
+    fetchAcademicBranchSummaries(accessToken, instituteId, {
+      branchIds,
+      includeAssignmentScope: true,
+    }),
+    fetchAcademicCourseSummaries(accessToken, instituteId, courseIds),
+    fetchAcademicSessionSummaries(accessToken, instituteId, sessionIds),
   ]);
 
-  if (branchesRes.error) throw branchesRes.error;
-  if (coursesRes.error) throw coursesRes.error;
-  if (sessionsRes.error) throw sessionsRes.error;
-
   const branchMap = new Map<string, BatchBranchSummary>();
-  for (const b of branchesRes.data ?? []) {
+  for (const b of branches) {
     branchMap.set(b.id, {
       id: b.id,
       code: b.code,
@@ -68,7 +58,7 @@ const hydrateBatchDetails = async (
   }
 
   const courseMap = new Map<string, BatchCourseSummary>();
-  for (const c of coursesRes.data ?? []) {
+  for (const c of courses) {
     courseMap.set(c.id, {
       id: c.id,
       code: c.code,
@@ -78,7 +68,7 @@ const hydrateBatchDetails = async (
   }
 
   const sessionMap = new Map<string, BatchSessionSummary>();
-  for (const s of sessionsRes.data ?? []) {
+  for (const s of sessions) {
     sessionMap.set(s.id, {
       id: s.id,
       name: s.name,

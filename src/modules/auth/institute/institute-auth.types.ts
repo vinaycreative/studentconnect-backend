@@ -82,11 +82,6 @@ export interface LoginResult extends TokenBundle {
   account: AuthAccount;
 }
 
-export interface RegisterResult {
-  account: AuthAccount;
-  verification_required: true;
-}
-
 export interface SwitchWorkspaceResult {
   access_token: string;
   token_type: 'Bearer';

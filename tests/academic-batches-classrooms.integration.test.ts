@@ -87,7 +87,7 @@ describeLive('Task 13 — Batch and Classroom Management (live Supabase)', () =>
         .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
-      const inst = (listRes.body.data as Array<{ id: string; status: string }>).find(
+      const inst = (listRes.body.data.institutes as Array<{ id: string; status: string }>).find(
         (i) => i.status === 'active',
       );
 

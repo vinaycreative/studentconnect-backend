@@ -12,7 +12,10 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run --fileParallelism=false",
+    "test:unit": "vitest run tests/app.test.ts tests/*.unit.test.ts",
+    "test:integration": "REQUIRE_LIVE_SUPABASE=true vitest run --fileParallelism=false tests/*.integration.test.ts",
+    "test:e2e": "REQUIRE_LIVE_SUPABASE=true vitest run tests/milestone-01-e2e.integration.test.ts",
     "test:watch": "vitest",
     "platform:bootstrap": "tsx src/modules/auth/platform/bootstrap.ts"
   },

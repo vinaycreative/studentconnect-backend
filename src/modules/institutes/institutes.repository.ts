@@ -170,6 +170,24 @@ export const createAdditionalInstituteRpc = async (
   return data as unknown as Omit<AdditionalInstituteResult, 'workspace_state'>;
 };
 
+/** Aggregates active & owned institute counts for onboarding/eligibility checks without pagination limits. */
+export const getMyOnboardingCounts = async (
+  accessToken: string,
+): Promise<{ total_count: number; active_count: number; owned_count: number }> => {
+  const { data, error } = await userDb(accessToken).rpc('get_my_institute_onboarding_counts');
+  if (error) throw error;
+  const counts = (data ?? {}) as {
+    total_count?: number;
+    active_count?: number;
+    owned_count?: number;
+  };
+  return {
+    total_count: Number(counts.total_count ?? 0),
+    active_count: Number(counts.active_count ?? 0),
+    owned_count: Number(counts.owned_count ?? 0),
+  };
+};
+
 /** Queries institutes associated with the authenticated caller via RLS-enforced userDb. */
 export const listUserInstitutes = async (
   accessToken: string,

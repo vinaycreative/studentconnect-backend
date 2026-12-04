@@ -2,7 +2,10 @@ import { type Request, type RequestHandler, type Response, Router } from 'expres
 import { AppError } from '../../middleware/error.middleware.js';
 import { requireInstituteAuth } from '../../middleware/institute-auth.middleware.js';
 import { requireInstituteContext } from '../../middleware/institute-context.middleware.js';
-import { requireInstitutePermission } from '../../middleware/institute-rbac.middleware.js';
+import {
+  requireAnyInstitutePermission,
+  requireInstitutePermission,
+} from '../../middleware/institute-rbac.middleware.js';
 import { rateLimit } from '../../middleware/rate-limit.middleware.js';
 import { requireActiveSubscription } from '../../middleware/subscription.middleware.js';
 import { createAuthService, type SendActivationFn } from '../auth/institute/index.js';
@@ -45,6 +48,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   contextMiddleware?: RequestHandler;
   subscriptionMiddleware?: RequestHandler;
   updatePermissionMiddleware?: RequestHandler;
+  usagePermissionMiddleware?: RequestHandler;
   rbacRouter?: Router;
   branchesRouter?: Router;
   membersRouter?: Router;
@@ -108,6 +112,16 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   const activeSubscription = options.subscriptionMiddleware ?? requireActiveSubscription;
   const updatePermission =
     options.updatePermissionMiddleware ?? requireInstitutePermission('institute.update');
+  const usagePermission =
+    options.usagePermissionMiddleware ??
+    requireAnyInstitutePermission(
+      'institute.read',
+      'institute.update',
+      'branches.manage',
+      'members.manage',
+      'employees.manage',
+      'roles.manage',
+    );
 
   const publicWriteLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -156,6 +170,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     '/:instituteId/usage',
     auth,
     instituteContext,
+    usagePermission,
     async (req: Request, res: Response): Promise<void> => {
       if (!req.instituteAuth) throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
       const { instituteId } = instituteIdParamsSchema.parse(req.params);
@@ -301,7 +316,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);
   router.get('/', auth, controller.list);
-  router.get('/:instituteId', auth, controller.getById);
+  router.get('/:instituteId', auth, instituteContext, controller.getById);
   router.patch(
     '/:instituteId',
     auth,

@@ -3,10 +3,7 @@ import type { Database, Json } from '../../../types/supabase.js';
 import type { EmployeeStatus, EmploymentType, ProfessorStatus } from '../institutes.types.js';
 import {
   fetchStaffMemberSummaries,
-  findMemberIdsForBranch,
   mapStaffPgError,
-  sanitizeSearch,
-  searchInstituteMemberIds,
 } from '../staff-member.helper.js';
 import type {
   CreateProfessorInput,
@@ -73,94 +70,45 @@ export const listProfessors = async (
 ): Promise<{ professors: InstituteProfessorDetail[]; total: number }> => {
   const db = userDb(accessToken);
 
-  let branchMemberIds: string[] | null = null;
-  if (filters.branch_id) {
-    branchMemberIds = await findMemberIdsForBranch(accessToken, instituteId, filters.branch_id);
-    if (branchMemberIds.length === 0) {
-      return { professors: [], total: 0 };
-    }
+  const { data: pageRows, error: filterErr } = await db.rpc(
+    'list_filtered_institute_professor_ids',
+    {
+      p_institute_id: instituteId,
+      p_status: filters.status,
+      p_include_archived: filters.include_archived ?? false,
+      p_branch_id: filters.branch_id,
+      p_member_id: filters.member_id,
+      p_is_employee: filters.is_employee,
+      p_min_experience_months: filters.min_experience_months,
+      p_search: filters.search?.trim() || undefined,
+      p_limit: filters.limit,
+      p_offset: filters.offset,
+    },
+  );
+  if (filterErr) throw filterErr;
+
+  const matched = pageRows ?? [];
+  if (matched.length === 0) {
+    return { professors: [], total: 0 };
   }
 
-  let employeeMemberIds: string[] | null = null;
-  if (filters.is_employee !== undefined) {
-    const { data: empRows, error: empErr } = await db
-      .from('institute_employees')
-      .select('member_id')
-      .eq('institute_id', instituteId);
+  const total = Number(matched[0]?.total_count ?? matched.length);
+  const pageIds = matched.map((r) => r.id);
 
-    if (empErr) throw empErr;
-    employeeMemberIds = (empRows ?? []).map((e) => e.member_id);
-
-    if (filters.is_employee && employeeMemberIds.length === 0) {
-      return { professors: [], total: 0 };
-    }
-  }
-
-  let searchMemberIds: string[] = [];
-  let safeSearch = '';
-  if (filters.search) {
-    safeSearch = sanitizeSearch(filters.search);
-    if (safeSearch.length > 0) {
-      searchMemberIds = await searchInstituteMemberIds(accessToken, instituteId, filters.search);
-    }
-  }
-
-  let query = db
+  const { data, error } = await db
     .from('institute_professors')
-    .select(PROFESSOR_FIELDS, { count: 'exact' })
+    .select(PROFESSOR_FIELDS)
     .eq('institute_id', instituteId)
+    .in('id', pageIds)
     .order('created_at', { ascending: false })
     .order('professor_code', { ascending: true })
-    .order('id', { ascending: true })
-    .range(filters.offset, filters.offset + filters.limit - 1);
+    .order('id', { ascending: true });
 
-  if (filters.status) {
-    query = query.eq('status', filters.status);
-  } else if (!filters.include_archived) {
-    query = query.neq('status', 'archived');
-  }
-
-  if (filters.member_id) {
-    query = query.eq('member_id', filters.member_id);
-  }
-
-  if (filters.min_experience_months !== undefined) {
-    query = query.gte('teaching_experience_months', filters.min_experience_months);
-  }
-
-  if (branchMemberIds !== null) {
-    query = query.in('member_id', branchMemberIds);
-  }
-
-  if (employeeMemberIds !== null) {
-    if (filters.is_employee === true) {
-      query = query.in('member_id', employeeMemberIds);
-    } else if (filters.is_employee === false && employeeMemberIds.length > 0) {
-      query = query.not('member_id', 'in', `(${employeeMemberIds.join(',')})`);
-    }
-  }
-
-  if (safeSearch.length > 0) {
-    const orParts = [
-      `professor_code.ilike."%${safeSearch}%"`,
-      `qualifications.ilike."%${safeSearch}%"`,
-      `bio.ilike."%${safeSearch}%"`,
-    ];
-    if (searchMemberIds.length > 0) {
-      orParts.push(`member_id.in.(${searchMemberIds.join(',')})`);
-    }
-    query = query.or(orParts.join(','));
-  }
-
-  const { data, count, error } = await query;
   if (error) throw error;
 
   const rows = (data ?? []) as ProfessorRow[];
   const professors = await hydrateProfessorDetails(accessToken, instituteId, rows);
-  return {
-    professors,
-    total: count ?? professors.length,
-  };
+  return { professors, total };
 };
 
 export const findProfessorById = async (

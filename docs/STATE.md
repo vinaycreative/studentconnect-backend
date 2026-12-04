@@ -30,7 +30,7 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Implementation Status
 
-- Latest verification checks pass (`npm run typecheck`, `npm run lint`, `npm run build`; all 13 unit test files / 76 tests in `tests/app.test.ts` + `tests/*.unit.test.ts`, `tests/academic-structure.integration.test.ts` `1/1`, `tests/academic-batches-classrooms.integration.test.ts` `4/4`, and `tests/professor-academic-assignments.integration.test.ts` `3/3` passed sequentially against live Supabase `ghgspbdhbwkqrkcagtvo`, for 16/16 files and 84/84 tests).
+- Latest verification passes: `npm run typecheck`, `npm run lint`, `npm run build`, and full `npm test` with `26/26` test files and `95/95` tests passed, including the complete Milestone 01 E2E workflow. Remote migrations `20261204120000_milestone_01_remediation_hardening.sql` and `20261204130000_milestone_01_remediation_followups.sql` are applied to `studentconnect`; Supabase reports no pending migrations.
 - Institute Foundation, Onboarding, RBAC, Branch Management, Member Management & Invitations, and Employee & Professor Management schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261201103634`–`20261201114544`, `20261203180000`, `20261203193000`, `20261203230000`, `20261203235000`) plus complete 9-table Academic Structure (`20261204001000`, `20261204090000`, `20261204091500`, `20261204100000`: `academic_sessions`, `academic_courses`, `academic_course_branches`, `academic_subjects`, `academic_course_subjects`, `academic_batches`, `institute_classrooms`, `academic_professor_subjects`, `academic_professor_batch_assignments`) with 24 `institute_permissions` (`institute.read`, `institute.update`, `branches.read`, `branches.manage`, `members.read`, `members.manage`, `members.invite`, `employees.read`, `employees.manage`, `professors.read`, `professors.manage`, `roles.manage`, `academic.sessions.read`, `academic.sessions.manage`, `academic.courses.read`, `academic.courses.manage`, `academic.subjects.read`, `academic.subjects.manage`, `academic.batches.read`, `academic.batches.manage`, `academic.classrooms.read`, `academic.classrooms.manage`, `academic.professor_assignments.read`, `academic.professor_assignments.manage`), 5 predefined `institute_roles` (`administrator` with full catalog permissions; `receptionist`, `accountant`, `counselor`, `professor` with read-only `institute.read`, `branches.read`, `academic.sessions.read`, `academic.courses.read`, `academic.subjects.read`, `academic.batches.read`, `academic.classrooms.read`, and `academic.professor_assignments.read`), `institute_member_invitations` persistence, system-role & lifecycle protection triggers, branch-scoped RLS policies, `private.*` authorization/capacity/scheduling helpers, and `authenticated`-only + `service_role`-only `SECURITY DEFINER` RPCs.
 - Platform Auth, RBAC, Plans, Features & Owner Subscriptions schema live on `studentconnect` (`ghgspbdhbwkqrkcagtvo`, migrations `20261203150500`, `20261203153500`, `20261203163000`, `20261203170000`) with 12 platform tables, `entitlement_scope` (`owner` | `institute`) on `platform_features`, `btree_gist` non-overlapping period exclusion and partial unique active-subscription constraints on `platform_subscriptions`, protected system-role/immutability/quota triggers, 5 predefined `platform_roles`, 5 `platform_permissions` (`platform.auth.manage`, `platform.roles.manage`, `plans.manage`, `subscriptions.read`, `subscriptions.manage`), 9 seeded baseline capability keys in `platform_features`, and `private.*` RLS helpers.
 - Owner-level subscription endpoints active at `/v1/subscriptions/*`, institute capability/usage endpoints at `/v1/institutes/:instituteId/entitlements` and `/v1/institutes/:instituteId/usage`, and Platform Admin subscription & owner endpoints active at `/v1/platform/subscriptions/*` and `/v1/platform/owners/*`.
@@ -38,11 +38,11 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Task 14 (Professor Academic Assignments) complete on branch `feat/professor-academic-assignments`. Foundation and Academic Structure milestone ready for integration review.
+Milestone Review 01 remediation and stabilization completed and verified on branch `feat/professor-academic-assignments`. Student Lifecycle has not started.
 
 ## Pending
 
-- Foundation and Academic Structure milestone integration review prior to starting dependent modules.
+- Recheck Supabase security/performance advisors after the remediation deployment.
 - Domain-wide permission catalog expansion as dependent modules (Student Lifecycle, Fees, Academic Operations, etc.) are built.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`).
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
@@ -52,10 +52,11 @@ Task 14 (Professor Academic Assignments) complete on branch `feat/professor-acad
 
 ## Next Action
 
-Conduct the Foundation and Academic Structure milestone integration review before proceeding to Student Lifecycle (`03-student-lifecycle.md`) and dependent modules.
+Review and accept the verified Milestone 01 remediation before beginning Student Lifecycle (`03-student-lifecycle.md`).
 
 ## Blockers
 
+- Clean-database migration reproducibility check (`supabase db reset` / ephemeral local Postgres) was not executed because the local Docker daemon is not running (`unix:///Users/vinay/.docker/run/docker.sock`).
 - Immediate mid-cycle upgrades/proration, ownership transfer quota rules, downgrade over-quota policies, and SaaS payment provider / taxation policies remain pending commercial decisions (`07-platform.md` §32).
 - Remote database migrations continue to require explicit approval before execution.
 

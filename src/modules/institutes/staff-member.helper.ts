@@ -1,6 +1,7 @@
 import { userDb } from '../../config/db.js';
 import { AppError } from '../../middleware/error.middleware.js';
 import type { Database } from '../../types/supabase.js';
+import { isValidIsoCalendarDate, sanitizeSearch } from '../../utils/validation.js';
 import type { BranchAccessType, MemberStatus, RoleStatus } from './institutes.types.js';
 import type { InstituteMemberRoleSummary } from './members/members.types.js';
 
@@ -29,93 +30,22 @@ export interface StaffMemberSummary {
   assigned_branch_ids: string[];
 }
 
-export const isValidIsoCalendarDate = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parts = value.split('-').map(Number);
-  const year = parts[0];
-  const month = parts[1];
-  const day = parts[2];
-  if (!year || !month || !day) return false;
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  return (
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-  );
-};
-
-export const sanitizeSearch = (raw: string): string =>
-  raw
-    .replace(/[%_\\]/g, (ch) => `\\${ch}`)
-    .replace(/[(),."]/g, ' ')
-    .trim();
+export { isValidIsoCalendarDate, sanitizeSearch };
 
 export const assertBranchVisibleToActor = async (
   accessToken: string,
   instituteId: string,
   branchId: string,
 ): Promise<boolean> => {
-  const { data, error } = await userDb(accessToken)
-    .from('institute_branches')
-    .select('id')
-    .eq('institute_id', instituteId)
-    .eq('id', branchId)
-    .maybeSingle();
+  const { data, error } = await userDb(accessToken).rpc('list_academic_branch_summaries', {
+    p_institute_id: instituteId,
+    p_branch_ids: [branchId],
+    p_include_assignment_scope: false,
+  });
 
   if (error) throw error;
-  return data !== null;
-};
-
-export const findMemberIdsForBranch = async (
-  accessToken: string,
-  instituteId: string,
-  branchId: string,
-): Promise<string[]> => {
-  const db = userDb(accessToken);
-
-  const { data: branchMembers, error: bmErr } = await db
-    .from('institute_member_branches')
-    .select('member_id')
-    .eq('institute_id', instituteId)
-    .eq('branch_id', branchId);
-
-  if (bmErr) throw bmErr;
-  const assignedIds = (branchMembers ?? []).map((r) => r.member_id);
-
-  let memberQuery = db
-    .from('institute_members')
-    .select('id')
-    .eq('institute_id', instituteId);
-
-  if (assignedIds.length === 0) {
-    memberQuery = memberQuery.eq('branch_access_type', 'all');
-  } else {
-    memberQuery = memberQuery.or(`branch_access_type.eq.all,id.in.(${assignedIds.join(',')})`);
-  }
-
-  const { data: members, error: mErr } = await memberQuery;
-  if (mErr) throw mErr;
-  return (members ?? []).map((m) => m.id);
-};
-
-export const searchInstituteMemberIds = async (
-  accessToken: string,
-  instituteId: string,
-  searchTerm: string,
-): Promise<string[]> => {
-  const safe = sanitizeSearch(searchTerm);
-  if (safe.length === 0) return [];
-
-  const { data, error } = await userDb(accessToken)
-    .from('institute_members')
-    .select('id')
-    .eq('institute_id', instituteId)
-    .or(
-      `first_name.ilike."%${safe}%",last_name.ilike."%${safe}%",email.ilike."%${safe}%",phone.ilike."%${safe}%"`,
-    );
-
-  if (error) throw error;
-  return (data ?? []).map((m) => m.id);
+  const rows = (data ?? []) as Array<{ id: string }>;
+  return rows.some((r) => r.id === branchId);
 };
 
 export const fetchStaffMemberSummaries = async (

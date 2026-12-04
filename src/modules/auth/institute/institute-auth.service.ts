@@ -387,56 +387,51 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     instituteId?: string,
   ): Promise<TokenBundle> => {
     const oldHash = sha256(refreshToken);
-    const session = await repo.findSessionByHash(oldHash);
-
-    if (!session) {
-      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
-    }
-    if (session.revoked_at !== null) {
-      throw new AppError(401, 'SESSION_REVOKED', 'Session has been revoked');
-    }
-    if (new Date(session.expires_at).getTime() <= Date.now()) {
-      throw new AppError(401, 'SESSION_EXPIRED', 'Session has expired');
-    }
-
-    const account = await repo.findAccountById(session.auth_id);
-    if (!account || account.status !== 'active') {
-      await repo.revokeSession(session.id);
-      throw new AppError(403, 'ACCOUNT_DISABLED', 'Authentication account is not active');
-    }
-
-    if (instituteId) {
-      const membership = await repo.findActiveMembershipForSwitch(account.id, instituteId);
-      if (!membership) {
-        throw new AppError(
-          403,
-          'INSTITUTE_ACCESS_DENIED',
-          'Active membership in this institute is required',
-        );
-      }
-    }
-
     const nextRefreshToken = randomToken('sc_ir_');
-    const rotated = await repo.rotateSessionToken({
-      sessionId: session.id,
+    const result = await repo.rotateRefreshSessionRpc({
       oldHash,
       newHash: sha256(nextRefreshToken),
-      lastUsedAt: new Date().toISOString(),
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
+      instituteId,
     });
 
-    if (!rotated) {
-      await repo.revokeSession(session.id);
-      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is no longer valid');
+    if (result.outcome === 'invalid') {
+      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
+    }
+    if (result.outcome === 'replay_detected') {
+      throw new AppError(
+        401,
+        'REFRESH_TOKEN_REUSED',
+        'Refresh token reuse detected; session has been revoked',
+      );
+    }
+    if (result.outcome === 'session_revoked') {
+      throw new AppError(401, 'SESSION_REVOKED', 'Session has been revoked');
+    }
+    if (result.outcome === 'session_expired') {
+      throw new AppError(401, 'SESSION_EXPIRED', 'Session has expired');
+    }
+    if (result.outcome === 'account_disabled') {
+      throw new AppError(403, 'ACCOUNT_DISABLED', 'Authentication account is not active');
+    }
+    if (result.outcome === 'institute_access_denied') {
+      throw new AppError(
+        403,
+        'INSTITUTE_ACCESS_DENIED',
+        'Active membership in this institute is required',
+      );
+    }
+    if (result.outcome !== 'rotated') {
+      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
     }
 
     return {
-      access_token: mintAccessToken(account.id, rotated.id, instituteId),
+      access_token: mintAccessToken(result.authId, result.session.id, instituteId),
       token_type: 'Bearer',
       expires_in: accessTtl,
       refresh_token: nextRefreshToken,
-      session: rotated,
+      session: result.session,
     };
   };
 

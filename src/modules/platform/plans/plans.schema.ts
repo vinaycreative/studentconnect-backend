@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { priceSchema } from '../../../utils/validation.js';
 
 const planCodeSchema = z
   .string()
@@ -21,13 +22,6 @@ const currencySchema = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code (e.g. INR, USD)');
-
-const priceSchema = z
-  .union([z.number(), z.string().trim()])
-  .transform((val) => (typeof val === 'number' ? val : Number(val)))
-  .refine((num) => Number.isFinite(num) && num >= 0 && Math.round(num * 100) === num * 100, {
-    message: 'Price must be a nonnegative amount with at most 2 decimal places',
-  });
 
 const entitlementItemSchema = z.object({
   feature_id: z.uuid('Invalid feature ID'),

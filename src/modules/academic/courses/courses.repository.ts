@@ -1,6 +1,11 @@
 import { userDb } from '../../../config/db.js';
 import type { Database, Json } from '../../../types/supabase.js';
-import { formatMoney, mapAcademicPgError, sanitizeSearch } from '../academic.helper.js';
+import {
+  fetchAcademicBranchSummaries,
+  fetchAcademicSubjectSummaries,
+  formatMoney,
+  mapAcademicPgError,
+} from '../academic.helper.js';
 import type {
   AssignCourseSubjectInput,
   CreateCourseInput,
@@ -41,18 +46,6 @@ const toCourse = (row: CourseRow): AcademicCourse => ({
   updated_at: row.updated_at,
 });
 
-interface JoinedCourseSubjectRow {
-  subject_id: string;
-  sort_order: number;
-  academic_subjects: {
-    id: string;
-    code: string;
-    name: string;
-    description: string | null;
-    status: string;
-  } | null;
-}
-
 const fetchCourseBranchesAvailability = async (
   accessToken: string,
   instituteId: string,
@@ -60,14 +53,10 @@ const fetchCourseBranchesAvailability = async (
 ): Promise<CourseBranchAvailability[]> => {
   const db = userDb(accessToken);
 
-  const [branchesRes, overridesRes] = await Promise.all([
-    db
-      .from('institute_branches')
-      .select('id, code, name, is_default, status')
-      .eq('institute_id', instituteId)
-      .eq('status', 'active')
-      .order('is_default', { ascending: false })
-      .order('name', { ascending: true }),
+  const [allBranches, overridesRes] = await Promise.all([
+    fetchAcademicBranchSummaries(accessToken, instituteId, {
+      includeAssignmentScope: false,
+    }),
     db
       .from('academic_course_branches')
       .select('branch_id, fee_override')
@@ -75,8 +64,8 @@ const fetchCourseBranchesAvailability = async (
       .eq('course_id', course.id),
   ]);
 
-  if (branchesRes.error) throw branchesRes.error;
   if (overridesRes.error) throw overridesRes.error;
+  const activeBranches = allBranches.filter((b) => b.status === 'active');
 
   const overrideMap = new Map<string, string | null>();
   for (const row of (overridesRes.data ?? []) as Pick<
@@ -87,7 +76,7 @@ const fetchCourseBranchesAvailability = async (
   }
 
   const results: CourseBranchAvailability[] = [];
-  for (const b of branchesRes.data ?? []) {
+  for (const b of activeBranches) {
     const hasRow = overrideMap.has(b.id);
     if (course.branch_availability_type === 'selected' && !hasRow) {
       continue;
@@ -114,25 +103,35 @@ export const listCourseSubjects = async (
   instituteId: string,
   courseId: string,
 ): Promise<CourseSubjectItem[]> => {
-  const { data, error } = await userDb(accessToken)
+  const { data: links, error } = await userDb(accessToken)
     .from('academic_course_subjects')
-    .select('subject_id, sort_order, academic_subjects (id, code, name, description, status)')
+    .select('subject_id, sort_order')
     .eq('institute_id', instituteId)
     .eq('course_id', courseId)
     .order('sort_order', { ascending: true });
 
   if (error) throw error;
+  const rows = links ?? [];
+  if (rows.length === 0) return [];
 
-  return ((data ?? []) as unknown as JoinedCourseSubjectRow[])
-    .filter((r) => r.academic_subjects !== null)
-    .map((r) => ({
-      subject_id: r.subject_id,
-      code: r.academic_subjects!.code,
-      name: r.academic_subjects!.name,
-      description: r.academic_subjects!.description,
-      status: r.academic_subjects!.status as CourseSubjectItem['status'],
-      sort_order: r.sort_order,
-    }))
+  const subjectIds = [...new Set(rows.map((r) => r.subject_id))];
+  const subjects = await fetchAcademicSubjectSummaries(accessToken, instituteId, subjectIds);
+  const subjectMap = new Map(subjects.map((s) => [s.id, s]));
+
+  return rows
+    .map((r): CourseSubjectItem | null => {
+      const s = subjectMap.get(r.subject_id);
+      if (!s) return null;
+      return {
+        subject_id: r.subject_id,
+        code: s.code,
+        name: s.name,
+        description: s.description,
+        status: s.status as CourseSubjectItem['status'],
+        sort_order: r.sort_order,
+      };
+    })
+    .filter((item): item is CourseSubjectItem => item !== null)
     .sort((a, b) => a.sort_order - b.sort_order || a.code.localeCompare(b.code));
 };
 
@@ -196,89 +195,63 @@ export const listCourses = async (
 ): Promise<{ courses: AcademicCourse[]; total: number }> => {
   const db = userDb(accessToken);
 
-  let branchOverrideMap: Map<string, string | null> | null = null;
-  const assignedCourseIdsForBranch: string[] = [];
-  if (filters.branch_id) {
-    const { data: cbRows, error: cbErr } = await db
-      .from('academic_course_branches')
-      .select('course_id, fee_override')
+  const { data: pageRows, error: filterErr } = await db.rpc('list_filtered_academic_course_ids', {
+    p_institute_id: instituteId,
+    p_status: filters.status,
+    p_include_archived: filters.include_archived ?? false,
+    p_branch_availability_type: filters.branch_availability_type,
+    p_branch_id: filters.branch_id,
+    p_subject_id: filters.subject_id,
+    p_search: filters.search?.trim() || undefined,
+    p_limit: filters.limit,
+    p_offset: filters.offset,
+  });
+  if (filterErr) throw filterErr;
+
+  const matched = pageRows ?? [];
+  if (matched.length === 0) {
+    return { courses: [], total: 0 };
+  }
+
+  const total = Number(matched[0]?.total_count ?? matched.length);
+  const pageIds = matched.map((r) => r.id);
+
+  const [coursesRes, branchOverridesRes] = await Promise.all([
+    db
+      .from('academic_courses')
+      .select(COURSE_FIELDS)
       .eq('institute_id', instituteId)
-      .eq('branch_id', filters.branch_id);
+      .in('id', pageIds)
+      .order('name', { ascending: true })
+      .order('code', { ascending: true })
+      .order('id', { ascending: true }),
+    filters.branch_id
+      ? db
+          .from('academic_course_branches')
+          .select('course_id, fee_override')
+          .eq('institute_id', instituteId)
+          .eq('branch_id', filters.branch_id)
+          .in('course_id', pageIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
 
-    if (cbErr) throw cbErr;
-    branchOverrideMap = new Map<string, string | null>();
-    for (const r of cbRows ?? []) {
-      branchOverrideMap.set(
-        r.course_id,
-        r.fee_override === null ? null : formatMoney(r.fee_override),
-      );
-      assignedCourseIdsForBranch.push(r.course_id);
-    }
+  if (coursesRes.error) throw coursesRes.error;
+  if (branchOverridesRes.error) throw branchOverridesRes.error;
+
+  const branchOverrideMap = new Map<string, string | null>();
+  for (const r of (branchOverridesRes.data ?? []) as Pick<
+    CourseBranchRow,
+    'course_id' | 'fee_override'
+  >[]) {
+    branchOverrideMap.set(
+      r.course_id,
+      r.fee_override === null ? null : formatMoney(r.fee_override),
+    );
   }
 
-  let subjectCourseIds: string[] | null = null;
-  if (filters.subject_id) {
-    const { data: csRows, error: csErr } = await db
-      .from('academic_course_subjects')
-      .select('course_id')
-      .eq('institute_id', instituteId)
-      .eq('subject_id', filters.subject_id);
-
-    if (csErr) throw csErr;
-    subjectCourseIds = (csRows ?? []).map((r) => r.course_id);
-    if (subjectCourseIds.length === 0) {
-      return { courses: [], total: 0 };
-    }
-  }
-
-  let query = db
-    .from('academic_courses')
-    .select(COURSE_FIELDS, { count: 'exact' })
-    .eq('institute_id', instituteId)
-    .order('name', { ascending: true })
-    .order('code', { ascending: true })
-    .order('id', { ascending: true })
-    .range(filters.offset, filters.offset + filters.limit - 1);
-
-  if (filters.status) {
-    query = query.eq('status', filters.status);
-  } else if (!filters.include_archived) {
-    query = query.neq('status', 'archived');
-  }
-
-  if (filters.branch_availability_type) {
-    query = query.eq('branch_availability_type', filters.branch_availability_type);
-  }
-
-  if (filters.branch_id) {
-    if (assignedCourseIdsForBranch.length === 0) {
-      query = query.eq('branch_availability_type', 'all');
-    } else {
-      query = query.or(
-        `branch_availability_type.eq.all,id.in.(${assignedCourseIdsForBranch.join(',')})`,
-      );
-    }
-  }
-
-  if (subjectCourseIds !== null) {
-    query = query.in('id', subjectCourseIds);
-  }
-
-  if (filters.search) {
-    const safe = sanitizeSearch(filters.search);
-    if (safe.length > 0) {
-      query = query.or(
-        `code.ilike."%${safe}%",name.ilike."%${safe}%",description.ilike."%${safe}%"`,
-      );
-    }
-  }
-
-  const { data, count, error } = await query;
-  if (error) throw error;
-
-  const courses = ((data ?? []) as CourseRow[]).map((row) => {
+  const courses = ((coursesRes.data ?? []) as CourseRow[]).map((row) => {
     const base = toCourse(row);
-    if (filters.branch_id && branchOverrideMap) {
+    if (filters.branch_id) {
       const override = branchOverrideMap.get(base.id) ?? null;
       return {
         ...base,
@@ -293,10 +266,7 @@ export const listCourses = async (
     return base;
   });
 
-  return {
-    courses,
-    total: count ?? courses.length,
-  };
+  return { courses, total };
 };
 
 export const createCourseRpc = async (

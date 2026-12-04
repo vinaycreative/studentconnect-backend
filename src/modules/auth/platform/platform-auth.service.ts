@@ -457,50 +457,43 @@ export const createPlatformAuthService = (options: PlatformAuthServiceOptions = 
     meta: PlatformClientMeta,
   ): Promise<PlatformTokenBundle> => {
     const oldHash = sha256(refreshToken);
-    const session = await repo.findSessionByHash(oldHash);
-
-    if (!session) {
-      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
-    }
-    if (session.revoked_at !== null) {
-      throw new AppError(401, 'SESSION_REVOKED', 'Session has been revoked');
-    }
-    if (new Date(session.expires_at).getTime() <= Date.now()) {
-      throw new AppError(401, 'SESSION_EXPIRED', 'Session has expired');
-    }
-
-    const account = await repo.findAccountById(session.auth_id);
-    if (
-      !account ||
-      account.status !== 'active' ||
-      account.email_verified_at === null ||
-      account.mfa_enabled_at === null
-    ) {
-      await repo.revokeSession(session.id);
-      throw new AppError(403, 'ACCOUNT_DISABLED', 'Platform account is not active');
-    }
-
     const nextRefreshToken = randomToken('sc_pr_');
-    const rotated = await repo.rotateSessionToken({
-      sessionId: session.id,
+    const result = await repo.rotateRefreshSessionRpc({
       oldHash,
       newHash: sha256(nextRefreshToken),
-      lastUsedAt: new Date().toISOString(),
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
     });
 
-    if (!rotated) {
-      await repo.revokeSession(session.id);
-      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is no longer valid');
+    if (result.outcome === 'invalid') {
+      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
+    }
+    if (result.outcome === 'replay_detected') {
+      throw new AppError(
+        401,
+        'REFRESH_TOKEN_REUSED',
+        'Refresh token reuse detected; session has been revoked',
+      );
+    }
+    if (result.outcome === 'session_revoked') {
+      throw new AppError(401, 'SESSION_REVOKED', 'Session has been revoked');
+    }
+    if (result.outcome === 'session_expired') {
+      throw new AppError(401, 'SESSION_EXPIRED', 'Session has expired');
+    }
+    if (result.outcome === 'account_disabled') {
+      throw new AppError(403, 'ACCOUNT_DISABLED', 'Platform account is not active');
+    }
+    if (result.outcome !== 'rotated') {
+      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
     }
 
     return {
-      access_token: mintAccessToken(account.id, rotated.id),
+      access_token: mintAccessToken(result.authId, result.session.id),
       token_type: 'Bearer',
       expires_in: accessTtl,
       refresh_token: nextRefreshToken,
-      session: rotated,
+      session: result.session,
     };
   };
 
@@ -581,18 +574,104 @@ export const createPlatformAuthService = (options: PlatformAuthServiceOptions = 
   const listRoles = (accessToken: string): Promise<PlatformRoleWithPermissions[]> =>
     repo.listRolesWithPermissions(accessToken);
 
+  const assertActorCanDelegatePermissions = async (
+    accessToken: string,
+    actorAuthId: string,
+    permissionIds: string[],
+  ): Promise<{ isSuperAdmin: boolean; permissionKeys: Set<string> }> => {
+    const authz = await repo.resolveRolesAndPermissionsByAuthId(actorAuthId);
+    const isSuperAdmin = authz.roles.some((r) => r.system_key === 'super_admin');
+    const permissionKeys = new Set(authz.permissions);
+    if (isSuperAdmin || permissionIds.length === 0) {
+      return { isSuperAdmin, permissionKeys };
+    }
+
+    const catalog = await repo.listPermissions(accessToken);
+    const keyById = new Map(catalog.map((p) => [p.id, p.key]));
+    for (const pid of permissionIds) {
+      const key = keyById.get(pid);
+      if (key && !permissionKeys.has(key)) {
+        throw new AppError(
+          403,
+          'PRIVILEGE_ESCALATION',
+          'Cannot assign platform permissions beyond your own authority',
+        );
+      }
+    }
+    return { isSuperAdmin, permissionKeys };
+  };
+
+  const assertActorCanManageRoles = async (
+    accessToken: string,
+    actorAuthId: string,
+    roleIds: string[],
+    targetAccountAuthId?: string,
+  ): Promise<void> => {
+    const authz = await repo.resolveRolesAndPermissionsByAuthId(actorAuthId);
+    const isSuperAdmin = authz.roles.some((r) => r.system_key === 'super_admin');
+    if (isSuperAdmin) return;
+
+    const actorPerms = new Set(authz.permissions);
+    const allRoles = await repo.listRolesWithPermissions(accessToken);
+    const roleMap = new Map(allRoles.map((r) => [r.id, r]));
+
+    if (targetAccountAuthId) {
+      const targetAuthz = await repo.resolveRolesAndPermissionsByAuthId(targetAccountAuthId);
+      if (targetAuthz.roles.some((r) => r.system_key === 'super_admin')) {
+        throw new AppError(
+          403,
+          'SUPER_ADMIN_PROTECTED',
+          'Only a super_admin can modify a super_admin account',
+        );
+      }
+      for (const perm of targetAuthz.permissions) {
+        if (!actorPerms.has(perm)) {
+          throw new AppError(
+            403,
+            'PRIVILEGE_ESCALATION',
+            'Cannot modify an account holding authority beyond your own',
+          );
+        }
+      }
+    }
+
+    for (const rid of roleIds) {
+      const role = roleMap.get(rid);
+      if (!role) continue;
+      if (role.system_key === 'super_admin') {
+        throw new AppError(
+          403,
+          'SUPER_ADMIN_PROTECTED',
+          'Only a super_admin can assign or provision the super_admin role',
+        );
+      }
+      if (role.permissions.some((p) => !actorPerms.has(p.key))) {
+        throw new AppError(
+          403,
+          'PRIVILEGE_ESCALATION',
+          'Cannot delegate a platform role holding permissions beyond your own authority',
+        );
+      }
+    }
+  };
+
   const createRole = (
     accessToken: string,
     input: CreatePlatformRoleInput,
+    actorAuthId?: string,
   ): Promise<PlatformRoleWithPermissions> =>
     (async () => {
+      if (actorAuthId && input.permission_ids.length > 0) {
+        await assertActorCanDelegatePermissions(accessToken, actorAuthId, input.permission_ids);
+      }
+
       const created = await repo.createRole(accessToken, {
         name: input.name,
         description: input.description ?? null,
       });
 
       if (input.permission_ids.length > 0) {
-        await repo.setRolePermissionsRpc(created.id, input.permission_ids);
+        await repo.setRolePermissionsRpc(accessToken, created.id, input.permission_ids);
       }
 
       const roles = await repo.listRolesWithPermissions(accessToken);
@@ -604,6 +683,7 @@ export const createPlatformAuthService = (options: PlatformAuthServiceOptions = 
     accessToken: string,
     roleId: string,
     input: UpdatePlatformRoleInput,
+    actorAuthId?: string,
   ): Promise<PlatformRole> => {
     const existing = await repo.findRoleById(roleId);
     if (!existing) {
@@ -614,6 +694,30 @@ export const createPlatformAuthService = (options: PlatformAuthServiceOptions = 
     }
     if (existing.system_key === 'super_admin' && input.status && input.status !== 'active') {
       throw new AppError(403, 'SYSTEM_ROLE_PROTECTED', 'super_admin role must remain active');
+    }
+
+    if (actorAuthId) {
+      const actorAuthz = await repo.resolveRolesAndPermissionsByAuthId(actorAuthId);
+      const isSuperAdmin = actorAuthz.roles.some((r) => r.system_key === 'super_admin');
+      if (!isSuperAdmin) {
+        if (existing.system_key === 'super_admin') {
+          throw new AppError(
+            403,
+            'SUPER_ADMIN_PROTECTED',
+            'Only a super_admin can modify the super_admin role',
+          );
+        }
+        const roles = await repo.listRolesWithPermissions(accessToken);
+        const targetWithPerms = roles.find((r) => r.id === roleId);
+        const actorPerms = new Set(actorAuthz.permissions);
+        if (targetWithPerms?.permissions.some((p) => !actorPerms.has(p.key))) {
+          throw new AppError(
+            403,
+            'PRIVILEGE_ESCALATION',
+            'Cannot modify a platform role holding permissions beyond your own authority',
+          );
+        }
+      }
     }
 
     const updated = await repo.updateRole(accessToken, roleId, {
@@ -632,8 +736,39 @@ export const createPlatformAuthService = (options: PlatformAuthServiceOptions = 
     accessToken: string,
     roleId: string,
     permissionIds: string[],
+    actorAuthId?: string,
   ): Promise<PlatformRoleWithPermissions> => {
-    await repo.setRolePermissionsRpc(roleId, permissionIds);
+    const rolesBefore = await repo.listRolesWithPermissions(accessToken);
+    const existing = rolesBefore.find((r) => r.id === roleId);
+    if (!existing) {
+      throw new AppError(404, 'ROLE_NOT_FOUND', 'Platform role not found');
+    }
+
+    if (actorAuthId) {
+      const { isSuperAdmin, permissionKeys } = await assertActorCanDelegatePermissions(
+        accessToken,
+        actorAuthId,
+        permissionIds,
+      );
+      if (!isSuperAdmin) {
+        if (existing.system_key === 'super_admin') {
+          throw new AppError(
+            403,
+            'SUPER_ADMIN_PROTECTED',
+            'Only a super_admin can modify super_admin role permissions',
+          );
+        }
+        if (existing.permissions.some((p) => !permissionKeys.has(p.key))) {
+          throw new AppError(
+            403,
+            'PRIVILEGE_ESCALATION',
+            'Cannot modify a platform role holding permissions beyond your own authority',
+          );
+        }
+      }
+    }
+
+    await repo.setRolePermissionsRpc(accessToken, roleId, permissionIds);
     const roles = await repo.listRolesWithPermissions(accessToken);
     const match = roles.find((r) => r.id === roleId);
     if (!match) {
@@ -644,7 +779,12 @@ export const createPlatformAuthService = (options: PlatformAuthServiceOptions = 
 
   const provisionAccount = async (
     input: CreatePlatformAccountInput,
+    actorContext?: { authId: string; accessToken: string },
   ): Promise<{ account: PlatformAccount; roles: PlatformRole[] }> => {
+    if (actorContext) {
+      await assertActorCanManageRoles(actorContext.accessToken, actorContext.authId, input.role_ids);
+    }
+
     const { rawToken, tokenHash, expiresAt } = createOnboardingTokenPayload();
     const account = await repo.createPlatformAccountRpc({
       firstName: input.first_name,
@@ -654,6 +794,7 @@ export const createPlatformAuthService = (options: PlatformAuthServiceOptions = 
       roleIds: input.role_ids,
       activationTokenHash: tokenHash,
       activationExpiresAt: expiresAt,
+      ...(actorContext ? { actorAuthId: actorContext.authId } : {}),
     });
 
     await sendOnboarding({
@@ -688,8 +829,12 @@ export const createPlatformAuthService = (options: PlatformAuthServiceOptions = 
     accessToken: string,
     authId: string,
     roleIds: string[],
+    actorAuthId?: string,
   ): Promise<PlatformRole[]> => {
-    await repo.setAuthRolesRpc(authId, roleIds);
+    if (actorAuthId) {
+      await assertActorCanManageRoles(accessToken, actorAuthId, roleIds, authId);
+    }
+    await repo.setAuthRolesRpc(accessToken, authId, roleIds);
     return repo.getRolesForAccount(accessToken, authId);
   };
 

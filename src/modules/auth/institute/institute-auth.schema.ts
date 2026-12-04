@@ -10,16 +10,6 @@ import type { IdentifierType } from './institute-auth.types.js';
 
 export { normalizeEmail, normalizePhone, passwordSchema };
 
-export const registerSchema = z
-  .object({
-    email: emailSchema.optional(),
-    phone: phoneSchema.optional(),
-    password: passwordSchema,
-  })
-  .refine((d) => d.email !== undefined || d.phone !== undefined, {
-    message: 'Email or phone is required',
-  });
-
 export const verifySchema = z.object({
   token: z.string().trim().min(1, 'Verification token is required'),
 });
@@ -83,7 +73,6 @@ export const parseIdentifier = (raw: string): { type: IdentifierType; value: str
     : { type: 'phone', value: phoneSchema.parse(trimmed) };
 };
 
-export type RegisterInput = z.infer<typeof registerSchema>;
 export type ActivateInput = z.infer<typeof activateSchema>;
 export type ResendActivationInput = z.infer<typeof resendActivationSchema>;
 export type ResendInput = z.infer<typeof resendSchema>;

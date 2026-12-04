@@ -1,6 +1,10 @@
 import { userDb } from '../../../config/db.js';
 import type { Database, Json } from '../../../types/supabase.js';
-import { mapAcademicPgError, sanitizeSearch } from '../academic.helper.js';
+import {
+  fetchAcademicBranchSummaries,
+  mapAcademicPgError,
+  sanitizeSearch,
+} from '../academic.helper.js';
 import type {
   CreateClassroomInput,
   ListClassroomsQuery,
@@ -26,16 +30,13 @@ const hydrateClassroomDetails = async (
   if (rows.length === 0) return [];
 
   const branchIds = [...new Set(rows.map((r) => r.branch_id))];
-  const { data: branches, error } = await userDb(accessToken)
-    .from('institute_branches')
-    .select('id, code, name, status')
-    .eq('institute_id', instituteId)
-    .in('id', branchIds);
-
-  if (error) throw error;
+  const branches = await fetchAcademicBranchSummaries(accessToken, instituteId, {
+    branchIds,
+    includeAssignmentScope: true,
+  });
 
   const branchMap = new Map<string, ClassroomBranchSummary>();
-  for (const b of branches ?? []) {
+  for (const b of branches) {
     branchMap.set(b.id, {
       id: b.id,
       code: b.code,

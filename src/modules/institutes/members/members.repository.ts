@@ -1,7 +1,9 @@
 import { adminDb, userDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import type { Database, Json } from '../../../types/supabase.js';
+import { sanitizeSearch } from '../../../utils/validation.js';
 import type { AuthAccount } from '../../auth/institute/index.js';
+import { assertBranchVisibleToActor as checkBranchVisible } from '../staff-member.helper.js';
 import type {
   BranchAccessType,
   Institute,
@@ -33,12 +35,6 @@ const MEMBER_FIELDS =
 
 const INVITATION_FIELDS =
   'id, institute_id, member_id, email, status, invited_by_member_id, sent_at, expires_at, accepted_at, accepted_auth_id, revoked_at, revoked_by_member_id, created_at, updated_at';
-
-const sanitizeSearch = (raw: string): string =>
-  raw
-    .replace(/[%_\\]/g, (ch) => `\\${ch}`)
-    .replace(/[(),."]/g, ' ')
-    .trim();
 
 const normalizeInvitationStatus = (
   status: string,
@@ -348,21 +344,11 @@ const hydrateMemberDetails = async (
   }));
 };
 
-export const assertBranchVisibleToActor = async (
+export const assertBranchVisibleToActor = (
   accessToken: string,
   instituteId: string,
   branchId: string,
-): Promise<boolean> => {
-  const { data, error } = await userDb(accessToken)
-    .from('institute_branches')
-    .select('id')
-    .eq('institute_id', instituteId)
-    .eq('id', branchId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data !== null;
-};
+): Promise<boolean> => checkBranchVisible(accessToken, instituteId, branchId);
 
 export const listMembers = async (
   accessToken: string,
@@ -371,126 +357,46 @@ export const listMembers = async (
 ): Promise<{ members: InstituteMemberDetail[]; total: number }> => {
   const db = userDb(accessToken);
 
-  let branchFilteredIds: string[] | null = null;
-  if (filters.branch_id) {
-    const { data: branchMembers, error: bmErr } = await db
-      .from('institute_member_branches')
-      .select('member_id')
-      .eq('institute_id', instituteId)
-      .eq('branch_id', filters.branch_id);
+  const { data: pageRows, error: filterErr } = await db.rpc(
+    'list_filtered_institute_member_ids',
+    {
+      p_institute_id: instituteId,
+      p_status: filters.status,
+      p_include_archived: filters.include_archived ?? false,
+      p_branch_id: filters.branch_id,
+      p_role_id: filters.role_id,
+      p_branch_access_type: filters.branch_access_type,
+      p_has_auth: filters.has_auth,
+      p_invitation_status: filters.invitation_status,
+      p_search: filters.search?.trim() || undefined,
+      p_limit: filters.limit,
+      p_offset: filters.offset,
+    },
+  );
+  if (filterErr) throw filterErr;
 
-    if (bmErr) throw bmErr;
-    branchFilteredIds = (branchMembers ?? []).map((r) => r.member_id);
+  const matched = pageRows ?? [];
+  if (matched.length === 0) {
+    return { members: [], total: 0 };
   }
 
-  let roleFilteredIds: string[] | null = null;
-  if (filters.role_id) {
-    const { data: roleMembers, error: rmErr } = await db
-      .from('institute_member_roles')
-      .select('member_id')
-      .eq('institute_id', instituteId)
-      .eq('role_id', filters.role_id);
+  const total = Number(matched[0]?.total_count ?? matched.length);
+  const pageIds = matched.map((r) => r.id);
 
-    if (rmErr) throw rmErr;
-    roleFilteredIds = (roleMembers ?? []).map((r) => r.member_id);
-    if (roleFilteredIds.length === 0) {
-      return { members: [], total: 0 };
-    }
-  }
-
-  let invIncludeIds: string[] | null = null;
-  let invExcludeIds: string[] | null = null;
-  if (filters.invitation_status) {
-    const { data: invRows, error: invErr } = await db
-      .from('institute_member_invitations')
-      .select('member_id, status, expires_at, created_at')
-      .eq('institute_id', instituteId)
-      .order('created_at', { ascending: false });
-
-    if (invErr) throw invErr;
-
-    const latestByMember = new Map<string, InvitationStatus>();
-    for (const row of invRows ?? []) {
-      if (!latestByMember.has(row.member_id)) {
-        latestByMember.set(row.member_id, normalizeInvitationStatus(row.status, row.expires_at));
-      }
-    }
-
-    if (filters.invitation_status === 'none') {
-      invExcludeIds = [...latestByMember.keys()];
-    } else {
-      invIncludeIds = [...latestByMember.entries()]
-        .filter(([, st]) => st === filters.invitation_status)
-        .map(([memberId]) => memberId);
-      if (invIncludeIds.length === 0) {
-        return { members: [], total: 0 };
-      }
-    }
-  }
-
-  let query = db
+  const { data, error } = await db
     .from('institute_members')
-    .select(MEMBER_FIELDS, { count: 'exact' })
+    .select(MEMBER_FIELDS)
     .eq('institute_id', instituteId)
+    .in('id', pageIds)
     .order('created_at', { ascending: false })
     .order('first_name', { ascending: true })
-    .order('id', { ascending: true })
-    .range(filters.offset, filters.offset + filters.limit - 1);
+    .order('id', { ascending: true });
 
-  if (filters.status) {
-    query = query.eq('status', filters.status);
-  } else if (!filters.include_archived) {
-    query = query.neq('status', 'archived');
-  }
-
-  if (filters.branch_access_type) {
-    query = query.eq('branch_access_type', filters.branch_access_type);
-  }
-
-  if (filters.has_auth === true) {
-    query = query.not('auth_id', 'is', null);
-  } else if (filters.has_auth === false) {
-    query = query.is('auth_id', null);
-  }
-
-  if (branchFilteredIds !== null) {
-    if (branchFilteredIds.length === 0) {
-      query = query.eq('branch_access_type', 'all');
-    } else {
-      query = query.or(`branch_access_type.eq.all,id.in.(${branchFilteredIds.join(',')})`);
-    }
-  }
-
-  if (roleFilteredIds !== null) {
-    query = query.in('id', roleFilteredIds);
-  }
-
-  if (invIncludeIds !== null) {
-    query = query.in('id', invIncludeIds);
-  }
-
-  if (invExcludeIds !== null && invExcludeIds.length > 0) {
-    query = query.not('id', 'in', `(${invExcludeIds.join(',')})`);
-  }
-
-  if (filters.search) {
-    const safe = sanitizeSearch(filters.search);
-    if (safe.length > 0) {
-      query = query.or(
-        `first_name.ilike."%${safe}%",last_name.ilike."%${safe}%",email.ilike."%${safe}%",phone.ilike."%${safe}%"`,
-      );
-    }
-  }
-
-  const { data, count, error } = await query;
   if (error) throw error;
 
   const rows = (data ?? []) as MemberRow[];
   const members = await hydrateMemberDetails(accessToken, instituteId, rows);
-  return {
-    members,
-    total: count ?? members.length,
-  };
+  return { members, total };
 };
 
 export const findMemberById = async (

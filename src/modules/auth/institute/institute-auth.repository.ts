@@ -1,12 +1,10 @@
 import { adminDb, userDb } from '../../../config/db.js';
-import { AppError } from '../../../middleware/error.middleware.js';
 import type { Database } from '../../../types/supabase.js';
 import type {
   ActivationRecord,
   AuthAccount,
   AuthAccountWithSecret,
   AuthSession,
-  AuthSessionWithHash,
   AuthStatus,
   IdentifierType,
 } from './institute-auth.types.js';
@@ -20,7 +18,6 @@ const AUTH_FIELDS = `${ACCOUNT_FIELDS}, password_hash`;
 
 const SESSION_FIELDS =
   'id, auth_id, ip_address, user_agent, created_at, last_used_at, expires_at, revoked_at';
-const SESSION_FULL_FIELDS = `${SESSION_FIELDS}, refresh_token_hash`;
 
 const toAccount = (
   row: Pick<
@@ -57,32 +54,6 @@ const toSession = (row: Omit<SessionRow, 'refresh_token_hash'>): AuthSession => 
   expires_at: row.expires_at,
   revoked_at: row.revoked_at,
 });
-
-export const insertAccount = async (input: {
-  email: string | null;
-  phone: string | null;
-  passwordHash: string;
-}): Promise<AuthAccount> => {
-  const { data, error } = await adminDb()
-    .from('institute_auth')
-    .insert({
-      email: input.email,
-      phone: input.phone,
-      password_hash: input.passwordHash,
-      status: 'pending',
-    })
-    .select(ACCOUNT_FIELDS)
-    .single();
-
-  if (error) {
-    if (error.code === '23505') {
-      throw new AppError(409, 'ACCOUNT_ALREADY_EXISTS', 'Account with this email or phone already exists');
-    }
-    throw error;
-  }
-
-  return toAccount(data);
-};
 
 export const findAccountById = async (id: string): Promise<AuthAccountWithSecret | null> => {
   const { data, error } = await adminDb()
@@ -254,43 +225,36 @@ export const insertSession = async (input: {
   return toSession(data);
 };
 
-export const findSessionByHash = async (
-  refreshTokenHash: string,
-): Promise<AuthSessionWithHash | null> => {
-  const { data, error } = await adminDb()
-    .from('institute_auth_sessions')
-    .select(SESSION_FULL_FIELDS)
-    .eq('refresh_token_hash', refreshTokenHash)
-    .maybeSingle();
+export type RefreshRotationResult =
+  | { outcome: 'rotated'; authId: string; session: AuthSession }
+  | { outcome: 'replay_detected' | 'session_revoked' | 'session_expired' | 'account_disabled' | 'institute_access_denied' | 'invalid' };
 
-  if (error) throw error;
-  return data ? { ...toSession(data), refresh_token_hash: data.refresh_token_hash } : null;
-};
-
-export const rotateSessionToken = async (input: {
-  sessionId: string;
+export const rotateRefreshSessionRpc = async (input: {
   oldHash: string;
   newHash: string;
-  lastUsedAt: string;
   ipAddress: string | null;
   userAgent: string | null;
-}): Promise<AuthSession | null> => {
-  const { data, error } = await adminDb()
-    .from('institute_auth_sessions')
-    .update({
-      refresh_token_hash: input.newHash,
-      last_used_at: input.lastUsedAt,
-      ip_address: input.ipAddress,
-      user_agent: input.userAgent,
-    })
-    .eq('id', input.sessionId)
-    .eq('refresh_token_hash', input.oldHash)
-    .is('revoked_at', null)
-    .select(SESSION_FIELDS)
-    .maybeSingle();
+  instituteId?: string;
+}): Promise<RefreshRotationResult> => {
+  const { data, error } = await adminDb().rpc('rotate_institute_refresh_session', {
+    p_old_hash: input.oldHash,
+    p_new_hash: input.newHash,
+    p_ip_address: input.ipAddress ?? undefined,
+    p_user_agent: input.userAgent ?? undefined,
+    p_institute_id: input.instituteId,
+  });
 
   if (error) throw error;
-  return data ? toSession(data) : null;
+  const payload = data as unknown as {
+    outcome: RefreshRotationResult['outcome'];
+    auth_id?: string;
+    session?: AuthSession;
+  };
+
+  if (payload.outcome === 'rotated' && payload.auth_id && payload.session) {
+    return { outcome: 'rotated', authId: payload.auth_id, session: payload.session };
+  }
+  return { outcome: payload.outcome === 'rotated' ? 'invalid' : payload.outcome };
 };
 
 export const revokeSession = async (sessionId: string, authId?: string): Promise<boolean> => {

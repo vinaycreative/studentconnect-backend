@@ -16,10 +16,10 @@ import {
 } from '../src/middleware/institute-context.middleware.js';
 import { rateLimit } from '../src/middleware/rate-limit.middleware.js';
 import {
+  activateSchema,
   changePasswordSchema,
   loginSchema,
   parseIdentifier,
-  registerSchema,
 } from '../src/modules/auth/institute/institute-auth.schema.js';
 import { JwtError, purposeKey, signJwt, verifyJwt } from '../src/utils/jwt.js';
 
@@ -66,18 +66,12 @@ describe('institute auth unit tests', () => {
   });
 
   describe('schemas and identifier normalization', () => {
-    it('normalizes email and E.164 phone numbers', () => {
-      const regEmail = registerSchema.parse({
-        email: '  Admin.User+1@Example.COM ',
+    it('normalizes identifiers and validates activation/password inputs', () => {
+      const activated = activateSchema.parse({
+        token: ' tok-123 ',
         password: 'Password123',
       });
-      expect(regEmail.email).toBe('admin.user+1@example.com');
-
-      const regPhone = registerSchema.parse({
-        phone: ' +91 (987) 654-3210 ',
-        password: 'Password123',
-      });
-      expect(regPhone.phone).toBe('+919876543210');
+      expect(activated.token).toBe('tok-123');
 
       expect(parseIdentifier(' USER@Demo.IO ')).toEqual({
         type: 'email',
@@ -89,10 +83,10 @@ describe('institute auth unit tests', () => {
       });
     });
 
-    it('rejects invalid registration and password inputs', () => {
-      expect(() => registerSchema.parse({ password: 'Password123' })).toThrow();
-      expect(() => registerSchema.parse({ email: 'a@b.com', password: 'short1' })).toThrow();
-      expect(() => registerSchema.parse({ email: 'a@b.com', password: 'onlyletters' })).toThrow();
+    it('rejects invalid activation and password inputs', () => {
+      expect(() => activateSchema.parse({ token: '', password: 'Password123' })).toThrow();
+      expect(() => activateSchema.parse({ token: 'tok', password: 'short1' })).toThrow();
+      expect(() => activateSchema.parse({ token: 'tok', password: 'onlyletters' })).toThrow();
       expect(() => loginSchema.parse({ identifier: '', password: 'Password123' })).toThrow();
       expect(() =>
         changePasswordSchema.parse({

@@ -304,7 +304,7 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     await request(app)
       .get(`/v1/institutes/${instIdA}`)
       .set('Authorization', `Bearer ${accessTokenB}`)
-      .expect(404);
+      .expect(403);
 
     // 10. Institute switching, workspace-scoped RLS, requireInstituteContext, and membership revocation isolation
     const instIdA2 = addRes.body.data.institute.id as string;
@@ -333,13 +333,13 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
       .get('/v1/institutes')
       .set('Authorization', `Bearer ${scopedTokenA1}`);
     expect(scopedListA1.status).toBe(200);
-    expect(scopedListA1.body.data).toHaveLength(1);
-    expect(scopedListA1.body.data[0].id).toBe(instIdA);
+    expect(scopedListA1.body.data.institutes).toHaveLength(1);
+    expect(scopedListA1.body.data.institutes[0].id).toBe(instIdA);
 
     await request(app)
       .get(`/v1/institutes/${instIdA2}`)
       .set('Authorization', `Bearer ${scopedTokenA1}`)
-      .expect(404);
+      .expect(403);
 
     // Mount a protected test route using requireInstituteAuth + requireInstituteContext
     const tenantApp = express();
@@ -379,8 +379,8 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
       .get('/v1/institutes')
       .set('Authorization', `Bearer ${refreshedScopedToken}`);
     expect(listA2.status).toBe(200);
-    expect(listA2.body.data).toHaveLength(1);
-    expect(listA2.body.data[0].id).toBe(instIdA2);
+    expect(listA2.body.data.institutes).toHaveLength(1);
+    expect(listA2.body.data.institutes[0].id).toBe(instIdA2);
 
     // Deactivating a non-owner membership in instIdA2 blocks instIdA2 while keeping instIdA accessible
     // (Use User B invited as non-owner member in instIdA and instIdA2 to test membership revocation isolation)
@@ -430,7 +430,7 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
       .get('/v1/institutes')
       .set('Authorization', `Bearer ${accessTokenB}`);
     expect(listB.status).toBe(200);
-    const bIds = (listB.body.data as Array<{ id: string }>).map((i) => i.id);
+    const bIds = (listB.body.data.institutes as Array<{ id: string }>).map((i) => i.id);
     expect(bIds).toContain(instIdB);
     expect(bIds).toContain(instIdA);
     expect(bIds).not.toContain(instIdA2);

@@ -1,4 +1,16 @@
-import { z } from "zod"
+import { existsSync } from 'node:fs';
+import { z } from 'zod';
+
+// Load local .env automatically when runtime variables are not already injected (e.g. local dev/tests).
+// Guard against missing optional env overrides in CI/test assertions without overwriting provided values.
+if (
+  process.env.DISABLE_DOTENV !== 'true' &&
+  !process.env.SUPABASE_URL &&
+  existsSync('.env') &&
+  typeof process.loadEnvFile === 'function'
+) {
+  process.loadEnvFile('.env');
+}
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),

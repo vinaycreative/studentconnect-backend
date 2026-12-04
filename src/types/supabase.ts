@@ -486,6 +486,46 @@ export type Database = {
         }
         Relationships: []
       }
+      institute_auth_refresh_tokens: {
+        Row: {
+          auth_id: string
+          id: string
+          rotated_at: string
+          session_id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_id: string
+          id?: string
+          rotated_at?: string
+          session_id: string
+          token_hash: string
+        }
+        Update: {
+          auth_id?: string
+          id?: string
+          rotated_at?: string
+          session_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_auth_refresh_tokens_auth"
+            columns: ["auth_id"]
+            isOneToOne: false
+            referencedRelation: "institute_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_institute_auth_refresh_tokens_session"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "institute_auth_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       institute_auth_sessions: {
         Row: {
           auth_id: string
@@ -1289,6 +1329,46 @@ export type Database = {
           },
         ]
       }
+      platform_auth_refresh_tokens: {
+        Row: {
+          auth_id: string
+          id: string
+          rotated_at: string
+          session_id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_id: string
+          id?: string
+          rotated_at?: string
+          session_id: string
+          token_hash: string
+        }
+        Update: {
+          auth_id?: string
+          id?: string
+          rotated_at?: string
+          session_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_platform_auth_refresh_tokens_auth"
+            columns: ["auth_id"]
+            isOneToOne: false
+            referencedRelation: "platform_auth"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_platform_auth_refresh_tokens_session"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "platform_auth_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_auth_sessions: {
         Row: {
           auth_id: string
@@ -2050,6 +2130,7 @@ export type Database = {
         Args: {
           p_activation_expires_at: string
           p_activation_token_hash: string
+          p_actor_auth_id?: string
           p_email: string
           p_first_name: string
           p_last_name: string
@@ -2134,13 +2215,120 @@ export type Database = {
         Args: { p_institute_id: string }
         Returns: Json
       }
+      get_my_institute_onboarding_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       inspect_institute_member_invitation: {
         Args: { p_token_hash: string }
+        Returns: Json
+      }
+      list_academic_batch_summaries: {
+        Args: {
+          p_batch_ids?: string[]
+          p_branch_id?: string
+          p_course_id?: string
+          p_institute_id: string
+        }
+        Returns: Json
+      }
+      list_academic_branch_summaries: {
+        Args: {
+          p_branch_ids?: string[]
+          p_include_assignment_scope?: boolean
+          p_institute_id: string
+        }
+        Returns: Json
+      }
+      list_academic_course_summaries: {
+        Args: { p_course_ids?: string[]; p_institute_id: string }
         Returns: Json
       }
       list_academic_professor_summaries: {
         Args: { p_institute_id: string; p_professor_ids?: string[] }
         Returns: Json
+      }
+      list_academic_session_summaries: {
+        Args: { p_institute_id: string; p_session_ids?: string[] }
+        Returns: Json
+      }
+      list_academic_subject_summaries: {
+        Args: { p_institute_id: string; p_subject_ids?: string[] }
+        Returns: Json
+      }
+      list_filtered_academic_course_ids: {
+        Args: {
+          p_branch_availability_type?: string
+          p_branch_id?: string
+          p_include_archived?: boolean
+          p_institute_id: string
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_status?: string
+          p_subject_id?: string
+        }
+        Returns: {
+          id: string
+          total_count: number
+        }[]
+      }
+      list_filtered_institute_employee_ids: {
+        Args: {
+          p_branch_id?: string
+          p_employment_type?: string
+          p_include_archived?: boolean
+          p_institute_id: string
+          p_is_professor?: boolean
+          p_joining_date_from?: string
+          p_joining_date_to?: string
+          p_limit?: number
+          p_member_id?: string
+          p_offset?: number
+          p_search?: string
+          p_status?: string
+        }
+        Returns: {
+          id: string
+          total_count: number
+        }[]
+      }
+      list_filtered_institute_member_ids: {
+        Args: {
+          p_branch_access_type?: string
+          p_branch_id?: string
+          p_has_auth?: boolean
+          p_include_archived?: boolean
+          p_institute_id: string
+          p_invitation_status?: string
+          p_limit?: number
+          p_offset?: number
+          p_role_id?: string
+          p_search?: string
+          p_status?: string
+        }
+        Returns: {
+          id: string
+          total_count: number
+        }[]
+      }
+      list_filtered_institute_professor_ids: {
+        Args: {
+          p_branch_id?: string
+          p_include_archived?: boolean
+          p_institute_id: string
+          p_is_employee?: boolean
+          p_limit?: number
+          p_member_id?: string
+          p_min_experience_months?: number
+          p_offset?: number
+          p_search?: string
+          p_status?: string
+        }
+        Returns: {
+          id: string
+          total_count: number
+        }[]
       }
       publish_platform_plan_version: {
         Args: {
@@ -2238,6 +2426,25 @@ export type Database = {
       }
       revoke_institute_member_role: {
         Args: { p_institute_id: string; p_member_id: string; p_role_id: string }
+        Returns: Json
+      }
+      rotate_institute_refresh_session: {
+        Args: {
+          p_institute_id?: string
+          p_ip_address?: string
+          p_new_hash: string
+          p_old_hash: string
+          p_user_agent?: string
+        }
+        Returns: Json
+      }
+      rotate_platform_refresh_session: {
+        Args: {
+          p_ip_address?: string
+          p_new_hash: string
+          p_old_hash: string
+          p_user_agent?: string
+        }
         Returns: Json
       }
       service_activate_owner_subscription: {

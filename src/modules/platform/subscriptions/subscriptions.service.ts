@@ -168,26 +168,6 @@ export const createSubscriptionsService = () => {
     return ent;
   };
 
-  const assertInstituteQuotaAvailable = async (
-    instituteId: string,
-    featureKey: string,
-    increment = 1,
-  ): Promise<void> => {
-    const ent = await assertInstituteFeatureEnabled(instituteId, featureKey);
-    if (ent.feature_type === 'limit' && ent.limit_value !== null) {
-      const snapshot = await repo.getInstituteSnapshotServer(instituteId);
-      const metric = snapshot?.usage.find((u) => u.feature_key === featureKey);
-      const used = metric?.used ?? 0;
-      if (used + increment > ent.limit_value) {
-        throw new AppError(
-          403,
-          'ENTITLEMENT_LIMIT_EXCEEDED',
-          `Resource limit reached for ${featureKey} (${used}/${ent.limit_value})`,
-        );
-      }
-    }
-  };
-
   const canOwnerCreateAdditionalInstitute = async (ownerAuthId: string): Promise<boolean> => {
     const overview = await repo.getOwnerOverviewServer(ownerAuthId);
     if (!overview.current_subscription) return false;
@@ -365,7 +345,6 @@ export const createSubscriptionsService = () => {
     resolveEffectiveForInstitute,
     hasActiveSubscriptionForInstitute,
     assertInstituteFeatureEnabled,
-    assertInstituteQuotaAvailable,
     canOwnerCreateAdditionalInstitute,
     listSubscriptions,
     getSubscription,

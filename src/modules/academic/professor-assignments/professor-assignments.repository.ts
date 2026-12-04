@@ -2,7 +2,11 @@ import { userDb } from '../../../config/db.js';
 import type { Database, Json } from '../../../types/supabase.js';
 import type { AcademicBatchStatus } from '../batches/batches.types.js';
 import type { AcademicSubjectStatus } from '../subjects/subjects.types.js';
-import { mapAcademicPgError } from '../academic.helper.js';
+import {
+  fetchAcademicBatchSummaries,
+  fetchAcademicSubjectSummaries,
+  mapAcademicPgError,
+} from '../academic.helper.js';
 import type {
   CompleteProfessorBatchAssignmentInput,
   CreateProfessorBatchAssignmentInput,
@@ -55,18 +59,18 @@ export const findVisibleBatchSummary = async (
   instituteId: string,
   batchId: string,
 ): Promise<AssignmentBatchSummary | null> => {
-  const { data, error } = await userDb(accessToken)
-    .from('academic_batches')
-    .select('id, branch_id, course_id, code, name, status')
-    .eq('institute_id', instituteId)
-    .eq('id', batchId)
-    .maybeSingle();
-
-  if (error) throw error;
+  const rows = await fetchAcademicBatchSummaries(accessToken, instituteId, {
+    batchIds: [batchId],
+  });
+  const data = rows.find((b) => b.id === batchId);
   if (!data) return null;
 
   return {
-    ...data,
+    id: data.id,
+    branch_id: data.branch_id,
+    course_id: data.course_id,
+    code: data.code,
+    name: data.name,
     status: data.status as AcademicBatchStatus,
   };
 };
@@ -88,15 +92,9 @@ export const listProfessorExpertise = async (
   const subjectIds = (links ?? []).map((r) => r.subject_id);
   if (subjectIds.length === 0) return [];
 
-  const { data: subjects, error: subjErr } = await db
-    .from('academic_subjects')
-    .select('id, code, name, description, status')
-    .eq('institute_id', instituteId)
-    .in('id', subjectIds);
+  const subjects = await fetchAcademicSubjectSummaries(accessToken, instituteId, subjectIds);
 
-  if (subjErr) throw subjErr;
-
-  return (subjects ?? [])
+  return subjects
     .map((s) => ({
       subject_id: s.id,
       code: s.code,
@@ -140,16 +138,10 @@ export const listProfessorSubjectMappings = async (
   const professorIds = [...new Set(rows.map((r) => r.professor_id))];
   const subjectIds = [...new Set(rows.map((r) => r.subject_id))];
 
-  const [profMap, subjectsRes] = await Promise.all([
+  const [profMap, subjects] = await Promise.all([
     fetchAcademicProfessorSummaries(accessToken, instituteId, professorIds),
-    db
-      .from('academic_subjects')
-      .select('id, code, name, description, status')
-      .eq('institute_id', instituteId)
-      .in('id', subjectIds),
+    fetchAcademicSubjectSummaries(accessToken, instituteId, subjectIds),
   ]);
-
-  if (subjectsRes.error) throw subjectsRes.error;
 
   const subjectMap = new Map<
     string,
@@ -161,7 +153,7 @@ export const listProfessorSubjectMappings = async (
       status: AcademicSubjectStatus;
     }
   >();
-  for (const s of subjectsRes.data ?? []) {
+  for (const s of subjects) {
     subjectMap.set(s.id, {
       id: s.id,
       code: s.code,
@@ -229,34 +221,20 @@ const hydrateAssignmentDetails = async (
 ): Promise<ProfessorBatchAssignment[]> => {
   if (rows.length === 0) return [];
 
-  const db = userDb(accessToken);
   const professorIds = [...new Set(rows.map((r) => r.professor_id))];
   const batchIds = [...new Set(rows.map((r) => r.batch_id))];
   const subjectIds = [
     ...new Set(rows.map((r) => r.subject_id).filter((id): id is string => id !== null)),
   ];
 
-  const [profMap, batchesRes, subjectsRes] = await Promise.all([
+  const [profMap, batches, subjects] = await Promise.all([
     fetchAcademicProfessorSummaries(accessToken, instituteId, professorIds),
-    db
-      .from('academic_batches')
-      .select('id, branch_id, course_id, code, name, status')
-      .eq('institute_id', instituteId)
-      .in('id', batchIds),
-    subjectIds.length > 0
-      ? db
-          .from('academic_subjects')
-          .select('id, code, name, status')
-          .eq('institute_id', instituteId)
-          .in('id', subjectIds)
-      : Promise.resolve({ data: [], error: null }),
+    fetchAcademicBatchSummaries(accessToken, instituteId, { batchIds }),
+    fetchAcademicSubjectSummaries(accessToken, instituteId, subjectIds),
   ]);
 
-  if (batchesRes.error) throw batchesRes.error;
-  if (subjectsRes.error) throw subjectsRes.error;
-
   const batchMap = new Map<string, AssignmentBatchSummary>();
-  for (const b of batchesRes.data ?? []) {
+  for (const b of batches) {
     batchMap.set(b.id, {
       id: b.id,
       branch_id: b.branch_id,
@@ -268,7 +246,7 @@ const hydrateAssignmentDetails = async (
   }
 
   const subjectMap = new Map<string, AssignmentSubjectSummary>();
-  for (const s of subjectsRes.data ?? []) {
+  for (const s of subjects) {
     subjectMap.set(s.id, {
       id: s.id,
       code: s.code,
@@ -301,25 +279,13 @@ export const listProfessorBatchAssignments = async (
 
   let matchingBatchIds: string[] | null = null;
   if (filters.branch_id || filters.course_id) {
-    let batchQuery = db
-      .from('academic_batches')
-      .select('id')
-      .eq('institute_id', instituteId);
+    const batchRows = await fetchAcademicBatchSummaries(accessToken, instituteId, {
+      batchIds: filters.batch_id ? [filters.batch_id] : undefined,
+      branchId: filters.branch_id,
+      courseId: filters.course_id,
+    });
 
-    if (filters.branch_id) {
-      batchQuery = batchQuery.eq('branch_id', filters.branch_id);
-    }
-    if (filters.course_id) {
-      batchQuery = batchQuery.eq('course_id', filters.course_id);
-    }
-    if (filters.batch_id) {
-      batchQuery = batchQuery.eq('id', filters.batch_id);
-    }
-
-    const { data: batchRows, error: batchErr } = await batchQuery;
-    if (batchErr) throw batchErr;
-
-    matchingBatchIds = (batchRows ?? []).map((b) => b.id);
+    matchingBatchIds = batchRows.map((b) => b.id);
     if (matchingBatchIds.length === 0) {
       return { assignments: [], total: 0 };
     }

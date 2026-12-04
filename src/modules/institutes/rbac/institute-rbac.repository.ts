@@ -34,8 +34,26 @@ const mapRbacPgError = (error: { code?: string; message?: string }): never => {
   }
 
   if (error.code === '42501') {
+    if (msg.includes('SUBSCRIPTION_REQUIRED')) {
+      throw new AppError(
+        403,
+        'SUBSCRIPTION_REQUIRED',
+        'An active owner subscription is required to perform this business operation',
+      );
+    }
+    if (msg.includes('INSTITUTE_NOT_ACTIVE')) {
+      throw new AppError(
+        409,
+        'INSTITUTE_NOT_ACTIVE',
+        'Institute must be active to manage RBAC configuration',
+      );
+    }
     if (msg.includes('SYSTEM_ROLE_PROTECTED')) {
-      throw new AppError(403, 'SYSTEM_ROLE_PROTECTED', 'Predefined system roles are protected and cannot be archived or deleted');
+      throw new AppError(
+        403,
+        'SYSTEM_ROLE_PROTECTED',
+        'Predefined system roles cannot be deactivated, archived, or deleted, and Administrator permissions cannot be removed',
+      );
     }
     if (msg.includes('OWNER_BRANCH_ACCESS_PROTECTED')) {
       throw new AppError(403, 'OWNER_BRANCH_ACCESS_PROTECTED', 'Institute owner must retain all-branch access');

@@ -1,29 +1,51 @@
 import { userDb } from '../../config/db.js';
 import { AppError } from '../../middleware/error.middleware.js';
 import type { InstituteContext } from '../../shared/express.d.js';
+import { isValidIsoCalendarDate, sanitizeSearch } from '../../utils/validation.js';
 
-export const isValidIsoCalendarDate = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parts = value.split('-').map(Number);
-  const year = parts[0];
-  const month = parts[1];
-  const day = parts[2];
-  if (!year || !month || !day) return false;
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  return (
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-  );
-};
-
-export const sanitizeSearch = (raw: string): string =>
-  raw
-    .replace(/[%_\\]/g, (ch) => `\\${ch}`)
-    .replace(/[(),."]/g, ' ')
-    .trim();
+export { isValidIsoCalendarDate, sanitizeSearch };
 
 export const formatMoney = (value: number | string): string => Number(value).toFixed(2);
+
+export interface AcademicBranchSummaryRow {
+  id: string;
+  code: string;
+  name: string;
+  is_default: boolean;
+  status: string;
+}
+
+export interface AcademicCourseSummaryRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+}
+
+export interface AcademicSessionSummaryRow {
+  id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+}
+
+export interface AcademicSubjectSummaryRow {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  status: string;
+}
+
+export interface AcademicBatchSummaryRow {
+  id: string;
+  branch_id: string;
+  course_id: string;
+  code: string;
+  name: string;
+  status: string;
+}
 
 export const assertInstituteActive = (context: InstituteContext, message: string): void => {
   if (context.instituteStatus !== 'active') {
@@ -37,20 +59,95 @@ export const assertAllBranchAccess = (context: InstituteContext, message: string
   }
 };
 
+export const fetchAcademicBranchSummaries = async (
+  accessToken: string,
+  instituteId: string,
+  options: { branchIds?: string[]; includeAssignmentScope?: boolean } = {},
+): Promise<AcademicBranchSummaryRow[]> => {
+  if (options.branchIds && options.branchIds.length === 0) return [];
+  const { data, error } = await userDb(accessToken).rpc('list_academic_branch_summaries', {
+    p_institute_id: instituteId,
+    p_branch_ids: options.branchIds,
+    p_include_assignment_scope: options.includeAssignmentScope ?? false,
+  });
+
+  if (error) mapAcademicPgError(error);
+  return (data ?? []) as unknown as AcademicBranchSummaryRow[];
+};
+
+export const fetchAcademicCourseSummaries = async (
+  accessToken: string,
+  instituteId: string,
+  courseIds: string[],
+): Promise<AcademicCourseSummaryRow[]> => {
+  if (courseIds.length === 0) return [];
+  const { data, error } = await userDb(accessToken).rpc('list_academic_course_summaries', {
+    p_institute_id: instituteId,
+    p_course_ids: courseIds,
+  });
+
+  if (error) mapAcademicPgError(error);
+  return (data ?? []) as unknown as AcademicCourseSummaryRow[];
+};
+
+export const fetchAcademicSessionSummaries = async (
+  accessToken: string,
+  instituteId: string,
+  sessionIds: string[],
+): Promise<AcademicSessionSummaryRow[]> => {
+  if (sessionIds.length === 0) return [];
+  const { data, error } = await userDb(accessToken).rpc('list_academic_session_summaries', {
+    p_institute_id: instituteId,
+    p_session_ids: sessionIds,
+  });
+
+  if (error) mapAcademicPgError(error);
+  return (data ?? []) as unknown as AcademicSessionSummaryRow[];
+};
+
+export const fetchAcademicSubjectSummaries = async (
+  accessToken: string,
+  instituteId: string,
+  subjectIds: string[],
+): Promise<AcademicSubjectSummaryRow[]> => {
+  if (subjectIds.length === 0) return [];
+  const { data, error } = await userDb(accessToken).rpc('list_academic_subject_summaries', {
+    p_institute_id: instituteId,
+    p_subject_ids: subjectIds,
+  });
+
+  if (error) mapAcademicPgError(error);
+  return (data ?? []) as unknown as AcademicSubjectSummaryRow[];
+};
+
+export const fetchAcademicBatchSummaries = async (
+  accessToken: string,
+  instituteId: string,
+  filters: { batchIds?: string[]; branchId?: string; courseId?: string } = {},
+): Promise<AcademicBatchSummaryRow[]> => {
+  if (filters.batchIds && filters.batchIds.length === 0) return [];
+  const { data, error } = await userDb(accessToken).rpc('list_academic_batch_summaries', {
+    p_institute_id: instituteId,
+    p_batch_ids: filters.batchIds,
+    p_branch_id: filters.branchId,
+    p_course_id: filters.courseId,
+  });
+
+  if (error) mapAcademicPgError(error);
+  return (data ?? []) as unknown as AcademicBatchSummaryRow[];
+};
+
 export const fetchBranchStatus = async (
   accessToken: string,
   instituteId: string,
   branchId: string,
 ): Promise<{ id: string; status: string } | null> => {
-  const { data, error } = await userDb(accessToken)
-    .from('institute_branches')
-    .select('id, status')
-    .eq('institute_id', instituteId)
-    .eq('id', branchId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data;
+  const rows = await fetchAcademicBranchSummaries(accessToken, instituteId, {
+    branchIds: [branchId],
+    includeAssignmentScope: false,
+  });
+  const match = rows.find((r) => r.id === branchId);
+  return match ? { id: match.id, status: match.status } : null;
 };
 
 export const mapAcademicPgError = (error: { code?: string; message?: string }): never => {

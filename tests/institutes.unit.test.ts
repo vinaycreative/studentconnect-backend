@@ -415,7 +415,7 @@ describe('institutes unit tests', () => {
 
       const listRes = await request(app).get('/v1/institutes');
       expect(listRes.status).toBe(200);
-      expect(listRes.body.data).toHaveLength(1);
+      expect(listRes.body.data.institutes).toHaveLength(1);
       expect(listRes.body.pagination).toEqual({ total: 1, limit: 50, offset: 0 });
 
       const badIdRes = await request(app).get('/v1/institutes/not-a-uuid');

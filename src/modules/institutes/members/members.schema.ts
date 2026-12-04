@@ -1,33 +1,11 @@
 import { z } from 'zod';
-import { emailSchema, passwordSchema, phoneSchema } from '../../../utils/validation.js';
-
-const isValidHttpUrl = (value: string): boolean => {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-};
-
-const isValidPastOrTodayDate = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parts = value.split('-').map(Number);
-  const year = parts[0];
-  const month = parts[1];
-  const day = parts[2];
-  if (!year || !month || !day) return false;
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  if (
-    parsed.getUTCFullYear() !== year ||
-    parsed.getUTCMonth() !== month - 1 ||
-    parsed.getUTCDate() !== day
-  ) {
-    return false;
-  }
-  const todayUtc = new Date().toISOString().slice(0, 10);
-  return value <= todayUtc;
-};
+import {
+  emailSchema,
+  isValidHttpUrl,
+  isValidPastOrTodayDate,
+  passwordSchema,
+  phoneSchema,
+} from '../../../utils/validation.js';
 
 const optionalNullableText = (max: number) =>
   z
