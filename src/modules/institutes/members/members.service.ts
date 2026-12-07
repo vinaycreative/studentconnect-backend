@@ -1,9 +1,11 @@
 import { env } from '../../../config/env.js';
 import { AppError } from '../../../middleware/error.middleware.js';
+import { type EmailService, emailService } from '../../../shared/email.service.js';
 import type { InstituteContext } from '../../../shared/express.d.js';
 import { logger } from '../../../shared/logger.js';
 import { randomToken, sha256 } from '../../../utils/jwt.js';
 import { type AuthService, authService, type ClientMeta } from '../../auth/institute/index.js';
+import { buildMemberInvitationEmail } from './member-invitation-email.template.js';
 import * as repo from './members.repository.js';
 import type {
   CreateMemberInput,
@@ -22,7 +24,17 @@ import type {
   SendMemberInvitationFn,
 } from './members.types.js';
 
-const defaultSendMemberInvitation: SendMemberInvitationFn = (notice) => {
+export const createSmtpSendMemberInvitation = (
+  mailer: EmailService = emailService,
+): SendMemberInvitationFn => async (notice) => {
+  const { subject, html, text } = buildMemberInvitationEmail(notice);
+  const result = await mailer.sendMail({
+    to: notice.email,
+    subject,
+    html,
+    text,
+  });
+
   logger.info(
     {
       invitationId: notice.invitationId,
@@ -30,10 +42,13 @@ const defaultSendMemberInvitation: SendMemberInvitationFn = (notice) => {
       memberId: notice.memberId,
       expiresAt: notice.expiresAt,
       accountExists: notice.accountExists,
+      messageId: result.messageId,
     },
-    'Institute member invitation link issued',
+    'Institute member invitation email sent',
   );
 };
+
+const defaultSendMemberInvitation: SendMemberInvitationFn = createSmtpSendMemberInvitation();
 
 export const buildMemberInvitationUrl = (rawToken: string): string => {
   const base = env.INSTITUTE_ACTIVATION_BASE_URL;
@@ -44,13 +59,18 @@ export const buildMemberInvitationUrl = (rawToken: string): string => {
 export interface MembersServiceOptions {
   auth?: AuthService;
   sendMemberInvitation?: SendMemberInvitationFn;
+  emailService?: EmailService;
   invitationTtlSeconds?: number;
   invitationResendCooldownSeconds?: number;
 }
 
 export const createMembersService = (options: MembersServiceOptions = {}) => {
   const auth = options.auth ?? authService;
-  const sendMemberInvitation = options.sendMemberInvitation ?? defaultSendMemberInvitation;
+  const sendMemberInvitation =
+    options.sendMemberInvitation ??
+    (options.emailService
+      ? createSmtpSendMemberInvitation(options.emailService)
+      : defaultSendMemberInvitation);
   const invitationTtl = options.invitationTtlSeconds ?? env.INSTITUTE_ACTIVATION_TTL_SECONDS;
   const resendCooldown =
     options.invitationResendCooldownSeconds ?? env.INSTITUTE_ACTIVATION_RESEND_COOLDOWN_SECONDS;

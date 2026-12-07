@@ -13,7 +13,7 @@
     - Defines `public.register_institute(...)` (atomically creates `pending` auth + `pending` institute with unique `INST-XXXXXXXX` code & slug + owner membership `branch_access_type = 'all'` + default `MAIN` branch + 5 predefined `institute_roles` + `administrator` `institute_role_permissions`).
     - Defines `public.create_additional_institute(...)` for existing active owners.
   - Endpoints under `/v1/institutes`:
-    - Public: `POST /register` (`201`, strict 7-field contract), `POST /activate` (`200`, verifies token + sets `argon2id` password + activates account + issues session), `POST /resend-activation` (`200`, cooldown + rate-limited token rotation).
+    - Public: `POST /register` (`201`, strict 7-field contract and minimal confirmation message), `POST /activate` (`200`, verifies token + sets `argon2id` password + activates account + issues session), `POST /resend-activation` (`200`, cooldown + rate-limited token rotation).
     - Authenticated (`requireInstituteAuth`): `GET /onboarding/status` (`200`, prefilled pending institute & setup flag), `POST /:instituteId/setup` (`200`, owner completes optional setup fields & activates institute), `POST /` (`201` when entitled, `403 SUBSCRIPTION_ENTITLEMENT_REQUIRED` by default), `GET /` (`200`), `GET /:instituteId` (`200`).
   - Subscription enforcement: `requireActiveSubscription` middleware (`403 SUBSCRIPTION_REQUIRED` until active subscription exists) and unsubscribed `workspace_state` (`subscription_status: 'unsubscribed'`, `crm_dashboard_access: true`, `business_operations_enabled: false`).
   - Hardened auth endpoints: standalone `/v1/auth/institute/register` removed; `/v1/auth/institute/verify` rejects `pending` accounts (`403 ACTIVATION_REQUIRED`).

@@ -7,8 +7,13 @@ import {
   INSTITUTE_JWT_AUDIENCE,
   INSTITUTE_JWT_ISSUER,
 } from '../../../middleware/institute-auth.middleware.js';
+import { type EmailService, emailService } from '../../../shared/email.service.js';
 import { logger } from '../../../shared/logger.js';
 import { JwtError, purposeKey, randomToken, sha256, signJwt, verifyJwt } from '../../../utils/jwt.js';
+import {
+  buildInstituteActivationEmail,
+  buildInstituteVerificationEmail,
+} from './institute-activation-email.template.js';
 import * as repo from './institute-auth.repository.js';
 import {
   type ActivateInput,
@@ -39,19 +44,60 @@ const verifyClaimsSchema = z.object({
   exp: z.number(),
 });
 
-const defaultSendVerify: SendVerifyFn = (notice) => {
+export const createSmtpSendVerify = (
+  mailer: EmailService = emailService,
+): SendVerifyFn => async (notice) => {
+  if (notice.type !== 'email') {
+    logger.info(
+      { authId: notice.authId, type: notice.type, expiresAt: notice.expiresAt },
+      'Institute verification token issued',
+    );
+    return;
+  }
+
+  const { subject, html, text } = buildInstituteVerificationEmail(notice);
+  const result = await mailer.sendMail({
+    to: notice.identifier,
+    subject,
+    html,
+    text,
+  });
+
   logger.info(
-    { authId: notice.authId, type: notice.type, expiresAt: notice.expiresAt },
-    'Institute verification token issued',
+    {
+      authId: notice.authId,
+      type: notice.type,
+      expiresAt: notice.expiresAt,
+      messageId: result.messageId,
+    },
+    'Institute verification email sent',
   );
 };
 
-const defaultSendActivation: SendActivationFn = (notice) => {
+const defaultSendVerify: SendVerifyFn = createSmtpSendVerify();
+
+export const createSmtpSendActivation = (
+  mailer: EmailService = emailService,
+): SendActivationFn => async (notice) => {
+  const { subject, html, text } = buildInstituteActivationEmail(notice);
+  const result = await mailer.sendMail({
+    to: notice.email,
+    subject,
+    html,
+    text,
+  });
+
   logger.info(
-    { authId: notice.authId, expiresAt: notice.expiresAt },
-    'Institute activation link issued',
+    {
+      authId: notice.authId,
+      expiresAt: notice.expiresAt,
+      messageId: result.messageId,
+    },
+    'Institute activation email sent',
   );
 };
+
+const defaultSendActivation: SendActivationFn = createSmtpSendActivation();
 
 let dummyHash: string | undefined;
 
@@ -89,6 +135,7 @@ export const buildActivationUrl = (rawToken: string): string => {
 export interface AuthServiceOptions {
   sendVerify?: SendVerifyFn;
   sendActivation?: SendActivationFn;
+  emailService?: EmailService;
   accessTtlSeconds?: number;
   refreshTtlSeconds?: number;
   verifyTtlSeconds?: number;
@@ -97,8 +144,12 @@ export interface AuthServiceOptions {
 }
 
 export const createAuthService = (options: AuthServiceOptions = {}) => {
-  const sendVerify = options.sendVerify ?? defaultSendVerify;
-  const sendActivation = options.sendActivation ?? defaultSendActivation;
+  const sendVerify =
+    options.sendVerify ??
+    (options.emailService ? createSmtpSendVerify(options.emailService) : defaultSendVerify);
+  const sendActivation =
+    options.sendActivation ??
+    (options.emailService ? createSmtpSendActivation(options.emailService) : defaultSendActivation);
   const accessTtl = options.accessTtlSeconds ?? env.INSTITUTE_ACCESS_TOKEN_TTL_SECONDS;
   const refreshTtl = options.refreshTtlSeconds ?? env.INSTITUTE_REFRESH_TOKEN_TTL_SECONDS;
   const verifyTtl = options.verifyTtlSeconds ?? env.INSTITUTE_VERIFICATION_TOKEN_TTL_SECONDS;
@@ -192,6 +243,8 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     email: string;
     rawToken: string;
     expiresAt: string;
+    recipientName?: string;
+    instituteName?: string;
   }): Promise<void> => {
     await sendActivation({
       authId: input.authId,
@@ -199,6 +252,8 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
       token: input.rawToken,
       activationUrl: buildActivationUrl(input.rawToken),
       expiresAt: input.expiresAt,
+      ...(input.recipientName ? { recipientName: input.recipientName } : {}),
+      ...(input.instituteName ? { instituteName: input.instituteName } : {}),
     });
   };
 
@@ -241,13 +296,25 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
   };
 
   const resendActivation = async (email: string): Promise<void> => {
-    const pending = await repo.findPendingByEmail(email);
-    if (!pending || !pending.email || pending.email_verified_at !== null) {
+    const record = await repo.findActivationByEmail(email);
+    if (!record || !record.email) {
       return;
     }
 
-    if (pending.activation_sent_at && resendCooldown > 0) {
-      const elapsedMs = Date.now() - new Date(pending.activation_sent_at).getTime();
+    if (record.status === 'active' || record.email_verified_at !== null) {
+      throw new AppError(
+        409,
+        'ACCOUNT_ALREADY_ACTIVATED',
+        'Account is already activated. Please sign in instead.',
+      );
+    }
+
+    if (record.status !== 'pending') {
+      return;
+    }
+
+    if (record.activation_sent_at && resendCooldown > 0) {
+      const elapsedMs = Date.now() - new Date(record.activation_sent_at).getTime();
       if (elapsedMs < resendCooldown * 1000) {
         throw new AppError(
           429,
@@ -260,17 +327,27 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     const { rawToken, tokenHash, expiresAt } = createActivationTokenPayload();
     const sentAt = new Date().toISOString();
     const updated = await repo.updateActivationToken({
-      authId: pending.id,
+      authId: record.id,
       tokenHash,
       expiresAt,
       sentAt,
     });
 
-    if (!updated) return;
+    if (!updated) {
+      const latest = await repo.findActivationByEmail(email);
+      if (latest && (latest.status === 'active' || latest.email_verified_at !== null)) {
+        throw new AppError(
+          409,
+          'ACCOUNT_ALREADY_ACTIVATED',
+          'Account is already activated. Please sign in instead.',
+        );
+      }
+      return;
+    }
 
     await dispatchActivation({
-      authId: pending.id,
-      email: pending.email,
+      authId: record.id,
+      email: record.email,
       rawToken,
       expiresAt,
     });

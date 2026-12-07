@@ -15,6 +15,7 @@ import {
 } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { signJwt } from '../src/utils/jwt.js';
+import { getRegistrationRefs } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -100,9 +101,9 @@ describeLive('institute authentication (live Supabase integration)', () => {
       state: 'Maharashtra',
     });
     expect(regRes.status).toBe(201);
-    const accountId = regRes.body.data.account.id as string;
+    const { authId: accountId, instituteId } = await getRegistrationRefs(rawEmail);
     createdAuthIds.push(accountId);
-    createdInstituteIds.push(regRes.body.data.institute.id);
+    createdInstituteIds.push(instituteId);
 
     // Unactivated login fails cleanly
     const unverifiedLogin = await request(app)
@@ -260,9 +261,9 @@ describeLive('institute authentication (live Supabase integration)', () => {
       state: 'Maharashtra',
     });
     expect(regA.status).toBe(201);
-    const idA = regA.body.data.account.id as string;
+    const { authId: idA, instituteId: instituteIdA } = await getRegistrationRefs(emailA);
     createdAuthIds.push(idA);
-    createdInstituteIds.push(regA.body.data.institute.id);
+    createdInstituteIds.push(instituteIdA);
 
     const regB = await request(app).post('/v1/institutes/register').send({
       first_name: 'User',
@@ -274,9 +275,9 @@ describeLive('institute authentication (live Supabase integration)', () => {
       state: 'Maharashtra',
     });
     expect(regB.status).toBe(201);
-    const idB = regB.body.data.account.id as string;
+    const { authId: idB, instituteId: instituteIdB } = await getRegistrationRefs(emailB);
     createdAuthIds.push(idB);
-    createdInstituteIds.push(regB.body.data.institute.id);
+    createdInstituteIds.push(instituteIdB);
 
     // /v1/auth/institute/verify must NOT activate a pending account
     await request(app)

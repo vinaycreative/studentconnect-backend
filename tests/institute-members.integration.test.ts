@@ -9,6 +9,7 @@ import {
   createInstitutesRouter,
   type MemberInvitationNotice,
 } from '../src/modules/institutes/index.js';
+import { getRegistrationRefs } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -57,7 +58,7 @@ describeLive('Task 10 — Institute Member Management & Invitations (live Supaba
     mainBranchId: string;
     accessToken: string;
   }> => {
-    const reg = await request(app)
+    await request(app)
       .post('/v1/institutes/register')
       .send({
         first_name: 'Owner',
@@ -70,10 +71,7 @@ describeLive('Task 10 — Institute Member Management & Invitations (live Supaba
       })
       .expect(201);
 
-    const authId = reg.body.data.account.id as string;
-    const instituteId = reg.body.data.institute.id as string;
-    const ownerMemberId = reg.body.data.owner_membership.id as string;
-    const mainBranchId = reg.body.data.default_branch.id as string;
+    const { authId, instituteId, ownerMemberId, mainBranchId } = await getRegistrationRefs(email);
     createdAuthIds.push(authId);
     createdInstituteIds.push(instituteId);
 

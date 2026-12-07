@@ -7,6 +7,7 @@ import { adminDb, userDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { type ActivationNotice, createAuthService } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
+import { getRegistrationRefs } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -48,7 +49,7 @@ describeLive('Task 09 — Institute & Branch Management (live Supabase)', () => 
     mainBranchId: string;
     accessToken: string;
   }> => {
-    const reg = await request(app)
+    await request(app)
       .post('/v1/institutes/register')
       .send({
         first_name: 'Owner',
@@ -61,10 +62,7 @@ describeLive('Task 09 — Institute & Branch Management (live Supabase)', () => 
       })
       .expect(201);
 
-    const authId = reg.body.data.account.id as string;
-    const instituteId = reg.body.data.institute.id as string;
-    const ownerMemberId = reg.body.data.owner_membership.id as string;
-    const mainBranchId = reg.body.data.default_branch.id as string;
+    const { authId, instituteId, ownerMemberId, mainBranchId } = await getRegistrationRefs(email);
     createdAuthIds.push(authId);
     createdInstituteIds.push(instituteId);
 

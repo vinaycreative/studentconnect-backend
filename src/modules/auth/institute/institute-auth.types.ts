@@ -32,6 +32,8 @@ export interface ActivationNotice {
   token: string;
   activationUrl: string;
   expiresAt: string;
+  recipientName?: string;
+  instituteName?: string;
 }
 
 export type SendActivationFn = (notice: ActivationNotice) => Promise<void> | void;

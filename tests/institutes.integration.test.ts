@@ -13,6 +13,7 @@ import {
   createInstituteAuthRouter,
 } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
+import { getRegistrationRefs } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -97,32 +98,55 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
       state: 'Maharashtra',
     });
     expect(regA.status).toBe(201);
-    expect(regA.body.data.activation_required).toBe(true);
+    expect(regA.body.data.message).toBe(
+      'Registration successful. Please check your email to activate your account.',
+    );
 
-    const authIdA = regA.body.data.account.id as string;
-    const instIdA = regA.body.data.institute.id as string;
+    const { authId: authIdA, instituteId: instIdA } = await getRegistrationRefs(emailA);
     createdAuthIds.push(authIdA);
     createdInstituteIds.push(instIdA);
 
-    expect(regA.body.data.account.status).toBe('pending');
-    expect(regA.body.data.account.email).toBe(emailA);
-    expect(regA.body.data.account.password_hash).toBeUndefined();
-    expect(regA.body.data.account.activation_token_hash).toBeUndefined();
+    const { data: accountA } = await adminDb()
+      .from('institute_auth')
+      .select('status, email, password_hash, activation_token_hash')
+      .eq('id', authIdA)
+      .single();
+    expect(accountA?.status).toBe('pending');
+    expect(accountA?.email).toBe(emailA);
+    expect(accountA?.password_hash).toBeNull();
+    expect(accountA?.activation_token_hash).toBeTruthy();
 
-    expect(regA.body.data.institute.status).toBe('pending');
-    expect(regA.body.data.institute.code).toMatch(/^INST-[A-Z0-9]{8}$/);
-    expect(regA.body.data.institute.city).toBe('Pune');
-    expect(regA.body.data.institute.state).toBe('Maharashtra');
+    const { data: instituteA } = await adminDb()
+      .from('institutes')
+      .select('status, code, city, state, slug')
+      .eq('id', instIdA)
+      .single();
+    expect(instituteA?.status).toBe('pending');
+    expect(instituteA?.code).toMatch(/^INST-[A-Z0-9]{8}$/);
+    expect(instituteA?.city).toBe('Pune');
+    expect(instituteA?.state).toBe('Maharashtra');
 
-    expect(regA.body.data.owner_membership.first_name).toBe('Aarav');
-    expect(regA.body.data.owner_membership.last_name).toBe('Sharma');
-    expect(regA.body.data.owner_membership.branch_access_type).toBe('all');
+    const { data: ownerA } = await adminDb()
+      .from('institute_members')
+      .select('first_name, last_name, branch_access_type')
+      .eq('auth_id', authIdA)
+      .eq('institute_id', instIdA)
+      .single();
+    expect(ownerA).toMatchObject({ first_name: 'Aarav', last_name: 'Sharma', branch_access_type: 'all' });
 
-    expect(regA.body.data.default_branch.code).toBe('MAIN');
-    expect(regA.body.data.default_branch.is_default).toBe(true);
-    expect(regA.body.data.default_branch.city).toBe('Pune');
+    const { data: branchA } = await adminDb()
+      .from('institute_branches')
+      .select('code, is_default, city')
+      .eq('institute_id', instIdA)
+      .eq('is_default', true)
+      .single();
+    expect(branchA).toMatchObject({ code: 'MAIN', is_default: true, city: 'Pune' });
 
-    const roleKeys = (regA.body.data.roles as Array<{ system_key: string }>)
+    const { data: rolesA } = await adminDb()
+      .from('institute_roles')
+      .select('id, system_key')
+      .eq('institute_id', instIdA);
+    const roleKeys = (rolesA ?? [])
       .map((r) => r.system_key)
       .sort();
     expect(roleKeys).toEqual([
@@ -134,7 +158,7 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     ]);
 
     // Verify Administrator role received Foundation permission mappings
-    const adminRoleId = (regA.body.data.roles as Array<{ id: string; system_key: string }>).find(
+    const adminRoleId = (rolesA ?? []).find(
       (r) => r.system_key === 'administrator',
     )!.id;
     const { data: rolePerms } = await adminDb()
@@ -276,7 +300,7 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     const dupSlug = await request(app)
       .post('/v1/institutes')
       .set('Authorization', `Bearer ${accessTokenA}`)
-      .send({ name: 'Dup Slug', slug: regA.body.data.institute.slug });
+      .send({ name: 'Dup Slug', slug: instituteA!.slug });
     expect(dupSlug.status).toBe(409);
     expect(dupSlug.body.error.code).toBe('INSTITUTE_SLUG_TAKEN');
 
@@ -291,9 +315,9 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
       state: 'Rajasthan',
     });
     expect(regB.status).toBe(201);
-    const authIdB = regB.body.data.account.id as string;
+    const { authId: authIdB, instituteId: instIdB } = await getRegistrationRefs(emailB);
     createdAuthIds.push(authIdB);
-    createdInstituteIds.push(regB.body.data.institute.id);
+    createdInstituteIds.push(instIdB);
 
     const actB = await request(app)
       .post('/v1/institutes/activate')
@@ -308,7 +332,6 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
 
     // 10. Institute switching, workspace-scoped RLS, requireInstituteContext, and membership revocation isolation
     const instIdA2 = addRes.body.data.institute.id as string;
-    const instIdB = regB.body.data.institute.id as string;
 
     // Owner A cannot switch to unrelated User B's institute
     const switchForbidden = await request(app)

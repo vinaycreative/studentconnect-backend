@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import { randomUUID } from 'node:crypto';
 import { env } from './config/env.js';
 import { AppError, errorHandler } from './middleware/error.middleware.js';
+import { logger } from './shared/logger.js';
 import { instituteAuthRouter } from './modules/auth/institute/index.js';
 import { platformAuthRouter, platformRbacRouter } from './modules/auth/platform/index.js';
 import { institutesRouter } from './modules/institutes/index.js';
@@ -44,6 +45,19 @@ export function createApp(options: CreateAppOptions = {}) {
     const requestId = incoming && /^[a-zA-Z0-9_-]{1,80}$/.test(incoming) ? incoming : randomUUID();
     req.headers['x-request-id'] = requestId;
     res.setHeader('X-Request-ID', requestId);
+    const startedAt = performance.now();
+    res.once('finish', () => {
+      logger.info(
+        {
+          requestId,
+          method: req.method,
+          path: req.path,
+          statusCode: res.statusCode,
+          durationMs: Math.round((performance.now() - startedAt) * 100) / 100,
+        },
+        'Request completed',
+      );
+    });
     next();
   });
   app.use(express.json({ limit: '128kb' }));

@@ -26,8 +26,12 @@ const getAuth = (req: Request) => {
 export const createInstitutesController = (service: InstitutesService = institutesService) => ({
   register: async (req: Request, res: Response): Promise<void> => {
     const input = registerInstituteSchema.parse(req.body ?? {});
-    const data = await service.registerInstitute(input);
-    res.status(201).json({ data });
+    await service.registerInstitute(input);
+    res.status(201).json({
+      data: {
+        message: 'Registration successful. Please check your email to activate your account.',
+      },
+    });
   },
 
   activate: async (req: Request, res: Response): Promise<void> => {

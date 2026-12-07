@@ -15,9 +15,16 @@ export {
   verifySchema,
 } from './institute-auth.schema.js';
 export {
+  buildInstituteActivationEmail,
+  buildInstituteVerificationEmail,
+  type RenderedEmail,
+} from './institute-activation-email.template.js';
+export {
   authService,
   buildActivationUrl,
   createAuthService,
+  createSmtpSendActivation,
+  createSmtpSendVerify,
   type AuthService,
   type AuthServiceOptions,
 } from './institute-auth.service.js';

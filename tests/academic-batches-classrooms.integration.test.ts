@@ -9,6 +9,7 @@ import {
   createInstitutesRouter,
   type MemberInvitationNotice,
 } from '../src/modules/institutes/index.js';
+import { getRegistrationRefs } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -110,7 +111,7 @@ describeLive('Task 13 — Batch and Classroom Management (live Supabase)', () =>
       }
     }
 
-    const reg = await request(app)
+    await request(app)
       .post('/v1/institutes/register')
       .send({
         first_name: 'Fixture',
@@ -123,9 +124,7 @@ describeLive('Task 13 — Batch and Classroom Management (live Supabase)', () =>
       })
       .expect(201);
 
-    const authId = reg.body.data.account.id as string;
-    const instituteId = reg.body.data.institute.id as string;
-    const mainBranchId = reg.body.data.default_branch.id as string;
+    const { authId, instituteId, mainBranchId } = await getRegistrationRefs(email);
     const token = [...activationNotices].reverse().find((n) => n.authId === authId)!.token;
 
     const act = await request(app)

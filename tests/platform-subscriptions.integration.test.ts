@@ -21,6 +21,7 @@ import { type ActivationNotice, createAuthService } from '../src/modules/auth/in
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { subscriptionsService } from '../src/modules/platform/subscriptions/index.js';
 import { computeTotpCode } from '../src/utils/totp.js';
+import { getRegistrationRefs } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -138,7 +139,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
     phone: string,
     instituteName: string,
   ): Promise<{ authId: string; instituteId: string; accessToken: string }> => {
-    const reg = await request(app)
+    await request(app)
       .post('/v1/institutes/register')
       .send({
         first_name: 'Owner',
@@ -151,8 +152,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
       })
       .expect(201);
 
-    const authId = reg.body.data.account.id as string;
-    const instituteId = reg.body.data.institute.id as string;
+    const { authId, instituteId } = await getRegistrationRefs(email);
     createdInstituteAuthIds.push(authId);
     createdInstituteIds.push(instituteId);
 

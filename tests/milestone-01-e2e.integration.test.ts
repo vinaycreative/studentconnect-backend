@@ -15,6 +15,7 @@ import {
   type MemberInvitationNotice,
 } from '../src/modules/institutes/index.js';
 import { computeTotpCode } from '../src/utils/totp.js';
+import { getRegistrationRefs } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -194,16 +195,17 @@ describeLive('Milestone 01 — End-to-End Customer Journey (live Supabase)', () 
         })
         .expect(201);
 
-      const ownerAuthId = regRes.body.data.account.id as string;
-      const inst1Id = regRes.body.data.institute.id as string;
-      const inst1MainBranchId = regRes.body.data.default_branch.id as string;
-      const ownerMemberId = regRes.body.data.owner_membership.id as string;
+      const {
+        authId: ownerAuthId,
+        instituteId: inst1Id,
+        mainBranchId: inst1MainBranchId,
+        ownerMemberId,
+      } = await getRegistrationRefs(ownerEmail);
       createdInstituteAuthIds.push(ownerAuthId);
       createdInstituteIds.push(inst1Id);
-
-      expect(regRes.body.data.account.status).toBe('pending');
-      expect(regRes.body.data.institute.status).toBe('pending');
-      expect(regRes.body.data.default_branch.is_default).toBe(true);
+      expect(regRes.body.data.message).toBe(
+        'Registration successful. Please check your email to activate your account.',
+      );
 
       // -------------------------------------------------------------------
       // 2. Email verification and account activation

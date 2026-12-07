@@ -123,12 +123,11 @@ export const findByActivationTokenHash = async (
   return data ? { ...data, status: data.status as AuthStatus } : null;
 };
 
-export const findPendingByEmail = async (email: string): Promise<ActivationRecord | null> => {
+export const findActivationByEmail = async (email: string): Promise<ActivationRecord | null> => {
   const { data, error } = await adminDb()
     .from('institute_auth')
     .select(ACTIVATION_FIELDS)
     .eq('email', email)
-    .eq('status', 'pending')
     .maybeSingle();
 
   if (error) throw error;

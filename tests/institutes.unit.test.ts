@@ -388,8 +388,11 @@ describe('institutes unit tests', () => {
         state: 'Maharashtra',
       });
       expect(regRes.status).toBe(201);
-      expect(regRes.body.data.activation_required).toBe(true);
-      expect(regRes.body.data.institute.status).toBe('pending');
+      expect(regRes.body).toEqual({
+        data: {
+          message: 'Registration successful. Please check your email to activate your account.',
+        },
+      });
 
       const actRes = await request(app)
         .post('/v1/institutes/activate')

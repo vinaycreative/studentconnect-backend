@@ -63,6 +63,8 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
       email: created.account.email ?? input.email,
       rawToken,
       expiresAt,
+      recipientName: created.owner_membership.first_name,
+      instituteName: created.institute.name,
     });
 
     return {

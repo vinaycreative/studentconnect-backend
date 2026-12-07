@@ -6,9 +6,11 @@ export {
   publicInvitationsRouter,
   type PublicInvitationsRouterOptions,
 } from './members.routes.js';
+export { buildMemberInvitationEmail } from './member-invitation-email.template.js';
 export {
   buildMemberInvitationUrl,
   createMembersService,
+  createSmtpSendMemberInvitation,
   membersService,
   type MembersService,
   type MembersServiceOptions,

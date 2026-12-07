@@ -9,6 +9,7 @@ import {
   PLATFORM_JWT_ISSUER,
 } from '../../../middleware/platform-auth.middleware.js';
 import { loadPlatformAuthorization } from '../../../middleware/platform-rbac.middleware.js';
+import { type EmailService, emailService } from '../../../shared/email.service.js';
 import { logger } from '../../../shared/logger.js';
 import { JwtError, purposeKey, randomToken, sha256, signJwt, verifyJwt } from '../../../utils/jwt.js';
 import {
@@ -19,6 +20,7 @@ import {
   verifyTotpCode,
 } from '../../../utils/totp.js';
 import * as repo from './platform-auth.repository.js';
+import { buildPlatformOnboardingEmail } from './platform-onboarding-email.template.js';
 import type {
   CreatePlatformAccountInput,
   CreatePlatformRoleInput,
@@ -61,12 +63,28 @@ const mfaEnrollClaimsSchema = z.object({
   exp: z.number(),
 });
 
-const defaultSendOnboarding: SendPlatformOnboardingFn = (notice) => {
+export const createSmtpSendOnboarding = (
+  mailer: EmailService = emailService,
+): SendPlatformOnboardingFn => async (notice) => {
+  const { subject, html, text } = buildPlatformOnboardingEmail(notice);
+  const result = await mailer.sendMail({
+    to: notice.email,
+    subject,
+    html,
+    text,
+  });
+
   logger.info(
-    { authId: notice.authId, expiresAt: notice.expiresAt },
-    'Platform staff onboarding token issued',
+    {
+      authId: notice.authId,
+      expiresAt: notice.expiresAt,
+      messageId: result.messageId,
+    },
+    'Platform staff onboarding email sent',
   );
 };
+
+const defaultSendOnboarding: SendPlatformOnboardingFn = createSmtpSendOnboarding();
 
 let dummyHash: string | undefined;
 
@@ -94,6 +112,7 @@ const getMfaEncryptionKey = (): Buffer => purposeKey(getJwtSecret(), MFA_SECRET_
 
 export interface PlatformAuthServiceOptions {
   sendOnboarding?: SendPlatformOnboardingFn;
+  emailService?: EmailService;
   accessTtlSeconds?: number;
   refreshTtlSeconds?: number;
   mfaTtlSeconds?: number;
@@ -101,7 +120,11 @@ export interface PlatformAuthServiceOptions {
 }
 
 export const createPlatformAuthService = (options: PlatformAuthServiceOptions = {}) => {
-  const sendOnboarding = options.sendOnboarding ?? defaultSendOnboarding;
+  const sendOnboarding =
+    options.sendOnboarding ??
+    (options.emailService
+      ? createSmtpSendOnboarding(options.emailService)
+      : defaultSendOnboarding);
   const accessTtl = options.accessTtlSeconds ?? env.PLATFORM_ACCESS_TOKEN_TTL_SECONDS;
   const refreshTtl = options.refreshTtlSeconds ?? env.PLATFORM_REFRESH_TOKEN_TTL_SECONDS;
   const mfaTtl = options.mfaTtlSeconds ?? env.PLATFORM_MFA_TOKEN_TTL_SECONDS;

@@ -23,7 +23,7 @@ Express is not containerized. Docker runs Supabase infrastructure only.
 
 After a local reset, run `npm run supabase:seed`. This provisions three isolated owner/institute scenarios: setup pending, active but unsubscribed, and active with an annual academic-enabled subscription. A separate platform operator has MFA and delegated platform permissions, but no superadmin role.
 
-Random passwords, platform TOTP secret and institute IDs are written to `.local/frontend-accounts.json` with mode 0600 in an ignored directory. Read this file locally; never commit, publish, paste into shared documentation or serve it over HTTP. Use the TOTP secret in a local authenticator. The seed process verifies existing accounts on rerun and does not reset the database. To restore modified scenarios, perform the explicitly local reset then seed again. The API runs via `npm run dev` on port 3001.
+Random passwords, platform TOTP secret and institute IDs are written to `.local/frontend-accounts.json` with mode 0600 in an ignored directory. Read this file locally; never commit, publish, paste into shared documentation or serve it over HTTP. Use the TOTP secret in a local authenticator. The seed process verifies existing accounts on rerun and does not reset the database. To restore modified scenarios, perform the explicitly local reset then seed again. The API runs via `npm run dev` on port 4000.
 
 The fixtures are API-created for institute registration/activation/setup; platform provisioning and plan entitlements use development-only service access. Payment confirmation is synthetic local fixture data. No external email or payment provider is invoked.
 
