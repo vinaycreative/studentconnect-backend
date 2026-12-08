@@ -93,12 +93,13 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
         expires_in: accepted.expires_in!,
         refresh_token: accepted.refresh_token!,
         session: accepted.session!,
+        trial: null,
         setup_required: false,
         institutes,
       };
     }
 
-    const { account, tokens } = await auth.activateAccount(input, meta);
+    const { account, tokens, trial } = await auth.activateAccount(input, meta);
     const { institutes } = await repo.listUserInstitutes(tokens.access_token, account.id, {
       limit: 50,
       offset: 0,
@@ -107,6 +108,7 @@ export const createInstitutesService = (options: InstitutesServiceOptions = {}) 
     return {
       account,
       ...tokens,
+      trial,
       setup_required: institutes.some((inst) => inst.status === 'pending'),
       institutes,
     };

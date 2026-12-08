@@ -1,5 +1,5 @@
 import type { Json } from '../../types/supabase.js';
-import type { AuthAccount, AuthSession } from '../auth/institute/index.js';
+import type { AuthAccount, AuthSession, TrialActivationSummary } from '../auth/institute/index.js';
 
 export type InstituteStatus = 'pending' | 'active' | 'suspended' | 'deactivated';
 export type MemberStatus = 'active' | 'inactive' | 'archived';
@@ -129,6 +129,18 @@ export interface InstituteWithMembership extends Institute {
   workspace_state: WorkspaceState;
 }
 
+export interface ActivateInstituteResult {
+  account: AuthAccount;
+  access_token: string;
+  token_type: 'Bearer';
+  expires_in: number;
+  refresh_token: string;
+  session: AuthSession;
+  trial?: TrialActivationSummary | null;
+  setup_required: boolean;
+  institutes: InstituteWithMembership[];
+}
+
 export interface PaginatedInstitutes {
   institutes: InstituteWithMembership[];
   pagination: {
@@ -146,17 +158,6 @@ export interface RegisterInstituteResult {
   roles: InstituteRole[];
   workspace_state: WorkspaceState;
   activation_required: true;
-}
-
-export interface ActivateInstituteResult {
-  account: AuthAccount;
-  access_token: string;
-  token_type: 'Bearer';
-  expires_in: number;
-  refresh_token: string;
-  session: AuthSession;
-  setup_required: boolean;
-  institutes: InstituteWithMembership[];
 }
 
 export interface OnboardingStatusResult {

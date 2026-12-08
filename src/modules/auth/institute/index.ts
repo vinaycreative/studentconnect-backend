@@ -52,6 +52,7 @@ export type {
   SendActivationFn,
   SendVerifyFn,
   SessionView,
+  TrialActivationSummary,
   SwitchWorkspaceResult,
   TokenBundle,
   VerifyNotice,

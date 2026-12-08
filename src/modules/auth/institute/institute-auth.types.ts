@@ -92,6 +92,14 @@ export interface TokenBundle {
   session: AuthSession;
 }
 
+export interface TrialActivationSummary {
+  activated: boolean;
+  claim_id: string;
+  subscription_id: string;
+  claimed_at: string;
+  trial_ends_at: string;
+}
+
 export interface LoginResult extends TokenBundle {
   account: AuthAccount;
 }

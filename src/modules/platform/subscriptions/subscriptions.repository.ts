@@ -106,10 +106,16 @@ const mapPgError = (error: { code?: string; message?: string }): never => {
     if (msg.includes('INSTITUTE_NOT_FOUND')) {
       throw new AppError(404, 'INSTITUTE_NOT_FOUND', 'Institute not found');
     }
+    if (msg.includes('TRIAL_PLAN_UNAVAILABLE')) {
+      throw new AppError(503, 'TRIAL_PLAN_UNAVAILABLE', 'The trial plan is temporarily unavailable');
+    }
     throw new AppError(404, 'NOT_FOUND', 'Requested subscription resource was not found');
   }
 
   if (error.code === '23505' || error.code === '23P01') {
+    if (msg.includes('TRIAL_NOT_ELIGIBLE')) {
+      throw new AppError(409, 'TRIAL_NOT_ELIGIBLE', 'This owner account is not eligible for a trial');
+    }
     if (msg.includes('ACTIVE_SUBSCRIPTION_EXISTS')) {
       throw new AppError(
         409,
@@ -174,6 +180,9 @@ const mapPgError = (error: { code?: string; message?: string }): never => {
     }
     if (msg.includes('OWNER_ACCOUNT_NOT_ACTIVE')) {
       throw new AppError(409, 'OWNER_ACCOUNT_NOT_ACTIVE', 'Owner authentication account must be active');
+    }
+    if (msg.includes('TRIAL_REQUIRES_VERIFIED_ACTIVE_ACCOUNT')) {
+      throw new AppError(409, 'TRIAL_REQUIRES_VERIFIED_ACCOUNT', 'A verified active account is required for the trial');
     }
     if (msg.includes('SUBSCRIPTION_NOT_RENEWABLE')) {
       throw new AppError(
@@ -853,6 +862,28 @@ export const activateOwnerSubscriptionRpc = async (
   const row = data as unknown as SubRow;
   const planMap = await fetchPlanMetaByVersionIds([row.plan_version_id]);
   return toSubscription(row, planMap.get(row.plan_version_id));
+};
+
+export const claimOwnerTrialRpc = async (ownerAuthId: string) => {
+  const { data, error } = await adminDb().rpc('service_claim_owner_trial', {
+    p_owner_auth_id: ownerAuthId,
+  });
+
+  if (error) mapPgError(error);
+  const result = data as {
+    already_claimed?: boolean;
+    claim_id: string;
+    subscription_id: string;
+    claimed_at: string;
+    trial_ends_at: string;
+  };
+  return {
+    activated: result.already_claimed !== true,
+    claim_id: result.claim_id,
+    subscription_id: result.subscription_id,
+    claimed_at: result.claimed_at,
+    trial_ends_at: result.trial_ends_at,
+  };
 };
 
 export const renewOwnerSubscriptionRpc = async (
