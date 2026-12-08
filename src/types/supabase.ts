@@ -439,6 +439,11 @@ export type Database = {
       }
       institute_auth: {
         Row: {
+          password_reset_requested_at: string | null
+          password_reset_token_expires_at: string | null
+          password_reset_token_hash: string | null
+          password_reset_token_state: string
+          activation_token_state: string
           activation_sent_at: string | null
           activation_token_expires_at: string | null
           activation_token_hash: string | null
@@ -455,6 +460,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          password_reset_requested_at?: string | null
+          password_reset_token_expires_at?: string | null
+          password_reset_token_hash?: string | null
+          password_reset_token_state?: string
+          activation_token_state?: string
           activation_sent_at?: string | null
           activation_token_expires_at?: string | null
           activation_token_hash?: string | null
@@ -470,6 +480,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          password_reset_requested_at?: string | null
+          password_reset_token_expires_at?: string | null
+          password_reset_token_hash?: string | null
+          password_reset_token_state?: string
+          activation_token_state?: string
           activation_sent_at?: string | null
           activation_token_expires_at?: string | null
           activation_token_hash?: string | null

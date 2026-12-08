@@ -1,5 +1,7 @@
 export type AuthStatus = 'pending' | 'active' | 'disabled';
 export type IdentifierType = 'email' | 'phone';
+export type ActivationStatus = 'pending_activation' | 'expired' | 'already_activated' | 'invalid';
+export type PasswordResetStatus = 'pending_reset' | 'expired' | 'already_used' | 'invalid';
 
 export interface AuthAccount {
   id: string;
@@ -24,6 +26,7 @@ export interface ActivationRecord {
   email_verified_at: string | null;
   activation_token_expires_at: string | null;
   activation_sent_at: string | null;
+  activation_token_state: 'pending' | 'consumed';
 }
 
 export interface ActivationNotice {
@@ -71,6 +74,15 @@ export interface VerifyNotice {
 }
 
 export type SendVerifyFn = (notice: VerifyNotice) => Promise<void> | void;
+
+export interface PasswordResetNotice {
+  authId: string;
+  email: string;
+  resetUrl: string;
+  expiresAt: string;
+}
+
+export type SendPasswordResetFn = (notice: PasswordResetNotice) => Promise<void> | void;
 
 export interface TokenBundle {
   access_token: string;

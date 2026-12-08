@@ -19,8 +19,25 @@ export const activateSchema = z.object({
   password: passwordSchema,
 });
 
+export const activationStatusSchema = z.object({
+  token: z.string().trim().min(1, 'Activation token is required'),
+});
+
 export const resendActivationSchema = z.object({
   email: emailSchema,
+});
+
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1, 'Password reset token is required'),
+  password: passwordSchema,
+});
+
+export const passwordResetStatusSchema = z.object({
+  token: z.string().trim().min(1, 'Password reset token is required'),
 });
 
 export const resendSchema = z
@@ -74,7 +91,11 @@ export const parseIdentifier = (raw: string): { type: IdentifierType; value: str
 };
 
 export type ActivateInput = z.infer<typeof activateSchema>;
+export type ActivationStatusInput = z.infer<typeof activationStatusSchema>;
 export type ResendActivationInput = z.infer<typeof resendActivationSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type PasswordResetStatusInput = z.infer<typeof passwordResetStatusSchema>;
 export type ResendInput = z.infer<typeof resendSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

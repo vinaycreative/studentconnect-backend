@@ -7,9 +7,13 @@ import {
   setRefreshCookieValue,
 } from '../../../utils/http.js';
 import {
+  activationStatusSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
+  passwordResetStatusSchema,
   loginSchema,
   refreshSchema,
+  resetPasswordSchema,
   resendSchema,
   revokeSessionsQuerySchema,
   sessionParamsSchema,
@@ -44,6 +48,30 @@ const getAuth = (req: Request) => {
 };
 
 export const createAuthController = (service: AuthService = authService) => ({
+  activationStatus: async (req: Request, res: Response): Promise<void> => {
+    const { token } = activationStatusSchema.parse(req.body ?? {});
+    const status = await service.getActivationStatus(token);
+    res.status(200).json({ data: { status } });
+  },
+
+  forgotPassword: async (req: Request, res: Response): Promise<void> => {
+    const input = forgotPasswordSchema.parse(req.body ?? {});
+    await service.requestPasswordReset(input);
+    res.status(200).json({ data: { sent: true } });
+  },
+
+  resetPassword: async (req: Request, res: Response): Promise<void> => {
+    const input = resetPasswordSchema.parse(req.body ?? {});
+    await service.resetPassword(input);
+    res.status(200).json({ data: { message: 'Password reset successfully. Please sign in again.' } });
+  },
+
+  passwordResetStatus: async (req: Request, res: Response): Promise<void> => {
+    const input = passwordResetStatusSchema.parse(req.body ?? {});
+    const status = await service.getPasswordResetStatus(input);
+    res.status(200).json({ data: { status } });
+  },
+
   verify: async (req: Request, res: Response): Promise<void> => {
     const { token } = verifySchema.parse(req.body ?? {});
     const account = await service.verifyIdentifier(token);

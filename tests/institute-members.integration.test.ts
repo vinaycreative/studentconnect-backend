@@ -503,6 +503,12 @@ describeLive('Task 10 — Institute Member Management & Invitations (live Supaba
     expect(inspectNew.body.data.flow).toBe('create_account');
     expect(inspectNew.body.data.account_exists).toBe(false);
 
+    const invStatusBefore = await request(app)
+      .post('/v1/auth/institute/activation/status')
+      .send({ token: inv2TokenFresh })
+      .expect(200);
+    expect(invStatusBefore.body).toEqual({ data: { status: 'pending_activation' } });
+
     // Accept new-account invitation -> creates verified active institute_auth, links member, issues session
     const acceptNew = await request(app)
       .post('/v1/institutes/invitations/accept')
@@ -516,6 +522,12 @@ describeLive('Task 10 — Institute Member Management & Invitations (live Supaba
     const meeraAuthId = acceptNew.body.data.account.id as string;
     const meeraAccessToken = acceptNew.body.data.access_token as string;
     createdAuthIds.push(meeraAuthId);
+
+    const invStatusAfter = await request(app)
+      .post('/v1/auth/institute/activation/status')
+      .send({ token: inv2TokenFresh })
+      .expect(200);
+    expect(invStatusAfter.body).toEqual({ data: { status: 'invalid' } });
 
     // Single-use token cannot be reused
     await request(app)

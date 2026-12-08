@@ -14,21 +14,28 @@ import {
   buildInstituteActivationEmail,
   buildInstituteVerificationEmail,
 } from './institute-activation-email.template.js';
+import { buildInstitutePasswordResetEmail } from './institute-password-reset-email.template.js';
 import * as repo from './institute-auth.repository.js';
 import {
   type ActivateInput,
   type ChangePasswordInput,
   type LoginInput,
+  type ForgotPasswordInput,
+  type PasswordResetStatusInput,
+  type ResetPasswordInput,
   parseIdentifier,
   type ResendInput,
 } from './institute-auth.schema.js';
 import type {
+  ActivationStatus,
   AuthAccount,
   ClientMeta,
   IdentifierType,
   LoginResult,
+  PasswordResetStatus,
   SendActivationFn,
   SendVerifyFn,
+  SendPasswordResetFn,
   SessionView,
   SwitchWorkspaceResult,
   TokenBundle,
@@ -97,6 +104,17 @@ export const createSmtpSendActivation = (
   );
 };
 
+export const createSmtpSendPasswordReset = (
+  mailer: EmailService = emailService,
+): SendPasswordResetFn => async (notice) => {
+  const { subject, html, text } = buildInstitutePasswordResetEmail(notice);
+  const result = await mailer.sendMail({ to: notice.email, subject, html, text });
+  logger.info(
+    { authId: notice.authId, expiresAt: notice.expiresAt, messageId: result.messageId },
+    'Institute password reset email sent',
+  );
+};
+
 const defaultSendActivation: SendActivationFn = createSmtpSendActivation();
 
 let dummyHash: string | undefined;
@@ -135,6 +153,7 @@ export const buildActivationUrl = (rawToken: string): string => {
 export interface AuthServiceOptions {
   sendVerify?: SendVerifyFn;
   sendActivation?: SendActivationFn;
+  sendPasswordReset?: SendPasswordResetFn;
   emailService?: EmailService;
   accessTtlSeconds?: number;
   refreshTtlSeconds?: number;
@@ -150,6 +169,11 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
   const sendActivation =
     options.sendActivation ??
     (options.emailService ? createSmtpSendActivation(options.emailService) : defaultSendActivation);
+  const sendPasswordReset =
+    options.sendPasswordReset ??
+    (options.emailService
+      ? createSmtpSendPasswordReset(options.emailService)
+      : createSmtpSendPasswordReset());
   const accessTtl = options.accessTtlSeconds ?? env.INSTITUTE_ACCESS_TOKEN_TTL_SECONDS;
   const refreshTtl = options.refreshTtlSeconds ?? env.INSTITUTE_REFRESH_TOKEN_TTL_SECONDS;
   const verifyTtl = options.verifyTtlSeconds ?? env.INSTITUTE_VERIFICATION_TOKEN_TTL_SECONDS;
@@ -295,6 +319,29 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     };
   };
 
+  const getActivationStatus = async (token: string): Promise<ActivationStatus> => {
+    const tokenHash = sha256(token);
+    if (token.startsWith('sc_inv_')) {
+      return repo.findInvitationActivationStatus(tokenHash);
+    }
+
+    const record = await repo.findByActivationTokenHash(tokenHash);
+    if (!record) {
+      return 'invalid';
+    }
+    if (record.activation_token_state === 'consumed' || record.status === 'active' || record.email_verified_at !== null) {
+      return 'already_activated';
+    }
+    if (record.status !== 'pending') return 'invalid';
+    if (
+      !record.activation_token_expires_at ||
+      new Date(record.activation_token_expires_at).getTime() <= Date.now()
+    ) {
+      return 'expired';
+    }
+    return 'pending_activation';
+  };
+
   const resendActivation = async (email: string): Promise<void> => {
     const record = await repo.findActivationByEmail(email);
     if (!record || !record.email) {
@@ -352,6 +399,48 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
       expiresAt,
     });
   };
+
+  const requestPasswordReset = async (input: ForgotPasswordInput): Promise<void> => {
+    const email = input.email.trim().toLowerCase();
+    const account = await repo.findAccountByIdentifier('email', email);
+    if (!account || account.status !== 'active' || !account.email || !account.email_verified_at) return;
+
+    const rawToken = randomToken('sc_pr_');
+    const expiresAt = new Date(Date.now() + env.INSTITUTE_PASSWORD_RESET_TTL_SECONDS * 1000).toISOString();
+    const requestedAt = new Date().toISOString();
+    const updated = await repo.issuePasswordResetToken({
+      authId: account.id,
+      tokenHash: sha256(rawToken),
+      expiresAt,
+      requestedAt,
+    });
+    if (!updated) return;
+
+    const base = env.INSTITUTE_PASSWORD_RESET_BASE_URL;
+    const separator = base.includes('?') ? '&' : '?';
+    await sendPasswordReset({
+      authId: account.id,
+      email: account.email,
+      resetUrl: `${base}${separator}token=${encodeURIComponent(rawToken)}`,
+      expiresAt,
+    });
+  };
+
+  const resetPassword = async (input: ResetPasswordInput): Promise<void> => {
+    const updated = await repo.consumePasswordResetToken({
+      tokenHash: sha256(input.token),
+      passwordHash: await hashPassword(input.password),
+      consumedAt: new Date().toISOString(),
+    });
+    if (!updated) {
+      throw new AppError(400, 'INVALID_PASSWORD_RESET_TOKEN', 'This password reset link is invalid or expired');
+    }
+    await repo.revokeAllSessions(updated.id);
+  };
+
+  const getPasswordResetStatus = async (
+    input: PasswordResetStatusInput,
+  ): Promise<PasswordResetStatus> => repo.findPasswordResetStatus(sha256(input.token));
 
   /** Verifies secondary identifiers on already-active accounts (never activates pending accounts). */
   const verifyIdentifier = async (token: string): Promise<AuthAccount> => {
@@ -591,7 +680,11 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     createActivationTokenPayload,
     dispatchActivation,
     activateAccount,
+    getActivationStatus,
     resendActivation,
+    requestPasswordReset,
+    resetPassword,
+    getPasswordResetStatus,
     verifyIdentifier,
     resendVerification,
     login,

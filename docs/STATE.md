@@ -41,6 +41,8 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 Milestone remediation closure completed on `codex/milestone-remediation-closure`. H1–H4 and M1–M6 are resolved locally with targeted regression evidence. Fixed independent filtered pagination totals, entitlement usage leakage, direct table/column subscription bypasses and false-valued archive filters. Reconciled 181 endpoint contracts. Ready for user review/acceptance with explicit nonblocking deferrals in `features/milestone-01-final-verification.md`; Student Lifecycle has not started.
 
+Activation-link status follow-up is implemented locally: `POST /v1/auth/institute/activation/status` returns `pending_activation`, `expired`, `already_activated`, or `invalid`; consumed hashes are retained one-way with lifecycle state only. CRM activation UI now shows a dedicated already-activated state.
+
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of the two new migrations require a separate approved remote operation. Local RLS/index/grant/search-path checks pass. Nonblocking SQL lint variable warnings and guarded future-module diagnostics are explicitly deferred; see the closure report.
