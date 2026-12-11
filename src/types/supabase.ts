@@ -2471,6 +2471,81 @@ export type Database = {
           },
         ];
       };
+      student_fee_adjustments: {
+        Row: {
+          adjustment_type: string;
+          amount: number;
+          created_at: string;
+          created_by: string;
+          direction: string;
+          effective_date: string;
+          fee_agreement_id: string;
+          id: string;
+          idempotency_key: string;
+          institute_id: string;
+          reason: string;
+          reverses_adjustment_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          adjustment_type: string;
+          amount: number;
+          created_at?: string;
+          created_by: string;
+          direction: string;
+          effective_date?: string;
+          fee_agreement_id: string;
+          id?: string;
+          idempotency_key: string;
+          institute_id: string;
+          reason: string;
+          reverses_adjustment_id?: string | null;
+        };
+        Update: {
+          adjustment_type?: string;
+          amount?: number;
+          created_at?: string;
+          created_by?: string;
+          direction?: string;
+          effective_date?: string;
+          fee_agreement_id?: string;
+          id?: string;
+          idempotency_key?: string;
+          institute_id?: string;
+          reason?: string;
+          reverses_adjustment_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_fee_adjustments_agreement";
+            columns: ["institute_id", "fee_agreement_id"];
+            isOneToOne: false;
+            referencedRelation: "student_fee_agreements";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_adjustments_created_by";
+            columns: ["institute_id", "created_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_adjustments_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_adjustments_reversal";
+            columns: ["institute_id", "reverses_adjustment_id"];
+            isOneToOne: false;
+            referencedRelation: "student_fee_adjustments";
+            referencedColumns: ["institute_id", "id"];
+          },
+        ];
+      };
       student_fee_agreements: {
         Row: {
           additional_charges: NonNullable<Json>;
@@ -2637,6 +2712,7 @@ export type Database = {
           institute_id: string;
           payment_id: string;
           reason: string | null;
+          refund_id: string | null;
           reverses_allocation_id: string | null;
         };
         ComputedFields: never;
@@ -2651,6 +2727,7 @@ export type Database = {
           institute_id: string;
           payment_id: string;
           reason?: string | null;
+          refund_id?: string | null;
           reverses_allocation_id?: string | null;
         };
         Update: {
@@ -2664,6 +2741,7 @@ export type Database = {
           institute_id?: string;
           payment_id?: string;
           reason?: string | null;
+          refund_id?: string | null;
           reverses_allocation_id?: string | null;
         };
         Relationships: [
@@ -2700,6 +2778,13 @@ export type Database = {
             columns: ["institute_id", "payment_id"];
             isOneToOne: false;
             referencedRelation: "student_fee_payments";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_payment_allocations_refund";
+            columns: ["institute_id", "refund_id"];
+            isOneToOne: false;
+            referencedRelation: "student_fee_refunds";
             referencedColumns: ["institute_id", "id"];
           },
           {
@@ -2854,6 +2939,13 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "fk_student_fee_receipts_file";
+            columns: ["institute_id", "file_id"];
+            isOneToOne: false;
+            referencedRelation: "shared_files";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
             foreignKeyName: "fk_student_fee_receipts_institute";
             columns: ["institute_id"];
             isOneToOne: false;
@@ -2872,6 +2964,94 @@ export type Database = {
             columns: ["institute_id", "payment_id"];
             isOneToOne: false;
             referencedRelation: "student_fee_payments";
+            referencedColumns: ["institute_id", "id"];
+          },
+        ];
+      };
+      student_fee_refunds: {
+        Row: {
+          amount: number;
+          branch_id: string;
+          created_at: string;
+          fee_agreement_id: string;
+          id: string;
+          idempotency_key: string;
+          institute_id: string;
+          payment_id: string;
+          reason: string;
+          recorded_by: string;
+          refund_code: string;
+          refund_date: string;
+          refund_method: string;
+          transaction_reference: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          branch_id: string;
+          created_at?: string;
+          fee_agreement_id: string;
+          id?: string;
+          idempotency_key: string;
+          institute_id: string;
+          payment_id: string;
+          reason: string;
+          recorded_by: string;
+          refund_code: string;
+          refund_date?: string;
+          refund_method: string;
+          transaction_reference?: string | null;
+        };
+        Update: {
+          amount?: number;
+          branch_id?: string;
+          created_at?: string;
+          fee_agreement_id?: string;
+          id?: string;
+          idempotency_key?: string;
+          institute_id?: string;
+          payment_id?: string;
+          reason?: string;
+          recorded_by?: string;
+          refund_code?: string;
+          refund_date?: string;
+          refund_method?: string;
+          transaction_reference?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_fee_refunds_agreement";
+            columns: ["institute_id", "fee_agreement_id"];
+            isOneToOne: false;
+            referencedRelation: "student_fee_agreements";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_refunds_branch";
+            columns: ["institute_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "institute_branches";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_refunds_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_refunds_payment";
+            columns: ["institute_id", "payment_id"];
+            isOneToOne: false;
+            referencedRelation: "student_fee_payments";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_refunds_recorded_by";
+            columns: ["institute_id", "recorded_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
             referencedColumns: ["institute_id", "id"];
           },
         ];
@@ -3696,6 +3876,21 @@ export type Database = {
         Args: { p_assignment_id: string; p_institute_id: string };
         Returns: Json;
       };
+      record_student_fee_adjustment: {
+        Args: {
+          p_adjustment_type: string;
+          p_amount: number;
+          p_direction: string;
+          p_effective_date?: string;
+          p_fee_agreement_id: string;
+          p_idempotency_key?: string;
+          p_installments?: Json;
+          p_institute_id: string;
+          p_reason: string;
+          p_reverses_adjustment_id?: string;
+        };
+        Returns: Json;
+      };
       record_student_fee_payment: {
         Args: {
           p_amount: number;
@@ -3708,6 +3903,20 @@ export type Database = {
           p_payment_details?: Json;
           p_payment_method: string;
           p_status?: string;
+          p_transaction_reference?: string;
+        };
+        Returns: Json;
+      };
+      record_student_fee_refund: {
+        Args: {
+          p_amount: number;
+          p_branch_id: string;
+          p_idempotency_key?: string;
+          p_institute_id: string;
+          p_payment_id: string;
+          p_reason?: string;
+          p_refund_date?: string;
+          p_refund_method: string;
           p_transaction_reference?: string;
         };
         Returns: Json;
@@ -3748,6 +3957,15 @@ export type Database = {
         Args: { p_course_id: string; p_institute_id: string; p_subjects: Json };
         Returns: undefined;
       };
+      reschedule_student_fee_installments: {
+        Args: {
+          p_fee_agreement_id: string;
+          p_installments: Json;
+          p_institute_id: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
       resend_institute_member_invitation: {
         Args: {
           p_cooldown_seconds?: number;
@@ -3755,6 +3973,15 @@ export type Database = {
           p_institute_id: string;
           p_invitation_id: string;
           p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      reverse_student_fee_allocation: {
+        Args: {
+          p_allocation_id: string;
+          p_amount: number;
+          p_institute_id: string;
+          p_reason: string;
         };
         Returns: Json;
       };
@@ -4237,6 +4464,10 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      void_student_fee_payment: {
+        Args: { p_institute_id: string; p_payment_id: string; p_reason: string };
+        Returns: Json;
       };
     };
     Enums: {

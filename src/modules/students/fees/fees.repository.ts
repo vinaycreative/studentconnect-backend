@@ -14,17 +14,20 @@ function dueStatus(dueDate: string, now: string): 'upcoming' | 'due_today' | 'ov
   return 'upcoming';
 }
 
-function normalizeInstallment(row: Record<string, unknown>, now = today()) {
+function normalizeInstallment(row: Record<string, unknown>, now = today(), allocated = 0) {
+  const amount = Number(row.amount);
+  const outstanding = Math.max(0, amount - allocated);
   return {
     ...row,
     amount: asMoney(row.amount),
     due_status: dueStatus(String(row.due_date), now),
-    payment_status: 'unpaid' as const,
-    outstanding_amount: asMoney(row.amount),
+    payment_status: outstanding === 0 ? 'paid' as const : allocated > 0 ? 'partially_paid' as const : 'unpaid' as const,
+    allocated_amount: asMoney(allocated),
+    outstanding_amount: asMoney(outstanding),
   };
 }
 
-function normalizeAgreement(row: Record<string, unknown>) {
+function normalizeAgreement(row: Record<string, unknown>, effectiveAmount?: number) {
   return {
     ...row,
     base_amount: asMoney(row.base_amount),
@@ -32,7 +35,29 @@ function normalizeAgreement(row: Record<string, unknown>) {
     discount_amount: asMoney(row.discount_amount),
     scholarship_amount: asMoney(row.scholarship_amount),
     agreed_amount: asMoney(row.agreed_amount),
+    effective_amount: asMoney(effectiveAmount ?? Number(row.agreed_amount)),
   };
+}
+
+async function financialState(token: string, instituteId: string, agreementId: string) {
+  const db = userDb(token);
+  const [adjustments, payments, refunds, allocations] = await Promise.all([
+    db.from('student_fee_adjustments').select('direction,amount').eq('institute_id', instituteId).eq('fee_agreement_id', agreementId),
+    db.from('student_fee_payments').select('id,amount,status').eq('institute_id', instituteId).eq('fee_agreement_id', agreementId),
+    db.from('student_fee_refunds').select('amount,payment_id').eq('institute_id', instituteId).eq('fee_agreement_id', agreementId),
+    db.from('student_fee_payment_allocations').select('installment_id,amount,entry_type').eq('institute_id', instituteId).eq('fee_agreement_id', agreementId),
+  ]);
+  for (const result of [adjustments, payments, refunds, allocations]) if (result.error) throw result.error;
+  const adjustmentRows = adjustments.data ?? [];
+  const effectiveAdjustment = adjustmentRows.reduce((sum, row) => sum + (row.direction === 'increase' ? Number(row.amount) : -Number(row.amount)), 0);
+  const paymentRows = payments.data ?? [];
+  const confirmed = paymentRows.filter((row) => row.status === 'recorded');
+  const paymentIds = new Set(confirmed.map((row) => row.id));
+  const netCollections = confirmed.reduce((sum, row) => sum + Number(row.amount), 0) - (refunds.data ?? []).filter((row) => paymentIds.has(row.payment_id)).reduce((sum, row) => sum + Number(row.amount), 0);
+  const netAllocations = (allocations.data ?? []).reduce((sum, row) => sum + (row.entry_type === 'allocation' ? Number(row.amount) : -Number(row.amount)), 0);
+  const byInstallment = new Map<string, number>();
+  for (const row of allocations.data ?? []) byInstallment.set(row.installment_id, (byInstallment.get(row.installment_id) ?? 0) + (row.entry_type === 'allocation' ? Number(row.amount) : -Number(row.amount)));
+  return { effectiveAdjustment, netCollections, netAllocations, byInstallment };
 }
 
 export async function getAgreement(token: string, instituteId: string, enrollmentId: string) {
@@ -40,8 +65,9 @@ export async function getAgreement(token: string, instituteId: string, enrollmen
   const { data, error } = await db.from('student_fee_agreements').select(agreementFields).eq('institute_id', instituteId).eq('enrollment_id', enrollmentId).maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const installments = await getInstallments(token, instituteId, data.id);
-  return { ...normalizeAgreement(data as Record<string, unknown>), installments };
+  const state = await financialState(token, instituteId, data.id);
+  const installments = await getInstallments(token, instituteId, data.id, state.byInstallment);
+  return { ...normalizeAgreement(data as Record<string, unknown>, Number(data.agreed_amount) + state.effectiveAdjustment), installments, financial_summary: { net_collections: asMoney(state.netCollections), net_allocations: asMoney(state.netAllocations), unallocated_credit: asMoney(Math.max(0, state.netCollections - state.netAllocations)), outstanding_balance: asMoney(Math.max(0, Number(data.agreed_amount) + state.effectiveAdjustment - state.netCollections)) } };
 }
 
 export async function getAgreementById(token: string, instituteId: string, agreementId: string) {
@@ -49,14 +75,15 @@ export async function getAgreementById(token: string, instituteId: string, agree
   const { data, error } = await db.from('student_fee_agreements').select(agreementFields).eq('institute_id', instituteId).eq('id', agreementId).maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const installments = await getInstallments(token, instituteId, agreementId);
-  return { ...normalizeAgreement(data as Record<string, unknown>), installments };
+  const state = await financialState(token, instituteId, agreementId);
+  const installments = await getInstallments(token, instituteId, agreementId, state.byInstallment);
+  return { ...normalizeAgreement(data as Record<string, unknown>, Number(data.agreed_amount) + state.effectiveAdjustment), installments, financial_summary: { net_collections: asMoney(state.netCollections), net_allocations: asMoney(state.netAllocations), unallocated_credit: asMoney(Math.max(0, state.netCollections - state.netAllocations)), outstanding_balance: asMoney(Math.max(0, Number(data.agreed_amount) + state.effectiveAdjustment - state.netCollections)) } };
 }
 
-export async function getInstallments(token: string, instituteId: string, agreementId: string) {
+export async function getInstallments(token: string, instituteId: string, agreementId: string, allocations = new Map<string, number>()) {
   const { data, error } = await userDb(token).from('student_fee_installments').select(installmentFields).eq('institute_id', instituteId).eq('fee_agreement_id', agreementId).order('installment_number', { ascending: true }).order('created_at', { ascending: true });
   if (error) throw error;
-  return (data ?? []).map((row) => normalizeInstallment(row as Record<string, unknown>));
+  return (data ?? []).map((row) => normalizeInstallment(row as Record<string, unknown>, today(), allocations.get(row.id) ?? 0));
 }
 
 export async function listAgreements(token: string, instituteId: string, query: FeeAgreementQuery) {
@@ -76,9 +103,10 @@ export async function listAgreements(token: string, instituteId: string, query: 
   if (error) throw error;
   const agreements = await Promise.all((data ?? []).map(async (row) => {
     const record = row as Record<string, unknown>;
-    const installments = await getInstallments(token, instituteId, String(record.id));
+    const state = await financialState(token, instituteId, String(record.id));
+    const installments = await getInstallments(token, instituteId, String(record.id), state.byInstallment);
     const filtered = query.due_status ? installments.filter((item) => item.due_status === query.due_status && (item as unknown as Record<string, unknown>).superseded_at === null) : installments;
-    return { ...normalizeAgreement(record), installments: query.due_status ? filtered : installments };
+    return { ...normalizeAgreement(record, Number(record.agreed_amount) + state.effectiveAdjustment), installments: query.due_status ? filtered : installments, financial_summary: { net_collections: asMoney(state.netCollections), net_allocations: asMoney(state.netAllocations), unallocated_credit: asMoney(Math.max(0, state.netCollections - state.netAllocations)), outstanding_balance: asMoney(Math.max(0, Number(record.agreed_amount) + state.effectiveAdjustment - state.netCollections)) } };
   }));
   return { agreements: agreements.filter((item): item is NonNullable<typeof item> => item !== null), total: count ?? 0 };
 }
