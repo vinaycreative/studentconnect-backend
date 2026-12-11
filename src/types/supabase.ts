@@ -1986,6 +1986,78 @@ export type Database = {
           },
         ];
       };
+      student_batch_assignments: {
+        Row: {
+          assigned_by: string;
+          batch_id: string;
+          change_reason: string | null;
+          created_at: string;
+          end_date: string | null;
+          enrollment_id: string;
+          id: string;
+          institute_id: string;
+          roll_number: string | null;
+          start_date: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assigned_by: string;
+          batch_id: string;
+          change_reason?: string | null;
+          created_at?: string;
+          end_date?: string | null;
+          enrollment_id: string;
+          id?: string;
+          institute_id: string;
+          roll_number?: string | null;
+          start_date: string;
+          updated_at?: string;
+        };
+        Update: {
+          assigned_by?: string;
+          batch_id?: string;
+          change_reason?: string | null;
+          created_at?: string;
+          end_date?: string | null;
+          enrollment_id?: string;
+          id?: string;
+          institute_id?: string;
+          roll_number?: string | null;
+          start_date?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_batch_assignments_assigned_by";
+            columns: ["institute_id", "assigned_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_batch_assignments_batch";
+            columns: ["institute_id", "batch_id"];
+            isOneToOne: false;
+            referencedRelation: "academic_batches";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_batch_assignments_enrollment";
+            columns: ["institute_id", "enrollment_id"];
+            isOneToOne: false;
+            referencedRelation: "student_enrollments";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_batch_assignments_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       student_documents: {
         Row: {
           created_at: string;
@@ -2276,6 +2348,280 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "institute_members";
             referencedColumns: ["institute_id", "id"];
+          },
+        ];
+      };
+      student_enrollments: {
+        Row: {
+          admission_date: string;
+          admitted_by: string;
+          branch_id: string;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          completed_at: string | null;
+          course_id: string;
+          created_at: string;
+          enquiry_id: string | null;
+          enrollment_code: string;
+          expected_end_date: string | null;
+          id: string;
+          idempotency_key: string;
+          institute_id: string;
+          notes: string | null;
+          session_id: string | null;
+          start_date: string | null;
+          status: string;
+          student_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          admission_date?: string;
+          admitted_by: string;
+          branch_id: string;
+          cancellation_reason?: string | null;
+          cancelled_at?: string | null;
+          completed_at?: string | null;
+          course_id: string;
+          created_at?: string;
+          enquiry_id?: string | null;
+          enrollment_code: string;
+          expected_end_date?: string | null;
+          id?: string;
+          idempotency_key: string;
+          institute_id: string;
+          notes?: string | null;
+          session_id?: string | null;
+          start_date?: string | null;
+          status?: string;
+          student_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          admission_date?: string;
+          admitted_by?: string;
+          branch_id?: string;
+          cancellation_reason?: string | null;
+          cancelled_at?: string | null;
+          completed_at?: string | null;
+          course_id?: string;
+          created_at?: string;
+          enquiry_id?: string | null;
+          enrollment_code?: string;
+          expected_end_date?: string | null;
+          id?: string;
+          idempotency_key?: string;
+          institute_id?: string;
+          notes?: string | null;
+          session_id?: string | null;
+          start_date?: string | null;
+          status?: string;
+          student_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_enrollments_admitted_by";
+            columns: ["institute_id", "admitted_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enrollments_branch";
+            columns: ["institute_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "institute_branches";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enrollments_course";
+            columns: ["institute_id", "course_id"];
+            isOneToOne: false;
+            referencedRelation: "academic_courses";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enrollments_enquiry";
+            columns: ["institute_id", "enquiry_id"];
+            isOneToOne: false;
+            referencedRelation: "student_enquiries";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enrollments_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_student_enrollments_session";
+            columns: ["institute_id", "session_id"];
+            isOneToOne: false;
+            referencedRelation: "academic_sessions";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enrollments_student";
+            columns: ["institute_id", "student_id"];
+            isOneToOne: false;
+            referencedRelation: "students";
+            referencedColumns: ["institute_id", "id"];
+          },
+        ];
+      };
+      student_fee_agreements: {
+        Row: {
+          additional_charges: NonNullable<Json>;
+          agreed_amount: number;
+          agreed_at: string;
+          agreed_by: string;
+          base_amount: number;
+          created_at: string;
+          currency: string;
+          discount_amount: number;
+          discount_reason: string | null;
+          discount_type: string | null;
+          discount_value: number;
+          enrollment_id: string;
+          id: string;
+          institute_id: string;
+          notes: string | null;
+          scholarship_amount: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          additional_charges?: NonNullable<Json>;
+          agreed_amount: number;
+          agreed_at?: string;
+          agreed_by: string;
+          base_amount: number;
+          created_at?: string;
+          currency: string;
+          discount_amount?: number;
+          discount_reason?: string | null;
+          discount_type?: string | null;
+          discount_value?: number;
+          enrollment_id: string;
+          id?: string;
+          institute_id: string;
+          notes?: string | null;
+          scholarship_amount?: number;
+          updated_at?: string;
+        };
+        Update: {
+          additional_charges?: NonNullable<Json>;
+          agreed_amount?: number;
+          agreed_at?: string;
+          agreed_by?: string;
+          base_amount?: number;
+          created_at?: string;
+          currency?: string;
+          discount_amount?: number;
+          discount_reason?: string | null;
+          discount_type?: string | null;
+          discount_value?: number;
+          enrollment_id?: string;
+          id?: string;
+          institute_id?: string;
+          notes?: string | null;
+          scholarship_amount?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_fee_agreements_agreed_by";
+            columns: ["institute_id", "agreed_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_agreements_enrollment";
+            columns: ["institute_id", "enrollment_id"];
+            isOneToOne: true;
+            referencedRelation: "student_enrollments";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_agreements_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      student_fee_installments: {
+        Row: {
+          amount: number;
+          created_at: string;
+          created_by: string;
+          due_date: string;
+          fee_agreement_id: string;
+          id: string;
+          installment_number: number;
+          institute_id: string;
+          name: string | null;
+          reschedule_reason: string | null;
+          superseded_at: string | null;
+          superseded_by: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          created_at?: string;
+          created_by: string;
+          due_date: string;
+          fee_agreement_id: string;
+          id?: string;
+          installment_number: number;
+          institute_id: string;
+          name?: string | null;
+          reschedule_reason?: string | null;
+          superseded_at?: string | null;
+          superseded_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          amount?: number;
+          created_at?: string;
+          created_by?: string;
+          due_date?: string;
+          fee_agreement_id?: string;
+          id?: string;
+          installment_number?: number;
+          institute_id?: string;
+          name?: string | null;
+          reschedule_reason?: string | null;
+          superseded_at?: string | null;
+          superseded_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_fee_installments_agreement";
+            columns: ["institute_id", "fee_agreement_id"];
+            isOneToOne: false;
+            referencedRelation: "student_fee_agreements";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_installments_created_by";
+            columns: ["institute_id", "created_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_fee_installments_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -2704,6 +3050,30 @@ export type Database = {
           p_start_date: string;
           p_status?: string;
           p_subject_id?: string;
+        };
+        Returns: Json;
+      };
+      create_student_admission: {
+        Args: {
+          p_additional_charges?: Json;
+          p_admission_date?: string;
+          p_batch_id?: string;
+          p_branch_id: string;
+          p_course_id: string;
+          p_discount_type?: string;
+          p_discount_value?: number;
+          p_enquiry_id?: string;
+          p_expected_end_date?: string;
+          p_idempotency_key?: string;
+          p_installments?: Json;
+          p_institute_id: string;
+          p_notes?: string;
+          p_roll_number?: string;
+          p_scholarship_amount?: number;
+          p_session_id?: string;
+          p_start_date?: string;
+          p_student?: Json;
+          p_student_id?: string;
         };
         Returns: Json;
       };

@@ -40,7 +40,7 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Milestone 02 BE-02 (STU-29) is implemented locally on `feat/student-profiles-documents`: approved `students`/`student_documents` schema, shared private file metadata, tenant-aware enquiry relationship, JSONB guardian/education validation, profile lifecycle/search/filter/pagination, bounded import/CSV export, private documents and verification APIs. Student authentication, admissions, enrollments and batch assignment remain deferred. Local migration replay, typecheck, lint and build pass. The unrelated full integration suite remains affected by the preserved local trial-override/password-reset expectations.
+Milestone 02 BE-03 (STU-30) is implemented locally on `feat/admissions-course-enrollment`: atomic admissions and course enrollments, tenant-scoped idempotency, enquiry conversion, profile reuse/creation, fee agreement and admission-time installments, optional compatible batch assignment with capacity/roll checks, enrollment queries, RLS and enrollment permissions. Student authentication, batch transfers/lifecycle and broader fee operations remain deferred. Local migration replay and typecheck pass; focused BE-03 contract coverage is added.
 
 Milestone remediation closure completed on `codex/milestone-remediation-closure`. H1–H4 and M1–M6 are resolved locally with targeted regression evidence. Fixed independent filtered pagination totals, entitlement usage leakage, direct table/column subscription bypasses and false-valued archive filters. Reconciled 181 endpoint contracts. Ready for user review/acceptance with explicit nonblocking deferrals in `features/milestone-01-final-verification.md`; Student Lifecycle has not started.
 

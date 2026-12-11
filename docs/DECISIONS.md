@@ -238,5 +238,12 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 
 - **Decision:** Implement BE-02 with the approved `students` and `student_documents` tables, add only the shared `shared_files` metadata entity needed for private document references, and complete the tenant-aware `student_enquiries.student_id` foreign key. Generate institute-specific `STU-XXXXXXXX` codes and reject only strong duplicate candidates (normalized name, date of birth, and matching email or phone); never merge profiles from guardian/contact matches alone. Use bounded synchronous JSON import and CSV export until the approved shared background-job/storage adapters are implemented.
 - **Reason:** Preserves independent institute profiles and future student authentication compatibility while preventing accidental duplicates without treating family-shared contact details as identity. The metadata-only file layer protects private documents without inventing an object-storage provider.
+
+### DEC-2026-022 — Atomic Admission, Enrollment Idempotency, and Partial Enquiry Conversion
+
+- **Date:** 2026-12-11
+- **Status:** Approved for BE-03
+- **Decision:** Use `student_enrollments` as the sole admission entity and require a tenant-scoped `idempotency_key` on admission requests. An active duplicate is the same student/course/branch with overlapping active or on-hold session scope; null sessions conflict with any active session for that course and branch, while completed/cancelled history permits readmission. Convert one selected enquiry course per admission, preserving other interests for subsequent admissions. Snapshot effective branch pricing (or course base pricing), decimal discount/scholarship/charge calculations and the applicable admission-time installment schedule in the one atomic RPC. Lock requested batches during admission and enforce matching course/branch, active assignment state, capacity and roll uniqueness. Admission remains independent of payment, portal activation and optional batch assignment.
+- **Reason:** Resolves the BE-03 pending duplicate, multi-course conversion, financial calculation, batch compatibility/capacity and retry-safety decisions without introducing a separate admission entity or future batch/finance management operations.
 - **Affected files:** `docs/features/student-profiles-documents.md`, `supabase/migrations/20261211110000_student_profiles_and_documents.sql`, `src/modules/students/`
 - **Supersedes:** None.
