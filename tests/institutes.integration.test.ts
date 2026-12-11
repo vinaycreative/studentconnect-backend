@@ -13,7 +13,7 @@ import {
   createInstituteAuthRouter,
 } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
-import { getRegistrationRefs } from './helpers/registration.js';
+import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -230,6 +230,7 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     expect(activateRes.body.data.account.email_verified_at).toBeTruthy();
     expect(activateRes.body.data.setup_required).toBe(true);
     const accessTokenA = activateRes.body.data.access_token as string;
+    await retireTrialForFixture(authIdA);
     const refreshTokenA = activateRes.body.data.refresh_token as string;
 
     // Single-use: replaying activation token fails
@@ -264,7 +265,7 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     expect(setupRes.body.data.institute.city).toBe('Pune');
     expect(setupRes.body.data.institute.legal_name).toBe('Apex Coaching Pvt Ltd');
     expect(setupRes.body.data.workspace_state).toEqual({
-      subscription_status: 'unsubscribed',
+      subscription_status: 'expired',
       crm_dashboard_access: true,
       business_operations_enabled: false,
     });

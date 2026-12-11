@@ -41,3 +41,27 @@ export const getRegistrationRefs = async (email: string) => {
     mainBranchId: branch.id,
   };
 };
+
+/**
+ * Keeps legacy subscription-gating fixtures explicitly unsubscribed now that
+ * account activation claims the approved one-time trial automatically.
+ */
+export const retireTrialForFixture = async (authId: string): Promise<void> => {
+  const { data: trial, error: findError } = await adminDb()
+    .from('platform_subscriptions')
+    .select('id')
+    .eq('owner_auth_id', authId)
+    .eq('status', 'trial')
+    .maybeSingle();
+  if (findError) throw findError;
+  if (!trial) return;
+
+  const { error } = await adminDb()
+    .from('platform_subscriptions')
+    .update({
+      status: 'superseded',
+      cancellation_reason: 'TEST_FIXTURE_UNSUBSCRIBED',
+    })
+    .eq('id', trial.id);
+  if (error) throw error;
+};

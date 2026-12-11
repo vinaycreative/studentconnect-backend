@@ -7,7 +7,7 @@ import { adminDb, userDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { type ActivationNotice, createAuthService } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
-import { getRegistrationRefs } from './helpers/registration.js';
+import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -73,6 +73,7 @@ describeLive('Task 09 — Institute & Branch Management (live Supabase)', () => 
       .expect(200);
 
     const accessToken = act.body.data.access_token as string;
+    await retireTrialForFixture(authId);
     await request(app)
       .post(`/v1/institutes/${instituteId}/setup`)
       .set('Authorization', `Bearer ${accessToken}`)

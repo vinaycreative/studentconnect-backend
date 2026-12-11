@@ -9,7 +9,7 @@ import {
   createInstitutesRouter,
   type MemberInvitationNotice,
 } from '../src/modules/institutes/index.js';
-import { getRegistrationRefs } from './helpers/registration.js';
+import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -148,6 +148,7 @@ describeLive('Task 14 — Professor Academic Assignments (live Supabase)', () =>
       .send({ token, password: FIXTURE_PASSWORD })
       .expect(200);
     const accessToken = act.body.data.access_token as string;
+    await retireTrialForFixture(authId);
 
     await request(app)
       .post(`/v1/institutes/${instituteId}/setup`)

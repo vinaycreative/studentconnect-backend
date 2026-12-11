@@ -266,6 +266,7 @@ export const consumePasswordResetToken = async (input: {
       password_reset_token_state: 'consumed',
     })
     .eq('password_reset_token_hash', input.tokenHash)
+    .eq('password_reset_token_state', 'pending')
     .eq('status', 'active')
     .not('email_verified_at', 'is', null)
     .gt('password_reset_token_expires_at', input.consumedAt)

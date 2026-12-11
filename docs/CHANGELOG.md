@@ -4,6 +4,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 
 ## 2026-12-11
 
+- Completed Milestone 02 BE-09 local integration verification for BE-01–BE-08: clean migration replay and seed, security/catalog regression, 38 test files / 134 tests, typecheck, lint and build all pass. Fixed password-reset token replay and professor-assignment deadlock response handling; no remote migration or deployment was performed. See `features/milestone-02-final-verification.md`.
 - Implemented Milestone 02 BE-08 institute expense management locally: institute/branch expense recording, approved categories and payment methods, private supporting-file reuse, tenant-scoped idempotency, transactional numbering, authorized void corrections, branch-aware RLS, and effective expense reporting. No remote migration was applied.
 - Implemented Milestone 02 BE-07 fee adjustments and refunds locally: append-only obligation adjustments, installment rescheduling, allocation reversals, partial/full refunds with eligibility caps, payment void/correction workflows, immutable receipt handling, derived fee balances, RLS and focused integration verification. No remote migration was applied.
 - Implemented Milestone 02 BE-06 fee collections and receipts locally: externally collected payments, confirmation, oldest-first/manual agreement-scoped allocations, unallocated credit, immutable receipt snapshots, institute-unique numbering, idempotency, RLS and derived collection reporting. Refunds, adjustments, rescheduling, voiding and corrections remain deferred to BE-07.

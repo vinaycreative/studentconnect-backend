@@ -21,7 +21,7 @@ import { type ActivationNotice, createAuthService } from '../src/modules/auth/in
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { subscriptionsService } from '../src/modules/platform/subscriptions/index.js';
 import { computeTotpCode } from '../src/utils/totp.js';
-import { getRegistrationRefs } from './helpers/registration.js';
+import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -163,6 +163,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
       .expect(200);
 
     const accessToken = act.body.data.access_token as string;
+    await retireTrialForFixture(authId);
     await request(app)
       .post(`/v1/institutes/${instituteId}/setup`)
       .set('Authorization', `Bearer ${accessToken}`)
@@ -335,7 +336,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
       .get('/v1/subscriptions/current')
       .set('Authorization', `Bearer ${ownerA.accessToken}`)
       .expect(200);
-    expect(unsubCurrent.body.data.subscription_status).toBe('unsubscribed');
+    expect(unsubCurrent.body.data.subscription_status).toBe('expired');
     expect(unsubCurrent.body.data.current_subscription).toBeNull();
 
     const blockedOps = await request(protectedOpsApp)
@@ -634,7 +635,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
       .get('/v1/subscriptions/current')
       .set('Authorization', `Bearer ${ownerB.accessToken}`)
       .expect(200);
-    expect(ownerBOwnSub.body.data.subscription_status).toBe('unsubscribed');
+    expect(ownerBOwnSub.body.data.subscription_status).toBe('expired');
     expect(ownerBOwnSub.body.data.current_subscription).toBeNull();
 
     // Owner B's own institute (instB1) remains blocked despite Owner B's membership in instA1
@@ -673,7 +674,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
       .get('/v1/subscriptions/history')
       .set('Authorization', `Bearer ${ownerA.accessToken}`)
       .expect(200);
-    expect(ownerHistory.body.data.subscriptions).toHaveLength(2);
+    expect(ownerHistory.body.data.subscriptions).toHaveLength(3);
 
     // Platform reader admin can view owner overview
     const platformOwnerView = await request(app)

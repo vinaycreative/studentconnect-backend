@@ -129,7 +129,7 @@ for (const scenario of ["setup-pending", "unsubscribed", "active-academic"]) {
   }
   const email = `${scenario}.${randomBytes(5).toString("hex")}@local.studentconnect.test`
   const password = `Local-${randomBytes(18).toString("hex")}!9`
-  const reg = await request(app)
+  await request(app)
     .post("/v1/institutes/register")
     .send({
       first_name: "Local",
@@ -141,8 +141,22 @@ for (const scenario of ["setup-pending", "unsubscribed", "active-academic"]) {
       state: "Maharashtra",
     })
     .expect(201)
-  const instituteId = reg.body.data.institute.id
-  const ownerId = reg.body.data.account.id
+  const owner = unwrap(
+    await db.from("institute_auth").select("id").eq("email", email).single(),
+  )
+  const institute = unwrap(
+    await db.from("institutes").select("id").eq("email", email).single(),
+  )
+  const defaultBranch = unwrap(
+    await db
+      .from("institute_branches")
+      .select("id")
+      .eq("institute_id", institute.id)
+      .eq("is_default", true)
+      .single(),
+  )
+  const instituteId = institute.id
+  const ownerId = owner.id
   const activation = await request(app)
     .post("/v1/institutes/activate")
     .send({ token: notices.find((n) => n.authId === ownerId).token, password })
@@ -161,6 +175,26 @@ for (const scenario of ["setup-pending", "unsubscribed", "active-academic"]) {
       return data
     }
     const actor = unwrap(await db.from("platform_auth").select("id").limit(1).single())
+    // Activation creates the one-time trial. The paid fixture represents a
+    // platform-managed transition and must close that disposable trial before
+    // the non-overlapping paid subscription is created.
+    const trial = unwrap(
+      await db
+        .from("platform_subscriptions")
+        .select("id")
+        .eq("owner_auth_id", ownerId)
+        .eq("status", "trial")
+        .single(),
+    )
+    unwrap(
+      await db
+        .from("platform_subscriptions")
+        .update({
+          status: "superseded",
+          cancellation_reason: "LOCAL_FIXTURE_PAID_TRANSITION",
+        })
+        .eq("id", trial.id),
+    )
     const plan = unwrap(
       await db
         .from("platform_plans")
@@ -217,7 +251,7 @@ for (const scenario of ["setup-pending", "unsubscribed", "active-academic"]) {
     password,
     instituteId,
     ownerId,
-    branchId: reg.body.data.default_branch.id,
+    branchId: defaultBranch.id,
   })
   save()
 }

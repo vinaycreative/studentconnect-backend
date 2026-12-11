@@ -15,7 +15,7 @@ import {
   type MemberInvitationNotice,
 } from '../src/modules/institutes/index.js';
 import { computeTotpCode } from '../src/utils/totp.js';
-import { getRegistrationRefs } from './helpers/registration.js';
+import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -221,6 +221,7 @@ describeLive('Milestone 01 — End-to-End Customer Journey (live Supabase)', () 
       expect(actRes.body.data.account.status).toBe('active');
       expect(actRes.body.data.account.email_verified_at).toBeTruthy();
       expect(actRes.body.data.setup_required).toBe(true);
+      await retireTrialForFixture(ownerAuthId);
 
       // Unverified phone login remains denied
       const unverifiedPhoneLogin = await request(app)
@@ -251,7 +252,7 @@ describeLive('Milestone 01 — End-to-End Customer Journey (live Supabase)', () 
         .send({ legal_name: `Apex Scholars Pvt Ltd ${uid}` })
         .expect(200);
       expect(setupRes.body.data.institute.status).toBe('active');
-      expect(setupRes.body.data.workspace_state.subscription_status).toBe('unsubscribed');
+      expect(setupRes.body.data.workspace_state.subscription_status).toBe('expired');
 
       // -------------------------------------------------------------------
       // 4. Unsubscribed access restrictions
@@ -278,7 +279,7 @@ describeLive('Milestone 01 — End-to-End Customer Journey (live Supabase)', () 
             .send({ name: 'Blocked Institute' }),
         ]);
       expect(unsubCurrent.status).toBe(200);
-      expect(unsubCurrent.body.data.subscription_status).toBe('unsubscribed');
+      expect(unsubCurrent.body.data.subscription_status).toBe('expired');
       expect(unsubBranchesRead.status).toBe(200);
       expect(unsubBranchCreate.status).toBe(403);
       expect(unsubBranchCreate.body.error.code).toBe('SUBSCRIPTION_REQUIRED');

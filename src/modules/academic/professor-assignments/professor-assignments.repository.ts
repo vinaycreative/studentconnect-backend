@@ -371,18 +371,25 @@ export const createProfessorBatchAssignmentRpc = async (
   instituteId: string,
   input: CreateProfessorBatchAssignmentInput,
 ): Promise<ProfessorBatchAssignment> => {
-  const { data, error } = await userDb(accessToken).rpc('create_professor_batch_assignment', {
-    p_institute_id: instituteId,
-    p_professor_id: input.professor_id,
-    p_batch_id: input.batch_id,
-    p_start_date: input.start_date,
-    p_subject_id: input.subject_id ?? undefined,
-    p_end_date: input.end_date ?? undefined,
-    p_status: input.status,
-  });
+  let data;
+  let error;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const result = await userDb(accessToken).rpc('create_professor_batch_assignment', {
+      p_institute_id: instituteId,
+      p_professor_id: input.professor_id,
+      p_batch_id: input.batch_id,
+      p_start_date: input.start_date,
+      p_subject_id: input.subject_id ?? undefined,
+      p_end_date: input.end_date ?? undefined,
+      p_status: input.status,
+    });
+    data = result.data;
+    error = result.error;
+    if (error?.code !== '40P01') break;
+  }
 
   if (error) mapAcademicPgError(error);
-  return hydrateSingleAssignmentRpc(accessToken, instituteId, data);
+  return hydrateSingleAssignmentRpc(accessToken, instituteId, data ?? null);
 };
 
 export const updateProfessorBatchAssignmentRpc = async (
