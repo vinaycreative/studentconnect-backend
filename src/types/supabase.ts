@@ -771,6 +771,112 @@ export type Database = {
           },
         ];
       };
+      institute_expenses: {
+        Row: {
+          amount: number;
+          branch_id: string | null;
+          category: string;
+          created_at: string;
+          description: string | null;
+          expense_code: string;
+          expense_date: string;
+          file_id: string | null;
+          id: string;
+          idempotency_key: string;
+          institute_id: string;
+          paid_to: string | null;
+          payment_method: string;
+          recorded_by: string;
+          title: string;
+          transaction_reference: string | null;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          branch_id?: string | null;
+          category: string;
+          created_at?: string;
+          description?: string | null;
+          expense_code: string;
+          expense_date: string;
+          file_id?: string | null;
+          id?: string;
+          idempotency_key: string;
+          institute_id: string;
+          paid_to?: string | null;
+          payment_method: string;
+          recorded_by: string;
+          title: string;
+          transaction_reference?: string | null;
+          updated_at?: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Update: {
+          amount?: number;
+          branch_id?: string | null;
+          category?: string;
+          created_at?: string;
+          description?: string | null;
+          expense_code?: string;
+          expense_date?: string;
+          file_id?: string | null;
+          id?: string;
+          idempotency_key?: string;
+          institute_id?: string;
+          paid_to?: string | null;
+          payment_method?: string;
+          recorded_by?: string;
+          title?: string;
+          transaction_reference?: string | null;
+          updated_at?: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_institute_expenses_branch";
+            columns: ["institute_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "institute_branches";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_institute_expenses_file";
+            columns: ["institute_id", "file_id"];
+            isOneToOne: false;
+            referencedRelation: "shared_files";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_institute_expenses_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_institute_expenses_recorded_by";
+            columns: ["institute_id", "recorded_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_institute_expenses_voided_by";
+            columns: ["institute_id", "voided_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+        ];
+      };
       institute_member_branches: {
         Row: {
           branch_id: string;
@@ -3876,6 +3982,50 @@ export type Database = {
         Args: { p_assignment_id: string; p_institute_id: string };
         Returns: Json;
       };
+      record_institute_expense: {
+        Args: {
+          p_amount: number;
+          p_branch_id: string;
+          p_category: string;
+          p_description: string;
+          p_expense_date: string;
+          p_file_id: string;
+          p_idempotency_key: string;
+          p_institute_id: string;
+          p_paid_to: string;
+          p_payment_method: string;
+          p_title: string;
+          p_transaction_reference: string;
+        };
+        Returns: {
+          amount: number;
+          branch_id: string | null;
+          category: string;
+          created_at: string;
+          description: string | null;
+          expense_code: string;
+          expense_date: string;
+          file_id: string | null;
+          id: string;
+          idempotency_key: string;
+          institute_id: string;
+          paid_to: string | null;
+          payment_method: string;
+          recorded_by: string;
+          title: string;
+          transaction_reference: string | null;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "institute_expenses";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       record_student_fee_adjustment: {
         Args: {
           p_adjustment_type: string;
@@ -4461,6 +4611,37 @@ export type Database = {
         SetofOptions: {
           from: "*";
           to: "student_documents";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      void_institute_expense: {
+        Args: { p_expense_id: string; p_institute_id: string; p_reason: string };
+        Returns: {
+          amount: number;
+          branch_id: string | null;
+          category: string;
+          created_at: string;
+          description: string | null;
+          expense_code: string;
+          expense_date: string;
+          file_id: string | null;
+          id: string;
+          idempotency_key: string;
+          institute_id: string;
+          paid_to: string | null;
+          payment_method: string;
+          recorded_by: string;
+          title: string;
+          transaction_reference: string | null;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "institute_expenses";
           isOneToOne: true;
           isSetofReturn: false;
         };

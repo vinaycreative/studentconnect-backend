@@ -4,6 +4,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 
 ## 2026-12-11
 
+- Implemented Milestone 02 BE-08 institute expense management locally: institute/branch expense recording, approved categories and payment methods, private supporting-file reuse, tenant-scoped idempotency, transactional numbering, authorized void corrections, branch-aware RLS, and effective expense reporting. No remote migration was applied.
 - Implemented Milestone 02 BE-07 fee adjustments and refunds locally: append-only obligation adjustments, installment rescheduling, allocation reversals, partial/full refunds with eligibility caps, payment void/correction workflows, immutable receipt handling, derived fee balances, RLS and focused integration verification. No remote migration was applied.
 - Implemented Milestone 02 BE-06 fee collections and receipts locally: externally collected payments, confirmation, oldest-first/manual agreement-scoped allocations, unallocated credit, immutable receipt snapshots, institute-unique numbering, idempotency, RLS and derived collection reporting. Refunds, adjustments, rescheduling, voiding and corrections remain deferred to BE-07.
 - Implemented Milestone 02 BE-04 student batch allocation locally: enrollment-specific assignment/transfer APIs, atomic branch transfer and lifecycle RPCs, temporal assignment/roll constraints, capacity locking, automatic roll numbers, historical participation, batch-wise queries, branch-aware RLS and permissions.

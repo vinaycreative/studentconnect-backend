@@ -283,3 +283,11 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Preserves the separation between obligation changes, returned cash and payment corrections while providing deterministic locking, idempotency, monetary precision, tenant isolation and historical auditability without introducing an unapproved audit or gateway table.
 - **Affected files:** `docs/features/student-fee-adjustments-refunds.md`, `docs/DECISIONS.md`, `docs/database/04-finance.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `supabase/migrations/20261211160000_student_fee_adjustments_refunds.sql`, `src/modules/students/fee-adjustments/`
 - **Supersedes:** BE-07 pending decisions for adjustment types, rescheduling behavior, refund eligibility, payment voiding, receipt correction and enrollment cancellation settlement.
+
+### DEC-2026-027 — Operational Expense Categories, Numbering, Visibility, and Corrections
+
+- **Date:** 2026-12-11
+- **Status:** Approved for BE-08
+- **Decision:** Add only the approved `institute_expenses` table. Use the eight documented categories and six existing external payment methods. Generate institute-scoped `EXP-YYYY-######` codes under an advisory transaction lock and require tenant-scoped idempotency. Add `finance.expenses.read` and `finance.expenses.manage`; administrator and accountant roles receive both. Branch expenses require access to their active branch. Institute-wide expenses require owner/all-branch access for both management and visibility. Supporting documents reuse private `shared_files` metadata and must belong to the same tenant and be available. Corrections void the original with an actor, timestamp, and required reason; a replacement is a new expense. Reports exclude voided rows and aggregate from authoritative expense records.
+- **Reason:** Resolves the BE-08 pending category, numbering, permission, visibility, supporting-file, reporting and correction decisions without introducing vendors, payroll, taxation, an audit table, or a general ledger.
+- **Affected files:** `docs/features/institute-expenses.md`, `docs/DECISIONS.md`, `docs/database/04-finance.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `supabase/migrations/20261211170000_institute_expenses.sql`, `src/modules/finance/expenses/`
