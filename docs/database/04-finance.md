@@ -704,8 +704,9 @@ Apply required foreign keys, uniqueness constraints, indexes and RLS policies.
 - Receipt voiding actor and audit requirements. **Resolved for BE-07:** the managing member and explicit void reason are recorded in the payment; receipt void metadata is retained.
 - Enrollment cancellation and financial settlement rules. **Resolved for BE-07:** cancellation is financially independent; settlement is explicit through adjustment/refund operations.
 - Financial taxation requirements.
-- Expense category and correction policies.
-- Exact financial permission mappings.
+- Expense category and correction policies. **Resolved for BE-08:** eight approved categories, void-and-replace corrections, immutable original history and void-excluded reports.
+- Exact financial permission mappings. **Resolved for BE-08:** `finance.expenses.read` and `finance.expenses.manage`, granted to administrator and accountant roles.
+- Expense numbering, institute-wide visibility and supporting-document rules. **Resolved for BE-08:** transactional `EXP-YYYY-######` numbering, owner/all-branch access for institute-wide rows, branch-scoped access otherwise, and private available same-tenant `shared_files` only.
 - Transaction locking and idempotency implementation.
 - Historical financial document retention.
 

@@ -40,7 +40,7 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Milestone 02 BE-07 (STU-34) is implemented locally on `feat/student-fee-adjustments-refunds`: append-only fee adjustments, reconciled schedule replacement/rescheduling, partial/full external refunds, allocation reversals, payment voids, correction workflows, derived effective-fee balances, RLS and tenant/branch authorization. BE-06 collections and receipts remain covered by the same local verification suite.
+Milestone 02 BE-08 (STU-35) is implemented locally on `feat/expense-management`: institute and branch expense recording, approved categories/payment methods, transactional numbering, private supporting files, tenant-scoped idempotency, authorized void corrections, branch-aware RLS and effective reporting. BE-01 through BE-07 remain covered by the same local verification suite.
 
 Milestone remediation closure completed on `codex/milestone-remediation-closure`. H1–H4 and M1–M6 are resolved locally with targeted regression evidence. Fixed independent filtered pagination totals, entitlement usage leakage, direct table/column subscription bypasses and false-valued archive filters. Reconciled 181 endpoint contracts. Ready for user review/acceptance with explicit nonblocking deferrals in `features/milestone-01-final-verification.md`; Student Lifecycle has not started.
 
@@ -52,14 +52,14 @@ Activation-link status follow-up is implemented locally: `POST /v1/auth/institut
 - Domain-wide permission catalog expansion as dependent modules (Student Lifecycle, Fees, Academic Operations, etc.) are built.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle tables/workflows after BE-01, plus Academic Operations (`04-academic-operations.md`), Finance (`05-student-finance.md`), and Website (`06-website.md`).
+- Remaining Student Lifecycle tables/workflows after BE-01, plus Academic Operations (`04-academic-operations.md`) and Website (`06-website.md`).
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Review BE-07 acceptance and continue with the approved Student Lifecycle follow-up. Student authentication remains a separate future slice.
+Review BE-08 acceptance and approve the local migration for a separate hosted deployment operation. Student authentication remains a separate future slice.
 
 ## Blockers
 

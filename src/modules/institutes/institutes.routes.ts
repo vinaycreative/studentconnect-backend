@@ -43,6 +43,7 @@ import {
 import { createInstituteRbacRouter } from './rbac/index.js';
 import { createProfessorsRouter } from './professors/index.js';
 import { createAdmissionsRouter, createAdjustmentsRouter, createBatchAllocationsRouter, createCollectionsRouter, createEnquiriesRouter, createFeesRouter, createStudentsRouter } from '../students/index.js';
+import { createExpensesRouter } from '../finance/index.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
@@ -352,6 +353,11 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     subscriptionMiddleware: activeSubscription,
   }));
   router.use('/:instituteId', createAdjustmentsRouter({
+    authMiddleware: auth,
+    contextMiddleware: instituteContext,
+    subscriptionMiddleware: activeSubscription,
+  }));
+  router.use('/:instituteId/expenses', createExpensesRouter({
     authMiddleware: auth,
     contextMiddleware: instituteContext,
     subscriptionMiddleware: activeSubscription,
