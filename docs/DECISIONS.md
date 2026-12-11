@@ -247,3 +247,12 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Resolves the BE-03 pending duplicate, multi-course conversion, financial calculation, batch compatibility/capacity and retry-safety decisions without introducing a separate admission entity or future batch/finance management operations.
 - **Affected files:** `docs/features/student-profiles-documents.md`, `supabase/migrations/20261211110000_student_profiles_and_documents.sql`, `src/modules/students/`
 - **Supersedes:** None.
+
+### DEC-2026-023 — Enrollment-Specific Batch Allocation, Temporal History, and Lifecycle Closure
+
+- **Date:** 2026-12-11
+- **Status:** Approved for BE-04
+- **Decision:** Keep participation on `student_batch_assignments` per enrollment. Use inclusive effective dates, `btree_gist` exclusion constraints for enrollment and batch/roll overlap, `FOR UPDATE` capacity locking, and atomic RPCs for assignment, transfer, branch update and lifecycle changes. Generate the lowest available positive roll number when omitted; close a prior assignment at the day before a transfer. Branch transfers update only enrollment branch and preserve finance/admission history. `on_hold`, completed and cancelled enrollments do not retain effective participation; completed/cancelled are terminal and cancellation requires a reason.
+- **Reason:** Resolves the Student Lifecycle pending decisions without new tables or derived counters, preventing concurrent capacity/roll/period races while preserving historical participation and financial relationships.
+- **Affected files:** `docs/features/student-batch-allocation.md`, `supabase/migrations/20261211130000_student_batch_allocation.sql`, `src/modules/students/`, `src/modules/institutes/institutes.routes.ts`, `docs/STATE.md`
+- **Supersedes:** None.

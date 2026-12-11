@@ -3077,6 +3077,18 @@ export type Database = {
         };
         Returns: Json;
       };
+      assign_student_to_batch: {
+        Args: {
+          p_batch_id: string;
+          p_branch_id?: string;
+          p_change_reason?: string;
+          p_enrollment_id: string;
+          p_institute_id: string;
+          p_roll_number?: string;
+          p_start_date?: string;
+        };
+        Returns: Json;
+      };
       create_student_document: {
         Args: {
           p_checksum: string;
@@ -3884,6 +3896,37 @@ export type Database = {
           p_subscription_id: string;
         };
         Returns: Json;
+      };
+      update_student_enrollment_status: {
+        Args: {
+          p_cancellation_reason?: string;
+          p_effective_date?: string;
+          p_enrollment_id: string;
+          p_institute_id: string;
+          p_status: string;
+        };
+        Returns: {
+          admission_date: string;
+          admitted_by: string;
+          branch_id: string;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          completed_at: string | null;
+          course_id: string;
+          created_at: string;
+          enquiry_id: string | null;
+          enrollment_code: string;
+          expected_end_date: string | null;
+          id: string;
+          idempotency_key: string;
+          institute_id: string;
+          notes: string | null;
+          session_id: string | null;
+          start_date: string | null;
+          status: string;
+          student_id: string;
+          updated_at: string;
+        };
       };
       verify_student_document: {
         Args: {
