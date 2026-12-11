@@ -40,7 +40,7 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Milestone 02 BE-03 (STU-30) is implemented locally on `feat/admissions-course-enrollment`: atomic admissions and course enrollments, tenant-scoped idempotency, enquiry conversion, profile reuse/creation, fee agreement and admission-time installments, optional compatible batch assignment with capacity/roll checks, enrollment queries, RLS and enrollment permissions. Student authentication, batch transfers/lifecycle and broader fee operations remain deferred. Local migration replay and typecheck pass; focused BE-03 contract coverage is added.
+Milestone 02 BE-04 (STU-31) is implemented locally on `feat/student-batch-allocation`: enrollment-specific batch allocation and transfer RPCs, inclusive effective periods with temporal exclusion constraints, auto-generated/reusable roll numbers, transactional capacity checks, branch transfer support, enrollment lifecycle status operations, historical assignment visibility, batch-wise student queries, RLS and permissions. Student authentication and broader finance operations remain deferred.
 
 Milestone remediation closure completed on `codex/milestone-remediation-closure`. H1–H4 and M1–M6 are resolved locally with targeted regression evidence. Fixed independent filtered pagination totals, entitlement usage leakage, direct table/column subscription bypasses and false-valued archive filters. Reconciled 181 endpoint contracts. Ready for user review/acceptance with explicit nonblocking deferrals in `features/milestone-01-final-verification.md`; Student Lifecycle has not started.
 
@@ -59,7 +59,7 @@ Activation-link status follow-up is implemented locally: `POST /v1/auth/institut
 
 ## Next Action
 
-Review BE-02 and continue with the approved Student Lifecycle admission/enrollment slice (BE-03). Student authentication remains a separate future slice. Local frontend integration can proceed using the verified private seed accounts and the BE-02 feature contract.
+Review BE-04 acceptance and continue with the approved Student Lifecycle follow-up/finance slices. Student authentication remains a separate future slice. Local frontend integration can proceed using the verified private seed accounts and the BE-04 contracts.
 
 ## Blockers
 
