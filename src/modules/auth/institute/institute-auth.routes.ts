@@ -22,6 +22,10 @@ export const createInstituteAuthRouter = (options: InstituteAuthRouterOptions = 
   });
 
   router.post('/verify', limit, controller.verify);
+  router.post('/activation/status', limit, controller.activationStatus);
+  router.post('/forgot-password', limit, controller.forgotPassword);
+  router.post('/reset-password', limit, controller.resetPassword);
+  router.post('/password-reset/status', limit, controller.passwordResetStatus);
   router.post('/resend-verification', limit, controller.resendVerification);
   router.post('/login', limit, controller.login);
   router.post('/refresh', limit, controller.refresh);

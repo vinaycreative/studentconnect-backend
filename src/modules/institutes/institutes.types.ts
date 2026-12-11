@@ -1,14 +1,17 @@
 import type { Json } from '../../types/supabase.js';
-import type { AuthAccount, AuthSession } from '../auth/institute/index.js';
+import type { AuthAccount, AuthSession, TrialActivationSummary } from '../auth/institute/index.js';
 
 export type InstituteStatus = 'pending' | 'active' | 'suspended' | 'deactivated';
 export type MemberStatus = 'active' | 'inactive' | 'archived';
 export type BranchAccessType = 'all' | 'selected';
 export type BranchStatus = 'active' | 'inactive' | 'archived';
 export type RoleStatus = 'active' | 'inactive' | 'archived';
+export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'temporary';
+export type EmployeeStatus = 'active' | 'inactive' | 'terminated' | 'archived';
+export type ProfessorStatus = 'active' | 'inactive' | 'archived';
 
 export interface WorkspaceState {
-  subscription_status: 'unsubscribed';
+  subscription_status: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
   crm_dashboard_access: boolean;
   business_operations_enabled: boolean;
 }
@@ -85,6 +88,33 @@ export interface InstituteRole {
   updated_at: string;
 }
 
+export interface InstituteEmployee {
+  id: string;
+  institute_id: string;
+  member_id: string;
+  employee_code: string;
+  designation: string;
+  employment_type: EmploymentType;
+  joining_date: string | null;
+  leaving_date: string | null;
+  status: EmployeeStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InstituteProfessor {
+  id: string;
+  institute_id: string;
+  member_id: string;
+  professor_code: string;
+  qualifications: string | null;
+  teaching_experience_months: number | null;
+  bio: string | null;
+  status: ProfessorStatus;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface MembershipSummary {
   id: string;
   first_name: string;
@@ -97,6 +127,18 @@ export interface MembershipSummary {
 export interface InstituteWithMembership extends Institute {
   membership: MembershipSummary | null;
   workspace_state: WorkspaceState;
+}
+
+export interface ActivateInstituteResult {
+  account: AuthAccount;
+  access_token: string;
+  token_type: 'Bearer';
+  expires_in: number;
+  refresh_token: string;
+  session: AuthSession;
+  trial?: TrialActivationSummary | null;
+  setup_required: boolean;
+  institutes: InstituteWithMembership[];
 }
 
 export interface PaginatedInstitutes {
@@ -116,17 +158,6 @@ export interface RegisterInstituteResult {
   roles: InstituteRole[];
   workspace_state: WorkspaceState;
   activation_required: true;
-}
-
-export interface ActivateInstituteResult {
-  account: AuthAccount;
-  access_token: string;
-  token_type: 'Bearer';
-  expires_in: number;
-  refresh_token: string;
-  session: AuthSession;
-  setup_required: boolean;
-  institutes: InstituteWithMembership[];
 }
 
 export interface OnboardingStatusResult {

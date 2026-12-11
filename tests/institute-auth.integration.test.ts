@@ -15,6 +15,7 @@ import {
 } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { signJwt } from '../src/utils/jwt.js';
+import { getRegistrationRefs } from './helpers/registration.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -28,6 +29,7 @@ const describeLive = hasLiveSupabase ? describe : describe.skip;
 describeLive('institute authentication (live Supabase integration)', () => {
   const verifyNotices: VerifyNotice[] = [];
   const activationNotices: ActivationNotice[] = [];
+  const passwordResetNotices: { authId: string; email: string; resetUrl: string; expiresAt: string }[] = [];
   const createdAuthIds: string[] = [];
   const createdInstituteIds: string[] = [];
 
@@ -37,6 +39,9 @@ describeLive('institute authentication (live Supabase integration)', () => {
     },
     sendActivation: (n) => {
       activationNotices.push(n);
+    },
+    sendPasswordReset: (n) => {
+      passwordResetNotices.push(n);
     },
     activationResendCooldownSeconds: 0,
   });
@@ -49,6 +54,9 @@ describeLive('institute authentication (live Supabase integration)', () => {
       },
       sendActivation: (n) => {
         activationNotices.push(n);
+      },
+      sendPasswordReset: (n) => {
+        passwordResetNotices.push(n);
       },
       rateLimitEnabled: false,
     }),
@@ -99,10 +107,11 @@ describeLive('institute authentication (live Supabase integration)', () => {
       city: 'Pune',
       state: 'Maharashtra',
     });
+
     expect(regRes.status).toBe(201);
-    const accountId = regRes.body.data.account.id as string;
+    const { authId: accountId, instituteId } = await getRegistrationRefs(rawEmail);
     createdAuthIds.push(accountId);
-    createdInstituteIds.push(regRes.body.data.institute.id);
+    createdInstituteIds.push(instituteId);
 
     // Unactivated login fails cleanly
     const unverifiedLogin = await request(app)
@@ -111,8 +120,42 @@ describeLive('institute authentication (live Supabase integration)', () => {
     expect(unverifiedLogin.status).toBe(401);
     expect(unverifiedLogin.body.error.code).toBe('INVALID_CREDENTIALS');
 
-    // Activate account & set password
+    // Activation status: rejects empty token and reports actionable lifecycle states.
+    const emptyStatusRes = await request(app)
+      .post('/v1/auth/institute/activation/status')
+      .send({ token: '' });
+    expect(emptyStatusRes.status).toBe(400);
+    expect(emptyStatusRes.body.error.code).toBe('VALIDATION_ERROR');
+
     const actToken = latestActivationToken(accountId);
+    const validStatusRes = await request(app)
+      .post('/v1/auth/institute/activation/status')
+      .send({ token: actToken });
+    expect(validStatusRes.status).toBe(200);
+    expect(validStatusRes.body).toEqual({ data: { status: 'pending_activation' } });
+
+    const unknownStatusRes = await request(app)
+      .post('/v1/auth/institute/activation/status')
+      .send({ token: 'sc_act_nonexistent_token_value' });
+    expect(unknownStatusRes.status).toBe(200);
+    expect(unknownStatusRes.body).toEqual({ data: { status: 'invalid' } });
+
+    await adminDb()
+      .from('institute_auth')
+      .update({ activation_token_expires_at: new Date(Date.now() - 10_000).toISOString() })
+      .eq('id', accountId);
+    const expiredStatusRes = await request(app)
+      .post('/v1/auth/institute/activation/status')
+      .send({ token: actToken });
+    expect(expiredStatusRes.status).toBe(200);
+    expect(expiredStatusRes.body).toEqual({ data: { status: 'expired' } });
+
+    await adminDb()
+      .from('institute_auth')
+      .update({ activation_token_expires_at: new Date(Date.now() + 3600_000).toISOString() })
+      .eq('id', accountId);
+
+    // Activate account & set password
     const actRes = await request(app)
       .post('/v1/institutes/activate')
       .send({ token: actToken, password });
@@ -120,15 +163,23 @@ describeLive('institute authentication (live Supabase integration)', () => {
     expect(actRes.body.data.account.status).toBe('active');
     expect(actRes.body.data.account.email_verified_at).toBeTruthy();
 
+    // Same token must now report that it was already used.
+    const usedStatusRes = await request(app)
+      .post('/v1/auth/institute/activation/status')
+      .send({ token: actToken });
+    expect(usedStatusRes.status).toBe(200);
+    expect(usedStatusRes.body).toEqual({ data: { status: 'already_activated' } });
+
     // Verify argon2id hash stored in DB and activation hash cleared
     const { data: dbAccount } = await adminDb()
       .from('institute_auth')
-      .select('password_hash, status, activation_token_hash')
+      .select('password_hash, status, activation_token_hash, activation_token_state')
       .eq('id', accountId)
       .single();
     expect(dbAccount?.password_hash?.startsWith('$argon2id$')).toBe(true);
     expect(dbAccount?.status).toBe('active');
-    expect(dbAccount?.activation_token_hash).toBeNull();
+    expect(dbAccount?.activation_token_hash).toBeTruthy();
+    expect(dbAccount?.activation_token_state).toBe('consumed');
 
     // Wrong password rejected with 401
     const badPwRes = await request(app)
@@ -190,20 +241,33 @@ describeLive('institute authentication (live Supabase integration)', () => {
       .set('Cookie', [refreshCookie])
       .send({});
     expect(refreshRes.status).toBe(200);
-    const rotatedRefresh = refreshRes.body.data.refresh_token as string;
-    const rotatedAccess = refreshRes.body.data.access_token as string;
+    let rotatedRefresh = refreshRes.body.data.refresh_token as string;
+    let rotatedAccess = refreshRes.body.data.access_token as string;
     expect(rotatedRefresh).not.toBe(refresh_token);
+
+    const secondRotation = await request(app).post('/v1/auth/institute/refresh')
+      .send({ refresh_token: rotatedRefresh }).expect(200);
+    rotatedRefresh = secondRotation.body.data.refresh_token;
+    rotatedAccess = secondRotation.body.data.access_token;
+
+    const concurrent = await Promise.all([0, 1].map(() => request(app)
+      .post('/v1/auth/institute/refresh').send({ refresh_token: rotatedRefresh })));
+    expect(concurrent.map((r) => r.status).sort()).toEqual([200, 401]);
+    expect(concurrent.find((r) => r.status === 401)!.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+    rotatedRefresh = concurrent.find((r) => r.status === 200)!.body.data.refresh_token;
+    rotatedAccess = concurrent.find((r) => r.status === 200)!.body.data.access_token;
 
     const replayRefresh = await request(app)
       .post('/v1/auth/institute/refresh')
       .send({ refresh_token });
     expect(replayRefresh.status).toBe(401);
+    expect(replayRefresh.body.error.code).toBe('REFRESH_TOKEN_REUSED');
 
-    // Logout revokes access & refresh immediately
+    // Replay detection revokes the entire session, including the rotated access token.
     await request(app)
       .post('/v1/auth/institute/logout')
       .set('Authorization', `Bearer ${rotatedAccess}`)
-      .expect(204);
+      .expect(401);
 
     await request(app)
       .get('/v1/auth/institute/me')
@@ -214,7 +278,83 @@ describeLive('institute authentication (live Supabase integration)', () => {
       .post('/v1/auth/institute/refresh')
       .send({ refresh_token: rotatedRefresh })
       .expect(401);
+
+    // Explicit logout racing a rotation must never leave a usable successor.
+    const raceLogin = await request(app).post('/v1/auth/institute/login')
+      .send({ identifier: normalizedEmail, password }).expect(200);
+    const [raceRefresh] = await Promise.all([
+      request(app).post('/v1/auth/institute/refresh').send({ refresh_token: raceLogin.body.data.refresh_token }),
+      request(app).post('/v1/auth/institute/logout')
+        .set('Authorization', `Bearer ${raceLogin.body.data.access_token}`).expect(204),
+    ]);
+    expect([200, 401]).toContain(raceRefresh.status);
+    const successor = raceRefresh.status === 200 ? raceRefresh.body.data : raceLogin.body.data;
+    await request(app).get('/v1/auth/institute/me').set('Authorization', `Bearer ${successor.access_token}`).expect(401);
+    await request(app).post('/v1/auth/institute/refresh').send({ refresh_token: successor.refresh_token }).expect(401);
   }, 30_000);
+
+  it('supports generic password reset requests and single-use password reset tokens', async () => {
+    const suffix = Date.now();
+    const email = `reset.${suffix}@example.com`;
+    const phone = `+9198${String(suffix).slice(-8)}`;
+    const oldPassword = 'Password123!';
+    const newPassword = 'NewPassword456!';
+
+    const regRes = await request(app).post('/v1/institutes/register').send({
+      first_name: 'Reset',
+      last_name: 'Owner',
+      email,
+      phone,
+      institute_name: `Reset Test ${suffix}`,
+      city: 'Pune',
+      state: 'Maharashtra',
+    });
+    expect(regRes.status).toBe(201);
+    const { authId, instituteId } = await getRegistrationRefs(email);
+    createdAuthIds.push(authId);
+    createdInstituteIds.push(instituteId);
+
+    const activationRes = await request(app)
+      .post('/v1/institutes/activate')
+      .send({ token: latestActivationToken(authId), password: oldPassword });
+    expect(activationRes.status).toBe(200);
+
+    const unknownRes = await request(app)
+      .post('/v1/auth/institute/forgot-password')
+      .send({ email: `unknown.${suffix}@example.com` });
+    expect(unknownRes.status).toBe(200);
+    expect(unknownRes.body).toEqual({ data: { sent: true } });
+
+    const requestRes = await request(app)
+      .post('/v1/auth/institute/forgot-password')
+      .send({ email: `  ${email.toUpperCase()}  ` });
+    expect(requestRes.status).toBe(200);
+    expect(requestRes.body).toEqual({ data: { sent: true } });
+    const resetNotice = [...passwordResetNotices].reverse().find((notice) => notice.authId === authId);
+    expect(resetNotice?.resetUrl).toContain('token=');
+    const resetToken = decodeURIComponent(new URL(resetNotice!.resetUrl).searchParams.get('token')!);
+
+    const resetRes = await request(app)
+      .post('/v1/auth/institute/reset-password')
+      .send({ token: resetToken, password: newPassword });
+    expect(resetRes.status).toBe(200);
+    expect(resetRes.body.data.message).toContain('Password reset successfully');
+
+    const reusedRes = await request(app)
+      .post('/v1/auth/institute/reset-password')
+      .send({ token: resetToken, password: 'AnotherPassword789!' });
+    expect(reusedRes.status).toBe(400);
+    expect(reusedRes.body.error.code).toBe('INVALID_PASSWORD_RESET_TOKEN');
+
+    const oldLogin = await request(app)
+      .post('/v1/auth/institute/login')
+      .send({ identifier: email, password: oldPassword });
+    expect(oldLogin.status).toBe(401);
+    const newLogin = await request(app)
+      .post('/v1/auth/institute/login')
+      .send({ identifier: email, password: newPassword });
+    expect(newLogin.status).toBe(200);
+  });
 
   it('rejects unverified phone login, enforces cross-user session isolation, password change, and disabled status', async () => {
     const suffix = Date.now() + 1;
@@ -234,9 +374,9 @@ describeLive('institute authentication (live Supabase integration)', () => {
       state: 'Maharashtra',
     });
     expect(regA.status).toBe(201);
-    const idA = regA.body.data.account.id as string;
+    const { authId: idA, instituteId: instituteIdA } = await getRegistrationRefs(emailA);
     createdAuthIds.push(idA);
-    createdInstituteIds.push(regA.body.data.institute.id);
+    createdInstituteIds.push(instituteIdA);
 
     const regB = await request(app).post('/v1/institutes/register').send({
       first_name: 'User',
@@ -248,9 +388,9 @@ describeLive('institute authentication (live Supabase integration)', () => {
       state: 'Maharashtra',
     });
     expect(regB.status).toBe(201);
-    const idB = regB.body.data.account.id as string;
+    const { authId: idB, instituteId: instituteIdB } = await getRegistrationRefs(emailB);
     createdAuthIds.push(idB);
-    createdInstituteIds.push(regB.body.data.institute.id);
+    createdInstituteIds.push(instituteIdB);
 
     // /v1/auth/institute/verify must NOT activate a pending account
     await request(app)

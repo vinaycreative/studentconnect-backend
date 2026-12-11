@@ -13,7 +13,8 @@ Manage institute workspaces, authentication, branches, memberships, authorizatio
 - Each institute is an independent customer tenant.
 - An institute has one primary owner and at least one active default branch.
 - An account may own or manage multiple institutes.
-- Each institute maintains independent branding, contact information, settings and subscription entitlements.
+- Each institute maintains independent branding, contact information, settings, membership, permissions and operational configuration.
+- Subscription coverage and entitlements derive from the institute's primary owner global authentication account (`institute_auth`), while employees, professors and other members do not require independent subscriptions.
 - Support self-service and assisted onboarding.
 - Ownership transfer requires an authorized operation and an eligible recipient within the same institute.
 - The primary owner must have an active membership and authentication account.

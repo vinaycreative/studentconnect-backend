@@ -1,12 +1,12 @@
 import { adminDb, userDb } from '../../../config/db.js';
-import { AppError } from '../../../middleware/error.middleware.js';
 import type { Database } from '../../../types/supabase.js';
 import type {
   ActivationRecord,
+  ActivationStatus,
+  PasswordResetStatus,
   AuthAccount,
   AuthAccountWithSecret,
   AuthSession,
-  AuthSessionWithHash,
   AuthStatus,
   IdentifierType,
 } from './institute-auth.types.js';
@@ -20,7 +20,6 @@ const AUTH_FIELDS = `${ACCOUNT_FIELDS}, password_hash`;
 
 const SESSION_FIELDS =
   'id, auth_id, ip_address, user_agent, created_at, last_used_at, expires_at, revoked_at';
-const SESSION_FULL_FIELDS = `${SESSION_FIELDS}, refresh_token_hash`;
 
 const toAccount = (
   row: Pick<
@@ -57,32 +56,6 @@ const toSession = (row: Omit<SessionRow, 'refresh_token_hash'>): AuthSession => 
   expires_at: row.expires_at,
   revoked_at: row.revoked_at,
 });
-
-export const insertAccount = async (input: {
-  email: string | null;
-  phone: string | null;
-  passwordHash: string;
-}): Promise<AuthAccount> => {
-  const { data, error } = await adminDb()
-    .from('institute_auth')
-    .insert({
-      email: input.email,
-      phone: input.phone,
-      password_hash: input.passwordHash,
-      status: 'pending',
-    })
-    .select(ACCOUNT_FIELDS)
-    .single();
-
-  if (error) {
-    if (error.code === '23505') {
-      throw new AppError(409, 'ACCOUNT_ALREADY_EXISTS', 'Account with this email or phone already exists');
-    }
-    throw error;
-  }
-
-  return toAccount(data);
-};
 
 export const findAccountById = async (id: string): Promise<AuthAccountWithSecret | null> => {
   const { data, error } = await adminDb()
@@ -137,7 +110,7 @@ export const verifyAccountIdentifier = async (input: {
 };
 
 const ACTIVATION_FIELDS =
-  'id, email, status, email_verified_at, activation_token_expires_at, activation_sent_at';
+  'id, email, status, email_verified_at, activation_token_expires_at, activation_sent_at, activation_token_state';
 
 export const findByActivationTokenHash = async (
   tokenHash: string,
@@ -149,19 +122,45 @@ export const findByActivationTokenHash = async (
     .maybeSingle();
 
   if (error) throw error;
-  return data ? { ...data, status: data.status as AuthStatus } : null;
+  return data
+    ? { ...data, status: data.status as AuthStatus, activation_token_state: data.activation_token_state as 'pending' | 'consumed' }
+    : null;
 };
 
-export const findPendingByEmail = async (email: string): Promise<ActivationRecord | null> => {
+/** Inspects a hashed member invitation token and collapses the outcome to an ActivationStatus without leaking PII. */
+export const findInvitationActivationStatus = async (
+  tokenHash: string,
+): Promise<ActivationStatus> => {
+  const { data, error } = await adminDb().rpc('inspect_institute_member_invitation', {
+    p_token_hash: tokenHash,
+  });
+
+  if (error) {
+    const msg = error.message ?? '';
+    if (msg.includes('INVITATION_EXPIRED')) {
+      return 'expired';
+    }
+    if (error.code === 'P0002' || error.code === '23514' || error.code === '42501') {
+      return 'invalid';
+    }
+    throw error;
+  }
+
+  const flow = (data as { flow?: unknown } | null)?.flow;
+  return flow === 'create_account' ? 'pending_activation' : 'invalid';
+};
+
+export const findActivationByEmail = async (email: string): Promise<ActivationRecord | null> => {
   const { data, error } = await adminDb()
     .from('institute_auth')
     .select(ACTIVATION_FIELDS)
     .eq('email', email)
-    .eq('status', 'pending')
     .maybeSingle();
 
   if (error) throw error;
-  return data ? { ...data, status: data.status as AuthStatus } : null;
+  return data
+    ? { ...data, status: data.status as AuthStatus, activation_token_state: data.activation_token_state as 'pending' | 'consumed' }
+    : null;
 };
 
 export const updateActivationToken = async (input: {
@@ -176,6 +175,7 @@ export const updateActivationToken = async (input: {
       activation_token_hash: input.tokenHash,
       activation_token_expires_at: input.expiresAt,
       activation_sent_at: input.sentAt,
+      activation_token_state: 'pending',
     })
     .eq('id', input.authId)
     .eq('status', 'pending')
@@ -198,8 +198,7 @@ export const activateAccountWithPassword = async (input: {
       password_hash: input.passwordHash,
       email_verified_at: input.verifiedAt,
       status: 'active',
-      activation_token_hash: null,
-      activation_token_expires_at: null,
+      activation_token_state: 'consumed',
     })
     .eq('id', input.authId)
     .eq('activation_token_hash', input.tokenHash)
@@ -231,6 +230,71 @@ export const updatePasswordHash = async (authId: string, passwordHash: string): 
   if (error) throw error;
 };
 
+export const issuePasswordResetToken = async (input: {
+  authId: string;
+  tokenHash: string;
+  expiresAt: string;
+  requestedAt: string;
+}): Promise<boolean> => {
+  const { data, error } = await adminDb()
+    .from('institute_auth')
+    .update({
+      password_reset_token_hash: input.tokenHash,
+      password_reset_token_expires_at: input.expiresAt,
+      password_reset_requested_at: input.requestedAt,
+      password_reset_token_state: 'pending',
+    })
+    .eq('id', input.authId)
+    .eq('status', 'active')
+    .not('email', 'is', null)
+    .not('email_verified_at', 'is', null)
+    .select('id');
+
+  if (error) throw error;
+  return data.length > 0;
+};
+
+export const consumePasswordResetToken = async (input: {
+  tokenHash: string;
+  passwordHash: string;
+  consumedAt: string;
+}): Promise<AuthAccount | null> => {
+  const { data, error } = await adminDb()
+    .from('institute_auth')
+    .update({
+      password_hash: input.passwordHash,
+      password_reset_token_state: 'consumed',
+    })
+    .eq('password_reset_token_hash', input.tokenHash)
+    .eq('status', 'active')
+    .not('email_verified_at', 'is', null)
+    .gt('password_reset_token_expires_at', input.consumedAt)
+    .select(ACCOUNT_FIELDS)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? toAccount(data) : null;
+};
+
+export const findPasswordResetStatus = async (tokenHash: string): Promise<PasswordResetStatus> => {
+  const { data, error } = await adminDb()
+    .from('institute_auth')
+    .select('password_reset_token_state, password_reset_token_expires_at')
+    .eq('password_reset_token_hash', tokenHash)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return 'invalid';
+  if (data.password_reset_token_state === 'consumed') return 'already_used';
+  if (
+    !data.password_reset_token_expires_at ||
+    new Date(data.password_reset_token_expires_at).getTime() <= Date.now()
+  ) {
+    return 'expired';
+  }
+  return 'pending_reset';
+};
+
 export const insertSession = async (input: {
   authId: string;
   refreshTokenHash: string;
@@ -254,43 +318,36 @@ export const insertSession = async (input: {
   return toSession(data);
 };
 
-export const findSessionByHash = async (
-  refreshTokenHash: string,
-): Promise<AuthSessionWithHash | null> => {
-  const { data, error } = await adminDb()
-    .from('institute_auth_sessions')
-    .select(SESSION_FULL_FIELDS)
-    .eq('refresh_token_hash', refreshTokenHash)
-    .maybeSingle();
+export type RefreshRotationResult =
+  | { outcome: 'rotated'; authId: string; session: AuthSession }
+  | { outcome: 'replay_detected' | 'session_revoked' | 'session_expired' | 'account_disabled' | 'institute_access_denied' | 'invalid' };
 
-  if (error) throw error;
-  return data ? { ...toSession(data), refresh_token_hash: data.refresh_token_hash } : null;
-};
-
-export const rotateSessionToken = async (input: {
-  sessionId: string;
+export const rotateRefreshSessionRpc = async (input: {
   oldHash: string;
   newHash: string;
-  lastUsedAt: string;
   ipAddress: string | null;
   userAgent: string | null;
-}): Promise<AuthSession | null> => {
-  const { data, error } = await adminDb()
-    .from('institute_auth_sessions')
-    .update({
-      refresh_token_hash: input.newHash,
-      last_used_at: input.lastUsedAt,
-      ip_address: input.ipAddress,
-      user_agent: input.userAgent,
-    })
-    .eq('id', input.sessionId)
-    .eq('refresh_token_hash', input.oldHash)
-    .is('revoked_at', null)
-    .select(SESSION_FIELDS)
-    .maybeSingle();
+  instituteId?: string;
+}): Promise<RefreshRotationResult> => {
+  const { data, error } = await adminDb().rpc('rotate_institute_refresh_session', {
+    p_old_hash: input.oldHash,
+    p_new_hash: input.newHash,
+    p_ip_address: input.ipAddress ?? undefined,
+    p_user_agent: input.userAgent ?? undefined,
+    p_institute_id: input.instituteId,
+  });
 
   if (error) throw error;
-  return data ? toSession(data) : null;
+  const payload = data as unknown as {
+    outcome: RefreshRotationResult['outcome'];
+    auth_id?: string;
+    session?: AuthSession;
+  };
+
+  if (payload.outcome === 'rotated' && payload.auth_id && payload.session) {
+    return { outcome: 'rotated', authId: payload.auth_id, session: payload.session };
+  }
+  return { outcome: payload.outcome === 'rotated' ? 'invalid' : payload.outcome };
 };
 
 export const revokeSession = async (sessionId: string, authId?: string): Promise<boolean> => {

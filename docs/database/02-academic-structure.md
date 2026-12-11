@@ -303,7 +303,7 @@ Effective-dated professor teaching assignments.
 | created_at   | TIMESTAMPTZ |                                     |
 | updated_at   | TIMESTAMPTZ |                                     |
 
-**Proposed statuses:** `active`, `inactive`, `completed`, `cancelled`.
+**Statuses:** `active`, `inactive`, `completed`, `cancelled`.
 
 **Constraints:**
 
@@ -443,14 +443,13 @@ Apply applicable foreign keys, uniqueness constraints, indexes and RLS policies.
 
 ## 14. Pending Implementation Decisions
 
-- Final batch and professor assignment status values.
-- Exact status transition policies.
-- Historical course curriculum preservation.
-- Historical branch pricing requirements beyond fee agreement snapshots.
-- Existing batch handling when course availability changes.
-- Capacity reduction below current occupancy.
-- Effective professor assignment overlap and date-boundary rules.
-- Academic session consistency between batches and enrollments.
-- Classroom capacity enforcement during lecture scheduling.
+- Implemented in `supabase/migrations/20261204001000_academic_sessions_courses_subjects.sql` and `DEC-2026-016`: `academic_sessions` (`upcoming`, `active`, `completed`, `archived`), `academic_courses` (`CRS-XXXXXXXX` codes, `active`/`inactive`/`archived`), `academic_course_branches`, `academic_subjects` (`SUB-XXXXXXXX` codes, `active`/`inactive`/`archived`), and `academic_course_subjects`, with `academic.sessions.*`/`academic.courses.*`/`academic.subjects.*` permissions, `academic.enabled` entitlement gating, and `all` vs `selected` branch-scope enforcement.
+- Implemented in `supabase/migrations/20261204090000_academic_batches_and_classrooms.sql`, `supabase/migrations/20261204091500_grant_batch_classroom_rls_helper.sql`, and `DEC-2026-017`: `academic_batches` (`BAT-XXXXXXXX` institute-unique codes; `upcoming`, `active`, `completed`, `cancelled`, `archived`, default `active`; active branch + active course availability validation; optional `upcoming`/`active` session association; historical preservation when course availability changes; derived effective occupancy & transactional capacity-reduction/assignment readiness helpers) and `institute_classrooms` (`CLS-XXXXXXXX` branch-unique codes; `active`/`inactive`/`archived`; strict validated `amenities` JSONB contract; scheduling availability helper), with `academic.batches.*` / `academic.classrooms.*` permissions, `academic.enabled` entitlement gating, and branch-scoped RLS.
+- Implemented in `supabase/migrations/20261204100000_professor_academic_assignments.sql` and `DEC-2026-018`: `academic_professor_subjects` and `academic_professor_batch_assignments` (`active` [default], `inactive`, `completed`, `cancelled`), with inclusive `daterange(start_date, end_date, '[]')` partial `btree_gist` non-overlap exclusion constraints (handling both non-null and null `subject_id`), course-matched optional `subject_id`, immutable `professor_id`/`batch_id` and terminal `completed`/`cancelled` preservation, `academic.professor_assignments.*` permissions, `academic.enabled` entitlement gating, branch-scoped RLS, and zero implicit CRM/branch escalation.
+- Remaining pending decisions:
+  - Historical course curriculum preservation.
+  - Historical branch pricing requirements beyond fee agreement snapshots.
+  - Academic session consistency between batches and enrollments.
+  - Classroom capacity enforcement during lecture scheduling.
 
 Resolve applicable decisions before implementing affected migrations or operations.

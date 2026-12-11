@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { errorHandler } from '../src/middleware/error.middleware.js';
 import {
   createInstituteAuthMiddleware,
@@ -16,11 +16,14 @@ import {
 } from '../src/middleware/institute-context.middleware.js';
 import { rateLimit } from '../src/middleware/rate-limit.middleware.js';
 import {
+  activateSchema,
+  activationStatusSchema,
   changePasswordSchema,
   loginSchema,
   parseIdentifier,
-  registerSchema,
 } from '../src/modules/auth/institute/institute-auth.schema.js';
+import * as authRepo from '../src/modules/auth/institute/institute-auth.repository.js';
+import { createInstituteAuthRouter } from '../src/modules/auth/institute/institute-auth.routes.js';
 import { JwtError, purposeKey, signJwt, verifyJwt } from '../src/utils/jwt.js';
 
 const TEST_SECRET = 'unit-test-secret-for-institute-auth-at-least-32-bytes';
@@ -66,18 +69,12 @@ describe('institute auth unit tests', () => {
   });
 
   describe('schemas and identifier normalization', () => {
-    it('normalizes email and E.164 phone numbers', () => {
-      const regEmail = registerSchema.parse({
-        email: '  Admin.User+1@Example.COM ',
+    it('normalizes identifiers and validates activation/password inputs', () => {
+      const activated = activateSchema.parse({
+        token: ' tok-123 ',
         password: 'Password123',
       });
-      expect(regEmail.email).toBe('admin.user+1@example.com');
-
-      const regPhone = registerSchema.parse({
-        phone: ' +91 (987) 654-3210 ',
-        password: 'Password123',
-      });
-      expect(regPhone.phone).toBe('+919876543210');
+      expect(activated.token).toBe('tok-123');
 
       expect(parseIdentifier(' USER@Demo.IO ')).toEqual({
         type: 'email',
@@ -89,10 +86,10 @@ describe('institute auth unit tests', () => {
       });
     });
 
-    it('rejects invalid registration and password inputs', () => {
-      expect(() => registerSchema.parse({ password: 'Password123' })).toThrow();
-      expect(() => registerSchema.parse({ email: 'a@b.com', password: 'short1' })).toThrow();
-      expect(() => registerSchema.parse({ email: 'a@b.com', password: 'onlyletters' })).toThrow();
+    it('rejects invalid activation and password inputs', () => {
+      expect(() => activateSchema.parse({ token: '', password: 'Password123' })).toThrow();
+      expect(() => activateSchema.parse({ token: 'tok', password: 'short1' })).toThrow();
+      expect(() => activateSchema.parse({ token: 'tok', password: 'onlyletters' })).toThrow();
       expect(() => loginSchema.parse({ identifier: '', password: 'Password123' })).toThrow();
       expect(() =>
         changePasswordSchema.parse({
@@ -301,6 +298,93 @@ describe('institute auth unit tests', () => {
       const denied = await request(noMembershipApp).get(`/institutes/${instA}/scoped`);
       expect(denied.status).toBe(403);
       expect(denied.body.error.code).toBe('INSTITUTE_ACCESS_DENIED');
+    });
+  });
+
+  describe('activation status endpoint', () => {
+    const buildAuthApp = () => {
+      const app = express();
+      app.use(express.json());
+      app.use('/v1/auth/institute', createInstituteAuthRouter({ rateLimitEnabled: false }));
+      app.use(errorHandler);
+      return app;
+    };
+
+    it('validates non-empty token input and returns only status without sensitive data', async () => {
+      const findSpy = vi.spyOn(authRepo, 'findByActivationTokenHash').mockResolvedValueOnce({
+        id: 'auth-1',
+        email: 'owner@example.com',
+        status: 'pending',
+        email_verified_at: null,
+        activation_token_expires_at: new Date(Date.now() + 60_000).toISOString(),
+        activation_sent_at: new Date().toISOString(),
+        activation_token_state: 'pending',
+      });
+
+      const app = buildAuthApp();
+      const validRes = await request(app)
+        .post('/v1/auth/institute/activation/status')
+        .send({ token: '  sc_act_valid_token  ' });
+      expect(validRes.status).toBe(200);
+      expect(validRes.body).toEqual({ data: { status: 'pending_activation' } });
+      expect(findSpy).toHaveBeenCalledTimes(1);
+
+      findSpy.mockRestore();
+    });
+
+    it('returns expired, invalid, and sc_inv_ invitation statuses cleanly', async () => {
+      const findSpy = vi
+        .spyOn(authRepo, 'findByActivationTokenHash')
+        .mockResolvedValueOnce({
+          id: 'auth-2',
+          email: 'owner@example.com',
+          status: 'pending',
+          email_verified_at: null,
+          activation_token_expires_at: new Date(Date.now() - 1_000).toISOString(),
+          activation_sent_at: new Date(Date.now() - 60_000).toISOString(),
+          activation_token_state: 'pending',
+        })
+        .mockResolvedValueOnce(null);
+      const invSpy = vi
+        .spyOn(authRepo, 'findInvitationActivationStatus')
+        .mockResolvedValueOnce('pending_activation')
+        .mockResolvedValueOnce('expired');
+
+      const app = buildAuthApp();
+
+      const expiredRes = await request(app)
+        .post('/v1/auth/institute/activation/status')
+        .send({ token: 'sc_act_expired' });
+      expect(expiredRes.status).toBe(200);
+      expect(expiredRes.body).toEqual({ data: { status: 'expired' } });
+
+      const invalidRes = await request(app)
+        .post('/v1/auth/institute/activation/status')
+        .send({ token: 'sc_act_used_or_unknown' });
+      expect(invalidRes.status).toBe(200);
+      expect(invalidRes.body).toEqual({ data: { status: 'invalid' } });
+
+      const invValidRes = await request(app)
+        .post('/v1/auth/institute/activation/status')
+        .send({ token: 'sc_inv_valid' });
+      expect(invValidRes.status).toBe(200);
+      expect(invValidRes.body).toEqual({ data: { status: 'pending_activation' } });
+
+      const invExpiredRes = await request(app)
+        .post('/v1/auth/institute/activation/status')
+        .send({ token: 'sc_inv_expired' });
+      expect(invExpiredRes.status).toBe(200);
+      expect(invExpiredRes.body).toEqual({ data: { status: 'expired' } });
+
+      const emptyRes = await request(app)
+        .post('/v1/auth/institute/activation/status')
+        .send({ token: '   ' });
+      expect(emptyRes.status).toBe(400);
+      expect(emptyRes.body.error.code).toBe('VALIDATION_ERROR');
+      expect(activationStatusSchema.safeParse({ token: '' }).success).toBe(false);
+
+      findSpy.mockRestore();
+      invSpy.mockRestore();
     });
   });
 });

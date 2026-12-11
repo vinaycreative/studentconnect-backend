@@ -1,21 +1,76 @@
-import { type RequestHandler, Router } from 'express';
+import { type Request, type RequestHandler, type Response, Router } from 'express';
+import { AppError } from '../../middleware/error.middleware.js';
 import { requireInstituteAuth } from '../../middleware/institute-auth.middleware.js';
 import { requireInstituteContext } from '../../middleware/institute-context.middleware.js';
+import {
+  requireAnyInstitutePermission,
+  requireInstitutePermission,
+} from '../../middleware/institute-rbac.middleware.js';
 import { rateLimit } from '../../middleware/rate-limit.middleware.js';
+import { requireActiveSubscription } from '../../middleware/subscription.middleware.js';
 import { createAuthService, type SendActivationFn } from '../auth/institute/index.js';
+import {
+  type SubscriptionsService,
+  subscriptionsService,
+} from '../platform/subscriptions/index.js';
+import {
+  createBatchesRouter,
+  createBatchScopedProfessorRouter,
+  createClassroomsRouter,
+  createCoursesRouter,
+  createProfessorAssignmentsRouter,
+  createProfessorScopedAcademicRouter,
+  createProfessorSubjectsRouter,
+  createSessionsRouter,
+  createSubjectsRouter,
+} from '../academic/index.js';
+import { createBranchesRouter } from './branches/index.js';
+import { createEmployeesRouter } from './employees/index.js';
 import { createInstitutesController } from './institutes.controller.js';
+import { instituteIdParamsSchema } from './institutes.schema.js';
 import {
   createInstitutesService,
   type InstitutesService,
   type InstitutesServiceOptions,
 } from './institutes.service.js';
+import {
+  createInstituteMembersRouter,
+  createMembersService,
+  createPublicInvitationsRouter,
+  type MembersService,
+  type SendMemberInvitationFn,
+} from './members/index.js';
+import { createInstituteRbacRouter } from './rbac/index.js';
+import { createProfessorsRouter } from './professors/index.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
   contextMiddleware?: RequestHandler;
+  subscriptionMiddleware?: RequestHandler;
+  updatePermissionMiddleware?: RequestHandler;
+  usagePermissionMiddleware?: RequestHandler;
+  rbacRouter?: Router;
+  branchesRouter?: Router;
+  membersRouter?: Router;
+  employeesRouter?: Router;
+  professorsRouter?: Router;
+  academicSessionsRouter?: Router;
+  coursesRouter?: Router;
+  subjectsRouter?: Router;
+  batchesRouter?: Router;
+  classroomsRouter?: Router;
+  professorAssignmentsRouter?: Router;
+  professorSubjectsRouter?: Router;
+  professorScopedAcademicRouter?: Router;
+  batchScopedProfessorRouter?: Router;
+  publicInvitationsRouter?: Router;
   service?: InstitutesService;
+  membersService?: MembersService;
+  subscriptions?: SubscriptionsService;
   sendActivation?: SendActivationFn;
   activationResendCooldownSeconds?: number;
+  sendMemberInvitation?: SendMemberInvitationFn;
+  invitationResendCooldownSeconds?: number;
   rateLimitEnabled?: boolean;
 }
 
@@ -30,16 +85,43 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
         })
       : undefined);
 
+  const memberSvc =
+    options.membersService ??
+    (authService !== undefined ||
+    options.sendMemberInvitation !== undefined ||
+    options.invitationResendCooldownSeconds !== undefined
+      ? createMembersService({
+          auth: authService,
+          sendMemberInvitation: options.sendMemberInvitation,
+          invitationResendCooldownSeconds: options.invitationResendCooldownSeconds,
+        })
+      : undefined);
+
   const service =
     options.service ??
     createInstitutesService({
       auth: authService,
+      members: memberSvc,
       canCreateAdditionalWorkspace: options.canCreateAdditionalWorkspace,
     });
 
+  const subs = options.subscriptions ?? subscriptionsService;
   const controller = createInstitutesController(service);
   const auth = options.authMiddleware ?? requireInstituteAuth;
   const instituteContext = options.contextMiddleware ?? requireInstituteContext;
+  const activeSubscription = options.subscriptionMiddleware ?? requireActiveSubscription;
+  const updatePermission =
+    options.updatePermissionMiddleware ?? requireInstitutePermission('institute.update');
+  const usagePermission =
+    options.usagePermissionMiddleware ??
+    requireAnyInstitutePermission(
+      'institute.read',
+      'institute.update',
+      'branches.manage',
+      'members.manage',
+      'employees.manage',
+      'roles.manage',
+    );
 
   const publicWriteLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -58,14 +140,191 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   router.post('/activate', publicWriteLimiter, controller.activate);
   router.post('/resend-activation', resendLimiter, controller.resendActivation);
 
+  // Public / authenticated member invitation inspection & acceptance (Task 10)
+  const publicInvitesRouter =
+    options.publicInvitationsRouter ??
+    createPublicInvitationsRouter({
+      service: memberSvc,
+      authMiddleware: auth,
+      rateLimitEnabled: options.rateLimitEnabled,
+    });
+  router.use('/invitations', publicInvitesRouter);
+
   // Post-activation onboarding status & lightweight setup (Task 03 §3)
   router.get('/onboarding/status', auth, controller.getOnboardingStatus);
   router.post('/:instituteId/setup', auth, instituteContext, controller.completeSetup);
 
+  // Institute-scoped effective entitlements & usage (resolved via primary owner)
+  router.get(
+    '/:instituteId/entitlements',
+    auth,
+    instituteContext,
+    async (req: Request, res: Response): Promise<void> => {
+      if (!req.instituteAuth) throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+      const { instituteId } = instituteIdParamsSchema.parse(req.params);
+      const data = await subs.getInstituteEntitlements(req.instituteAuth.accessToken, instituteId);
+      res.status(200).json({ data });
+    },
+  );
+  router.get(
+    '/:instituteId/usage',
+    auth,
+    instituteContext,
+    usagePermission,
+    async (req: Request, res: Response): Promise<void> => {
+      if (!req.instituteAuth) throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+      const { instituteId } = instituteIdParamsSchema.parse(req.params);
+      const data = await subs.getInstituteUsage(req.instituteAuth.accessToken, instituteId);
+      res.status(200).json({ data });
+    },
+  );
+
+  // Institute RBAC & Branch Authorization (Task 08)
+  const rbacRouter =
+    options.rbacRouter ??
+    createInstituteRbacRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId', rbacRouter);
+
+  // Branch Management (Task 09)
+  const branchesRouter =
+    options.branchesRouter ??
+    createBranchesRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/branches', branchesRouter);
+
+  // Member Management & Invitations (Task 10)
+  const membersRouter =
+    options.membersRouter ??
+    createInstituteMembersRouter({
+      service: memberSvc,
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId', membersRouter);
+
+  // Employee & Professor Management (Task 11)
+  const employeesRouter =
+    options.employeesRouter ??
+    createEmployeesRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/employees', employeesRouter);
+
+  const professorsRouter =
+    options.professorsRouter ??
+    createProfessorsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/professors', professorsRouter);
+
+  const professorScopedAcademicRouter =
+    options.professorScopedAcademicRouter ??
+    createProfessorScopedAcademicRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/professors', professorScopedAcademicRouter);
+
+  // Academic Sessions, Courses and Subjects (Task 12)
+  const academicSessionsRouter =
+    options.academicSessionsRouter ??
+    createSessionsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/academic-sessions', academicSessionsRouter);
+
+  const coursesRouter =
+    options.coursesRouter ??
+    createCoursesRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/courses', coursesRouter);
+
+  const subjectsRouter =
+    options.subjectsRouter ??
+    createSubjectsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/subjects', subjectsRouter);
+
+  // Batch & Classroom Management (Task 13)
+  const batchesRouter =
+    options.batchesRouter ??
+    createBatchesRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/batches', batchesRouter);
+
+  const batchScopedProfessorRouter =
+    options.batchScopedProfessorRouter ??
+    createBatchScopedProfessorRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/batches', batchScopedProfessorRouter);
+
+  const classroomsRouter =
+    options.classroomsRouter ??
+    createClassroomsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/classrooms', classroomsRouter);
+
+  // Professor Subject Expertise & Batch Teaching Assignments (Task 14)
+  const professorSubjectsRouter =
+    options.professorSubjectsRouter ??
+    createProfessorSubjectsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/professor-subjects', professorSubjectsRouter);
+
+  const professorAssignmentsRouter =
+    options.professorAssignmentsRouter ??
+    createProfessorAssignmentsRouter({
+      authMiddleware: auth,
+      contextMiddleware: instituteContext,
+      subscriptionMiddleware: activeSubscription,
+    });
+  router.use('/:instituteId/professor-assignments', professorAssignmentsRouter);
+
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);
   router.get('/', auth, controller.list);
-  router.get('/:instituteId', auth, controller.getById);
+  router.get('/:instituteId', auth, instituteContext, controller.getById);
+  router.patch(
+    '/:instituteId',
+    auth,
+    instituteContext,
+    activeSubscription,
+    updatePermission,
+    controller.updateById,
+  );
 
   return router;
 };

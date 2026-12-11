@@ -1,11 +1,19 @@
-import { isIP } from 'node:net';
-import type { CookieOptions, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { env } from '../../../config/env.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import {
+  clearRefreshCookieValue,
+  getClientMeta,
+  setRefreshCookieValue,
+} from '../../../utils/http.js';
+import {
+  activationStatusSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
+  passwordResetStatusSchema,
   loginSchema,
   refreshSchema,
+  resetPasswordSchema,
   resendSchema,
   revokeSessionsQuerySchema,
   sessionParamsSchema,
@@ -13,39 +21,23 @@ import {
   verifySchema,
 } from './institute-auth.schema.js';
 import { type AuthService, authService } from './institute-auth.service.js';
-import type { ClientMeta } from './institute-auth.types.js';
 
 const COOKIE_PATH = '/v1/auth/institute';
 
-const cleanIp = (raw: string | undefined): string | null => {
-  if (!raw) return null;
-  const ip = raw.startsWith('::ffff:') ? raw.slice(7) : raw;
-  return isIP(ip) !== 0 ? ip : null;
-};
-
-export const getClientMeta = (req: Request): ClientMeta => {
-  const ua = req.get('user-agent')?.trim();
-  return {
-    ipAddress: cleanIp(req.ip),
-    userAgent: ua ? ua.slice(0, 512) : null,
-  };
-};
-
-const cookieOptions = (): CookieOptions => ({
-  httpOnly: true,
-  secure: env.NODE_ENV === 'production',
-  sameSite: 'lax',
-  path: COOKIE_PATH,
-  maxAge: env.INSTITUTE_REFRESH_TOKEN_TTL_SECONDS * 1000,
-});
+export { getClientMeta };
 
 export const setRefreshCookie = (res: Response, token: string): void => {
-  res.cookie(env.INSTITUTE_REFRESH_COOKIE_NAME, token, cookieOptions());
+  setRefreshCookieValue(
+    res,
+    env.INSTITUTE_REFRESH_COOKIE_NAME,
+    token,
+    COOKIE_PATH,
+    env.INSTITUTE_REFRESH_TOKEN_TTL_SECONDS,
+  );
 };
 
 const clearRefreshCookie = (res: Response): void => {
-  const { maxAge: _maxAge, ...base } = cookieOptions();
-  res.clearCookie(env.INSTITUTE_REFRESH_COOKIE_NAME, base);
+  clearRefreshCookieValue(res, env.INSTITUTE_REFRESH_COOKIE_NAME, COOKIE_PATH);
 };
 
 const getAuth = (req: Request) => {
@@ -56,6 +48,30 @@ const getAuth = (req: Request) => {
 };
 
 export const createAuthController = (service: AuthService = authService) => ({
+  activationStatus: async (req: Request, res: Response): Promise<void> => {
+    const { token } = activationStatusSchema.parse(req.body ?? {});
+    const status = await service.getActivationStatus(token);
+    res.status(200).json({ data: { status } });
+  },
+
+  forgotPassword: async (req: Request, res: Response): Promise<void> => {
+    const input = forgotPasswordSchema.parse(req.body ?? {});
+    await service.requestPasswordReset(input);
+    res.status(200).json({ data: { sent: true } });
+  },
+
+  resetPassword: async (req: Request, res: Response): Promise<void> => {
+    const input = resetPasswordSchema.parse(req.body ?? {});
+    await service.resetPassword(input);
+    res.status(200).json({ data: { message: 'Password reset successfully. Please sign in again.' } });
+  },
+
+  passwordResetStatus: async (req: Request, res: Response): Promise<void> => {
+    const input = passwordResetStatusSchema.parse(req.body ?? {});
+    const status = await service.getPasswordResetStatus(input);
+    res.status(200).json({ data: { status } });
+  },
+
   verify: async (req: Request, res: Response): Promise<void> => {
     const { token } = verifySchema.parse(req.body ?? {});
     const account = await service.verifyIdentifier(token);

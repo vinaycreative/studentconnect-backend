@@ -12,6 +12,8 @@ Read [Database Standards](./STANDARDS.md) before designing or modifying database
 
 Load only the schema specifications relevant to the active task and its dependencies.
 
+Milestone closure migrations `20261204140000` and `20261204150000` preserve the existing schema and RPC architecture. The four `list_filtered_*` RPCs return an `id = NULL` metadata row with the filtered `total_count` for empty pages; repositories discard that row. Snapshot usage is permission-filtered, authenticated branch/employee/professor column writes are revoked, and institute profile writes enforce subscription eligibility in a trigger. Catalog regressions live in `supabase/tests/milestone_01_security.sql`.
+
 | Specification                                                | Business Domain                                                                | Tables |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | -----: |
 | [01-foundation.md](./01-foundation.md)                       | [Foundation](../domains/foundation.md)                                         |     12 |

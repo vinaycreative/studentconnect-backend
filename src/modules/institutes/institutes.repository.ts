@@ -1,10 +1,12 @@
 import { adminDb, userDb } from '../../config/db.js';
 import { AppError } from '../../middleware/error.middleware.js';
 import type { Database, Json } from '../../types/supabase.js';
+import { resolveWorkspaceStatesForInstitutes } from '../platform/subscriptions/index.js';
 import type {
   CreateAdditionalInstituteInput,
   RegisterInstituteInput,
   SetupInstituteInput,
+  UpdateInstituteInput,
 } from './institutes.schema.js';
 import type {
   AdditionalInstituteResult,
@@ -43,6 +45,7 @@ const toInstitute = (row: InstituteRow): Institute => ({
 const toWithMembership = (
   institute: InstituteRow,
   member: Pick<MemberRow, 'id' | 'institute_id' | 'first_name' | 'last_name' | 'branch_access_type' | 'status'> | undefined,
+  workspaceState?: WorkspaceState,
 ): InstituteWithMembership => ({
   ...toInstitute(institute),
   membership: member
@@ -55,7 +58,7 @@ const toWithMembership = (
         is_owner: institute.owner_member_id === member.id,
       }
     : null,
-  workspace_state: getInitialWorkspaceState(),
+  workspace_state: workspaceState ?? getInitialWorkspaceState(),
 });
 
 export const registerInstituteRpc = async (
@@ -101,27 +104,29 @@ export const registerInstituteRpc = async (
 export const createAdditionalInstituteRpc = async (
   authId: string,
   input: CreateAdditionalInstituteInput,
+  enforceEntitlement: boolean = true,
 ): Promise<Omit<AdditionalInstituteResult, 'workspace_state'>> => {
   const { data, error } = await adminDb().rpc('create_additional_institute', {
     p_auth_id: authId,
     p_name: input.name,
-    p_owner_first_name: input.owner?.first_name ?? null,
-    p_owner_last_name: input.owner?.last_name ?? null,
-    p_slug: input.slug ?? null,
-    p_legal_name: input.legal_name ?? null,
-    p_description: input.description ?? null,
-    p_email: input.email ?? null,
-    p_phone: input.phone ?? null,
-    p_gstin: input.gstin ?? null,
-    p_address: input.address ?? null,
-    p_city: input.city ?? null,
-    p_state: input.state ?? null,
-    p_postal_code: input.postal_code ?? null,
+    p_owner_first_name: input.owner?.first_name ?? undefined,
+    p_owner_last_name: input.owner?.last_name ?? undefined,
+    p_slug: input.slug ?? undefined,
+    p_legal_name: input.legal_name ?? undefined,
+    p_description: input.description ?? undefined,
+    p_email: input.email ?? undefined,
+    p_phone: input.phone ?? undefined,
+    p_gstin: input.gstin ?? undefined,
+    p_address: input.address ?? undefined,
+    p_city: input.city ?? undefined,
+    p_state: input.state ?? undefined,
+    p_postal_code: input.postal_code ?? undefined,
     p_country_code: input.country_code,
     p_timezone: input.timezone,
     p_currency: input.currency,
     p_branch_name: input.default_branch.name,
     p_branch_code: input.default_branch.code,
+    p_enforce_entitlement: enforceEntitlement,
   });
 
   if (error) {
@@ -139,6 +144,21 @@ export const createAdditionalInstituteRpc = async (
       throw new AppError(409, 'INSTITUTE_CONFLICT', 'Institute code or identifier already exists');
     }
     if (error.code === '42501') {
+      if (
+        error.message.includes('SUBSCRIPTION_REQUIRED') ||
+        error.message.includes('ENTITLEMENT_DISABLED') ||
+        error.message.includes('ENTITLEMENT_LIMIT_EXCEEDED')
+      ) {
+        throw new AppError(
+          403,
+          error.message.includes('ENTITLEMENT_LIMIT_EXCEEDED')
+            ? 'ENTITLEMENT_LIMIT_EXCEEDED'
+            : 'SUBSCRIPTION_ENTITLEMENT_REQUIRED',
+          error.message.includes('ENTITLEMENT_LIMIT_EXCEEDED')
+            ? 'Purchased institute limit reached for your active subscription'
+            : 'An active subscription with multi-institute entitlement is required to create additional institutes',
+        );
+      }
       throw new AppError(403, 'ACCOUNT_NOT_ACTIVE', 'Active authentication account is required');
     }
     if (error.code === '23514' || error.code === '22P02') {
@@ -148,6 +168,24 @@ export const createAdditionalInstituteRpc = async (
   }
 
   return data as unknown as Omit<AdditionalInstituteResult, 'workspace_state'>;
+};
+
+/** Aggregates active & owned institute counts for onboarding/eligibility checks without pagination limits. */
+export const getMyOnboardingCounts = async (
+  accessToken: string,
+): Promise<{ total_count: number; active_count: number; owned_count: number }> => {
+  const { data, error } = await userDb(accessToken).rpc('get_my_institute_onboarding_counts');
+  if (error) throw error;
+  const counts = (data ?? {}) as {
+    total_count?: number;
+    active_count?: number;
+    owned_count?: number;
+  };
+  return {
+    total_count: Number(counts.total_count ?? 0),
+    active_count: Number(counts.active_count ?? 0),
+    owned_count: Number(counts.owned_count ?? 0),
+  };
 };
 
 /** Queries institutes associated with the authenticated caller via RLS-enforced userDb. */
@@ -175,18 +213,23 @@ export const listUserInstitutes = async (
   }
 
   const instituteIds = institutes.map((i) => i.id);
-  const { data: memberships, error: memberError } = await db
-    .from('institute_members')
-    .select(MEMBER_SUMMARY_FIELDS)
-    .in('institute_id', instituteIds)
-    .eq('auth_id', authId)
-    .eq('status', 'active');
+  const [{ data: memberships, error: memberError }, stateMap] = await Promise.all([
+    db
+      .from('institute_members')
+      .select(MEMBER_SUMMARY_FIELDS)
+      .in('institute_id', instituteIds)
+      .eq('auth_id', authId)
+      .eq('status', 'active'),
+    resolveWorkspaceStatesForInstitutes(institutes),
+  ]);
 
   if (memberError) throw memberError;
 
   const memberByInstitute = new Map(memberships.map((m) => [m.institute_id, m]));
   return {
-    institutes: institutes.map((inst) => toWithMembership(inst, memberByInstitute.get(inst.id))),
+    institutes: institutes.map((inst) =>
+      toWithMembership(inst, memberByInstitute.get(inst.id), stateMap.get(inst.id)),
+    ),
     total: count ?? institutes.length,
   };
 };
@@ -208,16 +251,28 @@ export const findUserInstituteById = async (
   if (error) throw error;
   if (!institute) return null;
 
-  const { data: member, error: memberError } = await db
-    .from('institute_members')
-    .select(MEMBER_SUMMARY_FIELDS)
-    .eq('institute_id', instituteId)
-    .eq('auth_id', authId)
-    .eq('status', 'active')
-    .maybeSingle();
+  const [{ data: member, error: memberError }, stateMap] = await Promise.all([
+    db
+      .from('institute_members')
+      .select(MEMBER_SUMMARY_FIELDS)
+      .eq('institute_id', instituteId)
+      .eq('auth_id', authId)
+      .eq('status', 'active')
+      .maybeSingle(),
+    resolveWorkspaceStatesForInstitutes([institute]),
+  ]);
 
   if (memberError) throw memberError;
-  return toWithMembership(institute, member ?? undefined);
+  return toWithMembership(institute, member ?? undefined, stateMap.get(institute.id));
+};
+
+export const resolveSingleWorkspaceState = async (institute: {
+  id: string;
+  owner_member_id: string;
+  status: string;
+}): Promise<WorkspaceState> => {
+  const map = await resolveWorkspaceStatesForInstitutes([institute]);
+  return map.get(institute.id) ?? getInitialWorkspaceState();
 };
 
 /** Completes initial setup for a pending institute owned by the caller and activates it. */
@@ -281,9 +336,125 @@ export const completeInstituteSetup = async (input: {
     throw new AppError(409, 'SETUP_ALREADY_COMPLETED', 'Institute setup has already been completed');
   }
 
+  const workspaceState = await resolveSingleWorkspaceState(data);
   return {
     ...toInstitute(data),
     membership: input.membership,
-    workspace_state: getInitialWorkspaceState(),
+    workspace_state: workspaceState,
+  };
+};
+
+const isJsonObject = (value: Json | undefined): value is Record<string, Json | undefined> =>
+  Boolean(value && typeof value === 'object' && !Array.isArray(value));
+
+const mergeJsonSection = (
+  existing: Record<string, Json | undefined>,
+  patch: Record<string, unknown>,
+): Record<string, Json | undefined> => {
+  const next: Record<string, Json | undefined> = { ...existing };
+  for (const [key, val] of Object.entries(patch)) {
+    if (val === undefined) continue;
+    if (val === null) {
+      delete next[key];
+      continue;
+    }
+    next[key] = val as Json;
+  }
+  return next;
+};
+
+const mergeBranding = (
+  existing: Json,
+  patch: NonNullable<UpdateInstituteInput['branding']>,
+): NonNullable<Json> => {
+  const base = isJsonObject(existing) ? existing : {};
+  return mergeJsonSection(base, patch as Record<string, unknown>) as NonNullable<Json>;
+};
+
+const mergeSettings = (
+  existing: Json,
+  patch: NonNullable<UpdateInstituteInput['settings']>,
+): NonNullable<Json> => {
+  const base = isJsonObject(existing) ? existing : {};
+  const next: Record<string, Json | undefined> = { ...base };
+
+  for (const sectionKey of ['academic', 'communication', 'reminders', 'operations'] as const) {
+    const sectionPatch = patch[sectionKey];
+    if (sectionPatch === undefined) continue;
+    const existingSection = isJsonObject(base[sectionKey]) ? base[sectionKey] : {};
+    next[sectionKey] = mergeJsonSection(
+      existingSection,
+      sectionPatch as Record<string, unknown>,
+    ) as Json;
+  }
+
+  // Always preserve system-managed onboarding metadata.
+  if (base.onboarding !== undefined) {
+    next.onboarding = base.onboarding;
+  }
+
+  return next as NonNullable<Json>;
+};
+
+/** Updates mutable institute profile, branding, and settings via RLS-enforced userDb. */
+export const updateInstituteProfile = async (
+  accessToken: string,
+  instituteId: string,
+  input: {
+    existingBranding: Json;
+    existingSettings: Json;
+    patch: UpdateInstituteInput;
+    membership: InstituteWithMembership['membership'];
+  },
+): Promise<InstituteWithMembership> => {
+  const updates: Database['public']['Tables']['institutes']['Update'] = {
+    ...(input.patch.name !== undefined ? { name: input.patch.name } : {}),
+    ...(input.patch.legal_name !== undefined ? { legal_name: input.patch.legal_name } : {}),
+    ...(input.patch.description !== undefined ? { description: input.patch.description } : {}),
+    ...(input.patch.email !== undefined ? { email: input.patch.email } : {}),
+    ...(input.patch.phone !== undefined ? { phone: input.patch.phone } : {}),
+    ...(input.patch.gstin !== undefined ? { gstin: input.patch.gstin } : {}),
+    ...(input.patch.address !== undefined ? { address: input.patch.address } : {}),
+    ...(input.patch.city !== undefined ? { city: input.patch.city } : {}),
+    ...(input.patch.state !== undefined ? { state: input.patch.state } : {}),
+    ...(input.patch.postal_code !== undefined ? { postal_code: input.patch.postal_code } : {}),
+    ...(input.patch.country_code !== undefined ? { country_code: input.patch.country_code } : {}),
+    ...(input.patch.timezone !== undefined ? { timezone: input.patch.timezone } : {}),
+    ...(input.patch.currency !== undefined ? { currency: input.patch.currency } : {}),
+    ...(input.patch.branding !== undefined
+      ? { branding: mergeBranding(input.existingBranding, input.patch.branding) }
+      : {}),
+    ...(input.patch.settings !== undefined
+      ? { settings: mergeSettings(input.existingSettings, input.patch.settings) }
+      : {}),
+  };
+
+  const { data, error } = await userDb(accessToken)
+    .from('institutes')
+    .update(updates)
+    .eq('id', instituteId)
+    .eq('status', 'active')
+    .select(INSTITUTE_FIELDS)
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === '42501') {
+      throw new AppError(403, 'PERMISSION_DENIED', 'You do not have permission to update this institute');
+    }
+    if (error.code === '23514' || error.code === '22P02') {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Invalid institute profile update data');
+    }
+    throw error;
+  }
+
+  if (!data) {
+    throw new AppError(404, 'INSTITUTE_NOT_FOUND', 'Institute not found');
+  }
+
+  const workspaceState = await resolveSingleWorkspaceState(data);
+  return {
+    ...toInstitute(data),
+    membership: input.membership,
+    workspace_state: workspaceState,
   };
 };

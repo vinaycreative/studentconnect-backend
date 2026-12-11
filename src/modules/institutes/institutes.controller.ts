@@ -12,6 +12,7 @@ import {
   listInstitutesQuerySchema,
   registerInstituteSchema,
   setupInstituteSchema,
+  updateInstituteSchema,
 } from './institutes.schema.js';
 import { type InstitutesService, institutesService } from './institutes.service.js';
 
@@ -25,8 +26,12 @@ const getAuth = (req: Request) => {
 export const createInstitutesController = (service: InstitutesService = institutesService) => ({
   register: async (req: Request, res: Response): Promise<void> => {
     const input = registerInstituteSchema.parse(req.body ?? {});
-    const data = await service.registerInstitute(input);
-    res.status(201).json({ data });
+    await service.registerInstitute(input);
+    res.status(201).json({
+      data: {
+        message: 'Registration successful. Please check your email to activate your account.',
+      },
+    });
   },
 
   activate: async (req: Request, res: Response): Promise<void> => {
@@ -71,13 +76,21 @@ export const createInstitutesController = (service: InstitutesService = institut
       auth.authId,
       query,
     );
-    res.status(200).json({ data: institutes, pagination });
+    res.status(200).json({ data: { institutes }, pagination });
   },
 
   getById: async (req: Request, res: Response): Promise<void> => {
     const auth = getAuth(req);
     const { instituteId } = instituteIdParamsSchema.parse(req.params);
     const institute = await service.getForAccount(auth.accessToken, auth.authId, instituteId);
+    res.status(200).json({ data: { institute } });
+  },
+
+  updateById: async (req: Request, res: Response): Promise<void> => {
+    const auth = getAuth(req);
+    const { instituteId } = instituteIdParamsSchema.parse(req.params);
+    const input = updateInstituteSchema.parse(req.body ?? {});
+    const institute = await service.updateInstitute(auth.accessToken, auth.authId, instituteId, input);
     res.status(200).json({ data: { institute } });
   },
 });

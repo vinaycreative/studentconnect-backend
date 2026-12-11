@@ -7,26 +7,40 @@ import {
   INSTITUTE_JWT_AUDIENCE,
   INSTITUTE_JWT_ISSUER,
 } from '../../../middleware/institute-auth.middleware.js';
+import { type EmailService, emailService } from '../../../shared/email.service.js';
 import { logger } from '../../../shared/logger.js';
 import { JwtError, purposeKey, randomToken, sha256, signJwt, verifyJwt } from '../../../utils/jwt.js';
+import {
+  buildInstituteActivationEmail,
+  buildInstituteVerificationEmail,
+} from './institute-activation-email.template.js';
+import { buildInstitutePasswordResetEmail } from './institute-password-reset-email.template.js';
 import * as repo from './institute-auth.repository.js';
+import { claimOwnerTrialRpc } from '../../platform/subscriptions/subscriptions.repository.js';
 import {
   type ActivateInput,
   type ChangePasswordInput,
   type LoginInput,
+  type ForgotPasswordInput,
+  type PasswordResetStatusInput,
+  type ResetPasswordInput,
   parseIdentifier,
   type ResendInput,
 } from './institute-auth.schema.js';
 import type {
+  ActivationStatus,
   AuthAccount,
   ClientMeta,
   IdentifierType,
   LoginResult,
+  PasswordResetStatus,
   SendActivationFn,
   SendVerifyFn,
+  SendPasswordResetFn,
   SessionView,
   SwitchWorkspaceResult,
   TokenBundle,
+  TrialActivationSummary,
 } from './institute-auth.types.js';
 
 const VERIFY_PURPOSE = 'studentconnect:institute-auth:identifier-verification:v1';
@@ -39,19 +53,71 @@ const verifyClaimsSchema = z.object({
   exp: z.number(),
 });
 
-const defaultSendVerify: SendVerifyFn = (notice) => {
+export const createSmtpSendVerify = (
+  mailer: EmailService = emailService,
+): SendVerifyFn => async (notice) => {
+  if (notice.type !== 'email') {
+    logger.info(
+      { authId: notice.authId, type: notice.type, expiresAt: notice.expiresAt },
+      'Institute verification token issued',
+    );
+    return;
+  }
+
+  const { subject, html, text } = buildInstituteVerificationEmail(notice);
+  const result = await mailer.sendMail({
+    to: notice.identifier,
+    subject,
+    html,
+    text,
+  });
+
   logger.info(
-    { authId: notice.authId, type: notice.type, expiresAt: notice.expiresAt },
-    'Institute verification token issued',
+    {
+      authId: notice.authId,
+      type: notice.type,
+      expiresAt: notice.expiresAt,
+      messageId: result.messageId,
+    },
+    'Institute verification email sent',
   );
 };
 
-const defaultSendActivation: SendActivationFn = (notice) => {
+const defaultSendVerify: SendVerifyFn = createSmtpSendVerify();
+
+export const createSmtpSendActivation = (
+  mailer: EmailService = emailService,
+): SendActivationFn => async (notice) => {
+  const { subject, html, text } = buildInstituteActivationEmail(notice);
+  const result = await mailer.sendMail({
+    to: notice.email,
+    subject,
+    html,
+    text,
+  });
+
   logger.info(
-    { authId: notice.authId, expiresAt: notice.expiresAt },
-    'Institute activation link issued',
+    {
+      authId: notice.authId,
+      expiresAt: notice.expiresAt,
+      messageId: result.messageId,
+    },
+    'Institute activation email sent',
   );
 };
+
+export const createSmtpSendPasswordReset = (
+  mailer: EmailService = emailService,
+): SendPasswordResetFn => async (notice) => {
+  const { subject, html, text } = buildInstitutePasswordResetEmail(notice);
+  const result = await mailer.sendMail({ to: notice.email, subject, html, text });
+  logger.info(
+    { authId: notice.authId, expiresAt: notice.expiresAt, messageId: result.messageId },
+    'Institute password reset email sent',
+  );
+};
+
+const defaultSendActivation: SendActivationFn = createSmtpSendActivation();
 
 let dummyHash: string | undefined;
 
@@ -89,6 +155,8 @@ export const buildActivationUrl = (rawToken: string): string => {
 export interface AuthServiceOptions {
   sendVerify?: SendVerifyFn;
   sendActivation?: SendActivationFn;
+  sendPasswordReset?: SendPasswordResetFn;
+  emailService?: EmailService;
   accessTtlSeconds?: number;
   refreshTtlSeconds?: number;
   verifyTtlSeconds?: number;
@@ -97,8 +165,17 @@ export interface AuthServiceOptions {
 }
 
 export const createAuthService = (options: AuthServiceOptions = {}) => {
-  const sendVerify = options.sendVerify ?? defaultSendVerify;
-  const sendActivation = options.sendActivation ?? defaultSendActivation;
+  const sendVerify =
+    options.sendVerify ??
+    (options.emailService ? createSmtpSendVerify(options.emailService) : defaultSendVerify);
+  const sendActivation =
+    options.sendActivation ??
+    (options.emailService ? createSmtpSendActivation(options.emailService) : defaultSendActivation);
+  const sendPasswordReset =
+    options.sendPasswordReset ??
+    (options.emailService
+      ? createSmtpSendPasswordReset(options.emailService)
+      : createSmtpSendPasswordReset());
   const accessTtl = options.accessTtlSeconds ?? env.INSTITUTE_ACCESS_TOKEN_TTL_SECONDS;
   const refreshTtl = options.refreshTtlSeconds ?? env.INSTITUTE_REFRESH_TOKEN_TTL_SECONDS;
   const verifyTtl = options.verifyTtlSeconds ?? env.INSTITUTE_VERIFICATION_TOKEN_TTL_SECONDS;
@@ -192,6 +269,8 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     email: string;
     rawToken: string;
     expiresAt: string;
+    recipientName?: string;
+    instituteName?: string;
   }): Promise<void> => {
     await sendActivation({
       authId: input.authId,
@@ -199,13 +278,15 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
       token: input.rawToken,
       activationUrl: buildActivationUrl(input.rawToken),
       expiresAt: input.expiresAt,
+      ...(input.recipientName ? { recipientName: input.recipientName } : {}),
+      ...(input.instituteName ? { instituteName: input.instituteName } : {}),
     });
   };
 
   const activateAccount = async (
     input: ActivateInput,
     meta: ClientMeta,
-  ): Promise<{ account: AuthAccount; tokens: TokenBundle }> => {
+  ): Promise<{ account: AuthAccount; tokens: TokenBundle; trial: TrialActivationSummary }> => {
     const tokenHash = sha256(input.token);
     const pending = await repo.findByActivationTokenHash(tokenHash);
 
@@ -233,21 +314,59 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
       throw new AppError(400, 'INVALID_ACTIVATION_TOKEN', 'Invalid or already used activation link');
     }
 
+    const trial = await claimOwnerTrialRpc(activated.id);
+
     const tokens = await issueSession(activated, meta);
     return {
       account: { ...activated, last_login_at: tokens.session.created_at },
       tokens,
+      trial,
     };
   };
 
+  const getActivationStatus = async (token: string): Promise<ActivationStatus> => {
+    const tokenHash = sha256(token);
+    if (token.startsWith('sc_inv_')) {
+      return repo.findInvitationActivationStatus(tokenHash);
+    }
+
+    const record = await repo.findByActivationTokenHash(tokenHash);
+    if (!record) {
+      return 'invalid';
+    }
+    if (record.activation_token_state === 'consumed' || record.status === 'active' || record.email_verified_at !== null) {
+      return 'already_activated';
+    }
+    if (record.status !== 'pending') return 'invalid';
+    if (
+      !record.activation_token_expires_at ||
+      new Date(record.activation_token_expires_at).getTime() <= Date.now()
+    ) {
+      return 'expired';
+    }
+    return 'pending_activation';
+  };
+
   const resendActivation = async (email: string): Promise<void> => {
-    const pending = await repo.findPendingByEmail(email);
-    if (!pending || !pending.email || pending.email_verified_at !== null) {
+    const record = await repo.findActivationByEmail(email);
+    if (!record || !record.email) {
       return;
     }
 
-    if (pending.activation_sent_at && resendCooldown > 0) {
-      const elapsedMs = Date.now() - new Date(pending.activation_sent_at).getTime();
+    if (record.status === 'active' || record.email_verified_at !== null) {
+      throw new AppError(
+        409,
+        'ACCOUNT_ALREADY_ACTIVATED',
+        'Account is already activated. Please sign in instead.',
+      );
+    }
+
+    if (record.status !== 'pending') {
+      return;
+    }
+
+    if (record.activation_sent_at && resendCooldown > 0) {
+      const elapsedMs = Date.now() - new Date(record.activation_sent_at).getTime();
       if (elapsedMs < resendCooldown * 1000) {
         throw new AppError(
           429,
@@ -260,21 +379,73 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     const { rawToken, tokenHash, expiresAt } = createActivationTokenPayload();
     const sentAt = new Date().toISOString();
     const updated = await repo.updateActivationToken({
-      authId: pending.id,
+      authId: record.id,
       tokenHash,
       expiresAt,
       sentAt,
     });
 
-    if (!updated) return;
+    if (!updated) {
+      const latest = await repo.findActivationByEmail(email);
+      if (latest && (latest.status === 'active' || latest.email_verified_at !== null)) {
+        throw new AppError(
+          409,
+          'ACCOUNT_ALREADY_ACTIVATED',
+          'Account is already activated. Please sign in instead.',
+        );
+      }
+      return;
+    }
 
     await dispatchActivation({
-      authId: pending.id,
-      email: pending.email,
+      authId: record.id,
+      email: record.email,
       rawToken,
       expiresAt,
     });
   };
+
+  const requestPasswordReset = async (input: ForgotPasswordInput): Promise<void> => {
+    const email = input.email.trim().toLowerCase();
+    const account = await repo.findAccountByIdentifier('email', email);
+    if (!account || account.status !== 'active' || !account.email || !account.email_verified_at) return;
+
+    const rawToken = randomToken('sc_pr_');
+    const expiresAt = new Date(Date.now() + env.INSTITUTE_PASSWORD_RESET_TTL_SECONDS * 1000).toISOString();
+    const requestedAt = new Date().toISOString();
+    const updated = await repo.issuePasswordResetToken({
+      authId: account.id,
+      tokenHash: sha256(rawToken),
+      expiresAt,
+      requestedAt,
+    });
+    if (!updated) return;
+
+    const base = env.INSTITUTE_PASSWORD_RESET_BASE_URL;
+    const separator = base.includes('?') ? '&' : '?';
+    await sendPasswordReset({
+      authId: account.id,
+      email: account.email,
+      resetUrl: `${base}${separator}token=${encodeURIComponent(rawToken)}`,
+      expiresAt,
+    });
+  };
+
+  const resetPassword = async (input: ResetPasswordInput): Promise<void> => {
+    const updated = await repo.consumePasswordResetToken({
+      tokenHash: sha256(input.token),
+      passwordHash: await hashPassword(input.password),
+      consumedAt: new Date().toISOString(),
+    });
+    if (!updated) {
+      throw new AppError(400, 'INVALID_PASSWORD_RESET_TOKEN', 'This password reset link is invalid or expired');
+    }
+    await repo.revokeAllSessions(updated.id);
+  };
+
+  const getPasswordResetStatus = async (
+    input: PasswordResetStatusInput,
+  ): Promise<PasswordResetStatus> => repo.findPasswordResetStatus(sha256(input.token));
 
   /** Verifies secondary identifiers on already-active accounts (never activates pending accounts). */
   const verifyIdentifier = async (token: string): Promise<AuthAccount> => {
@@ -387,56 +558,51 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     instituteId?: string,
   ): Promise<TokenBundle> => {
     const oldHash = sha256(refreshToken);
-    const session = await repo.findSessionByHash(oldHash);
-
-    if (!session) {
-      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
-    }
-    if (session.revoked_at !== null) {
-      throw new AppError(401, 'SESSION_REVOKED', 'Session has been revoked');
-    }
-    if (new Date(session.expires_at).getTime() <= Date.now()) {
-      throw new AppError(401, 'SESSION_EXPIRED', 'Session has expired');
-    }
-
-    const account = await repo.findAccountById(session.auth_id);
-    if (!account || account.status !== 'active') {
-      await repo.revokeSession(session.id);
-      throw new AppError(403, 'ACCOUNT_DISABLED', 'Authentication account is not active');
-    }
-
-    if (instituteId) {
-      const membership = await repo.findActiveMembershipForSwitch(account.id, instituteId);
-      if (!membership) {
-        throw new AppError(
-          403,
-          'INSTITUTE_ACCESS_DENIED',
-          'Active membership in this institute is required',
-        );
-      }
-    }
-
     const nextRefreshToken = randomToken('sc_ir_');
-    const rotated = await repo.rotateSessionToken({
-      sessionId: session.id,
+    const result = await repo.rotateRefreshSessionRpc({
       oldHash,
       newHash: sha256(nextRefreshToken),
-      lastUsedAt: new Date().toISOString(),
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
+      instituteId,
     });
 
-    if (!rotated) {
-      await repo.revokeSession(session.id);
-      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is no longer valid');
+    if (result.outcome === 'invalid') {
+      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
+    }
+    if (result.outcome === 'replay_detected') {
+      throw new AppError(
+        401,
+        'REFRESH_TOKEN_REUSED',
+        'Refresh token reuse detected; session has been revoked',
+      );
+    }
+    if (result.outcome === 'session_revoked') {
+      throw new AppError(401, 'SESSION_REVOKED', 'Session has been revoked');
+    }
+    if (result.outcome === 'session_expired') {
+      throw new AppError(401, 'SESSION_EXPIRED', 'Session has expired');
+    }
+    if (result.outcome === 'account_disabled') {
+      throw new AppError(403, 'ACCOUNT_DISABLED', 'Authentication account is not active');
+    }
+    if (result.outcome === 'institute_access_denied') {
+      throw new AppError(
+        403,
+        'INSTITUTE_ACCESS_DENIED',
+        'Active membership in this institute is required',
+      );
+    }
+    if (result.outcome !== 'rotated') {
+      throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
     }
 
     return {
-      access_token: mintAccessToken(account.id, rotated.id, instituteId),
+      access_token: mintAccessToken(result.authId, result.session.id, instituteId),
       token_type: 'Bearer',
       expires_in: accessTtl,
       refresh_token: nextRefreshToken,
-      session: rotated,
+      session: result.session,
     };
   };
 
@@ -519,7 +685,11 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     createActivationTokenPayload,
     dispatchActivation,
     activateAccount,
+    getActivationStatus,
     resendActivation,
+    requestPasswordReset,
+    resetPassword,
+    getPasswordResetStatus,
     verifyIdentifier,
     resendVerification,
     login,
@@ -531,6 +701,8 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
     revokeSessionById,
     revokeOtherSessions,
     changePassword,
+    hashAccountPassword: hashPassword,
+    issueSessionForAccount: issueSession,
   };
 };
 

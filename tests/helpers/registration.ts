@@ -1,0 +1,43 @@
+import { adminDb } from '../../src/config/db.js';
+
+export const getRegistrationRefs = async (email: string) => {
+  const normalizedEmail = email.trim().toLowerCase();
+  const { data: account, error: accountError } = await adminDb()
+    .from('institute_auth')
+    .select('id')
+    .eq('email', normalizedEmail)
+    .single();
+  if (accountError || !account) throw accountError ?? new Error('Registration account not found');
+
+  const { data: institute, error: instituteError } = await adminDb()
+    .from('institutes')
+    .select('id')
+    .eq('email', normalizedEmail)
+    .single();
+  if (instituteError || !institute) throw instituteError ?? new Error('Registered institute not found');
+
+  const { data: membership, error: membershipError } = await adminDb()
+    .from('institute_members')
+    .select('id')
+    .eq('auth_id', account.id)
+    .eq('institute_id', institute.id)
+    .single();
+  if (membershipError || !membership) {
+    throw membershipError ?? new Error('Registration membership not found');
+  }
+
+  const { data: branch, error: branchError } = await adminDb()
+    .from('institute_branches')
+    .select('id')
+    .eq('institute_id', institute.id)
+    .eq('is_default', true)
+    .single();
+  if (branchError || !branch) throw branchError ?? new Error('Registration branch not found');
+
+  return {
+    authId: account.id,
+    instituteId: institute.id,
+    ownerMemberId: membership.id,
+    mainBranchId: branch.id,
+  };
+};
