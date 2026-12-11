@@ -256,3 +256,12 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Resolves the Student Lifecycle pending decisions without new tables or derived counters, preventing concurrent capacity/roll/period races while preserving historical participation and financial relationships.
 - **Affected files:** `docs/features/student-batch-allocation.md`, `supabase/migrations/20261211130000_student_batch_allocation.sql`, `src/modules/students/`, `src/modules/institutes/institutes.routes.ts`, `docs/STATE.md`
 - **Supersedes:** None.
+
+### DEC-2026-024 — Enrollment-Specific Fee Agreement Snapshots and BE-05 Query Boundary
+
+- **Date:** 2026-12-11
+- **Status:** Approved for BE-05
+- **Decision:** Keep `student_enrollments` as the financial ownership boundary and retain the admission RPC as the sole initial agreement/schedule write transaction. Snapshot the effective branch/course price and all negotiated components in the one `student_fee_agreements` row; calculate totals at two decimal places and reject invalid charges, discounts, scholarships, negative totals, and non-reconciling schedules. Permit zero-fee agreements without installment rows. Expose finance-scoped read queries with derived due status and leave post-admission adjustments, rescheduling, payment allocation and correction writes to BE-06/BE-07.
+- **Reason:** Preserves historical financial commitments and transaction integrity without duplicating admission or prematurely introducing payment-ledger behavior. Branch authorization is evaluated through the enrollment for every financial read.
+- **Affected files:** `docs/features/student-fee-agreements-installments.md`, `supabase/migrations/20261211140000_student_fee_agreements_installments.sql`, `src/modules/students/fees/`, `src/modules/institutes/institutes.routes.ts`
+- **Supersedes:** None.
