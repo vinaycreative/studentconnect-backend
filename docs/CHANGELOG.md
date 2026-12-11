@@ -4,6 +4,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 
 ## 2026-12-11
 
+- Implemented Milestone 02 BE-06 fee collections and receipts locally: externally collected payments, confirmation, oldest-first/manual agreement-scoped allocations, unallocated credit, immutable receipt snapshots, institute-unique numbering, idempotency, RLS and derived collection reporting. Refunds, adjustments, rescheduling, voiding and corrections remain deferred to BE-07.
 - Implemented Milestone 02 BE-04 student batch allocation locally: enrollment-specific assignment/transfer APIs, atomic branch transfer and lifecycle RPCs, temporal assignment/roll constraints, capacity locking, automatic roll numbers, historical participation, batch-wise queries, branch-aware RLS and permissions.
 - Implemented Milestone 02 BE-03 admissions and course enrollment locally: atomic profile reuse/creation, partial enquiry conversion, tenant-scoped idempotency, enrollment queries, admission-time fee agreements/installments, optional compatible batch assignment, capacity/roll validation, RLS and enrollment permissions. Batch transfers and broader finance operations remain deferred to BE-04/BE-05.
 

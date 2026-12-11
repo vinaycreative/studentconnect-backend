@@ -265,3 +265,12 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Preserves historical financial commitments and transaction integrity without duplicating admission or prematurely introducing payment-ledger behavior. Branch authorization is evaluated through the enrollment for every financial read.
 - **Affected files:** `docs/features/student-fee-agreements-installments.md`, `supabase/migrations/20261211140000_student_fee_agreements_installments.sql`, `src/modules/students/fees/`, `src/modules/institutes/institutes.routes.ts`
 - **Supersedes:** None.
+
+### DEC-2026-025 — Atomic External Fee Collections, Agreement-Scoped Allocation, and Receipt Snapshots
+
+- **Date:** 2026-12-11
+- **Status:** Approved for BE-06
+- **Decision:** Add only `student_fee_payments`, `student_fee_payment_allocations`, and `student_fee_receipts` for BE-06. Record externally collected payments through authenticated transactional RPCs with tenant-scoped idempotency, default immediate confirmation, optional pending confirmation, agreement locking, and immutable payment history. Confirmed payments allocate oldest effective installments first; authorized manual allocation remains within the same agreement and excess remains agreement-scoped credit. Receipt metadata is created in the same transaction for confirmed payments using institute-serialized `RCP-YYYY-######` numbering and a historical JSON snapshot. Use existing `student.fees.read/manage` permissions and enforce both enrollment-branch and collection-branch authorization. Defer refunds, adjustments, rescheduling, voiding, reversals and corrections to BE-07; do not create their tables prematurely.
+- **Reason:** Provides a single authoritative and concurrency-safe collection boundary while preserving the approved separation between cash collections, installment allocation, financial adjustments and refunds.
+- **Affected files:** `docs/features/student-fee-collections-receipts.md`, `supabase/migrations/20261211150000_student_fee_collections_receipts.sql`, `src/modules/students/fee-collections/`, `src/modules/institutes/institutes.routes.ts`
+- **Supersedes:** None.

@@ -40,7 +40,7 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Milestone 02 BE-05 (STU-32) is implemented locally on `feat/student-fee-agreements-installments`: enrollment-specific fee agreement and installment query APIs, finance permissions and branch-aware RLS, two-decimal monetary validation, additional-charge validation, zero-fee support, exact schedule reconciliation, admission-date due-date validation, and derived due-status queries. Admission remains the atomic agreement creation boundary; payments, allocations, adjustments and rescheduling remain deferred to BE-06/BE-07.
+Milestone 02 BE-06 (STU-33) is implemented locally on `feat/student-fee-collections-receipts`: externally collected payments, pending confirmation, oldest-first and authorized manual allocation, agreement-scoped unallocated credit, immutable receipt snapshots, institute-unique receipt numbering, idempotency, branch-aware RLS, collection history and derived reporting. Refunds, adjustments, rescheduling, voiding, reversals and corrections remain deferred to BE-07.
 
 Milestone remediation closure completed on `codex/milestone-remediation-closure`. H1–H4 and M1–M6 are resolved locally with targeted regression evidence. Fixed independent filtered pagination totals, entitlement usage leakage, direct table/column subscription bypasses and false-valued archive filters. Reconciled 181 endpoint contracts. Ready for user review/acceptance with explicit nonblocking deferrals in `features/milestone-01-final-verification.md`; Student Lifecycle has not started.
 
@@ -48,7 +48,7 @@ Activation-link status follow-up is implemented locally: `POST /v1/auth/institut
 
 ## Pending
 
-- Hosted Supabase advisor recheck and deployment of the two new migrations require a separate approved remote operation. Local RLS/index/grant/search-path checks pass. Nonblocking SQL lint variable warnings and guarded future-module diagnostics are explicitly deferred; see the closure report.
+- Hosted Supabase advisor recheck and deployment of the BE-06 migration require a separate approved remote operation. Local migration replay and collection transaction checks pass; no remote database operation was performed.
 - Domain-wide permission catalog expansion as dependent modules (Student Lifecycle, Fees, Academic Operations, etc.) are built.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; the financial payment ledger remains pending.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
@@ -59,7 +59,7 @@ Activation-link status follow-up is implemented locally: `POST /v1/auth/institut
 
 ## Next Action
 
-Review BE-05 acceptance and continue with BE-06 payment collections or the approved Student Lifecycle follow-up. Student authentication remains a separate future slice. Local frontend integration can proceed using the verified private seed accounts and the BE-05 contracts.
+Review BE-06 acceptance and continue with BE-07 financial adjustments/refunds/corrections or the approved Student Lifecycle follow-up. Student authentication remains a separate future slice.
 
 ## Blockers
 
