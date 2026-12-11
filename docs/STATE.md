@@ -40,6 +40,8 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
+Milestone 02 BE-01 (STU-28) is implemented locally on `feat/student-enquiry-management`: enquiry, course-interest, and follow-up schema/RLS/RPCs plus authenticated `/v1/institutes/:instituteId/enquiries*` APIs. `student_id` remains nullable pending the approved `students` migration; admission conversion remains BE-03. Local migration replay, typecheck, lint, build, focused unit tests, and catalog/RLS verification pass. The unrelated full integration suite remains affected by the preserved local trial-override migration.
+
 Milestone remediation closure completed on `codex/milestone-remediation-closure`. H1–H4 and M1–M6 are resolved locally with targeted regression evidence. Fixed independent filtered pagination totals, entitlement usage leakage, direct table/column subscription bypasses and false-valued archive filters. Reconciled 181 endpoint contracts. Ready for user review/acceptance with explicit nonblocking deferrals in `features/milestone-01-final-verification.md`; Student Lifecycle has not started.
 
 Activation-link status follow-up is implemented locally: `POST /v1/auth/institute/activation/status` returns `pending_activation`, `expired`, `already_activated`, or `invalid`; consumed hashes are retained one-way with lifecycle state only. CRM activation UI now shows a dedicated already-activated state.
@@ -50,13 +52,13 @@ Activation-link status follow-up is implemented locally: `POST /v1/auth/institut
 - Domain-wide permission catalog expansion as dependent modules (Student Lifecycle, Fees, Academic Operations, etc.) are built.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; the financial payment ledger remains pending.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Subsequent domain schemas (Student Lifecycle `03-student-lifecycle.md`, Academic Operations `04-academic-operations.md`, Finance `05-student-finance.md`, Website `06-website.md`).
+- Remaining Student Lifecycle tables/workflows after BE-01, plus Academic Operations (`04-academic-operations.md`), Finance (`05-student-finance.md`), and Website (`06-website.md`).
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 
 ## Next Action
 
-Verify the activation-to-trial flow against the local CRM, then review and accept the milestone closure report with its explicit deferrals. Local frontend integration can proceed using the verified private seed accounts and `FRONTEND_CONTRACTS.md`. Start Student Lifecycle only after acceptance and a separate implementation request.
+Review BE-01 and continue with the approved Student Lifecycle profile/admission slices, starting with the `students` migration that completes the deferred enquiry relationship. Local frontend integration can proceed using the verified private seed accounts and `FRONTEND_CONTRACTS.md`.
 
 ## Blockers
 

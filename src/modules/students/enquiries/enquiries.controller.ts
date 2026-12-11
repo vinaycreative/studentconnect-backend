@@ -1,0 +1,15 @@
+import type { Request, Response } from 'express';
+import { AppError } from '../../../middleware/error.middleware.js';
+import { createEnquirySchema, createFollowupSchema, enquiryInstituteParamsSchema, enquiryParamsSchema, followupParamsSchema, listEnquiriesQuerySchema, updateEnquirySchema, updateFollowupSchema } from './enquiries.schema.js';
+import type { EnquiriesService } from './enquiries.service.js';
+
+const authContext = (req: Request) => { if (!req.instituteAuth) throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required'); if (!req.instituteContext) throw new AppError(400, 'INSTITUTE_CONTEXT_REQUIRED', 'Institute context is required'); return { auth: req.instituteAuth, context: req.instituteContext }; };
+export const createEnquiriesController = (service: EnquiriesService) => ({
+  list: async (req: Request, res: Response) => { const { auth, context } = authContext(req); enquiryInstituteParamsSchema.parse(req.params); const result = await service.list(auth.accessToken, context, listEnquiriesQuerySchema.parse(req.query)); res.status(200).json({ data: { enquiries: result.enquiries }, pagination: { total: result.total, limit: listEnquiriesQuerySchema.parse(req.query).limit, offset: listEnquiriesQuerySchema.parse(req.query).offset } }); },
+  get: async (req: Request, res: Response) => { const { auth, context } = authContext(req); const { enquiryId } = enquiryParamsSchema.parse(req.params); res.status(200).json({ data: { enquiry: await service.get(auth.accessToken, context, enquiryId) } }); },
+  create: async (req: Request, res: Response) => { const { auth, context } = authContext(req); enquiryInstituteParamsSchema.parse(req.params); res.status(201).json({ data: { enquiry: await service.create(auth.accessToken, context, createEnquirySchema.parse(req.body ?? {})) } }); },
+  update: async (req: Request, res: Response) => { const { auth, context } = authContext(req); const { enquiryId } = enquiryParamsSchema.parse(req.params); res.status(200).json({ data: { enquiry: await service.update(auth.accessToken, context, enquiryId, updateEnquirySchema.parse(req.body ?? {})) } }); },
+  listFollowups: async (req: Request, res: Response) => { const { auth, context } = authContext(req); const { enquiryId } = enquiryParamsSchema.parse(req.params); res.status(200).json({ data: { followups: await service.followups(auth.accessToken, context, enquiryId) } }); },
+  createFollowup: async (req: Request, res: Response) => { const { auth, context } = authContext(req); const { enquiryId } = enquiryParamsSchema.parse(req.params); res.status(201).json({ data: { followup: await service.createFollowup(auth.accessToken, context, enquiryId, createFollowupSchema.parse(req.body ?? {})) } }); },
+  updateFollowup: async (req: Request, res: Response) => { const { auth, context } = authContext(req); const { enquiryId, followupId } = followupParamsSchema.parse(req.params); res.status(200).json({ data: { followup: await service.updateFollowup(auth.accessToken, context, enquiryId, followupId, updateFollowupSchema.parse(req.body ?? {})) } }); },
+});

@@ -225,3 +225,12 @@ Record significant architectural changes using the following format.
 - **Supersedes:** The deferred trial-assignment portion of `DEC-2026-011`.
 
 Do not duplicate existing specifications. Preserve historical decisions and update affected authoritative documents when approving changes.
+
+### DEC-2026-020 — Student Enquiry Permissions and Deferred Student Profile FK
+
+- **Date:** 2026-12-11
+- **Status:** Approved for BE-01 implementation
+- **Decision:** Add `student.enquiries.read` and `student.enquiries.manage` to the institute permission catalog. Grant read access to the existing front-desk, counselor, accountant, and professor roles, and manage access to administrators, receptionists, and counselors. Implement enquiry/course-interest/follow-up writes through authenticated `SECURITY DEFINER` RPC transactions with RLS-backed reads and branch authorization. Create nullable `student_enquiries.student_id` without its foreign key until the subsequent `students` migration, which must add the tenant-aware composite FK and conversion invariants. Keep admission conversion out of BE-01 and defer it to BE-03.
+- **Reason:** Enquiry management is the first Student Lifecycle slice and must be deployable in the approved dependency order without inventing a placeholder `students` table. Separate read/manage permissions reflect the existing CRM role model while preserving tenant and branch isolation.
+- **Affected files:** `docs/features/student-enquiry-management.md`, `supabase/migrations/20261211100000_student_enquiries_and_followups.sql`, `src/modules/students/enquiries/`
+- **Supersedes:** None.

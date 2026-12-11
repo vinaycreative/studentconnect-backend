@@ -1902,6 +1902,214 @@ export type Database = {
           },
         ];
       };
+      student_enquiries: {
+        Row: {
+          assigned_member_id: string | null;
+          branch_id: string | null;
+          converted_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          email: string | null;
+          enquiry_code: string;
+          guardian_name: string | null;
+          guardian_phone: string | null;
+          id: string;
+          institute_id: string;
+          lost_reason: string | null;
+          message: string | null;
+          phone: string | null;
+          source: string;
+          source_details: NonNullable<Json>;
+          status: string;
+          student_id: string | null;
+          student_name: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assigned_member_id?: string | null;
+          branch_id?: string | null;
+          converted_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          enquiry_code: string;
+          guardian_name?: string | null;
+          guardian_phone?: string | null;
+          id?: string;
+          institute_id: string;
+          lost_reason?: string | null;
+          message?: string | null;
+          phone?: string | null;
+          source: string;
+          source_details?: NonNullable<Json>;
+          status?: string;
+          student_id?: string | null;
+          student_name: string;
+          updated_at?: string;
+        };
+        Update: {
+          assigned_member_id?: string | null;
+          branch_id?: string | null;
+          converted_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          enquiry_code?: string;
+          guardian_name?: string | null;
+          guardian_phone?: string | null;
+          id?: string;
+          institute_id?: string;
+          lost_reason?: string | null;
+          message?: string | null;
+          phone?: string | null;
+          source?: string;
+          source_details?: NonNullable<Json>;
+          status?: string;
+          student_id?: string | null;
+          student_name?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_enquiries_assigned_member";
+            columns: ["institute_id", "assigned_member_id"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enquiries_branch";
+            columns: ["institute_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "institute_branches";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enquiries_created_by";
+            columns: ["institute_id", "created_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enquiries_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      student_enquiry_courses: {
+        Row: {
+          course_id: string;
+          enquiry_id: string;
+          institute_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          course_id: string;
+          enquiry_id: string;
+          institute_id: string;
+        };
+        Update: {
+          course_id?: string;
+          enquiry_id?: string;
+          institute_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_enquiry_courses_course";
+            columns: ["institute_id", "course_id"];
+            isOneToOne: false;
+            referencedRelation: "academic_courses";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enquiry_courses_enquiry";
+            columns: ["institute_id", "enquiry_id"];
+            isOneToOne: false;
+            referencedRelation: "student_enquiries";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enquiry_courses_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      student_enquiry_followups: {
+        Row: {
+          completed_at: string | null;
+          created_at: string;
+          enquiry_id: string;
+          followup_at: string | null;
+          id: string;
+          institute_id: string;
+          interaction_type: string;
+          member_id: string;
+          notes: string | null;
+          outcome: string | null;
+          status: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          created_at?: string;
+          enquiry_id: string;
+          followup_at?: string | null;
+          id?: string;
+          institute_id: string;
+          interaction_type: string;
+          member_id: string;
+          notes?: string | null;
+          outcome?: string | null;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          created_at?: string;
+          enquiry_id?: string;
+          followup_at?: string | null;
+          id?: string;
+          institute_id?: string;
+          interaction_type?: string;
+          member_id?: string;
+          notes?: string | null;
+          outcome?: string | null;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_enquiry_followups_enquiry";
+            columns: ["institute_id", "enquiry_id"];
+            isOneToOne: false;
+            referencedRelation: "student_enquiries";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_enquiry_followups_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_student_enquiry_followups_member";
+            columns: ["institute_id", "member_id"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -2232,6 +2440,83 @@ export type Database = {
           p_subject_id?: string;
         };
         Returns: Json;
+      };
+      create_student_enquiry: {
+        Args: {
+          p_assigned_member_id?: string;
+          p_branch_id?: string;
+          p_course_ids?: string[];
+          p_email?: string;
+          p_guardian_name?: string;
+          p_guardian_phone?: string;
+          p_institute_id: string;
+          p_message?: string;
+          p_phone?: string;
+          p_source?: string;
+          p_source_details?: Json;
+          p_student_name: string;
+        };
+        Returns: {
+          assigned_member_id: string | null;
+          branch_id: string | null;
+          converted_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          email: string | null;
+          enquiry_code: string;
+          guardian_name: string | null;
+          guardian_phone: string | null;
+          id: string;
+          institute_id: string;
+          lost_reason: string | null;
+          message: string | null;
+          phone: string | null;
+          source: string;
+          source_details: NonNullable<Json>;
+          status: string;
+          student_id: string | null;
+          student_name: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "student_enquiries";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      create_student_enquiry_followup: {
+        Args: {
+          p_completed_at?: string;
+          p_enquiry_id: string;
+          p_followup_at?: string;
+          p_institute_id: string;
+          p_interaction_type: string;
+          p_member_id: string;
+          p_notes?: string;
+          p_outcome?: string;
+          p_status?: string;
+        };
+        Returns: {
+          completed_at: string | null;
+          created_at: string;
+          enquiry_id: string;
+          followup_at: string | null;
+          id: string;
+          institute_id: string;
+          interaction_type: string;
+          member_id: string;
+          notes: string | null;
+          outcome: string | null;
+          status: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "student_enquiry_followups";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       deactivate_academic_course: {
         Args: { p_course_id: string; p_institute_id: string };
@@ -2729,6 +3014,86 @@ export type Database = {
           p_subject_id?: string;
         };
         Returns: Json;
+      };
+      update_student_enquiry: {
+        Args: {
+          p_assigned_member_id?: string;
+          p_branch_id?: string;
+          p_course_ids?: string[];
+          p_email?: string;
+          p_enquiry_id: string;
+          p_guardian_name?: string;
+          p_guardian_phone?: string;
+          p_institute_id: string;
+          p_lost_reason?: string;
+          p_message?: string;
+          p_phone?: string;
+          p_source?: string;
+          p_source_details?: Json;
+          p_status?: string;
+          p_student_name?: string;
+        };
+        Returns: {
+          assigned_member_id: string | null;
+          branch_id: string | null;
+          converted_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          email: string | null;
+          enquiry_code: string;
+          guardian_name: string | null;
+          guardian_phone: string | null;
+          id: string;
+          institute_id: string;
+          lost_reason: string | null;
+          message: string | null;
+          phone: string | null;
+          source: string;
+          source_details: NonNullable<Json>;
+          status: string;
+          student_id: string | null;
+          student_name: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "student_enquiries";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      update_student_enquiry_followup: {
+        Args: {
+          p_completed_at?: string;
+          p_enquiry_id: string;
+          p_followup_at?: string;
+          p_followup_id: string;
+          p_institute_id: string;
+          p_interaction_type?: string;
+          p_notes?: string;
+          p_outcome?: string;
+          p_status?: string;
+        };
+        Returns: {
+          completed_at: string | null;
+          created_at: string;
+          enquiry_id: string;
+          followup_at: string | null;
+          id: string;
+          institute_id: string;
+          interaction_type: string;
+          member_id: string;
+          notes: string | null;
+          outcome: string | null;
+          status: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "student_enquiry_followups";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       upsert_subscription_override: {
         Args: {
