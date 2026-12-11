@@ -274,3 +274,12 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Provides a single authoritative and concurrency-safe collection boundary while preserving the approved separation between cash collections, installment allocation, financial adjustments and refunds.
 - **Affected files:** `docs/features/student-fee-collections-receipts.md`, `supabase/migrations/20261211150000_student_fee_collections_receipts.sql`, `src/modules/students/fee-collections/`, `src/modules/institutes/institutes.routes.ts`
 - **Supersedes:** None.
+
+### DEC-2026-026 — Append-Only Fee Adjustments, Schedule Replacement, Refund Eligibility, and Payment Corrections
+
+- **Date:** 2026-12-11
+- **Status:** Approved for BE-07
+- **Decision:** Implement `student_fee_adjustments` and `student_fee_refunds` as append-only tenant tables and add the approved nullable `refund_id` relationship to the existing allocation ledger. Use `student.fees.manage` for mutations. Adjustments change effective obligations and require a nonnegative effective fee plus a reconciled effective installment schedule; original agreements and superseded schedules remain historical. Rescheduling reverses and rehomes effective allocations without deleting entries. Refunds lock the agreement before the payment, require a confirmed non-voided payment, cap cumulative refunds at the original payment amount, and reverse affected allocations atomically. Payment voids are separate from refunds, forbidden after a refund, reverse allocations and void the receipt metadata while preserving its snapshot. Receipt correction is a void-and-re-record workflow. Enrollment cancellation does not implicitly settle finance; settlement uses explicit adjustment/refund operations.
+- **Reason:** Preserves the separation between obligation changes, returned cash and payment corrections while providing deterministic locking, idempotency, monetary precision, tenant isolation and historical auditability without introducing an unapproved audit or gateway table.
+- **Affected files:** `docs/features/student-fee-adjustments-refunds.md`, `docs/DECISIONS.md`, `docs/database/04-finance.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `supabase/migrations/20261211160000_student_fee_adjustments_refunds.sql`, `src/modules/students/fee-adjustments/`
+- **Supersedes:** BE-07 pending decisions for adjustment types, rescheduling behavior, refund eligibility, payment voiding, receipt correction and enrollment cancellation settlement.

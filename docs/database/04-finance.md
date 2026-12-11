@@ -1,7 +1,7 @@
 # Finance Schema
 
 **Version:** 1.0
-**Status:** Approved logical schema
+**Status:** Approved schema implemented through BE-07 (local only)
 **Tables:** 8
 **Business requirements:** [Finance Domain](../domains/finance.md)
 **Standards:** [Database Standards](./STANDARDS.md)
@@ -691,22 +691,22 @@ Apply required foreign keys, uniqueness constraints, indexes and RLS policies.
 
 ## 15. Pending Implementation Decisions
 
-- Final payment method and adjustment type values.
+- Final payment method and adjustment type values. **Resolved for BE-07:** existing payment/refund methods and the six adjustment types listed above are enforced by database and Zod validation.
 - Financial rounding and discount calculation rules.
 - Fee agreement currency changes and historical currency handling.
 - Expense currency preservation if institute currency changes.
-- Exact installment numbering and rescheduling behavior.
+- Exact installment numbering and rescheduling behavior. **Resolved for BE-07:** replacement schedules use request order, supersede effective rows, and preserve/re-home effective allocations through append-only entries.
 - Meaning and foreign key of `superseded_by`.
 - Unallocated credit handling in overdue calculations.
-- Refund correction and reversal lifecycle.
-- Payment voiding when refunds already exist.
-- Receipt numbering and reissuance policies.
-- Receipt voiding actor and audit requirements.
-- Enrollment cancellation and financial settlement rules.
+- Refund correction and reversal lifecycle. **Resolved for BE-07:** refunds are immutable; payment corrections use allocation reversals and void-and-re-record.
+- Payment voiding when refunds already exist. **Resolved for BE-07:** a payment with any refund is not voidable.
+- Receipt numbering and reissuance policies. **Resolved for BE-07:** receipt snapshots are immutable; corrections use a new payment and receipt number.
+- Receipt voiding actor and audit requirements. **Resolved for BE-07:** the managing member and explicit void reason are recorded in the payment; receipt void metadata is retained.
+- Enrollment cancellation and financial settlement rules. **Resolved for BE-07:** cancellation is financially independent; settlement is explicit through adjustment/refund operations.
 - Financial taxation requirements.
 - Expense category and correction policies.
 - Exact financial permission mappings.
 - Transaction locking and idempotency implementation.
 - Historical financial document retention.
 
-The idempotency columns consolidate the approved final architecture review. Their exact implementation, proposed lifecycle values and unresolved financial correction mechanisms must be finalized before affected migrations or operations are implemented.
+The idempotency columns consolidate the approved final architecture review. BE-07 implements tenant-scoped idempotency with incompatible-key rejection and transactional replay for adjustment and refund creation.
