@@ -25,3 +25,4 @@ Track meaningful *completed* user-visible features and notable architectural cha
 # 2026-12-11
 
 - Implemented Milestone 02 BE-01 enquiry management and follow-up APIs, schema, RLS, permissions, and atomic RPCs locally. Admission conversion remains deferred to BE-03.
+- Implemented Milestone 02 BE-02 student profiles and guardian information locally: approved `students`/`student_documents` schema, private `shared_files` metadata, profile lifecycle/search/filter/pagination, conservative duplicate detection, bounded import/CSV export, document verification, and completion of the deferred enquiry-to-student tenant-aware FK. Student authentication, admissions, enrollments, and batch assignment remain deferred.
