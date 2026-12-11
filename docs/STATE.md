@@ -40,7 +40,7 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Milestone 02 BE-01 (STU-28) is implemented locally on `feat/student-enquiry-management`: enquiry, course-interest, and follow-up schema/RLS/RPCs plus authenticated `/v1/institutes/:instituteId/enquiries*` APIs. `student_id` remains nullable pending the approved `students` migration; admission conversion remains BE-03. Local migration replay, typecheck, lint, build, focused unit tests, and catalog/RLS verification pass. The unrelated full integration suite remains affected by the preserved local trial-override migration.
+Milestone 02 BE-02 (STU-29) is implemented locally on `feat/student-profiles-documents`: approved `students`/`student_documents` schema, shared private file metadata, tenant-aware enquiry relationship, JSONB guardian/education validation, profile lifecycle/search/filter/pagination, bounded import/CSV export, private documents and verification APIs. Student authentication, admissions, enrollments and batch assignment remain deferred. Local migration replay, typecheck, lint and build pass. The unrelated full integration suite remains affected by the preserved local trial-override/password-reset expectations.
 
 Milestone remediation closure completed on `codex/milestone-remediation-closure`. H1–H4 and M1–M6 are resolved locally with targeted regression evidence. Fixed independent filtered pagination totals, entitlement usage leakage, direct table/column subscription bypasses and false-valued archive filters. Reconciled 181 endpoint contracts. Ready for user review/acceptance with explicit nonblocking deferrals in `features/milestone-01-final-verification.md`; Student Lifecycle has not started.
 
@@ -55,10 +55,11 @@ Activation-link status follow-up is implemented locally: `POST /v1/auth/institut
 - Remaining Student Lifecycle tables/workflows after BE-01, plus Academic Operations (`04-academic-operations.md`), Finance (`05-student-finance.md`), and Website (`06-website.md`).
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
+- Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Review BE-01 and continue with the approved Student Lifecycle profile/admission slices, starting with the `students` migration that completes the deferred enquiry relationship. Local frontend integration can proceed using the verified private seed accounts and `FRONTEND_CONTRACTS.md`.
+Review BE-02 and continue with the approved Student Lifecycle admission/enrollment slice (BE-03). Student authentication remains a separate future slice. Local frontend integration can proceed using the verified private seed accounts and the BE-02 feature contract.
 
 ## Blockers
 

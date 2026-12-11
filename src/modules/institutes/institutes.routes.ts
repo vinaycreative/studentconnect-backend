@@ -42,7 +42,7 @@ import {
 } from './members/index.js';
 import { createInstituteRbacRouter } from './rbac/index.js';
 import { createProfessorsRouter } from './professors/index.js';
-import { createEnquiriesRouter } from '../students/index.js';
+import { createEnquiriesRouter, createStudentsRouter } from '../students/index.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
@@ -63,6 +63,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   professorAssignmentsRouter?: Router;
   professorSubjectsRouter?: Router;
   enquiriesRouter?: Router;
+  studentsRouter?: Router;
   professorScopedAcademicRouter?: Router;
   batchScopedProfessorRouter?: Router;
   publicInvitationsRouter?: Router;
@@ -324,6 +325,13 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
       subscriptionMiddleware: activeSubscription,
     });
   router.use('/:instituteId/enquiries', enquiriesRouter);
+
+  const studentsRouter = options.studentsRouter ?? createStudentsRouter({
+    authMiddleware: auth,
+    contextMiddleware: instituteContext,
+    subscriptionMiddleware: activeSubscription,
+  });
+  router.use('/:instituteId/students', studentsRouter);
 
   // Accessible workspaces & entitlement-gated additional institute creation (Task 03 §5)
   router.post('/', auth, publicWriteLimiter, controller.createAdditional);

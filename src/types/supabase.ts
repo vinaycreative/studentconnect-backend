@@ -1902,6 +1902,168 @@ export type Database = {
           },
         ];
       };
+      shared_files: {
+        Row: {
+          checksum: string | null;
+          created_at: string;
+          deleted_at: string | null;
+          id: string;
+          institute_id: string | null;
+          mime_type: string;
+          original_filename: string;
+          size_bytes: number;
+          status: string;
+          storage_key: string;
+          storage_provider: string;
+          uploaded_by_member_id: string | null;
+          uploaded_by_platform_auth_id: string | null;
+          uploaded_by_student_id: string | null;
+          visibility: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          checksum?: string | null;
+          created_at?: string;
+          deleted_at?: string | null;
+          id?: string;
+          institute_id?: string | null;
+          mime_type: string;
+          original_filename: string;
+          size_bytes?: number;
+          status?: string;
+          storage_key: string;
+          storage_provider: string;
+          uploaded_by_member_id?: string | null;
+          uploaded_by_platform_auth_id?: string | null;
+          uploaded_by_student_id?: string | null;
+          visibility?: string;
+        };
+        Update: {
+          checksum?: string | null;
+          created_at?: string;
+          deleted_at?: string | null;
+          id?: string;
+          institute_id?: string | null;
+          mime_type?: string;
+          original_filename?: string;
+          size_bytes?: number;
+          status?: string;
+          storage_key?: string;
+          storage_provider?: string;
+          uploaded_by_member_id?: string | null;
+          uploaded_by_platform_auth_id?: string | null;
+          uploaded_by_student_id?: string | null;
+          visibility?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_shared_files_member";
+            columns: ["institute_id", "uploaded_by_member_id"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_shared_files_platform_auth";
+            columns: ["uploaded_by_platform_auth_id"];
+            isOneToOne: false;
+            referencedRelation: "platform_auth";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_shared_files_student";
+            columns: ["institute_id", "uploaded_by_student_id"];
+            isOneToOne: false;
+            referencedRelation: "students";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "shared_files_institute_id_fkey";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      student_documents: {
+        Row: {
+          created_at: string;
+          description: string | null;
+          document_type: string;
+          file_id: string;
+          id: string;
+          institute_id: string;
+          name: string;
+          student_id: string;
+          updated_at: string;
+          uploaded_by: string;
+          verification_status: string;
+          verified_at: string | null;
+          verified_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          description?: string | null;
+          document_type: string;
+          file_id: string;
+          id?: string;
+          institute_id: string;
+          name: string;
+          student_id: string;
+          updated_at?: string;
+          uploaded_by: string;
+          verification_status?: string;
+          verified_at?: string | null;
+          verified_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          description?: string | null;
+          document_type?: string;
+          file_id?: string;
+          id?: string;
+          institute_id?: string;
+          name?: string;
+          student_id?: string;
+          updated_at?: string;
+          uploaded_by?: string;
+          verification_status?: string;
+          verified_at?: string | null;
+          verified_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_documents_file";
+            columns: ["institute_id", "file_id"];
+            isOneToOne: false;
+            referencedRelation: "shared_files";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_documents_student";
+            columns: ["institute_id", "student_id"];
+            isOneToOne: false;
+            referencedRelation: "students";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_documents_uploaded_by";
+            columns: ["institute_id", "uploaded_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_documents_verified_by";
+            columns: ["institute_id", "verified_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+        ];
+      };
       student_enquiries: {
         Row: {
           assigned_member_id: string | null;
@@ -1998,6 +2160,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "institutes";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_student_enquiries_student";
+            columns: ["institute_id", "student_id"];
+            isOneToOne: false;
+            referencedRelation: "students";
+            referencedColumns: ["institute_id", "id"];
           },
         ];
       };
@@ -2107,6 +2276,103 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "institute_members";
             referencedColumns: ["institute_id", "id"];
+          },
+        ];
+      };
+      students: {
+        Row: {
+          address: string | null;
+          auth_id: string | null;
+          blood_group: string | null;
+          city: string | null;
+          created_at: string;
+          created_by: string | null;
+          date_of_birth: string | null;
+          education_details: NonNullable<Json>;
+          email: string | null;
+          first_name: string;
+          gender: string | null;
+          guardian_details: NonNullable<Json>;
+          id: string;
+          institute_id: string;
+          last_name: string | null;
+          notes: string | null;
+          notification_preferences: NonNullable<Json>;
+          phone: string | null;
+          photo_url: string | null;
+          postal_code: string | null;
+          state: string | null;
+          status: string;
+          student_code: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address?: string | null;
+          auth_id?: string | null;
+          blood_group?: string | null;
+          city?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          date_of_birth?: string | null;
+          education_details?: NonNullable<Json>;
+          email?: string | null;
+          first_name: string;
+          gender?: string | null;
+          guardian_details?: NonNullable<Json>;
+          id?: string;
+          institute_id: string;
+          last_name?: string | null;
+          notes?: string | null;
+          notification_preferences?: NonNullable<Json>;
+          phone?: string | null;
+          photo_url?: string | null;
+          postal_code?: string | null;
+          state?: string | null;
+          status?: string;
+          student_code: string;
+          updated_at?: string;
+        };
+        Update: {
+          address?: string | null;
+          auth_id?: string | null;
+          blood_group?: string | null;
+          city?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          date_of_birth?: string | null;
+          education_details?: NonNullable<Json>;
+          email?: string | null;
+          first_name?: string;
+          gender?: string | null;
+          guardian_details?: NonNullable<Json>;
+          id?: string;
+          institute_id?: string;
+          last_name?: string | null;
+          notes?: string | null;
+          notification_preferences?: NonNullable<Json>;
+          phone?: string | null;
+          photo_url?: string | null;
+          postal_code?: string | null;
+          state?: string | null;
+          status?: string;
+          student_code?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_students_created_by";
+            columns: ["institute_id", "created_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_students_institute";
+            columns: ["institute_id"];
+            isOneToOne: false;
+            referencedRelation: "institutes";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -2441,6 +2707,42 @@ export type Database = {
         };
         Returns: Json;
       };
+      create_student_document: {
+        Args: {
+          p_checksum: string;
+          p_description?: string;
+          p_document_type: string;
+          p_institute_id: string;
+          p_mime_type: string;
+          p_name: string;
+          p_original_filename: string;
+          p_size_bytes: number;
+          p_storage_key: string;
+          p_storage_provider: string;
+          p_student_id: string;
+        };
+        Returns: {
+          created_at: string;
+          description: string | null;
+          document_type: string;
+          file_id: string;
+          id: string;
+          institute_id: string;
+          name: string;
+          student_id: string;
+          updated_at: string;
+          uploaded_by: string;
+          verification_status: string;
+          verified_at: string | null;
+          verified_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "student_documents";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       create_student_enquiry: {
         Args: {
           p_assigned_member_id?: string;
@@ -2514,6 +2816,59 @@ export type Database = {
         SetofOptions: {
           from: "*";
           to: "student_enquiry_followups";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      create_student_profile: {
+        Args: {
+          p_address?: string;
+          p_blood_group?: string;
+          p_city?: string;
+          p_date_of_birth?: string;
+          p_education_details?: Json;
+          p_email?: string;
+          p_first_name: string;
+          p_gender?: string;
+          p_guardian_details?: Json;
+          p_institute_id: string;
+          p_last_name?: string;
+          p_notes?: string;
+          p_notification_preferences?: Json;
+          p_phone?: string;
+          p_photo_url?: string;
+          p_postal_code?: string;
+          p_state?: string;
+        };
+        Returns: {
+          address: string | null;
+          auth_id: string | null;
+          blood_group: string | null;
+          city: string | null;
+          created_at: string;
+          created_by: string | null;
+          date_of_birth: string | null;
+          education_details: NonNullable<Json>;
+          email: string | null;
+          first_name: string;
+          gender: string | null;
+          guardian_details: NonNullable<Json>;
+          id: string;
+          institute_id: string;
+          last_name: string | null;
+          notes: string | null;
+          notification_preferences: NonNullable<Json>;
+          phone: string | null;
+          photo_url: string | null;
+          postal_code: string | null;
+          state: string | null;
+          status: string;
+          student_code: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "students";
           isOneToOne: true;
           isSetofReturn: false;
         };
@@ -3095,6 +3450,61 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      update_student_profile: {
+        Args: {
+          p_address?: string;
+          p_blood_group?: string;
+          p_city?: string;
+          p_date_of_birth?: string;
+          p_education_details?: Json;
+          p_email?: string;
+          p_first_name?: string;
+          p_gender?: string;
+          p_guardian_details?: Json;
+          p_institute_id: string;
+          p_last_name?: string;
+          p_notes?: string;
+          p_notification_preferences?: Json;
+          p_phone?: string;
+          p_photo_url?: string;
+          p_postal_code?: string;
+          p_state?: string;
+          p_status?: string;
+          p_student_id: string;
+        };
+        Returns: {
+          address: string | null;
+          auth_id: string | null;
+          blood_group: string | null;
+          city: string | null;
+          created_at: string;
+          created_by: string | null;
+          date_of_birth: string | null;
+          education_details: NonNullable<Json>;
+          email: string | null;
+          first_name: string;
+          gender: string | null;
+          guardian_details: NonNullable<Json>;
+          id: string;
+          institute_id: string;
+          last_name: string | null;
+          notes: string | null;
+          notification_preferences: NonNullable<Json>;
+          phone: string | null;
+          photo_url: string | null;
+          postal_code: string | null;
+          state: string | null;
+          status: string;
+          student_code: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "students";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       upsert_subscription_override: {
         Args: {
           p_feature_id: string;
@@ -3104,6 +3514,35 @@ export type Database = {
           p_subscription_id: string;
         };
         Returns: Json;
+      };
+      verify_student_document: {
+        Args: {
+          p_document_id: string;
+          p_institute_id: string;
+          p_student_id: string;
+          p_verification_status: string;
+        };
+        Returns: {
+          created_at: string;
+          description: string | null;
+          document_type: string;
+          file_id: string;
+          id: string;
+          institute_id: string;
+          name: string;
+          student_id: string;
+          updated_at: string;
+          uploaded_by: string;
+          verification_status: string;
+          verified_at: string | null;
+          verified_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "student_documents";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
     };
     Enums: {
