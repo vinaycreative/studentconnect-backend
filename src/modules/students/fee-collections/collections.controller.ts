@@ -12,5 +12,6 @@ export const createCollectionsController = (service: CollectionsService) => ({
   allocate: async (req: Request, res: Response) => { const a = auth(req); const p = paymentParamsSchema.parse(req.params); const input = manualAllocationSchema.parse(req.body); res.json({ data: await service.allocate(a.token, a.context, p.paymentId, input) }); },
   receipts: async (req: Request, res: Response) => { const a = auth(req); const q = receiptQuerySchema.parse(req.query); const result = await service.receipts(a.token, a.context, q); res.json({ data: { receipts: result.receipts }, pagination: { total: result.total, limit: q.limit, offset: q.offset } }); },
   receipt: async (req: Request, res: Response) => { const a = auth(req); const p = receiptParamsSchema.parse(req.params); res.json({ data: { receipt: await service.receipt(a.token, a.context, p.receiptId) } }); },
+  paymentReceipt: async (req: Request, res: Response) => { const a = auth(req); const p = paymentParamsSchema.parse(req.params); res.json({ data: { receipt: await service.paymentReceipt(a.token, a.context, p.paymentId) } }); },
   report: async (req: Request, res: Response) => { const a = auth(req); const q = collectionReportQuerySchema.parse(req.query); res.json({ data: await service.report(a.token, a.context, q) }); },
 });

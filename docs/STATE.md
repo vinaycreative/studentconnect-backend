@@ -41,11 +41,14 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Milestone 02 BE-09 (STU-36) integration verification is complete locally for BE-01 through BE-08. Clean replay and seed, security/catalog checks, the complete suite, typecheck, lint and build all pass. The verification report is in `features/milestone-02-final-verification.md`.
+Milestone 02 — Workflow & Usability Refinement: BE-10 Complete Admission API Contract is implemented and verified locally on branch `feat/complete-admission-api-contract`.
 
-Approved local remediation fixed password-reset token replay and a professor-assignment concurrency deadlock response. Trial-behavior fixture updates preserve historical trial records and do not change production commercial policy. No remote database operation or deployment was performed.
+- Applied migration `supabase/migrations/20261216170000_complete_admission_api_contract.sql` locally (`npx supabase migration up --local`; no destructive reset or remote operation).
+- Extended `POST /v1/institutes/:instituteId/admissions` to reuse full `students` profile validation (`photo_url`, `blood_group`, `address`, `city`, `state`, `postal_code`, `guardian_details`, `education_details`, `notification_preferences`, `notes`), support non-destructive missing-field completion during enquiry conversion and existing-student reuse, enforce batch session compatibility and temporal overlap checks, validate zero-fee/installment/discount rules cleanly, and return `{ enrollment, student_id, student, fee_agreement_id, fee_agreement, installments, batch_assignment, replayed }` on both fresh creation and idempotent replay.
+- Fixed `GET /v1/institutes/:instituteId/payments/:paymentId/receipt` lookup by `paymentId` and aligned `collections.routes.ts` read permissions (`student.fees.read` or `student.fees.manage`) with RLS and `fees.routes.ts`.
+- Added unit (`tests/student-admissions.unit.test.ts`) and live Supabase integration coverage (`tests/student-admissions.integration.test.ts`) and fixed date-coupled fixtures in `tests/student-fee-collections.integration.test.ts` and `tests/student-fee-adjustments.integration.test.ts`.
 
-Activation-link status follow-up is implemented locally: `POST /v1/auth/institute/activation/status` returns `pending_activation`, `expired`, `already_activated`, or `invalid`; consumed hashes are retained one-way with lifecycle state only. CRM activation UI now shows a dedicated already-activated state.
+Prior Milestone 02 BE-09 (STU-36) verification report remains in `features/milestone-02-final-verification.md`. No remote database operation or deployment was performed.
 
 ## Pending
 

@@ -11,6 +11,7 @@ export const createCollectionsService = () => ({
   get: async (token: string, context: InstituteContext, paymentId: string) => { const result = await repository.getPayment(token, context.instituteId, paymentId); if (!result) throw new AppError(404, 'PAYMENT_NOT_FOUND', 'Payment not found'); return result; },
   receipts: (token: string, context: InstituteContext, query: ReceiptQuery) => repository.listReceipts(token, context.instituteId, query),
   receipt: async (token: string, context: InstituteContext, receiptId: string) => { const result = await repository.getReceipt(token, context.instituteId, receiptId); if (!result) throw new AppError(404, 'RECEIPT_NOT_FOUND', 'Receipt not found'); return result; },
+  paymentReceipt: async (token: string, context: InstituteContext, paymentId: string) => { const result = await repository.getReceiptByPayment(token, context.instituteId, paymentId); if (!result) throw new AppError(404, 'RECEIPT_NOT_FOUND', 'Receipt not found'); return result; },
   report: (token: string, context: InstituteContext, query: Pick<PaymentQuery, 'branch_id' | 'from' | 'to'>) => repository.collectionReport(token, context.instituteId, query),
 });
 

@@ -88,6 +88,12 @@ export async function getReceipt(token: string, instituteId: string, receiptId: 
   return data;
 }
 
+export async function getReceiptByPayment(token: string, instituteId: string, paymentId: string) {
+  const { data, error } = await dbFor(token).from('student_fee_receipts').select('*').eq('institute_id', instituteId).eq('payment_id', paymentId).is('voided_at', null).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function collectionReport(token: string, instituteId: string, query: Pick<PaymentQuery, 'branch_id' | 'from' | 'to'>) {
   let request = dbFor(token).from('student_fee_payments').select('id,fee_agreement_id,branch_id,amount,status,payment_method,payment_date').eq('institute_id', instituteId);
   if (query.branch_id) request = request.eq('branch_id', query.branch_id);

@@ -2,6 +2,10 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+## 2026-12-16
+
+- Implemented Milestone 02 BE-10 Complete Admission API Contract locally: extended `POST /v1/institutes/:instituteId/admissions` to support all student profile fields (personal, multiple guardians, previous education, notification preferences), safe non-destructive missing-field completion during enquiry conversion and existing-student reuse, aligned duplicate-student and batch-session/temporal-overlap validation, consistent full identifier/snapshot payloads on initial and idempotent replay responses, `fee_agreement_id` on `GET /enrollments/:enrollmentId`, and fixed `GET /payments/:paymentId/receipt` retrieval by `paymentId`. No remote migration was applied. See `features/admissions-course-enrollment.md`.
+
 ## 2026-12-11
 
 - Completed Milestone 02 BE-09 local integration verification for BE-01–BE-08: clean migration replay and seed, security/catalog regression, 38 test files / 134 tests, typecheck, lint and build all pass. Fixed password-reset token replay and professor-assignment deadlock response handling; no remote migration or deployment was performed. See `features/milestone-02-final-verification.md`.
