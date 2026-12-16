@@ -275,3 +275,9 @@ grant execute on function public.create_student_enquiry(uuid,text,text,text,text
 grant execute on function public.update_student_enquiry(uuid,uuid,text,text,text,text,text,text,jsonb,uuid,uuid,text,text,text,uuid[]) to authenticated;
 grant execute on function public.create_student_enquiry_followup(uuid,uuid,uuid,text,text,text,timestamptz,timestamptz,text) to authenticated;
 grant execute on function public.update_student_enquiry_followup(uuid,uuid,uuid,text,text,text,timestamptz,timestamptz,text) to authenticated;
+
+grant execute on function private.can_access_student_enquiry(uuid, uuid)
+  to authenticated, service_role;
+
+grant execute on function private.can_manage_student_enquiry(uuid, uuid)
+  to authenticated, service_role;

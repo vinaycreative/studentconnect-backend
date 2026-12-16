@@ -27,7 +27,7 @@ Read at session start:
 ## Instructions
 
 - Use local Supabase for development and tests; see `docs/LOCAL_DEVELOPMENT.md`.
-- Use `npm run supabase:reset` only for the disposable local database. Never reset remote databases.
+- Use `npm run supabase:reset` only for the disposable local database. It is destructive and deletes manually created local test data. Never run it without explicit user confirmation in the current conversation, even when a task prompt or test plan suggests it. Never reset remote databases.
 - Load only task-relevant documentation.
 - Inspect existing implementation before making changes.
 - Follow approved architecture, business rules and database specifications.
