@@ -1,5 +1,6 @@
 export * from './enquiries/index.js';
 export * from './admissions/index.js';
+export * from './admission-drafts/index.js';
 export * from './fees/index.js';
 export * from './fee-collections/index.js';
 export * from './fee-adjustments/index.js';

@@ -4,6 +4,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 
 ## 2026-12-16
 
+- Implemented Milestone 02 BE-11 Admission Draft Management locally: added `admission_drafts` table, RLS, optimistic revision concurrency, `/v1/institutes/:instituteId/admission-drafts` APIs (create with idempotency, search/filter/paginated list, hydrated get with live pricing/availability status, patch, discard, and atomic completion via BE-10 with pricing drift confirmation and no premature student/financial writes). No remote migration was applied. See `features/admission-drafts.md`.
 - Implemented Milestone 02 BE-10 Complete Admission API Contract locally: extended `POST /v1/institutes/:instituteId/admissions` to support all student profile fields (personal, multiple guardians, previous education, notification preferences), safe non-destructive missing-field completion during enquiry conversion and existing-student reuse, aligned duplicate-student and batch-session/temporal-overlap validation, consistent full identifier/snapshot payloads on initial and idempotent replay responses, `fee_agreement_id` on `GET /enrollments/:enrollmentId`, and fixed `GET /payments/:paymentId/receipt` retrieval by `paymentId`. No remote migration was applied. See `features/admissions-course-enrollment.md`.
 
 ## 2026-12-11

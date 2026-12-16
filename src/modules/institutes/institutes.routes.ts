@@ -42,7 +42,7 @@ import {
 } from './members/index.js';
 import { createInstituteRbacRouter } from './rbac/index.js';
 import { createProfessorsRouter } from './professors/index.js';
-import { createAdmissionsRouter, createAdjustmentsRouter, createBatchAllocationsRouter, createCollectionsRouter, createEnquiriesRouter, createFeesRouter, createStudentsRouter } from '../students/index.js';
+import { createAdmissionDraftsRouter, createAdmissionsRouter, createAdjustmentsRouter, createBatchAllocationsRouter, createCollectionsRouter, createEnquiriesRouter, createFeesRouter, createStudentsRouter } from '../students/index.js';
 import { createExpensesRouter } from '../finance/index.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
@@ -66,6 +66,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   enquiriesRouter?: Router;
   studentsRouter?: Router;
   admissionsRouter?: Router;
+  admissionDraftsRouter?: Router;
   professorScopedAcademicRouter?: Router;
   batchScopedProfessorRouter?: Router;
   publicInvitationsRouter?: Router;
@@ -342,6 +343,12 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   });
   router.use('/:instituteId/admissions', admissionsRouter);
   router.use('/:instituteId/enrollments', admissionsRouter);
+  const admissionDraftsRouter = options.admissionDraftsRouter ?? createAdmissionDraftsRouter({
+    authMiddleware: auth,
+    contextMiddleware: instituteContext,
+    subscriptionMiddleware: activeSubscription,
+  });
+  router.use('/:instituteId/admission-drafts', admissionDraftsRouter);
   router.use('/:instituteId/fee-agreements', createFeesRouter({
     authMiddleware: auth,
     contextMiddleware: instituteContext,

@@ -41,12 +41,11 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Milestone 02 — Workflow & Usability Refinement: BE-10 Complete Admission API Contract is implemented and verified locally on branch `feat/complete-admission-api-contract`.
+Milestone 02 — Workflow & Usability Refinement: BE-10 Complete Admission API Contract and BE-11 Admission Draft Management are implemented and verified locally on branch `feat/complete-admission-api-contract`.
 
-- Applied migration `supabase/migrations/20261216170000_complete_admission_api_contract.sql` locally (`npx supabase migration up --local`; no destructive reset or remote operation).
-- Extended `POST /v1/institutes/:instituteId/admissions` to reuse full `students` profile validation (`photo_url`, `blood_group`, `address`, `city`, `state`, `postal_code`, `guardian_details`, `education_details`, `notification_preferences`, `notes`), support non-destructive missing-field completion during enquiry conversion and existing-student reuse, enforce batch session compatibility and temporal overlap checks, validate zero-fee/installment/discount rules cleanly, and return `{ enrollment, student_id, student, fee_agreement_id, fee_agreement, installments, batch_assignment, replayed }` on both fresh creation and idempotent replay.
-- Fixed `GET /v1/institutes/:instituteId/payments/:paymentId/receipt` lookup by `paymentId` and aligned `collections.routes.ts` read permissions (`student.fees.read` or `student.fees.manage`) with RLS and `fees.routes.ts`.
-- Added unit (`tests/student-admissions.unit.test.ts`) and live Supabase integration coverage (`tests/student-admissions.integration.test.ts`) and fixed date-coupled fixtures in `tests/student-fee-collections.integration.test.ts` and `tests/student-fee-adjustments.integration.test.ts`.
+- BE-10 (`supabase/migrations/20261216170000_complete_admission_api_contract.sql`): extended `POST /v1/institutes/:instituteId/admissions` for full student profile fields, non-destructive missing-field completion during enquiry conversion and profile reuse, batch session/overlap alignment, complete initial & replay response identifiers, `fee_agreement_id` on `GET /enrollments/:enrollmentId`, and fixed `GET /payments/:paymentId/receipt`.
+- BE-11 (`supabase/migrations/20261216180000_admission_drafts.sql`): added `public.admission_drafts` table, RLS, and transactional RPCs with `/v1/institutes/:instituteId/admission-drafts` CRUD, search/filter/pagination, optimistic revision concurrency, sensitive payment key rejection, discard lifecycle, price/availability drift detection, and atomic completion via BE-10 (`create_student_admission`).
+- Applied both migrations locally (`npx supabase migration up --local`; no destructive reset or remote operation). Added unit and live Supabase integration tests (`tests/student-admissions.*.ts`, `tests/admission-drafts.*.ts`).
 
 Prior Milestone 02 BE-09 (STU-36) verification report remains in `features/milestone-02-final-verification.md`. No remote database operation or deployment was performed.
 
