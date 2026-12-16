@@ -7,12 +7,12 @@
 
 - `POST /v1/institutes/:instituteId/fee-agreements/:agreementId/adjustments` appends an obligation adjustment and optionally accepts a replacement schedule.
 - `POST /v1/institutes/:instituteId/fee-agreements/:agreementId/installments/reschedule` supersedes the effective schedule and creates a reconciled replacement schedule.
-- `GET /v1/institutes/:instituteId/fee-adjustments` and `GET /v1/institutes/:instituteId/fee-refunds` expose immutable history.
+- `GET /v1/institutes/:instituteId/fee-adjustments` and `GET /v1/institutes/:instituteId/fee-refunds` expose immutable history with `student_id`, `enrollment_id`, and `fee_agreement_id` filters scoped under RLS.
 - `POST /v1/institutes/:instituteId/payments/:paymentId/refunds` records a partial/full external refund and allocation reversals.
 - `POST /v1/institutes/:instituteId/payments/:paymentId/void` voids a pending/confirmed payment, reverses allocations and voids its effective receipt.
 - `POST /v1/institutes/:instituteId/allocations/:allocationId/reverse` records an allocation correction.
 
-All mutations use `fees.enabled`, active subscription and `student.fees.manage`; reads use `student.fees.read`. RLS and enrollment/refund-branch authorization enforce tenant and branch isolation.
+All mutations use `fees.enabled`, active subscription and `student.fees.manage`; reads accept `student.fees.read` or `student.fees.manage`. RLS and enrollment/refund-branch authorization enforce tenant and branch isolation.
 
 ## Resolved decisions
 

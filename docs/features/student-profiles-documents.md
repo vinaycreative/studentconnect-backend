@@ -9,10 +9,11 @@ Authenticated, subscription-gated institute CRM members use:
 
 - `GET /v1/institutes/:instituteId/students` — deterministic search, status/contact filters and offset pagination.
 - `GET /v1/institutes/:instituteId/students/:studentId` — profile detail.
+- `GET /v1/institutes/:instituteId/students/:studentId/overview` — permission- and branch-scoped profile overview combining `student`, `enrollment_summary`, consolidated `financial_summary` (`total_original_fee`, `total_discount_amount`, `total_scholarship_amount`, `total_additional_charges`, `total_agreed_fee`, `total_adjustment_net`, `total_effective_fee`, `total_paid_amount`, `total_refunded_amount`, `total_outstanding_balance`, `total_overdue_amount`, `total_unallocated_credit`, `next_due_date` — `null` if `fees.enabled` is false or `student.fees.read`/`manage` is absent), `document_summary`, and linked `enquiries` conversion history (`null` when the section permission is absent).
 - `POST /v1/institutes/:instituteId/students` and `PATCH .../:studentId` — profile lifecycle management.
 - `POST /v1/institutes/:instituteId/students/import` — bounded bulk JSON import (up to 1,000 validated rows).
 - `GET /v1/institutes/:instituteId/students/export` — CSV export of the authorized profile list.
-- `GET .../:studentId/documents`, `POST .../:studentId/documents`, and `PATCH .../:studentId/documents/:documentId` — private document metadata, upload references and verification/rejection.
+- `GET .../:studentId/documents`, `POST .../:studentId/documents`, and `PATCH .../:studentId/documents/:documentId` — private document metadata (list hydrates linked `shared_files` `file` metadata in a batched lookup), upload references and verification/rejection. Note: `shared_files` and `student_documents` store private metadata and storage key references only; an object-storage upload/download adapter and signed URL issuance remain unimplemented.
 
 Responses use the existing `{ data }` and `{ data, pagination }` contracts. Profile and document permissions are separate (`student.profiles.*`, `student.documents.*`). Existing institute authentication, subscription enforcement, tenant RLS and role initialization are reused.
 

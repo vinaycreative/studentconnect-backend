@@ -6,6 +6,7 @@ const auth=(req:Request)=>{if(!req.instituteAuth)throw new AppError(401,'UNAUTHE
 export const createStudentsController=(service:StudentsService)=>({
  list:async(req:Request,res:Response)=>{const a=auth(req);studentInstituteParamsSchema.parse(req.params);const q=listStudentsQuerySchema.parse(req.query);const r=await service.list(a.token,a.context,q);res.json({data:{students:r.students},pagination:{total:r.total,limit:q.limit,offset:q.offset}});},
  get:async(req:Request,res:Response)=>{const a=auth(req);const p=studentParamsSchema.parse(req.params);res.json({data:{student:await service.get(a.token,a.context,p.studentId)}});},
+ overview:async(req:Request,res:Response)=>{const a=auth(req);const p=studentParamsSchema.parse(req.params);res.json({data:await service.overview(a.token,a.context,req.instituteRbac,p.studentId)});},
  create:async(req:Request,res:Response)=>{const a=auth(req);studentInstituteParamsSchema.parse(req.params);res.status(201).json({data:{student:await service.create(a.token,a.context,createStudentSchema.parse(req.body??{}))}});},
  update:async(req:Request,res:Response)=>{const a=auth(req);const p=studentParamsSchema.parse(req.params);res.json({data:{student:await service.update(a.token,a.context,p.studentId,updateStudentSchema.parse(req.body??{}))}});},
  documents:async(req:Request,res:Response)=>{const a=auth(req);const p=studentParamsSchema.parse(req.params);res.json({data:{documents:await service.documents(a.token,a.context,p.studentId)}});},

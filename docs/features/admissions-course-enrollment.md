@@ -8,8 +8,8 @@
 Authenticated, subscription-gated institute members use:
 
 - `POST /v1/institutes/:instituteId/admissions` — atomically create or reuse a student profile, create one course enrollment and fee agreement, create the applicable installment schedule, optionally assign an initial batch, and convert the selected enquiry.
-- `GET /v1/institutes/:instituteId/enrollments` — deterministic, tenant- and branch-authorized enrollment queries with student, course, branch, session and lifecycle filters.
-- `GET /v1/institutes/:instituteId/enrollments/:enrollmentId` — enrollment detail with `fee_agreement_id`, `fee_agreement`, `installments` and historical `batch_assignments`.
+- `GET /v1/institutes/:instituteId/enrollments` — deterministic, tenant- and branch-authorized enrollment queries with student, course, branch, session and lifecycle filters, hydrated in batch with `course`, `branch`, `session`, `current_batch_assignment` (with nested `batch`), and `batch_assignments` history.
+- `GET /v1/institutes/:instituteId/enrollments/:enrollmentId` — enrollment detail with `fee_agreement_id`, `fee_agreement`, `installments`, hydrated `course`/`branch`/`session`, `current_batch_assignment`, and historical `batch_assignments`.
 
 ### BE-10 Unified Registration & Initial Payment Integration
 

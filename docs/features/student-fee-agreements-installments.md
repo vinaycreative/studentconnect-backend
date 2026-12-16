@@ -7,7 +7,7 @@
 ## Scope and contracts
 
 - Admission remains the atomic write boundary for the one enrollment-specific `student_fee_agreements` row and its initial `student_fee_installments` schedule.
-- `GET /v1/institutes/:instituteId/fee-agreements` lists authorized agreements with embedded schedules and pagination. It supports `enrollment_id`, `branch_id`, and `due_status` filters.
+- `GET /v1/institutes/:instituteId/fee-agreements` lists authorized agreements with embedded schedules, course/branch enrollment context, and pagination using batched queries (no N+1 agreement hydration). It supports `student_id`, `enrollment_id`, `branch_id`, and `due_status` filters. Each `financial_summary` includes `adjustment_net_amount`, `overdue_amount`, and `next_due_date` alongside paid/credited/outstanding balances.
 - `GET /v1/institutes/:instituteId/fee-agreements/:agreementId` returns one agreement and its schedule.
 - `GET /v1/institutes/:instituteId/fee-agreements/enrollment/:enrollmentId` returns the agreement for one enrollment.
 - All agreement and installment reads require `fees.enabled`, an active subscription, `student.fees.read` or `student.fees.manage`, and enrollment branch authorization.
