@@ -743,9 +743,8 @@ describeLive('Milestone 02 — BE-10 complete admission API contract (local Supa
     if (courseErr || !courseA) throw courseErr ?? new Error('Course insert failed');
 
     // Receptionist restricted to mainBranchId ONLY:
-    // - CAN admit on mainBranchId without student.fees.manage
+    // - CAN admit and collect payment on mainBranchId
     // - CANNOT admit on branch2Id (403)
-    // - CANNOT collect payment without student.fees.manage (403)
     const receptionist = await createMemberWithRole({
       instituteId: instA.instituteId,
       email: `rec.${instA.suffix}@example.com`,
@@ -802,7 +801,7 @@ describeLive('Milestone 02 — BE-10 complete admission API contract (local Supa
       })
       .expect(403);
 
-    // Receptionist cannot collect payment without student.fees.manage
+    // Receptionist can collect the initial payment for front-desk admissions.
     await request(app)
       .post(`/v1/institutes/${instA.instituteId}/fee-agreements/${recAgreementId}/payments`)
       .set('Authorization', `Bearer ${receptionist.token}`)
@@ -812,7 +811,7 @@ describeLive('Milestone 02 — BE-10 complete admission API contract (local Supa
         payment_method: 'cash',
         idempotency_key: `rec-pay-${instA.suffix}`,
       })
-      .expect(403);
+      .expect(201);
 
     // Accountant (with student.fees.manage) CAN collect payment and retrieve receipt
     const accountant = await createMemberWithRole({

@@ -291,3 +291,11 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Decision:** Add only the approved `institute_expenses` table. Use the eight documented categories and six existing external payment methods. Generate institute-scoped `EXP-YYYY-######` codes under an advisory transaction lock and require tenant-scoped idempotency. Add `finance.expenses.read` and `finance.expenses.manage`; administrator and accountant roles receive both. Branch expenses require access to their active branch. Institute-wide expenses require owner/all-branch access for both management and visibility. Supporting documents reuse private `shared_files` metadata and must belong to the same tenant and be available. Corrections void the original with an actor, timestamp, and required reason; a replacement is a new expense. Reports exclude voided rows and aggregate from authoritative expense records.
 - **Reason:** Resolves the BE-08 pending category, numbering, permission, visibility, supporting-file, reporting and correction decisions without introducing vendors, payroll, taxation, an audit table, or a general ledger.
 - **Affected files:** `docs/features/institute-expenses.md`, `docs/DECISIONS.md`, `docs/database/04-finance.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `supabase/migrations/20261211170000_institute_expenses.sql`, `src/modules/finance/expenses/`
+
+### DEC-2026-028 — Receptionist Initial Fee Collection Access
+
+- **Date:** 2026-12-16
+- **Status:** Approved
+- **Decision:** Grant the predefined Receptionist role `student.fees.manage` in addition to `student.fees.read`, because front-desk admission completion records the initial payment and produces the receipt. Keep Counselor read-only and preserve Accountant fee-management access. Backfill existing Receptionist roles and apply the same mapping to roles created for future institutes.
+- **Reason:** The unified admission workflow otherwise succeeds through enrollment creation and then fails at the payment step with `PERMISSION_DENIED`, leaving receptionists unable to complete a normal admission.
+- **Affected files:** `docs/DECISIONS.md`, `docs/features/student-fee-collections-receipts.md`, `supabase/migrations/20261216200000_receptionist_fee_collection_permission.sql`, `tests/student-admissions.integration.test.ts`
