@@ -1,8 +1,9 @@
-import { userDb } from '../../../config/db.js';
+import { adminDb, userDb } from '../../../config/db.js';
 import type { Database } from '../../../types/supabase.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import type { CreateEnquiryInput, CreateFollowupInput, ListEnquiriesQuery, UpdateEnquiryInput, UpdateFollowupInput } from './enquiries.schema.js';
-import type { StudentEnquiry, StudentEnquiryFollowup } from './enquiries.types.js';
+import type { SubmitPublicEnquiryInput } from './public-enquiries.schema.js';
+import type { PublicEnquirySubmissionResult, StudentEnquiry, StudentEnquiryFollowup } from './enquiries.types.js';
 
 type EnquiryRow = Database['public']['Tables']['student_enquiries']['Row'];
 type FollowupRow = Database['public']['Tables']['student_enquiry_followups']['Row'];
@@ -66,3 +67,46 @@ export async function updateEnquiry(accessToken: string, instituteId: string, en
 export async function listFollowups(accessToken: string, instituteId: string, enquiryId: string) { const { data, error } = await userDb(accessToken).from('student_enquiry_followups').select(followupFields).eq('institute_id', instituteId).eq('enquiry_id', enquiryId).order('created_at', { ascending: false }); if (error) throw error; return (data ?? []).map((row) => toFollowup(row as FollowupRow)); }
 export async function createFollowup(accessToken: string, instituteId: string, enquiryId: string, input: CreateFollowupInput) { const { data, error } = await userDb(accessToken).rpc('create_student_enquiry_followup', { p_institute_id: instituteId, p_enquiry_id: enquiryId, p_member_id: input.member_id, p_interaction_type: input.interaction_type, p_notes: input.notes ?? null, p_outcome: input.outcome ?? null, p_followup_at: input.followup_at ?? null, p_completed_at: input.completed_at ?? null, p_status: input.status } as never); if (error) mapError(error); return toFollowup(data as unknown as FollowupRow); }
 export async function updateFollowup(accessToken: string, instituteId: string, enquiryId: string, followupId: string, input: UpdateFollowupInput) { const { data, error } = await userDb(accessToken).rpc('update_student_enquiry_followup', { p_institute_id: instituteId, p_enquiry_id: enquiryId, p_followup_id: followupId, p_interaction_type: input.interaction_type ?? null, p_notes: input.notes ?? null, p_outcome: input.outcome ?? null, p_followup_at: input.followup_at ?? null, p_completed_at: input.completed_at ?? null, p_status: input.status ?? null } as never); if (error) mapError(error); return toFollowup(data as unknown as FollowupRow); }
+
+export async function submitPublicEnquiry(
+  instituteSlug: string,
+  input: SubmitPublicEnquiryInput,
+): Promise<PublicEnquirySubmissionResult> {
+  const { data, error } = await adminDb().rpc('service_submit_public_student_enquiry' as never, {
+    p_institute_identifier: instituteSlug,
+    p_student_name: input.student_name,
+    p_email: input.email ?? null,
+    p_phone: input.phone ?? null,
+    p_guardian_name: input.guardian_name ?? null,
+    p_guardian_phone: input.guardian_phone ?? null,
+    p_branch_id: input.branch_id ?? null,
+    p_message: input.message ?? null,
+    p_course_ids: input.course_ids,
+    p_idempotency_key: input.idempotency_key ?? null,
+  } as never);
+
+  if (error) {
+    const message = error.message ?? '';
+    if (message.includes('INSTITUTE_NOT_FOUND')) {
+      throw new AppError(404, 'INSTITUTE_NOT_FOUND', 'Institute not found');
+    }
+    if (message.includes('INSTITUTE_NOT_AVAILABLE')) {
+      throw new AppError(403, 'INSTITUTE_UNAVAILABLE', 'Institute is not currently accepting public enquiries');
+    }
+    if (message.includes('INVALID_BRANCH_SELECTION')) {
+      throw new AppError(400, 'INVALID_BRANCH_SELECTION', 'Selected branch is not available for this institute');
+    }
+    if (message.includes('INVALID_COURSE_SELECTION')) {
+      throw new AppError(400, 'INVALID_COURSE_SELECTION', 'One or more selected courses are not available');
+    }
+    if (message.includes('IDEMPOTENCY_KEY_REUSE')) {
+      throw new AppError(409, 'IDEMPOTENCY_KEY_REUSE', 'Idempotency key was already used with different enquiry details');
+    }
+    if (message.includes('STUDENT_NAME_REQUIRED') || message.includes('CONTACT_METHOD_REQUIRED')) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Valid student name and at least one contact method are required');
+    }
+    throw new AppError(400, 'PUBLIC_ENQUIRY_FAILED', 'Unable to submit enquiry');
+  }
+
+  return data as unknown as PublicEnquirySubmissionResult;
+}

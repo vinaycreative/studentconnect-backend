@@ -19,5 +19,38 @@ export const reschedule = (t: string, i: string, a: string, v: RescheduleInput) 
 export const recordRefund = (t: string, i: string, p: string, v: RefundInput) => rpc(t, 'record_student_fee_refund', { p_institute_id:i, p_payment_id:p, p_branch_id:v.branch_id, p_amount:v.amount, p_refund_method:v.refund_method, p_refund_date:v.refund_date, p_transaction_reference:v.transaction_reference ?? null, p_reason:v.reason, p_idempotency_key:v.idempotency_key });
 export const voidPayment = (t: string, i: string, p: string, reason: string) => rpc(t, 'void_student_fee_payment', { p_institute_id:i, p_payment_id:p, p_reason:reason });
 export const reverseAllocation = (t: string, i: string, a: string, v: AllocationReverseInput) => rpc(t, 'reverse_student_fee_allocation', { p_institute_id:i, p_allocation_id:a, p_amount:v.amount, p_reason:v.reason });
-export async function listAdjustments(t: string, i: string, q: AdjustmentQuery) { let r = userDb(t).from('student_fee_adjustments').select('*',{count:'exact'}).eq('institute_id',i).order('created_at',{ascending:false}).range(q.offset,q.offset+q.limit-1); if(q.fee_agreement_id) r=r.eq('fee_agreement_id',q.fee_agreement_id); const {data,count,error}=await r; if(error)throw error; return {adjustments:data??[],total:count??0}; }
-export async function listRefunds(t: string, i: string, q: RefundQuery) { let r = userDb(t).from('student_fee_refunds').select('*',{count:'exact'}).eq('institute_id',i).order('created_at',{ascending:false}).range(q.offset,q.offset+q.limit-1); if(q.payment_id)r=r.eq('payment_id',q.payment_id); if(q.fee_agreement_id)r=r.eq('fee_agreement_id',q.fee_agreement_id); const {data,count,error}=await r; if(error)throw error; return {refunds:data??[],total:count??0}; }
+async function resolveAgreementIds(
+  t: string,
+  i: string,
+  scope: { student_id?: string; enrollment_id?: string; fee_agreement_id?: string },
+): Promise<string[] | null> {
+  if (!scope.student_id && !scope.enrollment_id) {
+    return scope.fee_agreement_id ? [scope.fee_agreement_id] : null;
+  }
+  let query = userDb(t)
+    .from('student_fee_agreements')
+    .select('id,student_enrollments!inner(student_id)')
+    .eq('institute_id', i);
+  if (scope.fee_agreement_id) query = query.eq('id', scope.fee_agreement_id);
+  if (scope.enrollment_id) query = query.eq('enrollment_id', scope.enrollment_id);
+  if (scope.student_id) query = query.eq('student_enrollments.student_id', scope.student_id);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []).map((row) => row.id);
+}
+
+export async function listAdjustments(t: string, i: string, q: AdjustmentQuery) {
+  const agreementIds = await resolveAgreementIds(t, i, q);
+  if (agreementIds && agreementIds.length === 0) return { adjustments: [], total: 0 };
+  let r = userDb(t).from('student_fee_adjustments').select('*',{count:'exact'}).eq('institute_id',i).order('created_at',{ascending:false}).range(q.offset,q.offset+q.limit-1);
+  if (agreementIds) r = r.in('fee_agreement_id', agreementIds);
+  const {data,count,error}=await r; if(error)throw error; return {adjustments:data??[],total:count??0};
+}
+export async function listRefunds(t: string, i: string, q: RefundQuery) {
+  const agreementIds = await resolveAgreementIds(t, i, q);
+  if (agreementIds && agreementIds.length === 0) return { refunds: [], total: 0 };
+  let r = userDb(t).from('student_fee_refunds').select('*',{count:'exact'}).eq('institute_id',i).order('created_at',{ascending:false}).range(q.offset,q.offset+q.limit-1);
+  if(q.payment_id)r=r.eq('payment_id',q.payment_id);
+  if(agreementIds)r=r.in('fee_agreement_id',agreementIds);
+  const {data,count,error}=await r; if(error)throw error; return {refunds:data??[],total:count??0};
+}

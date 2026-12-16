@@ -15,8 +15,8 @@ export const rescheduleInput = z.object({ installments: z.array(installment).min
 export const refundInput = z.object({ branch_id: uuid, amount: money, refund_method: z.enum(['cash','upi','bank_transfer','cheque','card','other']), refund_date: date.optional(), transaction_reference: z.string().trim().max(200).nullable().optional(), reason, idempotency_key: z.string().trim().min(8).max(160) }).strict();
 export const voidInput = z.object({ reason }).strict();
 export const allocationReverseInput = z.object({ amount: money, reason }).strict();
-export const adjustmentQuery = z.object({ fee_agreement_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).default(0) });
-export const refundQuery = z.object({ payment_id: uuid.optional(), fee_agreement_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).default(0) });
+export const adjustmentQuery = z.object({ student_id: uuid.optional(), enrollment_id: uuid.optional(), fee_agreement_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).default(0) });
+export const refundQuery = z.object({ student_id: uuid.optional(), enrollment_id: uuid.optional(), payment_id: uuid.optional(), fee_agreement_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).default(0) });
 
 export type AdjustmentInput = z.infer<typeof adjustmentInput>;
 export type RescheduleInput = z.infer<typeof rescheduleInput>;

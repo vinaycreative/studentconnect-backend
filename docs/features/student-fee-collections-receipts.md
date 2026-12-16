@@ -9,10 +9,10 @@
 - `POST /v1/institutes/:instituteId/fee-agreements/:agreementId/payments` records an externally collected payment. The request requires the collection `branch_id` and tenant-scoped `idempotency_key`.
 - `POST /v1/institutes/:instituteId/payments/:paymentId/confirm` confirms a pending payment.
 - `POST /v1/institutes/:instituteId/payments/:paymentId/allocate` appends an authorized manual allocation set.
-- `GET /v1/institutes/:instituteId/payments`, `GET /v1/institutes/:instituteId/payments/:paymentId`, `GET /v1/institutes/:instituteId/receipts`, and `GET /v1/institutes/:instituteId/receipts/:receiptId` expose authorized history and immutable receipt snapshots.
+- `GET /v1/institutes/:instituteId/payments`, `GET /v1/institutes/:instituteId/payments/:paymentId`, `GET /v1/institutes/:instituteId/payments/:paymentId/receipt`, `GET /v1/institutes/:instituteId/receipts`, and `GET /v1/institutes/:instituteId/receipts/:receiptId` expose authorized history and immutable receipt snapshots. `GET /payments` and `GET /receipts` support `student_id`, `enrollment_id`, and `fee_agreement_id` filters scoped under RLS, and `GET /payments` batch-hydrates `enrollment_id`, `allocations`, and `receipt` summary metadata.
 - `GET /v1/institutes/:instituteId/fee-collections/report` derives confirmed gross collections, allocation totals, unallocated credit and payment-method totals.
 
-All mutations require `fees.enabled`, an active subscription, `student.fees.manage`, active collection branch authorization and access to the agreement's enrollment branch. Reads require `student.fees.read` and the same tenant/branch boundary.
+All mutations require `fees.enabled`, an active subscription, `student.fees.manage`, active collection branch authorization and access to the agreement's enrollment branch. Reads require `student.fees.read` or `student.fees.manage` and the same tenant/branch boundary. The predefined Receptionist role has fee-management access because front-desk admission completion includes recording the initial payment; Counselor remains read-only and Accountant retains fee-management access.
 
 ## Resolved decisions
 

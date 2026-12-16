@@ -48,16 +48,73 @@ export async function allocatePayment(token: string, instituteId: string, paymen
   return data;
 }
 
+async function resolveAgreementIdsForScope(
+  token: string,
+  instituteId: string,
+  scope: { student_id?: string; enrollment_id?: string; agreement_id?: string },
+): Promise<string[] | null> {
+  if (!scope.student_id && !scope.enrollment_id) {
+    return scope.agreement_id ? [scope.agreement_id] : null;
+  }
+  let query = dbFor(token)
+    .from('student_fee_agreements')
+    .select('id,student_enrollments!inner(student_id)')
+    .eq('institute_id', instituteId);
+  if (scope.agreement_id) query = query.eq('id', scope.agreement_id);
+  if (scope.enrollment_id) query = query.eq('enrollment_id', scope.enrollment_id);
+  if (scope.student_id) query = query.eq('student_enrollments.student_id', scope.student_id);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []).map((row) => row.id);
+}
+
 export async function listPayments(token: string, instituteId: string, query: PaymentQuery) {
-  let request = dbFor(token).from('student_fee_payments').select('*', { count: 'exact' }).eq('institute_id', instituteId).order('payment_date', { ascending: false }).order('id', { ascending: true }).range(query.offset, query.offset + query.limit - 1);
-  if (query.agreement_id) request = request.eq('fee_agreement_id', query.agreement_id);
+  const db = dbFor(token);
+  const scopedAgreementIds = await resolveAgreementIdsForScope(token, instituteId, {
+    student_id: query.student_id,
+    enrollment_id: query.enrollment_id,
+    agreement_id: query.agreement_id,
+  });
+  if (scopedAgreementIds && scopedAgreementIds.length === 0) {
+    return { payments: [], total: 0 };
+  }
+
+  let request = db.from('student_fee_payments').select('*', { count: 'exact' }).eq('institute_id', instituteId).order('payment_date', { ascending: false }).order('recorded_at', { ascending: false }).order('id', { ascending: true }).range(query.offset, query.offset + query.limit - 1);
+  if (scopedAgreementIds) request = request.in('fee_agreement_id', scopedAgreementIds);
   if (query.branch_id) request = request.eq('branch_id', query.branch_id);
   if (query.status) request = request.eq('status', query.status);
   if (query.from) request = request.gte('payment_date', query.from);
   if (query.to) request = request.lte('payment_date', query.to);
   const { data, count, error } = await request;
   if (error) throw error;
-  return { payments: data ?? [], total: count ?? 0 };
+  const rows = data ?? [];
+  if (rows.length === 0) return { payments: [], total: count ?? 0 };
+
+  const paymentIds = rows.map((p) => p.id);
+  const agreementIds = [...new Set(rows.map((p) => p.fee_agreement_id))];
+  const [allocationsRes, receiptsRes, agreementsRes] = await Promise.all([
+    db.from('student_fee_payment_allocations').select('*').eq('institute_id', instituteId).in('payment_id', paymentIds).order('created_at'),
+    db.from('student_fee_receipts').select('id,payment_id,receipt_number,issued_at,voided_at').eq('institute_id', instituteId).in('payment_id', paymentIds).is('voided_at', null),
+    db.from('student_fee_agreements').select('id,enrollment_id,currency').eq('institute_id', instituteId).in('id', agreementIds),
+  ]);
+  for (const res of [allocationsRes, receiptsRes, agreementsRes]) if (res.error) throw res.error;
+
+  const allocMap = new Map<string, typeof allocationsRes.data>();
+  for (const a of allocationsRes.data ?? []) {
+    allocMap.set(a.payment_id, [...(allocMap.get(a.payment_id) ?? []), a]);
+  }
+  const receiptMap = new Map((receiptsRes.data ?? []).map((r) => [r.payment_id, r]));
+  const agreementMap = new Map((agreementsRes.data ?? []).map((a) => [a.id, a]));
+
+  return {
+    payments: rows.map((p) => ({
+      ...p,
+      enrollment_id: agreementMap.get(p.fee_agreement_id)?.enrollment_id ?? null,
+      allocations: allocMap.get(p.id) ?? [],
+      receipt: receiptMap.get(p.id) ?? null,
+    })),
+    total: count ?? 0,
+  };
 }
 
 export async function getPayment(token: string, instituteId: string, paymentId: string) {
@@ -75,8 +132,26 @@ export async function getPayment(token: string, instituteId: string, paymentId: 
 }
 
 export async function listReceipts(token: string, instituteId: string, query: ReceiptQuery) {
-  let request = dbFor(token).from('student_fee_receipts').select('*', { count: 'exact' }).eq('institute_id', instituteId).order('issued_at', { ascending: false }).range(query.offset, query.offset + query.limit - 1);
-  if (query.payment_id) request = request.eq('payment_id', query.payment_id);
+  const db = dbFor(token);
+  let scopedPaymentIds: string[] | null = query.payment_id ? [query.payment_id] : null;
+  if (query.student_id || query.enrollment_id || query.agreement_id) {
+    const agreementIds = await resolveAgreementIdsForScope(token, instituteId, {
+      student_id: query.student_id,
+      enrollment_id: query.enrollment_id,
+      agreement_id: query.agreement_id,
+    });
+    if (agreementIds && agreementIds.length === 0) return { receipts: [], total: 0 };
+    let paymentQuery = db.from('student_fee_payments').select('id').eq('institute_id', instituteId);
+    if (agreementIds) paymentQuery = paymentQuery.in('fee_agreement_id', agreementIds);
+    if (query.payment_id) paymentQuery = paymentQuery.eq('id', query.payment_id);
+    const { data: payRows, error: payErr } = await paymentQuery;
+    if (payErr) throw payErr;
+    scopedPaymentIds = (payRows ?? []).map((p) => p.id);
+    if (scopedPaymentIds.length === 0) return { receipts: [], total: 0 };
+  }
+
+  let request = db.from('student_fee_receipts').select('*', { count: 'exact' }).eq('institute_id', instituteId).order('issued_at', { ascending: false }).range(query.offset, query.offset + query.limit - 1);
+  if (scopedPaymentIds) request = request.in('payment_id', scopedPaymentIds);
   const { data, count, error } = await request;
   if (error) throw error;
   return { receipts: data ?? [], total: count ?? 0 };
@@ -84,6 +159,12 @@ export async function listReceipts(token: string, instituteId: string, query: Re
 
 export async function getReceipt(token: string, instituteId: string, receiptId: string) {
   const { data, error } = await dbFor(token).from('student_fee_receipts').select('*').eq('institute_id', instituteId).eq('id', receiptId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function getReceiptByPayment(token: string, instituteId: string, paymentId: string) {
+  const { data, error } = await dbFor(token).from('student_fee_receipts').select('*').eq('institute_id', instituteId).eq('payment_id', paymentId).is('voided_at', null).maybeSingle();
   if (error) throw error;
   return data;
 }

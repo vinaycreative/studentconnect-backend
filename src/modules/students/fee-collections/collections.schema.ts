@@ -7,9 +7,9 @@ const isoDate = z.string().date();
 export const paymentParamsSchema = z.object({ instituteId: uuid, paymentId: uuid });
 export const receiptParamsSchema = z.object({ instituteId: uuid, receiptId: uuid });
 export const agreementPaymentParamsSchema = z.object({ instituteId: uuid, agreementId: uuid });
-export const paymentQuerySchema = z.object({ agreement_id: uuid.optional(), branch_id: uuid.optional(), status: z.enum(['pending', 'recorded', 'failed', 'voided']).optional(), from: isoDate.optional(), to: isoDate.optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).default(0) }).refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'from must not be after to' });
+export const paymentQuerySchema = z.object({ student_id: uuid.optional(), enrollment_id: uuid.optional(), agreement_id: uuid.optional(), branch_id: uuid.optional(), status: z.enum(['pending', 'recorded', 'failed', 'voided']).optional(), from: isoDate.optional(), to: isoDate.optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).default(0) }).refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'from must not be after to' });
 export const collectionReportQuerySchema = z.object({ branch_id: uuid.optional(), from: isoDate.optional(), to: isoDate.optional() }).refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'from must not be after to' });
-export const receiptQuerySchema = z.object({ payment_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).default(0) });
+export const receiptQuerySchema = z.object({ student_id: uuid.optional(), enrollment_id: uuid.optional(), agreement_id: uuid.optional(), payment_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).default(0) });
 
 export const createPaymentSchema = z.object({
   branch_id: uuid,
