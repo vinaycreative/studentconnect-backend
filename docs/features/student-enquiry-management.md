@@ -1,10 +1,12 @@
-# Milestone 02 — BE-01: Enquiry Management & Follow-ups
+# Milestone 02 — BE-01 / BE-12: Enquiry Management & Public Website Enquiries
 
-**Task:** STU-28
+**Tasks:** STU-28 (BE-01), BE-12 (Public Website Enquiry Submission)
 **Status:** Implemented locally
 **Scope:** `student_enquiries`, `student_enquiry_courses`, and `student_enquiry_followups`
 
 ## Contract
+
+### Authenticated CRM Routes
 
 Authenticated institute CRM members use the following subscription-gated routes:
 
@@ -15,6 +17,14 @@ Authenticated institute CRM members use the following subscription-gated routes:
 - `GET /v1/institutes/:instituteId/enquiries/:enquiryId/followups` — historical interactions and scheduled activities.
 - `POST /v1/institutes/:instituteId/enquiries/:enquiryId/followups` — create an interaction or scheduled follow-up.
 - `PATCH /v1/institutes/:instituteId/enquiries/:enquiryId/followups/:followupId` — complete, cancel, or revise a follow-up.
+
+### Public Website Enquiry Route (BE-12)
+
+- `POST /v1/public/institutes/:instituteSlug/enquiries` — unauthenticated public enquiry submission resolved strictly by `:instituteSlug` (unique `institutes.slug` or `institutes.id`), never from `Origin`/`Host` headers or body tenant IDs.
+- Accepts `student_name`, optional `email`, `phone`, `guardian_name`, `guardian_phone` (requiring at least one valid email or phone), optional `branch_id`, `course_ids`, `message`, and optional `idempotency_key` (body or `Idempotency-Key` header). Rejects unknown/internal fields (`status`, `source`, `assigned_member_id`, `institute_id`), invalid email/phone formats, control characters, honeypot spam fields, and payloads exceeding 32 KB (`413 PAYLOAD_TOO_LARGE`), and enforces per-IP and per-institute rate limiting (`429 RATE_LIMIT_EXCEEDED` with `Retry-After`).
+- Validates `institutes.status = 'active'`, an active owner subscription, and `website.enabled` entitlement (`404 INSTITUTE_NOT_FOUND` when missing; `403 INSTITUTE_UNAVAILABLE` when inactive/unsubscribed/unentitled). Validates selected `branch_id` and `course_ids` belong to the institute, are `active`, and satisfy branch availability (`400 INVALID_BRANCH_SELECTION` / `400 INVALID_COURSE_SELECTION`).
+- Inserts into `student_enquiries` with `source = 'website'`, `status = 'new'`, `created_by = null`, and `ENQ-XXXXXXXX` code without creating student profiles, enrollments, or drafts. Protects against network retries (`idempotency_key` replay / `409 IDEMPOTENCY_KEY_REUSE`) and rapid identical double-clicks (5-minute window) without permanently blocking repeat enquiries on shared phone/email contacts.
+- Returns minimal confirmation `{ data: { enquiry: { enquiry_code, institute_name, institute_slug, status, submitted_at }, replayed } }`.
 
 Responses follow the existing `{ data }` and `{ data, pagination }` contracts. `student.enquiries.read` is granted to the predefined read roles and `student.enquiries.manage` to administrators, receptionists, and counselors. Branch scope is checked by request middleware and PostgreSQL RLS/RPC authorization.
 

@@ -41,11 +41,12 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Milestone 02 — Workflow & Usability Refinement: BE-10 Complete Admission API Contract and BE-11 Admission Draft Management are implemented and verified locally on branch `feat/complete-admission-api-contract`.
+Milestone 02 — Workflow & Usability Refinement: BE-10 Complete Admission API Contract, BE-11 Admission Draft Management, and BE-12 Public Website Enquiry Submission are implemented and verified locally on branch `feat/complete-admission-api-contract`.
 
 - BE-10 (`supabase/migrations/20261216170000_complete_admission_api_contract.sql`): extended `POST /v1/institutes/:instituteId/admissions` for full student profile fields, non-destructive missing-field completion during enquiry conversion and profile reuse, batch session/overlap alignment, complete initial & replay response identifiers, `fee_agreement_id` on `GET /enrollments/:enrollmentId`, and fixed `GET /payments/:paymentId/receipt`.
 - BE-11 (`supabase/migrations/20261216180000_admission_drafts.sql`): added `public.admission_drafts` table, RLS, and transactional RPCs with `/v1/institutes/:instituteId/admission-drafts` CRUD, search/filter/pagination, optimistic revision concurrency, sensitive payment key rejection, discard lifecycle, price/availability drift detection, and atomic completion via BE-10 (`create_student_admission`).
-- Applied both migrations locally (`npx supabase migration up --local`; no destructive reset or remote operation). Added unit and live Supabase integration tests (`tests/student-admissions.*.ts`, `tests/admission-drafts.*.ts`).
+- BE-12 (`supabase/migrations/20261216190000_public_website_enquiry.sql`): added `idempotency_key` on `student_enquiries`, `service_submit_public_student_enquiry` RPC, and `POST /v1/public/institutes/:instituteSlug/enquiries` with rate limiting, 32 KB payload cap, honeypot/control-char spam protection, active institute/subscription/`website.enabled` entitlement enforcement, cross-tenant course/branch rejection, retry/double-click deduplication, and minimal confirmation responses.
+- Applied migrations locally (`npx supabase migration up --local`; no destructive reset or remote operation). Added unit and live Supabase integration tests (`tests/student-admissions.*.ts`, `tests/admission-drafts.*.ts`, `tests/public-enquiries.*.ts`).
 
 Prior Milestone 02 BE-09 (STU-36) verification report remains in `features/milestone-02-final-verification.md`. No remote database operation or deployment was performed.
 

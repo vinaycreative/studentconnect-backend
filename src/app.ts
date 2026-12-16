@@ -19,6 +19,7 @@ import {
   platformOwnersRouter,
   platformSubscriptionsRouter,
 } from './modules/platform/subscriptions/index.js';
+import { publicEnquiriesRouter } from './modules/students/index.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
@@ -31,6 +32,7 @@ export interface CreateAppOptions {
   platformSubscriptionsRouter?: Router;
   platformOwnersRouter?: Router;
   publicPlansRouter?: Router;
+  publicEnquiriesRouter?: Router;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -74,6 +76,11 @@ export function createApp(options: CreateAppOptions = {}) {
   );
   app.use('/v1/platform/owners', options.platformOwnersRouter ?? platformOwnersRouter);
   app.use('/v1/plans', options.publicPlansRouter ?? publicPlansRouter);
+  app.use(
+    '/v1/public/institutes',
+    origins.length ? cors({ origin: origins, credentials: false }) : (_req, _res, next) => next(),
+    options.publicEnquiriesRouter ?? publicEnquiriesRouter,
+  );
   app.use('/v1/subscriptions', options.ownerSubscriptionsRouter ?? ownerSubscriptionsRouter);
   app.use('/v1/institutes', options.institutesRouter ?? institutesRouter);
 

@@ -11,3 +11,16 @@ export interface StudentEnquiry {
 }
 export interface StudentEnquiryFollowup { id: string; institute_id: string; enquiry_id: string; member_id: string; interaction_type: InteractionType; notes: string | null; outcome: string | null; followup_at: string | null; completed_at: string | null; status: FollowupStatus; created_at: string; updated_at: string; }
 export interface PaginatedEnquiries { enquiries: StudentEnquiry[]; pagination: { total: number; limit: number; offset: number } }
+
+export interface PublicEnquirySubmission {
+  enquiry_code: string;
+  institute_name: string;
+  institute_slug: string;
+  status: EnquiryStatus;
+  submitted_at: string;
+}
+
+export interface PublicEnquirySubmissionResult {
+  enquiry: PublicEnquirySubmission;
+  replayed: boolean;
+}
