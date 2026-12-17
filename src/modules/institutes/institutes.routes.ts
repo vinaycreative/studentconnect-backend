@@ -26,6 +26,7 @@ import {
   createSubjectsRouter,
 } from '../academic/index.js';
 import { createBranchesRouter } from './branches/index.js';
+import { createInstituteAttendanceRouter } from './attendance/index.js';
 import { createEmployeesRouter } from './employees/index.js';
 import { createInstitutesController } from './institutes.controller.js';
 import { instituteIdParamsSchema } from './institutes.schema.js';
@@ -64,6 +65,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   batchesRouter?: Router;
   classroomsRouter?: Router;
   holidaysRouter?: Router;
+  instituteAttendanceRouter?: Router;
   professorAssignmentsRouter?: Router;
   professorSubjectsRouter?: Router;
   timetablesRouter?: Router;
@@ -359,6 +361,12 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   router.use('/:instituteId/students', studentsRouter);
 
   router.use('/:instituteId', options.studentIdCardsRouter ?? createStudentIdCardsRouter({
+    authMiddleware: auth,
+    contextMiddleware: instituteContext,
+    subscriptionMiddleware: activeSubscription,
+  }));
+
+  router.use('/:instituteId/attendance', options.instituteAttendanceRouter ?? createInstituteAttendanceRouter({
     authMiddleware: auth,
     contextMiddleware: instituteContext,
     subscriptionMiddleware: activeSubscription,

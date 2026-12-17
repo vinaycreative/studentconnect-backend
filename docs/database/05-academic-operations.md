@@ -268,6 +268,8 @@ Individual student attendance records associated with attendance sessions.
 
 Student and enrollment information derives through `student_batch_assignments`.
 
+These batch and lecture attendance tables remain separate from institute reception visits. See [Institute Attendance](./08-institute-attendance.md); reception visits do not determine academic absence.
+
 ### Attendance calculation
 
 Calculate attendance using eligible finalized sessions and applicable student attendance records.

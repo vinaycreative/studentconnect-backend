@@ -41,11 +41,17 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-BE-03 Student ID Card Management (STU-39) is implemented and locally verified on `codex/stu-39-student-id-cards`; it is pending review and integration approval:
+BE-04 Institute Attendance & Reception Check-in (Milestone 03) is implemented and locally verified on `codex/be-04-institute-attendance-reception`; review and integration remain:
+
+- BE-03 Student ID Card Management (STU-39) is integrated into `dev` at `726373b`; BE-04 reuses its approved card resolver.
+- BE-04 defaults are approved in `DEC-2026-032`. The visit/event schema and APIs are implemented on the BE-04 branch; migrations `20261216200007`–`20261216200009` are applied to the existing local stack without reset.
+- Focused tests (2 files / 4 tests), typecheck, lint and build pass. The full suite has 170 passing tests and one unrelated existing platform-plans integration failure (`GET /v1/plans` returns 500 with `URI too long`).
+- Branch is locally verified and ready for review; it has not been committed, pushed or merged. No remote database operation or reset was performed. Reception visits remain separate from academic attendance and do not imply absence.
+
+Previous completed task: BE-03 Student ID Card Management (STU-39), merged into `dev` at `726373b`:
 
 - Approved card decisions are recorded in `DEC-2026-031`. One tenant-owned `student_id_cards` table supports institute-wide, generated/external identifiers, single-active-card lifecycle, replacement, revocation and scan resolution. Bulk issue is atomic and capped at 100; archival revokes active cards.
-- API/module and migration `20261216200006` are implemented. Local migration `20261216200006` is applied without reset. Focused tests (2 files / 4 tests), typecheck, lint and build pass. Full suite: 166 passed, 1 unrelated failure in the existing platform-plans integration test (`GET /v1/plans` returned 500). Attendance write operations remain out of scope.
-- No remote database operation was performed. Do not merge into `dev` before separate approval.
+- Migration `20261216200006` is applied locally without reset. Focused tests (2 files / 4 tests), typecheck, lint and build passed. The full suite had 166 passing tests and one unrelated existing platform-plans failure (`GET /v1/plans` returned 500). No remote database migration or deployment was performed.
 
 Previous completed task: BE-02 (STU-38) — Academic Holidays APIs is integrated into `dev` at `9a7dee8` (documentation follow-up `c0d4693`; feature commit `6c0e7cd`):
 

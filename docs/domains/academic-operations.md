@@ -70,6 +70,8 @@ Support two attendance modes:
 
 Institutes may use either or both modes according to their operational requirements.
 
+Reception check-in/check-out visits are institute-level presence records specified separately in [Institute Attendance](./institute-attendance.md). They are not batch or lecture attendance, and a missing reception visit does not imply an academic absence.
+
 ### Attendance sessions
 
 - Daily attendance represents one attendance session per batch and applicable date.

@@ -4,7 +4,7 @@
 **Status:** Approved logical architecture
 **Database:** PostgreSQL
 **Tenancy:** Shared database and shared schema
-**Logical table count:** 86
+**Logical table count:** 88
 
 ## 1. Documentation
 
@@ -23,7 +23,8 @@ Milestone closure migrations `20261204140000` and `20261204150000` preserve the 
 | [05-academic-operations.md](./05-academic-operations.md)     | [Academic Operations](../domains/academic-operations.md)                       |     14 |
 | [06-communication-website.md](./06-communication-website.md) | [Communication](../domains/communication.md), [Website](../domains/website.md) |      8 |
 | [07-platform.md](./07-platform.md)                           | [Platform](../domains/platform.md)                                             |     25 |
-| **Total**                                                    |                                                                                | **86** |
+| [08-institute-attendance.md](./08-institute-attendance.md)   | [Institute Attendance](../domains/institute-attendance.md)                    |      2 |
+| **Total**                                                    |                                                                                | **88** |
 
 ## 2. Master Table Directory
 
