@@ -1,6 +1,6 @@
 # Feature: Academic Holidays
 
-- **Status:** Ready for integration
+- **Status:** Integrated into `dev` (`9a7dee8`)
 - **Branch:** `codex/stu-38-academic-holidays`
 
 ## Goal & scope

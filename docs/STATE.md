@@ -41,7 +41,7 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-BE-02 (STU-38) — Academic Holidays APIs is implemented and verified on `codex/stu-38-academic-holidays`, ready for integration:
+BE-02 (STU-38) — Academic Holidays APIs is implemented, verified and merged into `dev` at `9a7dee8` (feature commit `6c0e7cd`):
 
 - Reuses the existing `academic_holidays` table; no duplicate schema or module was introduced. Implements institute-wide and branch-specific CRUD, transactional RPC writes, existing timetable RBAC reuse, branch isolation, strict date validation, overlapping holidays, and hard deletion. Creation and reassignment reject inactive branches at both API and database transaction layers; editing an existing holiday without reassignment remains allowed after branch deactivation.
 - Preserves the approved BE-01 behavior: holiday changes do not modify generated lectures or attendance; on-demand generation consults current holiday rows. `DELETE` removes only holiday configuration.
@@ -69,7 +69,7 @@ BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `
 
 ## Next Action
 
-Merge the verified BE-02 feature branch into `dev` and run final verification there. Hosted advisor review, remote migration application, or deployment must be handled as a separate explicitly approved operation. Student authentication remains a separate future slice.
+Proceed with the next approved Academic Operations milestone when separately scoped. Hosted advisor review, remote migration application, or deployment must be handled as a separate explicitly approved operation. Student authentication remains a separate future slice.
 
 ## Blockers
 
