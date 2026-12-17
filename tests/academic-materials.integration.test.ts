@@ -1,0 +1,111 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { adminDb } from '../src/config/db.js';
+import { env } from '../src/config/env.js';
+import { type ActivationNotice, createAuthService } from '../src/modules/auth/institute/index.js';
+import { createInstitutesRouter } from '../src/modules/institutes/index.js';
+import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
+
+const live = Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY && (env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY) && env.SUPABASE_JWT_SECRET);
+const describeLive = live ? describe : describe.skip;
+
+describeLive('BE-09 academic materials API (local Supabase integration)', () => {
+  const notices: ActivationNotice[] = [];
+  const createdAuthIds: string[] = [];
+  const createdInstituteIds: string[] = [];
+  const createdPlanIds: string[] = [];
+  const createdSubscriptionIds: string[] = [];
+  const createdMaterialIds: string[] = [];
+  const createdCourseIds: string[] = [];
+  const auth = createAuthService({ sendActivation: (notice) => { notices.push(notice); } });
+  const app = createApp({ institutesRouter: createInstitutesRouter({ auth, rateLimitEnabled: false }) });
+
+  const register = async (suffix: string) => {
+    const email = `materials.${suffix}@example.com`;
+    await request(app).post('/v1/institutes/register').send({ first_name: 'Material', last_name: 'Owner', email,
+      phone: `+919${randomInt(10_000_000,99_999_999)}`, institute_name: `Materials ${suffix}`, city: 'Pune', state: 'MH' }).expect(201);
+    const refs = await getRegistrationRefs(email);
+    createdAuthIds.push(refs.authId); createdInstituteIds.push(refs.instituteId);
+    const notice = [...notices].reverse().find((item) => item.authId === refs.authId);
+    if (!notice) throw new Error('Activation notice not captured');
+    const activation = await request(app).post('/v1/institutes/activate').send({ token: notice.token, password: 'OwnerPassword123!' }).expect(200);
+    const token = activation.body.data.access_token as string;
+    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
+    await retireTrialForFixture(refs.authId);
+    const db = adminDb();
+    const { data: plan, error: planError } = await db.from('platform_plans').insert({ code: `mat-${suffix}`, name: `Material ${suffix}`, status: 'active' }).select('id').single();
+    if (planError || !plan) throw planError ?? new Error('Plan setup failed');
+    createdPlanIds.push(plan.id);
+    const { data: actor, error: actorError } = await db.from('platform_auth').select('id').limit(1).single();
+    if (actorError || !actor) throw actorError ?? new Error('Platform actor missing');
+    const { data: version, error: versionError } = await db.from('platform_plan_versions').insert({ plan_id: plan.id, version_number: 1,
+      billing_interval: 'monthly', price: 1000, currency: 'INR', status: 'draft', effective_from: new Date(Date.now()-60_000).toISOString(), created_by: actor.id }).select('id').single();
+    if (versionError || !version) throw versionError ?? new Error('Plan version setup failed');
+    const { data: features, error: featuresError } = await db.from('platform_features').select('id,key,feature_type');
+    if (featuresError) throw featuresError;
+    const { error: entitlementError } = await db.from('platform_plan_entitlements').insert((features ?? []).map((feature) => ({
+      plan_version_id: version.id, feature_id: feature.id, is_enabled: ['academic.enabled','fees.enabled'].includes(feature.key) || feature.feature_type !== 'boolean',
+      limit_value: feature.feature_type === 'limit' ? 100 : null,
+    })));
+    if (entitlementError) throw entitlementError;
+    const { error: publishError } = await db.from('platform_plan_versions').update({ status: 'published' }).eq('id', version.id);
+    if (publishError) throw publishError;
+    const { data: sub, error: subError } = await db.rpc('service_activate_owner_subscription', { p_owner_auth_id: refs.authId,
+      p_plan_version_id: version.id, p_payment_confirmed: true, p_payment_reference: `MAT-${suffix}` });
+    if (subError || !sub) throw subError ?? new Error('Subscription setup failed');
+    createdSubscriptionIds.push((sub as { id: string }).id);
+    return { ...refs, token };
+  };
+
+  afterAll(async () => {
+    const db = adminDb();
+    if (createdMaterialIds.length) await db.from('academic_materials').delete().in('id', createdMaterialIds);
+    if (createdCourseIds.length) await db.from('academic_courses').delete().in('id', createdCourseIds);
+    if (createdSubscriptionIds.length) await db.from('platform_subscriptions').update({ status: 'cancelled', cancelled_at: new Date().toISOString() }).in('id', createdSubscriptionIds);
+    if (createdInstituteIds.length) await db.from('institutes').update({ status: 'deactivated' }).in('id', createdInstituteIds);
+    if (createdAuthIds.length) await db.from('institute_auth').update({ status: 'disabled' }).in('id', createdAuthIds);
+    if (createdPlanIds.length) await db.from('platform_plans').update({ status: 'archived' }).in('id', createdPlanIds);
+  }, 20_000);
+
+  it('creates, targets, publishes, filters by current enrollment, unpublishes and archives', async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const owner = await register(suffix);
+    const db = adminDb();
+    const { data: course, error: courseError } = await db.from('academic_courses').insert({ institute_id: owner.instituteId,
+      code: `MAT-${suffix.toUpperCase()}`, name: `Materials ${suffix}`, base_fee: 1000, branch_availability_type: 'all', status: 'active' }).select('id').single();
+    if (courseError || !course) throw courseError ?? new Error('Course fixture failed');
+    createdCourseIds.push(course.id);
+    const base = `/v1/institutes/${owner.instituteId}`;
+    const authHeader = { Authorization: `Bearer ${owner.token}` };
+    const created = await request(app).post(`${base}/academic-materials`).set(authHeader).send({
+      title: 'Course handbook', description: 'Current course material', resource_type: 'external_link', external_url: 'https://example.edu/handbook',
+    }).expect(201);
+    const materialId = created.body.data.material.id as string;
+    createdMaterialIds.push(materialId);
+    await request(app).put(`${base}/academic-materials/${materialId}/targets`).set(authHeader).send({ targets: [{ course_id: course.id }] }).expect(200);
+    await request(app).post(`${base}/academic-materials/${materialId}/publish`).set(authHeader).send({}).expect(200);
+    const listing = await request(app).get(`${base}/academic-materials?status=published&course_id=${course.id}`).set(authHeader).expect(200);
+    expect(listing.body.data.materials).toHaveLength(1);
+    expect(listing.body.data.materials[0].external_url).toBe('https://example.edu/handbook');
+
+    const admission = await request(app).post(`${base}/admissions`).set(authHeader).send({ course_id: course.id, branch_id: owner.mainBranchId,
+      idempotency_key: `mat-admit-${suffix}`, student: { first_name: 'Materials', last_name: 'Student' } }).expect(201);
+    const studentId = admission.body.data.student.id as string;
+    const studentMaterials = await request(app).get(`${base}/students/${studentId}/academic-materials`).set(authHeader).expect(200);
+    expect(studentMaterials.body.data.materials).toHaveLength(1);
+    expect(studentMaterials.body.data.materials[0].material.id).toBe(materialId);
+
+    await request(app).post(`${base}/academic-materials/${materialId}/unpublish`).set(authHeader).send({}).expect(200);
+    const noLongerAvailable = await request(app).get(`${base}/students/${studentId}/academic-materials`).set(authHeader).expect(200);
+    expect(noLongerAvailable.body.data.materials).toHaveLength(0);
+    await request(app).post(`${base}/academic-materials/${materialId}/archive`).set(authHeader).send({}).expect(200);
+    const archived = await request(app).get(`${base}/academic-materials/${materialId}`).set(authHeader).expect(200);
+    expect(archived.body.data.material.status).toBe('archived');
+
+    const other = await register(`${suffix}-other`);
+    await request(app).get(`/v1/institutes/${other.instituteId}/academic-materials/${materialId}`)
+      .set({ Authorization: `Bearer ${other.token}` }).expect(404);
+  }, 30_000);
+});

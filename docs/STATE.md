@@ -41,12 +41,12 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-08 Daily Attendance Management APIs is implemented and ready for review on `codex/be-08-daily-attendance`, based on `dev` at `f15b2f3` (BE-07 is integrated). Approved daily rules are recorded in `DEC-2026-035` and `features/daily-attendance.md`.
+BE-09 Academic Materials & Resources APIs is in progress on `codex/be-09-academic-materials`, based on `dev` at `f995d1d`. BE-08 is integrated into `dev`; its merge commit is `f995d1d`. Approved core rules are in `DEC-2026-036` and `features/academic-materials.md`.
 
-- Reuses BE-05/BE-07 attendance tables, permissions, session lifecycle, and immutable events. No new attendance table is planned.
-- Added daily session creation, type-specific filters/history/summary contracts, daily professor batch scope, and authenticated regression coverage. Migration `20261216200012` is applied to the existing local stack without reset.
-- Focused attendance tests passed (2 files / 8 tests); the full suite passed (54 files / 180 tests). Typecheck, lint, production build, local database lint, migration status, and diff checks completed without errors. Database lint has only existing warnings outside the BE-08 functions.
-- No local database reset or remote database operation has been performed. The feature branch is not yet committed or pushed; the next step is review and integration authorization.
+- Reuses the approved academic material/target schema and existing private `shared_files` metadata; no duplicate CMS or storage table was added.
+- Migrations `20261216200013` and `20261216200014` add materials/targets, permissions, RLS and transactional material lifecycle APIs. CRM student lookup uses active enrollment and effective batch assignment eligibility.
+- Focused BE-09 tests passed (2 files / 8 tests); the full suite passed (56 files / 188 tests). Typecheck, lint, production build, local and disposable database lint, clean disposable migration replay, migration status, and `git diff --check` passed. Database lint shows only existing warnings in unrelated routines.
+- Binary upload/download is not implemented because the repository has no object-storage adapter or signed URL flow. Provider, private access strategy, MIME allowlist, and size/quota limits remain blocking decisions for those endpoints. No database reset or remote database operation was performed.
 
 BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
 
@@ -78,17 +78,18 @@ BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of the BE-06/BE-07 migrations require a separate approved remote operation. Local migration replay and finance transaction checks pass; no remote database operation was performed.
-- Remaining Academic Operations milestones (attendance, materials, assignments, examinations, and reporting) and the broader permission catalog.
+- Remaining Academic Operations milestones (assignments, examinations, and reporting) and the broader permission catalog.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Website (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
+- BE-09 binary material upload/download remains blocked on the shared file storage provider, access method, MIME allowlist, and size/quota policy.
 
 ## Next Action
 
-Proceed with the next approved Academic Operations milestone when separately scoped. Hosted advisor review, remote migration application, or deployment must be handled as a separate explicitly approved operation. Student authentication remains a separate future slice.
+Finish BE-09 verification and resolve the shared file storage decision before claiming binary material upload/download support. Hosted advisor review, remote migration application, or deployment must be handled as a separate explicitly approved operation. Student authentication remains a separate future slice.
 
 ## Blockers
 
