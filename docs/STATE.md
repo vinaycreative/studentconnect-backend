@@ -41,12 +41,12 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-BE-01 (STU-37) — Timetable & Lecture Management APIs is implemented on `codex/stu-37-timetable-lecture-management`:
+BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `6b6ce32`; feature branch: `codex/stu-37-timetable-lecture-management`:
 
 - Added `academic_timetables`, `academic_lectures`, and `academic_holidays` from the approved logical schema, with tenant-aware foreign keys, RLS, permissions, and RPC-backed writes. Added `/v1/institutes/:instituteId/timetables` and `/lectures` endpoints for recurring schedules, idempotent 30-day generation, one-off lectures, rescheduling, substitutions, cancellation, start, completion, and lifecycle operations.
 - Scheduling RPCs serialize changes per institute and reject recurring/occurrence conflicts; generation respects effective dates, institute timezone, and applicable holiday rows. Timetable updates reconcile untouched future generated occurrences while preserving completed, in-progress, cancelled, manual, and rescheduled lectures.
 - Local migrations `20261216200001` and `20261216200002` remain applied on the existing local stack. All three migrations, including `20261216200003` for approved DST/timezone identity behavior, cleanly replayed on a separate disposable Supabase stack; the existing development database was not reset. No remote migration or deployment was performed. Focused unit and local Supabase integration tests cover generation retries, concurrent conflicting timetable writes, conflict rejection, reconciliation, substitutions, cancellation, and cross-tenant reads.
-- Verification: typecheck, lint, build, local migration application, and database lint completed. The full suite has one failure in the unchanged `tests/platform-plans.integration.test.ts` (`GET /v1/plans` returns 500, URI too long); platform plans code and tests are unchanged from `dev`, but the failure has not been independently reproduced on a clean pre-BE-01 baseline. All other 45 test files / 157 tests pass when that file is excluded. Database lint exits successfully with warnings, including pre-existing function warnings.
+- Verification on `dev`: typecheck, lint, build, clean isolated migration replay, DST SQL checks, and 12 focused BE-01 tests pass. The prior broad suite had one failure in unchanged `tests/platform-plans.integration.test.ts` (`GET /v1/plans` returns 500, URI too long); this was not reproduced on a clean pre-BE-01 baseline. The other 45 test files / 157 tests had passed when that file was excluded. Database lint exits successfully with existing warnings.
 - See `features/timetable-lecture-management.md`. DST and timezone-change policies are approved under `DEC-2026-029`. Clean migration replay and focused tests passed on a separate disposable Supabase stack; the primary local database is untouched.
 
 ## Pending

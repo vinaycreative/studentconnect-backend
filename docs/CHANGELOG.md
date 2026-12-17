@@ -4,7 +4,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 
 ## 2026-12-17
 
-- Implemented BE-01 timetable and lecture APIs locally: recurring schedules, on-demand idempotent 30-day generation, one-off lectures, rescheduling, cancellation, lifecycle transitions, eligible professor substitutions, branch/tenant RLS, permission seeding, and transaction-serialized conflict checks. Migration `20261216200003` adds approved DST gap/overlap handling, skipped-date reporting, and stable local-date occurrence identity across institute timezone changes. No remote migration or deployment was performed. See `features/timetable-lecture-management.md`.
+- Implemented and merged BE-01 timetable and lecture APIs into `dev`: recurring schedules, on-demand idempotent 30-day generation, one-off lectures, rescheduling, cancellation, lifecycle transitions, eligible professor substitutions, branch/tenant RLS, permission seeding, and transaction-serialized conflict checks. Migration `20261216200003` adds approved DST gap/overlap handling, skipped-date reporting, and stable local-date occurrence identity across institute timezone changes. No remote database migration or deployment was performed. See `features/timetable-lecture-management.md`.
 
 ## 2026-12-16
 

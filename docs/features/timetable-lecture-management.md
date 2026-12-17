@@ -1,6 +1,6 @@
 # Feature: timetable-lecture-management
 
-- **Status:** In progress
+- **Status:** Complete
 - **Branch:** codex/stu-37-timetable-lecture-management
 - **Owner/session:** BE-01 (STU-37)
 
