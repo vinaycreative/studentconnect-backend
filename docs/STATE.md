@@ -41,13 +41,13 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-07 Academic Backend Stabilization & Regression Fixes is implemented and verified on `codex/be-07-academic-backend-stabilization`, based on `dev` at `2fba295`:
+BE-07 Academic Backend Stabilization & Regression Fixes is integrated into `dev` at merge commit `2c58988`:
 
 - The approved BE-05 rules remain recorded in `DEC-2026-033`. Forward migration `20261216200011` is applied to the existing local Supabase stack without reset. It fixes attendance list/history projections and permits valid transfer/completion date boundaries while keeping finalized attendance attached to its original assignment.
 - Replaced the platform plan catalog's expanding `.in()` queries with a nested relational query. Large-catalog regression passes with the existing 394-plan active catalog plus 160 isolated active fixtures; test cleanup archives only its own fixtures.
 - Added authenticated attendance API regression coverage for populated/empty/filter/paginated session and history reads, roster, individual/bulk marks, atomic rollback, concurrent updates, finalization, correction/reopen, reports, tenant isolation, lifecycle boundaries and preservation. Reception records remain independent.
 - Regenerated `src/types/supabase.ts` from the applied local schema. BE-06 reported 177 tests (176 passed plus the platform-plan failure). During BE-07, three BE-05 smoke tests were initially consolidated into one comprehensive workflow while one catalog test was added, producing the 176-test total. All three smoke tests are now retained alongside the workflow. Final full suite: 54 test files / 179 tests passed, with no coverage removed. Typecheck, lint, production build, local migration application, database lint without errors, and clean full-chain replay on a separate disposable Supabase stack also passed. Existing database-lint warnings remain in unrelated legacy routines and the BE-01 lecture routine; the two BE-05 SQL errors are gone.
-- The independent platform catalog change is committed as `e31bd19` (`fix(platform): scale public plan catalog query`). The BE-07 stabilization changes remain uncommitted for final review. Neither change has been pushed or merged; `dev` and remote databases were not modified.
+- The platform catalog change remains a separate commit `e31bd19`; attendance/docs/types stabilization is commit `a686974`. Feature branch `codex/be-07-academic-backend-stabilization` and the merge to `dev` were pushed. Final verification on `dev` passed: 54 files / 179 tests, typecheck, lint, build, local migration status and database lint without errors. No local reset or remote database operation was performed.
 
 BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
 

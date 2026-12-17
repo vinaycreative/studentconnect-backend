@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented and verified on `codex/be-07-academic-backend-stabilization`. Not merged into `dev`.
+Integrated into `dev` at merge commit `2c58988` from `codex/be-07-academic-backend-stabilization`.
 
 ## Changes
 
@@ -19,7 +19,7 @@ Implemented and verified on `codex/be-07-academic-backend-stabilization`. Not me
 
 ## Verification
 
-- Full test suite: 54 files / 179 tests passed. The three BE-06 attendance smoke checks remain alongside the comprehensive API workflow. BE-06 had 177 tests (176 passed and one failed platform-plan test); BE-07's initial 176-test count reflected consolidating those three smoke checks into one workflow and adding one catalog test before the smoke checks were restored.
+- Final `dev` test suite: 54 files / 179 tests passed. The three BE-06 attendance smoke checks remain alongside the comprehensive API workflow. BE-06 had 177 tests (176 passed and one failed platform-plan test); BE-07's initial 176-test count reflected consolidating those three smoke checks into one workflow and adding one catalog test before the smoke checks were restored.
 - Typecheck, lint, production build, focused migration lint, local migration application, and a clean full migration replay on a separate disposable Supabase project passed.
 - `supabase db lint --local` reports existing warnings in unrelated legacy functions and one existing unused variable in the BE-01 lecture routine; the two BE-05 projection errors are resolved.
 - No local database reset, remote database operation, push, or merge was performed.
