@@ -42,7 +42,7 @@ export const getTimetable = async (accessToken: string, instituteId: string, id:
 
 const timetableRpc = async (accessToken: string, action: string, instituteId: string, id: string | null, payload: object): Promise<AcademicTimetable> => {
   const { data, error } = await userDb(accessToken).rpc('manage_academic_timetable', {
-    p_institute_id: instituteId, p_action: action, p_timetable_id: id, p_payload: payload as Json,
+    p_institute_id: instituteId, p_action: action, ...(id ? { p_timetable_id: id } : {}), p_payload: payload as Json,
   });
   if (error) mapAcademicPgError(error);
   return rpcRow<AcademicTimetable>(data);
@@ -83,7 +83,7 @@ export const getLecture = async (token: string, instituteId: string, id: string)
 
 const lectureRpc = async (token: string, instituteId: string, action: string, id: string | null, payload: object): Promise<AcademicLecture> => {
   const { data, error } = await userDb(token).rpc('manage_academic_lecture', {
-    p_institute_id: instituteId, p_action: action, p_lecture_id: id, p_payload: payload as Json,
+    p_institute_id: instituteId, p_action: action, ...(id ? { p_lecture_id: id } : {}), p_payload: payload as Json,
   });
   if (error) mapAcademicPgError(error);
   return rpcRow<AcademicLecture>(data);

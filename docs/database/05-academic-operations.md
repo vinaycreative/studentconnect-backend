@@ -74,7 +74,7 @@ Each record represents one recurring weekly schedule, not an individual lecture.
 
 **Approved timezone and DST policy:** Resolve local recurrence dates and times using the institute's IANA timezone. Skip and return any date whose start or end local time does not exist in a spring-forward gap. For an ambiguous fall-back time, choose the earlier absolute instant. Institute timezone changes leave existing lecture timestamps unchanged; new generation uses the updated timezone and the local-date occurrence key prevents duplicates.
 
-**Timezone handling:** Interpret each recurrence date and local wall-clock time using the institute's configured IANA timezone, then store the resulting occurrence as an absolute timestamp. The generator currently reads the institute's current timezone on each request. A timezone change does not rewrite existing lecture timestamps; with uniqueness based on UTC start time, it may create a second occurrence for a local date already generated under the previous timezone. Product approval is required before timezone changes are considered safe with active timetables.
+The approved timezone and DST policy above is authoritative. Future generation uses the institute's current IANA timezone; existing lecture timestamps remain unchanged, and the local-date occurrence key prevents duplicate occurrences after a timezone change.
 
 **DST implementation note:** PostgreSQL's default conversion normalizes nonexistent times using the pre-transition offset and resolves ambiguous times using the post-transition standard-time offset. BE-01 applies the approved policy explicitly rather than relying on that default. See [PostgreSQL handling of invalid or ambiguous timestamps](https://www.postgresql.org/docs/current/datetime-invalid-input.html).
 
@@ -272,7 +272,7 @@ These batch and lecture attendance tables remain separate from institute recepti
 
 ### Lecture attendance implementation (BE-05)
 
-Migration `20261216200010_be05_lecture_attendance.sql` materializes the `academic_attendance_sessions` and `academic_student_attendance` logical specifications for lecture attendance. It enforces one lecture session per lecture, one mark per effective-dated batch assignment per session, tenant-scoped composite foreign keys, branch-aware RLS, and protected transaction RPC writes. Daily sessions remain available to the institute-attendance domain and are not exposed by BE-05.
+Migration `20261216200010_be05_lecture_attendance.sql` materializes the `academic_attendance_sessions` and `academic_student_attendance` logical specifications for lecture attendance. Forward migration `20261216200011_be07_attendance_history_integrity.sql` repairs the authenticated session/history projections and permits valid effective-date boundary changes while preserving finalized participation. Together they enforce one lecture session per lecture, one mark per effective-dated batch assignment per session, tenant-scoped composite foreign keys, branch-aware RLS, and protected transaction RPC writes. Daily sessions remain available to the institute-attendance domain and are not exposed by BE-05.
 
 The migration adds `academic_attendance_events` as append-only, purpose-specific history for session creation, marks, corrections, finalization, reopening, and lecture cancellation. Event rows retain before/after snapshots and require correction/reopen reasons. Rescheduling a lecture with an unmarked draft session updates its attendance date; rescheduling after marks or finalization is rejected. Lecture cancellation cancels only draft sessions. See [Lecture Attendance](../features/lecture-attendance.md) for lifecycle and API behavior.
 
@@ -883,9 +883,6 @@ Apply required foreign keys, uniqueness constraints, temporal constraints, index
 ## 20. Pending Implementation Decisions
 
 - Final lifecycle status and examination type values.
-- Attendance session cancellation and reopening.
-- Historical attendance roster finalization.
-- Attendance treatment for late and excused statuses.
 - Material access after enrollment completion or batch transfer.
 - Historical assignment audience reconstruction.
 - Assignment deadline changes and late submission handling.
@@ -900,4 +897,4 @@ Apply required foreign keys, uniqueness constraints, temporal constraints, index
 
 The enrollment-level examination result reference and uniqueness constraint consolidate the approved final architecture review.
 
-Proposed status values, weekday conventions, scheduling details and unresolved historical eligibility mechanisms require confirmation before affected migrations or operations are implemented.
+Open decisions listed here apply only to the remaining assignment, examination, and reporting work. BE-01 scheduling and BE-05 attendance rules are approved in `DEC-2026-029` and `DEC-2026-033`.

@@ -36,7 +36,9 @@ All routes are under `/v1/institutes/:instituteId` and use existing institute au
 
 ## Storage
 
-Migration `20261216200010_be05_lecture_attendance.sql` materializes the approved `academic_attendance_sessions` and `academic_student_attendance` specifications because these tables were logical specifications only on `dev`. It also adds `academic_attendance_events` for the approved attendance correction/reopen history, tenant-aware foreign keys, branch-aware RLS, indexes, and transaction-backed RPCs. Existing institute-attendance visit tables are untouched.
+Migration `20261216200010_be05_lecture_attendance.sql` materializes the approved `academic_attendance_sessions` and `academic_student_attendance` specifications because these tables were logical specifications only on `dev`. It also adds `academic_attendance_events` for the approved attendance correction/reopen history, tenant-aware foreign keys, branch-aware RLS, indexes, and transaction-backed RPCs. Forward migration `20261216200011_be07_attendance_history_integrity.sql` fixes session/history listing and keeps finalized participation intact while allowing valid future batch-transfer and enrollment-completion boundaries. Existing institute-attendance visit tables are untouched.
+
+BE-07 adds authenticated API integration coverage for session listing and history projections, including non-empty and empty results, filters and pagination, attendance lifecycle, atomic bulk rollback, concurrency, tenant isolation, reports, correction/reopen, and effective-dated lifecycle changes. See the BE-07 entry in `CHANGELOG.md` and current verification in `STATE.md`.
 
 ## Verification status
 

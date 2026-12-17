@@ -149,7 +149,7 @@ describeLive('BE-02 academic holidays API (local Supabase integration)', () => {
     await request(app).post(urlA).set(authA).send(inactivePayload).expect(409)
       .then((res) => expect(res.body.error.code).toBe('BRANCH_NOT_ACTIVE'));
     const { data: rejectedHoliday, error: rejectedHolidayError } = await userDb(ownerA.accessToken).rpc('manage_academic_holiday', {
-      p_institute_id: ownerA.instituteId, p_action: 'create', p_holiday_id: null, p_payload: inactivePayload,
+      p_institute_id: ownerA.instituteId, p_action: 'create', p_payload: inactivePayload,
     });
     const unexpectedHoliday = rejectedHoliday as { id?: string } | null;
     if (unexpectedHoliday?.id) createdHolidayIds.push(unexpectedHoliday.id);

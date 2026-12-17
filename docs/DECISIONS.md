@@ -9,6 +9,15 @@
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/05-academic-operations.md`, `docs/features/lecture-attendance.md`, `supabase/migrations/20261216200010_be05_lecture_attendance.sql`, `src/modules/academic/attendance/`
 - **Supersedes:** None.
 
+## DEC-2026-034 — BE-07 Attendance History and Catalog Stabilization
+
+- **Date:** 2026-12-17
+- **Status:** Approved implementation of previously approved behavior
+- **Decision:** Keep finalized attendance tied to its original effective-dated batch assignment. Reject assignment batch or enrollment identity changes when finalized marks reference it, and reject date changes that exclude a finalized attendance date or mismatch its session batch. Permit valid end-date closure for a future batch transfer or enrollment completion. Repair session-list and student-history JSON projections in a forward-only migration. Replace the public plan catalog's expanding ID-list queries with one nested relational projection while preserving active-plan, published-version, effective-date, currency, interval, and entitlement visibility rules.
+- **Reason:** Preserve historical roster integrity while allowing normal student lifecycle operations, remove the malformed composite-row JSON references, and eliminate the catalog's URI-length limit without changing public response contracts.
+- **Affected files:** `supabase/migrations/20261216200011_be07_attendance_history_integrity.sql`, `src/modules/platform/plans/plans.repository.ts`, `src/types/supabase.ts`, `tests/academic-lecture-attendance.integration.test.ts`, `tests/platform-plans.integration.test.ts`
+- **Supersedes:** None.
+
 ## Approved Baseline
 
 | ID         | Decision                                                                    |
