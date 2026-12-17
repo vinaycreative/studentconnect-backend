@@ -174,7 +174,11 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['CLASSROOM_NOT_FOUND', 404, 'CLASSROOM_NOT_FOUND', 'Classroom not found in this institute'],
       ['BRANCH_NOT_FOUND', 404, 'BRANCH_NOT_FOUND', 'Branch not found in this institute'],
       ['PROFESSOR_NOT_FOUND', 404, 'PROFESSOR_NOT_FOUND', 'Professor not found in this institute'],
+      ['ACADEMIC_ASSIGNMENT_NOT_FOUND', 404, 'ACADEMIC_ASSIGNMENT_NOT_FOUND', 'Academic assignment not found in this institute'],
       ['ASSIGNMENT_NOT_FOUND', 404, 'ASSIGNMENT_NOT_FOUND', 'Teaching assignment not found in this institute'],
+      ['SUBMISSION_NOT_FOUND', 404, 'SUBMISSION_NOT_FOUND', 'Assignment submission not found in this institute'],
+      ['ENROLLMENT_NOT_FOUND', 404, 'ENROLLMENT_NOT_FOUND', 'Enrollment not found in this institute'],
+      ['STUDENT_NOT_FOUND', 404, 'STUDENT_NOT_FOUND', 'Student not found in this institute'],
       ['TIMETABLE_NOT_FOUND', 404, 'TIMETABLE_NOT_FOUND', 'Timetable not found in this institute'],
       ['LECTURE_NOT_FOUND', 404, 'LECTURE_NOT_FOUND', 'Lecture not found in this institute'],
       ['HOLIDAY_NOT_FOUND', 404, 'HOLIDAY_NOT_FOUND', 'Holiday not found in this institute'],
@@ -189,6 +193,8 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['ENTITLEMENT_DISABLED', 403, 'ENTITLEMENT_DISABLED', 'Your active subscription does not include academic.enabled'],
       ['INSTITUTE_NOT_ACTIVE', 409, 'INSTITUTE_NOT_ACTIVE', 'Institute must be active to manage academic configuration'],
       ['IMMUTABLE_IDENTIFIER', 403, 'IMMUTABLE_IDENTIFIER', 'Protected academic identifiers cannot be changed'],
+      ['PROFESSOR_ASSIGNMENT_REQUIRED', 403, 'PROFESSOR_ASSIGNMENT_REQUIRED', 'Professor must have an active teaching assignment for this batch and subject'],
+      ['ENROLLMENT_NOT_ELIGIBLE', 403, 'ENROLLMENT_NOT_ELIGIBLE', 'Enrollment is not eligible for this assignment'],
     ]);
     throw new AppError(403, 'PERMISSION_DENIED', 'You do not have permission to perform this operation');
   }
@@ -206,6 +212,8 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['BATCH_CODE_ALLOCATION_FAILED', 409, 'BATCH_CONFLICT', 'Batch code conflict in this institute'],
       ['uq_institute_classrooms_institute_branch_code', 409, 'CLASSROOM_CONFLICT', 'Classroom code conflict in this branch'],
       ['CLASSROOM_CODE_ALLOCATION_FAILED', 409, 'CLASSROOM_CONFLICT', 'Classroom code conflict in this branch'],
+      ['uq_academic_student_assignment_submissions_assignment_enrollment', 409, 'SUBMISSION_ALREADY_EXISTS', 'A submission already exists for this assignment and enrollment'],
+      ['SUBMISSION_ALREADY_EXISTS', 409, 'SUBMISSION_ALREADY_EXISTS', 'A submission already exists for this assignment and enrollment'],
     ]);
     throw new AppError(409, 'CONFLICT', 'Academic resource conflict');
   }
@@ -280,6 +288,19 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['CLASSROOM_NOT_ACTIVE', 409, 'CLASSROOM_NOT_ACTIVE', 'Inactive and archived classrooms cannot be used for lecture scheduling'],
       ['BRANCH_ARCHIVED', 409, 'BRANCH_ARCHIVED', 'Cannot modify resources belonging to an archived branch'],
       ['BRANCH_NOT_ACTIVE', 409, 'BRANCH_NOT_ACTIVE', 'This operation requires an active branch'],
+      ['ASSIGNMENT_MUST_BE_DRAFT', 409, 'ASSIGNMENT_MUST_BE_DRAFT', 'Only draft assignments can be edited'],
+      ['ASSIGNMENT_TARGETS_LOCKED', 409, 'ASSIGNMENT_TARGETS_LOCKED', 'Assignment audience is locked in its current lifecycle state'],
+      ['PUBLISHED_BATCH_TARGETS_LOCKED', 409, 'PUBLISHED_BATCH_TARGETS_LOCKED', 'Published assignments may only add individual enrollment targets'],
+      ['ASSIGNMENT_TARGET_REQUIRED', 409, 'ASSIGNMENT_TARGET_REQUIRED', 'At least one audience target is required before publishing'],
+      ['ASSIGNMENT_TARGET_NOT_ELIGIBLE', 409, 'ASSIGNMENT_TARGET_NOT_ELIGIBLE', 'Assignment contains a batch or enrollment that is no longer eligible'],
+      ['INVALID_ASSIGNMENT_TRANSITION', 409, 'INVALID_ASSIGNMENT_TRANSITION', 'Assignment cannot transition from its current status'],
+      ['ASSIGNMENT_NOT_OPEN', 409, 'ASSIGNMENT_NOT_OPEN', 'Assignment is not open for submissions'],
+      ['SUBMISSION_MODE_MISMATCH', 409, 'SUBMISSION_MODE_MISMATCH', 'Submission type does not match assignment settings'],
+      ['SUBMISSION_CONTENT_REQUIRED', 400, 'SUBMISSION_CONTENT_REQUIRED', 'Online submissions require text or an attachment'],
+      ['INVALID_MARKS', 400, 'INVALID_MARKS', 'Marks must be nonnegative and no greater than maximum marks'],
+      ['UNGRADED_ASSIGNMENT', 409, 'UNGRADED_ASSIGNMENT', 'Marks cannot be recorded for an ungraded assignment'],
+      ['FILE_NOT_AVAILABLE', 400, 'FILE_NOT_AVAILABLE', 'Attachment must reference an available private file in this institute'],
+      ['BATCH_ASSIGNMENT_MISMATCH', 400, 'BATCH_ASSIGNMENT_MISMATCH', 'Batch assignment must belong to the selected enrollment'],
     ]);
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid academic lifecycle or constraint state');
   }

@@ -530,7 +530,11 @@ Student-specific assignment submissions and evaluation information.
 - Missing submission records represent work not yet submitted.
 - Late submission status derives from `submitted_at` and the applicable deadline.
 - A zero-mark submission is distinct from a missing submission.
-- Resubmission and evaluation revision behavior requires an approved policy.
+- BE-10 permits a returned submission to be resubmitted into the same logical row; the prior attempt is overwritten.
+- BE-10 evaluation corrections update the same row; no evaluation version history is stored.
+- Batch-target eligibility is resolved using effective-dated membership at the institute-local publication date. Direct enrollment targets support active/on-hold enrollments and overlapping targets are deduplicated.
+- Deadlines are absolute timestamps. Late work is accepted while the assignment remains published; closing the assignment stops further submission writes.
+- **BE-10 implementation:** Migrations `20261216200015`–`20261216200021` implement the three specified tables, tenant-aware FKs, constraints, indexes, branch-aware RLS, permissions, authenticated transaction RPCs, publication-time audience checks, professor teaching scope, and CRM assignment/submission/evaluation APIs. Student self-service writes are deferred until Student Portal authentication exists. Existing private file metadata references are validated; binary upload/download remains unavailable.
 
 ## 11. academic_exams
 
