@@ -175,6 +175,8 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['BRANCH_NOT_FOUND', 404, 'BRANCH_NOT_FOUND', 'Branch not found in this institute'],
       ['PROFESSOR_NOT_FOUND', 404, 'PROFESSOR_NOT_FOUND', 'Professor not found in this institute'],
       ['ASSIGNMENT_NOT_FOUND', 404, 'ASSIGNMENT_NOT_FOUND', 'Teaching assignment not found in this institute'],
+      ['TIMETABLE_NOT_FOUND', 404, 'TIMETABLE_NOT_FOUND', 'Timetable not found in this institute'],
+      ['LECTURE_NOT_FOUND', 404, 'LECTURE_NOT_FOUND', 'Lecture not found in this institute'],
     ]);
     throw new AppError(404, 'NOT_FOUND', 'Academic resource not found');
   }
@@ -209,6 +211,7 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
 
   if (error.code === '23P01') {
     matchTable([
+      ['SCHEDULE_CONFLICT', 409, 'SCHEDULE_CONFLICT', 'Batch, professor, or classroom is already scheduled at this time'],
       ['excl_academic_prof_batch_assign_with_subject', 409, 'ASSIGNMENT_OVERLAP', 'Professor already has an overlapping active teaching assignment for this batch and subject'],
       ['excl_academic_prof_batch_assign_without_subject', 409, 'ASSIGNMENT_OVERLAP', 'Professor already has an overlapping active teaching assignment for this batch'],
     ]);
@@ -251,6 +254,13 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['BATCH_CAPACITY_EXCEEDED', 409, 'BATCH_CAPACITY_EXCEEDED', 'Batch capacity would be exceeded'],
       ['ASSIGNMENT_COMPLETED', 409, 'ASSIGNMENT_COMPLETED', 'Completed teaching assignments cannot be modified'],
       ['ASSIGNMENT_CANCELLED', 409, 'ASSIGNMENT_CANCELLED', 'Cancelled teaching assignments cannot be modified'],
+      ['TIMETABLE_ARCHIVED', 409, 'TIMETABLE_ARCHIVED', 'Archived timetables cannot be modified'],
+      ['TIMETABLE_NOT_ACTIVE', 409, 'TIMETABLE_NOT_ACTIVE', 'Only active timetables can be edited or generated'],
+      ['TIMETABLE_NOT_INACTIVE', 409, 'TIMETABLE_NOT_INACTIVE', 'Only inactive timetables can be reactivated'],
+      ['LECTURE_NOT_CANCELLABLE', 409, 'LECTURE_NOT_CANCELLABLE', 'Only scheduled or in-progress lectures can be cancelled'],
+      ['LECTURE_NOT_SCHEDULED', 409, 'LECTURE_NOT_SCHEDULED', 'Only scheduled lectures can be started'],
+      ['LECTURE_NOT_IN_PROGRESS', 409, 'LECTURE_NOT_IN_PROGRESS', 'Only in-progress lectures can be completed'],
+      ['LECTURE_NOT_RESCHEDULABLE', 409, 'LECTURE_NOT_RESCHEDULABLE', 'Only future scheduled lectures can be rescheduled or substituted'],
       ['ASSIGNMENT_ALREADY_INACTIVE', 409, 'ASSIGNMENT_ALREADY_INACTIVE', 'Teaching assignment is already inactive'],
       ['ASSIGNMENT_ALREADY_ACTIVE', 409, 'ASSIGNMENT_ALREADY_ACTIVE', 'Teaching assignment is already active'],
       ['INVALID_ASSIGNMENT_STATUS', 400, 'VALIDATION_ERROR', 'New teaching assignments must start as active or inactive'],
@@ -258,6 +268,13 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['CLASSROOM_ALREADY_ARCHIVED', 409, 'CLASSROOM_ALREADY_ARCHIVED', 'Classroom is already archived'],
       ['CLASSROOM_ALREADY_INACTIVE', 409, 'CLASSROOM_ALREADY_INACTIVE', 'Classroom is already inactive'],
       ['CLASSROOM_ALREADY_ACTIVE', 409, 'CLASSROOM_ALREADY_ACTIVE', 'Classroom is already active'],
+      ['PROFESSOR_ASSIGNMENT_REQUIRED', 409, 'PROFESSOR_ASSIGNMENT_REQUIRED', 'Professor must have an active teaching assignment for this batch and subject'],
+      ['CLASSROOM_NOT_AVAILABLE', 409, 'CLASSROOM_NOT_AVAILABLE', 'Classroom must be active and belong to the batch branch'],
+      ['SUBJECT_NOT_IN_BATCH_COURSE', 409, 'SUBJECT_NOT_IN_BATCH_COURSE', 'Specified subject does not belong to the batch course'],
+      ['BATCH_NOT_ASSIGNABLE', 409, 'BATCH_NOT_ASSIGNABLE', 'Cannot schedule lectures for completed, cancelled, or archived batches'],
+      ['BATCH_BRANCH_NOT_ACTIVE', 409, 'BATCH_BRANCH_NOT_ACTIVE', 'Scheduling is unavailable for batches at inactive branches'],
+      ['CANCELLATION_REASON_REQUIRED', 400, 'VALIDATION_ERROR', 'Cancellation reason is required'],
+      ['SUBSTITUTION_REASON_REQUIRED', 400, 'VALIDATION_ERROR', 'Substitution reason is required'],
       ['CLASSROOM_NOT_ACTIVE', 409, 'CLASSROOM_NOT_ACTIVE', 'Inactive and archived classrooms cannot be used for lecture scheduling'],
       ['BRANCH_ARCHIVED', 409, 'BRANCH_ARCHIVED', 'Cannot modify resources belonging to an archived branch'],
       ['BRANCH_NOT_ACTIVE', 409, 'BRANCH_NOT_ACTIVE', 'This operation requires an active branch'],

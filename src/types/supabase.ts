@@ -23,6 +23,27 @@ export type Database = {
   };
   public: {
     Tables: {
+      academic_timetables: {
+        Row: { id: string; institute_id: string; batch_id: string; professor_id: string; subject_id: string | null; classroom_id: string | null; day_of_week: number; start_time: string; end_time: string; effective_from: string; effective_until: string | null; status: string; created_by: string; created_at: string; updated_at: string };
+        Insert: { id?: string; institute_id: string; batch_id: string; professor_id: string; subject_id?: string | null; classroom_id?: string | null; day_of_week: number; start_time: string; end_time: string; effective_from: string; effective_until?: string | null; status?: string; created_by: string; created_at?: string; updated_at?: string };
+        Update: { id?: string; institute_id?: string; batch_id?: string; professor_id?: string; subject_id?: string | null; classroom_id?: string | null; day_of_week?: number; start_time?: string; end_time?: string; effective_from?: string; effective_until?: string | null; status?: string; created_by?: string; created_at?: string; updated_at?: string };
+        Relationships: [];
+        ComputedFields: never;
+      };
+      academic_holidays: {
+        Row: { id: string; institute_id: string; branch_id: string | null; name: string; description: string | null; start_date: string; end_date: string; created_by: string; created_at: string; updated_at: string };
+        Insert: { id?: string; institute_id: string; branch_id?: string | null; name: string; description?: string | null; start_date: string; end_date: string; created_by: string; created_at?: string; updated_at?: string };
+        Update: { id?: string; institute_id?: string; branch_id?: string | null; name?: string; description?: string | null; start_date?: string; end_date?: string; created_by?: string; created_at?: string; updated_at?: string };
+        Relationships: [];
+        ComputedFields: never;
+      };
+      academic_lectures: {
+        Row: { id: string; institute_id: string; timetable_id: string | null; batch_id: string; professor_id: string; subject_id: string | null; classroom_id: string | null; title: string | null; starts_at: string; ends_at: string; original_starts_at: string | null; original_local_date: string | null; topic: string | null; notes: string | null; status: string; cancellation_reason: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; institute_id: string; timetable_id?: string | null; batch_id: string; professor_id: string; subject_id?: string | null; classroom_id?: string | null; title?: string | null; starts_at: string; ends_at: string; original_starts_at?: string | null; original_local_date?: string | null; topic?: string | null; notes?: string | null; status?: string; cancellation_reason?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; institute_id?: string; timetable_id?: string | null; batch_id?: string; professor_id?: string; subject_id?: string | null; classroom_id?: string | null; title?: string | null; starts_at?: string; ends_at?: string; original_starts_at?: string | null; original_local_date?: string | null; topic?: string | null; notes?: string | null; status?: string; cancellation_reason?: string | null; created_at?: string; updated_at?: string };
+        Relationships: [];
+        ComputedFields: never;
+      };
       academic_batches: {
         Row: {
           branch_id: string;
@@ -3264,6 +3285,18 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      generate_academic_lectures: {
+        Args: { p_institute_id: string; p_timetable_id: string };
+        Returns: Json;
+      };
+      manage_academic_lecture: {
+        Args: { p_action: string; p_institute_id: string; p_lecture_id?: string | null; p_payload?: Json };
+        Returns: Json;
+      };
+      manage_academic_timetable: {
+        Args: { p_action: string; p_institute_id: string; p_timetable_id?: string | null; p_payload?: Json };
+        Returns: Json;
+      };
       accept_member_invitation_existing_account: {
         Args: { p_auth_id: string; p_token_hash: string };
         Returns: Json;

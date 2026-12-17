@@ -42,7 +42,9 @@ Recurring weekly lecture schedules for academic batches.
 | created_at      | TIMESTAMPTZ |                                        |
 | updated_at      | TIMESTAMPTZ |                                        |
 
-**Proposed statuses:** `active`, `inactive`, `archived`.
+**Statuses:** `active`, `inactive`, `archived`.
+
+**Lifecycle:** Create as `active`; allow `active` ↔ `inactive`; archive active or inactive records as a terminal state.
 
 **Day convention:** ISO weekday numbering, Monday = 1 and Sunday = 7.
 
@@ -68,6 +70,14 @@ Recurring weekly lecture schedules for academic batches.
 
 Each record represents one recurring weekly schedule, not an individual lecture.
 
+**Approved generation policy:** Generate idempotently on request for the rolling 30-day window beginning on the current institute-local date; exclude past occurrences and applicable institute-wide or branch holidays.
+
+**Approved timezone and DST policy:** Resolve local recurrence dates and times using the institute's IANA timezone. Skip and return any date whose start or end local time does not exist in a spring-forward gap. For an ambiguous fall-back time, choose the earlier absolute instant. Institute timezone changes leave existing lecture timestamps unchanged; new generation uses the updated timezone and the local-date occurrence key prevents duplicates.
+
+**Timezone handling:** Interpret each recurrence date and local wall-clock time using the institute's configured IANA timezone, then store the resulting occurrence as an absolute timestamp. The generator currently reads the institute's current timezone on each request. A timezone change does not rewrite existing lecture timestamps; with uniqueness based on UTC start time, it may create a second occurrence for a local date already generated under the previous timezone. Product approval is required before timezone changes are considered safe with active timetables.
+
+**DST implementation note:** PostgreSQL's default conversion normalizes nonexistent times using the pre-transition offset and resolves ambiguous times using the post-transition standard-time offset. BE-01 applies the approved policy explicitly rather than relying on that default. See [PostgreSQL handling of invalid or ambiguous timestamps](https://www.postgresql.org/docs/current/datetime-invalid-input.html).
+
 ## 2. academic_lectures
 
 Individual scheduled lecture occurrences.
@@ -85,6 +95,7 @@ Individual scheduled lecture occurrences.
 | starts_at           | TIMESTAMPTZ |                                        |
 | ends_at             | TIMESTAMPTZ |                                        |
 | original_starts_at  | TIMESTAMPTZ | Nullable                               |
+| original_local_date | DATE        | Nullable                               |
 | topic               | TEXT        | Nullable                               |
 | notes               | TEXT        | Nullable                               |
 | status              | TEXT        | Default: scheduled                     |
@@ -94,6 +105,8 @@ Individual scheduled lecture occurrences.
 
 **Statuses:** `scheduled`, `in_progress`, `completed`, `cancelled`.
 
+**Lifecycle:** `scheduled` may transition to `in_progress` or `cancelled`; `in_progress` may transition to `completed` or `cancelled`; terminal statuses cannot transition.
+
 **Constraints:**
 
 - UQ `(institute_id, id)`.
@@ -101,7 +114,7 @@ Individual scheduled lecture occurrences.
 - `ends_at > starts_at`.
 - Generated lectures require a timetable reference and original occurrence timestamp.
 - Manually created one-off lectures may have a null timetable reference.
-- UQ `(timetable_id, original_starts_at)` for generated occurrences.
+- UQ `(institute_id, timetable_id, original_local_date)` for generated occurrences.
 - Generated lecture and originating timetable must correspond to the same batch.
 - Subject must be compatible with the batch's course.
 - Classroom must belong to the batch's branch.
@@ -111,12 +124,15 @@ Individual scheduled lecture occurrences.
 
 ### Lecture generation
 
-- Generate upcoming occurrences within a configurable rolling window.
-- Initial proposed generation window: 30 days.
+- Generate upcoming occurrences within the approved rolling 30-day window through an authorized API operation; background workers are deferred.
 - Respect timetable effective dates, institute timezone and applicable holidays.
 - Repeated generation must not create duplicate occurrences.
 - Preserve `original_starts_at` when rescheduling generated lectures.
-- Record significant scheduling changes and substitutions through audit history.
+- Timetable updates reconcile future, untouched `scheduled` generated occurrences. Preserve completed, in-progress, cancelled, manually created, and rescheduled occurrences.
+- A substitute professor must have an active batch teaching assignment effective on the lecture date and matching its subject or having a null subject.
+- Holiday changes do not rewrite existing lectures. Holiday management APIs are outside BE-01.
+- Scheduling write RPCs serialize per institute and check overlapping recurring and occurrence allocations in the same transaction. Cancelled lectures do not reserve resources.
+- Substitution reasons are appended to lecture notes. A shared institute audit-log implementation is not yet present; BE-01 does not add a second audit table.
 
 **Indexes:**
 
@@ -160,6 +176,8 @@ Institute-wide and branch-specific holiday periods.
 - `(institute_id, branch_id, start_date, end_date)`
 
 Overlapping holiday periods may exist. Lecture generation must evaluate their combined applicability without duplicating effects.
+
+**Approved BE-01 interaction:** Holidays suppress generation for matching dates. Creating, editing, or removing a holiday does not alter already-generated lectures. A later generation request may create a previously holiday-suppressed occurrence if the holiday no longer applies and the date remains within the generation window.
 
 ## 4. academic_attendance_sessions
 
@@ -855,11 +873,6 @@ Apply required foreign keys, uniqueness constraints, temporal constraints, index
 ## 20. Pending Implementation Decisions
 
 - Final lifecycle status and examination type values.
-- Recurring lecture generation window.
-- Timetable modification and future occurrence reconciliation.
-- Scheduling conflict constraints and concurrency strategy.
-- Professor substitution eligibility.
-- Holiday changes affecting scheduled lectures.
 - Attendance session cancellation and reopening.
 - Historical attendance roster finalization.
 - Attendance treatment for late and excused statuses.

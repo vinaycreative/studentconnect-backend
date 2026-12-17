@@ -44,6 +44,7 @@ import { createInstituteRbacRouter } from './rbac/index.js';
 import { createProfessorsRouter } from './professors/index.js';
 import { createAdmissionDraftsRouter, createAdmissionsRouter, createAdjustmentsRouter, createBatchAllocationsRouter, createCollectionsRouter, createEnquiriesRouter, createFeesRouter, createStudentsRouter } from '../students/index.js';
 import { createExpensesRouter } from '../finance/index.js';
+import { createLecturesRouter, createTimetablesRouter } from '../academic/timetables/index.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
@@ -63,6 +64,8 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   classroomsRouter?: Router;
   professorAssignmentsRouter?: Router;
   professorSubjectsRouter?: Router;
+  timetablesRouter?: Router;
+  lecturesRouter?: Router;
   enquiriesRouter?: Router;
   studentsRouter?: Router;
   admissionsRouter?: Router;
@@ -318,6 +321,16 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
       subscriptionMiddleware: activeSubscription,
     });
   router.use('/:instituteId/professor-assignments', professorAssignmentsRouter);
+
+  // Academic Timetables & Lectures (BE-01)
+  const timetablesRouter = options.timetablesRouter ?? createTimetablesRouter({
+    authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
+  });
+  router.use('/:instituteId/timetables', timetablesRouter);
+  const lecturesRouter = options.lecturesRouter ?? createLecturesRouter({
+    authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
+  });
+  router.use('/:instituteId/lectures', lecturesRouter);
 
   // Student Enquiries & Follow-ups (Milestone 02 / BE-01)
   const enquiriesRouter =
