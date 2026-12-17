@@ -148,6 +148,8 @@ BE-09 uses course or batch targets. Subject association describes a resource but
 - Students may access their own authorized submissions and available evaluation results.
 - Preserve submission and evaluation history where required.
 
+BE-10 applies the assignment lifecycle, publication-time batch eligibility, late-work cutoff, returned resubmission, in-place evaluation correction, and current authentication/storage limits recorded in `DEC-2026-037` and `features/academic-assignments-submissions.md`.
+
 A missing submission is distinct from an evaluated submission receiving zero marks.
 
 ## 8. Examinations

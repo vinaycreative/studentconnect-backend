@@ -41,12 +41,12 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-09 Academic Materials & Resources APIs is in progress on `codex/be-09-academic-materials`, based on `dev` at `f995d1d`. BE-08 is integrated into `dev`; its merge commit is `f995d1d`. Approved core rules are in `DEC-2026-036` and `features/academic-materials.md`.
+BE-10 Academic Assignments & Submissions implementation is complete on `codex/be-10-assignments-submissions`, based on `dev` at `257ddf0`. BE-09 is integrated into `dev` at `257ddf0`. BE-10 rules are recorded in `DEC-2026-037` and `features/academic-assignments-submissions.md`. The feature branch is uncommitted and has not been pushed or merged.
 
-- Reuses the approved academic material/target schema and existing private `shared_files` metadata; no duplicate CMS or storage table was added.
-- Migrations `20261216200013` and `20261216200014` add materials/targets, permissions, RLS and transactional material lifecycle APIs. CRM student lookup uses active enrollment and effective batch assignment eligibility.
-- Focused BE-09 tests passed (2 files / 8 tests); the full suite passed (56 files / 188 tests). Typecheck, lint, production build, local and disposable database lint, clean disposable migration replay, migration status, and `git diff --check` passed. Database lint shows only existing warnings in unrelated routines.
-- Binary upload/download is not implemented because the repository has no object-storage adapter or signed URL flow. Provider, private access strategy, MIME allowlist, and size/quota limits remain blocking decisions for those endpoints. No database reset or remote database operation was performed.
+- Reuses the three specified assignment tables, effective-dated enrollment/batch model, professor assignments, shared private file metadata, academic RBAC, `academic.enabled`, RLS, and authenticated transactional RPCs.
+- Migrations `20261216200015`–`20261216200021` are applied to the existing local Supabase stack without reset and replayed from empty state on a separate disposable Supabase stack. Generated database types were refreshed from local Supabase.
+- Added assignment CRUD/list/detail, targets, publish/close/cancel/archive, CRM student assignment lookup, submission recording/listing, evaluation, and summary APIs. Student self-service submissions are not exposed because Student Portal authentication is not implemented. Binary storage remains unavailable. Corrections overwrite current evaluation values without version history.
+- Verification passed: focused tests 2 files / 5 tests; full suite 58 files / 193 tests; typecheck, lint, production build; local migration application; isolated clean migration replay; database lint; and final diff hygiene review. Database lint reports existing warnings in unrelated functions. A dedicated professor-token/branch-scope test remains outstanding. No local reset or remote database operation was performed.
 
 BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
 
@@ -89,7 +89,7 @@ BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `
 
 ## Next Action
 
-Finish BE-09 verification and resolve the shared file storage decision before claiming binary material upload/download support. Hosted advisor review, remote migration application, or deployment must be handled as a separate explicitly approved operation. Student authentication remains a separate future slice.
+Add a dedicated professor-token/branch-scope regression test before integration. Student Portal authentication and private binary storage remain separate follow-up work. Hosted advisor review, remote migration application, or deployment must be handled as a separately approved operation.
 
 ## Blockers
 
