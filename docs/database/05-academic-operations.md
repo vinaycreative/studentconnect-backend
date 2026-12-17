@@ -168,7 +168,9 @@ Institute-wide and branch-specific holiday periods.
 - `end_date >= start_date`.
 - Null branch represents an institute-wide holiday.
 - Institute-wide holiday changes require applicable institute-level authorization.
+- Creating a branch holiday or reassigning a holiday requires an active target branch; existing holiday details may be edited while its branch is inactive if no reassignment occurs.
 - Holiday changes must not silently remove historical academic records.
+- The implemented holiday API uses the existing row shape: holidays have no status lifecycle, and `DELETE` removes the holiday configuration row. Deletion does not modify lecture or attendance records.
 
 **Indexes:**
 
@@ -177,7 +179,7 @@ Institute-wide and branch-specific holiday periods.
 
 Overlapping holiday periods may exist. Lecture generation must evaluate their combined applicability without duplicating effects.
 
-**Approved BE-01 interaction:** Holidays suppress generation for matching dates. Creating, editing, or removing a holiday does not alter already-generated lectures. A later generation request may create a previously holiday-suppressed occurrence if the holiday no longer applies and the date remains within the generation window.
+**Approved BE-01 interaction:** Holidays suppress generation for matching dates. Creating, editing, or removing a holiday does not alter already-generated lectures. A later generation request may create a previously holiday-suppressed occurrence if the holiday no longer applies and the date remains within the generation window. BE-02 CRUD operations preserve this behavior.
 
 ## 4. academic_attendance_sessions
 

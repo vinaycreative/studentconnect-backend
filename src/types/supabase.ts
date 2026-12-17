@@ -3285,6 +3285,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      manage_academic_holiday: {
+        Args: { p_action: string; p_institute_id: string; p_holiday_id?: string | null; p_payload?: Json };
+        Returns: Json;
+      };
       generate_academic_lectures: {
         Args: { p_institute_id: string; p_timetable_id: string };
         Returns: Json;

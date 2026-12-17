@@ -18,6 +18,7 @@ import {
   createBatchScopedProfessorRouter,
   createClassroomsRouter,
   createCoursesRouter,
+  createHolidaysRouter,
   createProfessorAssignmentsRouter,
   createProfessorScopedAcademicRouter,
   createProfessorSubjectsRouter,
@@ -62,6 +63,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   subjectsRouter?: Router;
   batchesRouter?: Router;
   classroomsRouter?: Router;
+  holidaysRouter?: Router;
   professorAssignmentsRouter?: Router;
   professorSubjectsRouter?: Router;
   timetablesRouter?: Router;
@@ -331,6 +333,12 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
   });
   router.use('/:instituteId/lectures', lecturesRouter);
+
+  // Academic Holidays (BE-02)
+  const holidaysRouter = options.holidaysRouter ?? createHolidaysRouter({
+    authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
+  });
+  router.use('/:instituteId/holidays', holidaysRouter);
 
   // Student Enquiries & Follow-ups (Milestone 02 / BE-01)
   const enquiriesRouter =

@@ -177,6 +177,7 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['ASSIGNMENT_NOT_FOUND', 404, 'ASSIGNMENT_NOT_FOUND', 'Teaching assignment not found in this institute'],
       ['TIMETABLE_NOT_FOUND', 404, 'TIMETABLE_NOT_FOUND', 'Timetable not found in this institute'],
       ['LECTURE_NOT_FOUND', 404, 'LECTURE_NOT_FOUND', 'Lecture not found in this institute'],
+      ['HOLIDAY_NOT_FOUND', 404, 'HOLIDAY_NOT_FOUND', 'Holiday not found in this institute'],
     ]);
     throw new AppError(404, 'NOT_FOUND', 'Academic resource not found');
   }
@@ -255,6 +256,7 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['ASSIGNMENT_COMPLETED', 409, 'ASSIGNMENT_COMPLETED', 'Completed teaching assignments cannot be modified'],
       ['ASSIGNMENT_CANCELLED', 409, 'ASSIGNMENT_CANCELLED', 'Cancelled teaching assignments cannot be modified'],
       ['TIMETABLE_ARCHIVED', 409, 'TIMETABLE_ARCHIVED', 'Archived timetables cannot be modified'],
+      ['INVALID_HOLIDAY', 400, 'VALIDATION_ERROR', 'Holiday name and inclusive date range are invalid'],
       ['TIMETABLE_NOT_ACTIVE', 409, 'TIMETABLE_NOT_ACTIVE', 'Only active timetables can be edited or generated'],
       ['TIMETABLE_NOT_INACTIVE', 409, 'TIMETABLE_NOT_INACTIVE', 'Only inactive timetables can be reactivated'],
       ['LECTURE_NOT_CANCELLABLE', 409, 'LECTURE_NOT_CANCELLABLE', 'Only scheduled or in-progress lectures can be cancelled'],

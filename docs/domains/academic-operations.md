@@ -55,9 +55,10 @@ Completed lectures must remain historically accurate when future timetable confi
 - Holidays may cover individual dates or date ranges.
 - Institute-wide holidays apply to all branches.
 - Branch-specific holidays affect only the applicable branch.
+- Creating or reassigning a holiday to a branch requires that branch to be active. Existing holiday details may be changed without reassignment after a branch becomes inactive.
 - Holiday configuration must be considered during lecture generation and scheduling.
 - Changes to holiday configuration must not silently delete historical lectures or attendance.
-- Holiday data changes do not rewrite already-generated lectures. Holiday CRUD APIs are outside BE-01.
+- Holiday data changes do not rewrite already-generated lectures. BE-02 holiday CRUD uses the existing row shape; deletion removes only holiday configuration and does not edit lectures or attendance.
 - A holiday added after generation leaves an existing lecture scheduled; removing a holiday allows a later generation request to create an occurrence previously skipped, if its date is still in the generation window.
 
 ## 4. Student Attendance
