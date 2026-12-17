@@ -2,9 +2,9 @@ export interface AcademicAttendanceSession {
   id: string;
   institute_id: string;
   batch_id: string;
-  lecture_id: string;
+  lecture_id: string | null;
   attendance_date: string;
-  attendance_type: 'lecture';
+  attendance_type: 'daily' | 'lecture';
   status: 'draft' | 'finalized' | 'cancelled';
   marked_by: string;
   finalized_by: string | null;

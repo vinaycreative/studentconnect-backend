@@ -103,6 +103,8 @@ Attendance percentages must derive from eligible attendance records.
 
 Daily and lecture attendance must not be combined in a way that produces misleading attendance percentages.
 
+Daily batch attendance uses one session per batch and institute-local date. The roster is based on effective-dated batch assignments and enrollment start/admission dates. Authorized historical entry is allowed, future dates are rejected, and explicitly requested sessions remain allowed on configured holidays. Daily professor access requires an effective batch teaching assignment. See `DEC-2026-035`; daily and lecture attendance use separate finalized reports and neither is inferred from reception visits.
+
 Biometric attendance and advanced automated check-in mechanisms are extended features.
 
 ## 5. Learning Materials
@@ -243,7 +245,7 @@ Communication failures must not invalidate completed academic operations.
 
 ## 15. Pending Decisions
 
-Lecture attendance lifecycle, roster eligibility, statuses, corrections and historical assignment rules are resolved in `DEC-2026-033`.
+Lecture attendance lifecycle, roster eligibility, statuses, corrections and historical assignment rules are resolved in `DEC-2026-033`. Daily batch attendance rules are resolved in `DEC-2026-035`.
 - Assignment resubmission and evaluation revision policies.
 - Examination roster freezing and eligibility changes.
 - Published result correction and republication rules.

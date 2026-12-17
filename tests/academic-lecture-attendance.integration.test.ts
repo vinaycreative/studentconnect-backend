@@ -12,7 +12,7 @@ const hasLiveSupabase = Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY
   (env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY) && env.SUPABASE_JWT_SECRET);
 const describeLive = hasLiveSupabase ? describe : describe.skip;
 
-describeLive('BE-05 lecture attendance authenticated API integration', () => {
+describeLive('BE-05/BE-08 academic attendance authenticated API integration', () => {
   const notices: ActivationNotice[] = [];
   const invitations: Array<{ memberId: string; token: string }> = [];
   const instituteIds: string[] = [];
@@ -29,6 +29,7 @@ describeLive('BE-05 lecture attendance authenticated API integration', () => {
   const assignmentIds: string[] = [];
   const lectureIds: string[] = [];
   const sessionIds: string[] = [];
+  const holidayIds: string[] = [];
   const authService = createAuthService({ sendActivation: (notice) => { notices.push(notice); } });
   const app = createApp({ institutesRouter: createInstitutesRouter({
     auth: authService, sendMemberInvitation: (notice: MemberInvitationNotice) => { invitations.push(notice); }, rateLimitEnabled: false,
@@ -80,6 +81,7 @@ describeLive('BE-05 lecture attendance authenticated API integration', () => {
 
   afterAll(async () => {
     const db = adminDb();
+    if (holidayIds.length) await db.from('academic_holidays').delete().in('id', holidayIds);
     if (sessionIds.length) {
       await db.from('academic_attendance_events').delete().in('attendance_session_id', sessionIds);
       await db.from('academic_student_attendance').delete().in('attendance_session_id', sessionIds);
@@ -149,12 +151,16 @@ describeLive('BE-05 lecture attendance authenticated API integration', () => {
 
     const { data: course, error: cErr } = await db.from('academic_courses').insert({ institute_id: owner.instituteId, code: `C${suffix}`, name: `Course ${suffix}`, base_fee: 0 }).select('id').single();
     if (cErr || !course) throw cErr ?? new Error('Course fixture failed'); courseIds.push(course.id);
+    const { data: secondCourse, error: secondCourseError } = await db.from('academic_courses').insert({ institute_id: owner.instituteId, code: `D${suffix}`, name: `Second course ${suffix}`, base_fee: 0 }).select('id').single();
+    if (secondCourseError || !secondCourse) throw secondCourseError ?? new Error('Second course fixture failed'); courseIds.push(secondCourse.id);
     const { data: subject, error: subErr } = await db.from('academic_subjects').insert({ institute_id: owner.instituteId, code: `S${suffix}`, name: `Subject ${suffix}` }).select('id').single();
     if (subErr || !subject) throw subErr ?? new Error('Subject fixture failed'); subjectIds.push(subject.id);
     const { data: batch, error: bErr } = await db.from('academic_batches').insert({ institute_id: owner.instituteId, branch_id: owner.mainBranchId, course_id: course.id, code: `B${suffix}`, name: `Batch ${suffix}`, status: 'active' }).select('id').single();
     if (bErr || !batch) throw bErr ?? new Error('Batch fixture failed'); batchIds.push(batch.id);
     const { data: nextBatch, error: nbErr } = await db.from('academic_batches').insert({ institute_id: owner.instituteId, branch_id: owner.mainBranchId, course_id: course.id, code: `N${suffix}`, name: `Next ${suffix}`, status: 'active' }).select('id').single();
     if (nbErr || !nextBatch) throw nbErr ?? new Error('Second batch fixture failed'); batchIds.push(nextBatch.id);
+    const { data: multiBatch, error: multiBatchError } = await db.from('academic_batches').insert({ institute_id: owner.instituteId, branch_id: owner.mainBranchId, course_id: secondCourse.id, code: `M${suffix}`, name: `Multi ${suffix}`, status: 'active' }).select('id').single();
+    if (multiBatchError || !multiBatch) throw multiBatchError ?? new Error('Multi-enrollment batch fixture failed'); batchIds.push(multiBatch.id);
     const { data: professor, error: pErr } = await db.from('institute_professors').insert({ institute_id: owner.instituteId, member_id: owner.ownerMemberId, professor_code: `P${suffix}`, status: 'active' }).select('id').single();
     if (pErr || !professor) throw pErr ?? new Error('Professor fixture failed'); professorIds.push(professor.id);
 
@@ -194,6 +200,17 @@ describeLive('BE-05 lecture attendance authenticated API integration', () => {
       }).select('id').single();
       if (asErr || !assignment) throw asErr ?? new Error('Assignment fixture failed'); assignmentIds.push(assignment.id); assignments.push(assignment.id);
     }
+    const { data: secondEnrollment, error: secondEnrollmentError } = await db.from('student_enrollments').insert({
+      institute_id: owner.instituteId, student_id: studentIds[0]!, course_id: secondCourse.id, branch_id: owner.mainBranchId,
+      enrollment_code: `EX${suffix}`, admission_date: attendanceDate, start_date: attendanceDate, status: 'active',
+      admitted_by: owner.ownerMemberId, idempotency_key: randomUUID(),
+    }).select('id').single();
+    if (secondEnrollmentError || !secondEnrollment) throw secondEnrollmentError ?? new Error('Second enrollment fixture failed'); enrollmentIds.push(secondEnrollment.id);
+    const { data: secondAssignment, error: secondAssignmentError } = await db.from('student_batch_assignments').insert({
+      institute_id: owner.instituteId, enrollment_id: secondEnrollment.id, batch_id: multiBatch.id,
+      start_date: attendanceDate, assigned_by: owner.ownerMemberId,
+    }).select('id').single();
+    if (secondAssignmentError || !secondAssignment) throw secondAssignmentError ?? new Error('Second batch assignment fixture failed'); assignmentIds.push(secondAssignment.id);
 
     await request(app).get(`${base}/attendance-sessions`).expect(401);
     await request(app).post(`${base}/lectures/${lecture.id}/attendance-session`).set({ Authorization: `Bearer ${unassignedToken}` }).send({}).expect(403)
@@ -279,5 +296,85 @@ describeLive('BE-05 lecture attendance authenticated API integration', () => {
     const records = await db.from('academic_student_attendance').select('id,status').eq('attendance_session_id', sessionId);
     expect(records.error).toBeNull();
     expect(records.data).toHaveLength(3);
+
+    // Daily attendance shares the existing lifecycle and remains separately queryable.
+    const { data: holiday, error: holidayError } = await db.from('academic_holidays').insert({
+      institute_id: owner.instituteId, branch_id: null, name: `Daily test holiday ${suffix}`,
+      start_date: attendanceDate, end_date: attendanceDate, created_by: owner.ownerMemberId,
+    }).select('id').single();
+    if (holidayError || !holiday) throw holidayError ?? new Error('Holiday fixture failed');
+    holidayIds.push(holiday.id);
+    const dailyDate = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+    const historicalDaily = await request(app).post(`${base}/batches/${batch.id}/daily-attendance-sessions`).set(auth)
+      .send({ attendance_date: dailyDate }).expect(201);
+    sessionIds.push(historicalDaily.body.data.session.id as string);
+    const futureDate = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    await request(app).post(`${base}/batches/${batch.id}/daily-attendance-sessions`).set(auth)
+      .send({ attendance_date: futureDate }).expect(400);
+    await request(app).post(`${base}/batches/${batch.id}/daily-attendance-sessions`).set({ Authorization: `Bearer ${unassignedToken}` })
+      .send({ attendance_date: attendanceDate }).expect(403);
+    const dailyCreates = await Promise.all([
+      request(app).post(`${base}/batches/${batch.id}/daily-attendance-sessions`).set(auth).send({ attendance_date: attendanceDate }),
+      request(app).post(`${base}/batches/${batch.id}/daily-attendance-sessions`).set(auth).send({ attendance_date: attendanceDate }),
+    ]);
+    expect(dailyCreates.map((response) => response.status).sort()).toEqual([200, 201]);
+    expect(dailyCreates[0].body.data.session.id).toBe(dailyCreates[1].body.data.session.id);
+    const dailyCreated = dailyCreates.find((response) => response.status === 201)!;
+    const dailySessionId = dailyCreated.body.data.session.id as string; sessionIds.push(dailySessionId);
+    expect(dailyCreated.body.data.session.attendance_type).toBe('daily');
+    const dailyDuplicate = await request(app).post(`${base}/batches/${batch.id}/daily-attendance-sessions`).set(auth)
+      .send({ attendance_date: attendanceDate }).expect(200);
+    expect(dailyDuplicate.body.data.session.id).toBe(dailySessionId);
+    const otherBatchDaily = await request(app).post(`${base}/batches/${nextBatch.id}/daily-attendance-sessions`).set(auth)
+      .send({ attendance_date: attendanceDate }).expect(201);
+    sessionIds.push(otherBatchDaily.body.data.session.id as string);
+    expect(otherBatchDaily.body.data.session.id).not.toBe(dailySessionId);
+    const multiBatchDaily = await request(app).post(`${base}/batches/${multiBatch.id}/daily-attendance-sessions`).set(auth)
+      .send({ attendance_date: attendanceDate }).expect(201);
+    const multiBatchSessionId = multiBatchDaily.body.data.session.id as string; sessionIds.push(multiBatchSessionId);
+    await request(app).put(`${base}/attendance-sessions/${multiBatchSessionId}/records`).set(auth).send({ records: [
+      { batch_assignment_id: secondAssignment.id, status: 'present' },
+    ] }).expect(200);
+    await request(app).post(`${base}/attendance-sessions/${multiBatchSessionId}/finalize`).set(auth).send({}).expect(200);
+    await request(app).get(`${base}/attendance-sessions/${dailySessionId}`).set(otherAuth).expect(403);
+    await request(app).get(`${base}/attendance-sessions/${dailySessionId}/roster`).set(auth).expect(200)
+      .then((r) => expect(r.body.data.roster).toHaveLength(3));
+    await request(app).post(`${base}/attendance-sessions/${dailySessionId}/finalize`).set(auth).send({}).expect(409);
+    await request(app).put(`${base}/attendance-sessions/${dailySessionId}/records`).set(auth).send({ records: [
+      { batch_assignment_id: assignments[0], status: 'present' },
+      { batch_assignment_id: randomUUID(), status: 'absent' },
+    ] }).expect(409);
+    expect((await db.from('academic_student_attendance').select('id').eq('attendance_session_id', dailySessionId)).data).toHaveLength(0);
+    await request(app).put(`${base}/attendance-sessions/${dailySessionId}/records`).set(auth).send({ records: [
+      { batch_assignment_id: assignments[0], status: 'present' },
+      { batch_assignment_id: assignments[1], status: 'absent' },
+      { batch_assignment_id: assignments[2], status: 'excused' },
+    ] }).expect(200);
+    await request(app).post(`${base}/attendance-sessions/${dailySessionId}/finalize`).set(auth).send({}).expect(200);
+    const dailyListed = await request(app).get(`${base}/attendance-sessions`).set(auth)
+      .query({ attendance_type: 'daily', batch_id: batch.id, from_date: attendanceDate, to_date: attendanceDate }).expect(200);
+    expect(dailyListed.body.data.sessions).toHaveLength(1);
+    const dailyHistory = await request(app).get(`${base}/students/${studentIds[0]}/attendance-history`).set(auth)
+      .query({ attendance_type: 'daily', from_date: attendanceDate, to_date: attendanceDate }).expect(200);
+    expect(dailyHistory.body.data.attendance).toHaveLength(2);
+    expect(new Set(dailyHistory.body.data.attendance.map((item: { session: { batch_id: string } }) => item.session.batch_id)).size).toBe(2);
+    expect(dailyHistory.body.data.attendance[0].lecture).toBeNull();
+    const dailySummary = await request(app).get(`${base}/batches/${batch.id}/attendance-summary`).set(auth)
+      .query({ attendance_type: 'daily', from_date: attendanceDate, to_date: attendanceDate }).expect(200);
+    expect(dailySummary.body.data.attendance_percentage).toBe(50);
+    const dailyRecord = await db.from('academic_student_attendance').select('id')
+      .eq('attendance_session_id', dailySessionId).eq('batch_assignment_id', assignments[1]!).single();
+    if (dailyRecord.error || !dailyRecord.data) throw dailyRecord.error ?? new Error('Daily attendance record missing');
+    await request(app).patch(`${base}/attendance-sessions/${dailySessionId}/records/correction`).set(auth)
+      .send({ record_id: dailyRecord.data.id, status: 'late', reason: 'Daily attendance correction test' }).expect(200);
+    const correctedDailySummary = await request(app).get(`${base}/batches/${batch.id}/attendance-summary`).set(auth)
+      .query({ attendance_type: 'daily', from_date: attendanceDate, to_date: attendanceDate }).expect(200);
+    expect(correctedDailySummary.body.data.attendance_percentage).toBe(100);
+    const dailyEvents = await request(app).get(`${base}/attendance-sessions/${dailySessionId}/events`).set(auth).expect(200);
+    expect(dailyEvents.body.data.events.some((event: { event_type: string }) => event.event_type === 'student_corrected')).toBe(true);
+
+    const dailySessionHistory = await request(app).get(`${base}/students/${studentIds[0]}/attendance-history`).set(auth)
+      .query({ attendance_type: 'daily', from_date: attendanceDate, to_date: attendanceDate }).expect(200);
+    expect(dailySessionHistory.body.data.attendance).toHaveLength(2);
   }, 60_000);
 });

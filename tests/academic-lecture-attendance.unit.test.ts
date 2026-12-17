@@ -12,10 +12,11 @@ import {
 import type { InstituteContext } from '../src/shared/express.d.js';
 
 const instituteId = '2ea975ae-274d-4a8a-84f1-2f9ee5b6f8a1';
+const batchId = '20d07565-ef95-47de-8aaa-4cd1204f665b';
 const assignmentId = '4b2368a3-7521-4c15-bd70-5c34f5ce6670';
 const sessionId = '550899cc-9ce8-4c41-b7f8-58e8547833a3';
 const makeService = () => ({
-  createSession: vi.fn(), listSessions: vi.fn(), getSession: vi.fn(), getRoster: vi.fn(),
+  createSession: vi.fn(), createDailySession: vi.fn(), listSessions: vi.fn(), getSession: vi.fn(), getRoster: vi.fn(),
   markOne: vi.fn(), markBulk: vi.fn(), finalize: vi.fn(), reopen: vi.fn(), correct: vi.fn(),
   listEvents: vi.fn(), studentHistory: vi.fn(), summary: vi.fn(),
 }) as unknown as AcademicAttendanceService;
@@ -46,7 +47,7 @@ const appFor = (service: AcademicAttendanceService) => {
   return app;
 };
 
-describe('BE-05 lecture attendance validation and API wiring', () => {
+describe('BE-05/BE-08 academic attendance validation and API wiring', () => {
   it('validates mark, bulk, correction, and reopen payloads', () => {
     expect(markAttendanceSchema.parse({ batch_assignment_id: assignmentId, status: 'late' }).status).toBe('late');
     expect(markAttendanceStatusSchema.parse({ status: 'excused' })).toEqual({ status: 'excused' });
@@ -68,6 +69,33 @@ describe('BE-05 lecture attendance validation and API wiring', () => {
     expect(() => listAttendanceSessionsSchema.parse({ status: 'open' })).toThrow();
     expect(() => attendanceHistoryQuerySchema.parse({ from_date: '2027-02-30' })).toThrow();
     expect(() => attendanceSummaryQuerySchema.parse({ from_date: '2027-03-02', to_date: '2027-03-01' })).toThrow();
+    expect(listAttendanceSessionsSchema.parse({ attendance_type: 'daily' }).attendance_type).toBe('daily');
+    expect(() => listAttendanceSessionsSchema.parse({ attendance_type: 'daily', subject_id: sessionId })).toThrow();
+    expect(attendanceHistoryQuerySchema.parse({}).attendance_type).toBe('lecture');
+    expect(attendanceSummaryQuerySchema.parse({ attendance_type: 'daily' }).attendance_type).toBe('daily');
+  });
+
+  it('creates or retrieves a daily session for an explicit institute-local date', async () => {
+    const service = makeService();
+    vi.mocked(service.createDailySession).mockResolvedValue({
+      created: true, session: { id: sessionId },
+    } as never);
+    const response = await request(appFor(service))
+      .post(`/v1/institutes/${instituteId}/batches/${batchId}/daily-attendance-sessions`)
+      .send({ attendance_date: '2026-12-16' }).expect(201);
+    expect(response.body.data.session.id).toBe(sessionId);
+    expect(service.createDailySession).toHaveBeenCalledWith(
+      'test-token', expect.objectContaining({ instituteId }), batchId, { attendance_date: '2026-12-16' },
+    );
+    vi.mocked(service.createDailySession).mockResolvedValue({
+      created: false, session: { id: sessionId },
+    } as never);
+    await request(appFor(service))
+      .post(`/v1/institutes/${instituteId}/batches/${batchId}/daily-attendance-sessions`)
+      .send({ attendance_date: '2026-12-16' }).expect(200);
+    await request(appFor(service))
+      .post(`/v1/institutes/${instituteId}/batches/${batchId}/daily-attendance-sessions`)
+      .send({ attendance_date: '2026-02-30' }).expect(400);
   });
 
   it('takes the individual student identifier from the route and validates only status fields in the body', async () => {

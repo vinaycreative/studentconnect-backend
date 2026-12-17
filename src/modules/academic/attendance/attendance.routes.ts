@@ -28,6 +28,7 @@ export const createAcademicAttendanceRouter = (options: AcademicAttendanceRouter
   const c = createAcademicAttendanceController(options.service ?? academicAttendanceService);
 
   router.post('/lectures/:lectureId/attendance-session', ...write, manage, c.createSession);
+  router.post('/batches/:batchId/daily-attendance-sessions', ...write, manage, c.createDailySession);
   router.get('/attendance-sessions', ...common, read, c.listSessions);
   router.get('/attendance-sessions/:sessionId/roster', ...common, read, c.getRoster);
   router.get('/attendance-sessions/:sessionId/events', ...common, read, c.listEvents);
