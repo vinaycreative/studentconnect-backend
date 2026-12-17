@@ -371,4 +371,25 @@ describeLive('platform plans, features & entitlements (live Supabase integration
       .limit(5);
     expect(instLeakedPlans ?? []).toEqual([]);
   }, 60_000);
+
+  it('serves the public catalog when the active plan catalog is large', async () => {
+    const suffix = `${Date.now()}_${Math.floor(Math.random() * 1_000_000)}`;
+    const rows = Array.from({ length: 160 }, (_, index) => ({
+      code: `be07_scale_${suffix}_${index}`,
+      name: `BE07 Scale Fixture ${index}`,
+      description: null,
+      sort_order: 10_000 + index,
+      status: 'active',
+    }));
+    const { data, error } = await adminDb()
+      .from('platform_plans')
+      .insert(rows)
+      .select('id');
+    if (error) throw error;
+    createdPlanIds.push(...(data ?? []).map((plan) => plan.id));
+
+    const response = await request(app).get('/v1/plans').expect(200);
+    expect(response.body.data.plans).toBeInstanceOf(Array);
+    expect(response.body.data.plans.length).toBeGreaterThan(0);
+  }, 30_000);
 });

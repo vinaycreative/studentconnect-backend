@@ -519,12 +519,26 @@ export const listPublicPlans = async (filters: {
   planCode?: string;
 }): Promise<PublicPlan[]> => {
   const db = adminDb();
+  const nowIso = new Date().toISOString();
   let planQuery = db
     .from('platform_plans')
-    .select('id, code, name, description, sort_order')
+    .select(
+      'id, code, name, description, sort_order, created_at, platform_plan_versions!inner(id, plan_id, version_number, billing_interval, price, currency, trial_days, effective_from, status, platform_plan_entitlements(plan_version_id, feature_id, is_enabled, limit_value, platform_features(key, name, feature_type, entitlement_scope, unit, status)))',
+    )
     .eq('status', 'active')
     .order('sort_order', { ascending: true })
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .eq('platform_plan_versions.status', 'published')
+    .lte('platform_plan_versions.effective_from', nowIso)
+    .order('effective_from', { referencedTable: 'platform_plan_versions', ascending: false })
+    .order('version_number', { referencedTable: 'platform_plan_versions', ascending: false });
+
+  if (filters.billing_interval) {
+    planQuery = planQuery.eq('platform_plan_versions.billing_interval', filters.billing_interval);
+  }
+  if (filters.currency) {
+    planQuery = planQuery.eq('platform_plan_versions.currency', filters.currency);
+  }
 
   if (filters.planCode) {
     planQuery = planQuery.eq('code', filters.planCode.trim().toLowerCase());
@@ -534,71 +548,54 @@ export const listPublicPlans = async (filters: {
   if (planErr) throw planErr;
   if (!plans || plans.length === 0) return [];
 
-  const nowIso = new Date().toISOString();
-  let verQuery = db
-    .from('platform_plan_versions')
-    .select('id, plan_id, version_number, billing_interval, price, currency, trial_days, effective_from')
-    .in(
-      'plan_id',
-      plans.map((p) => p.id),
-    )
-    .eq('status', 'published')
-    .lte('effective_from', nowIso)
-    .order('effective_from', { ascending: false })
-    .order('version_number', { ascending: false });
-
-  if (filters.billing_interval) {
-    verQuery = verQuery.eq('billing_interval', filters.billing_interval);
-  }
-  if (filters.currency) {
-    verQuery = verQuery.eq('currency', filters.currency);
-  }
-
-  const { data: versions, error: verErr } = await verQuery;
-  if (verErr) throw verErr;
-  if (!versions || versions.length === 0) return [];
-
-  // Select the single latest effective published version per (plan_id, billing_interval)
-  const latestByPlanInterval = new Map<string, (typeof versions)[number]>();
-  for (const v of versions) {
-    const key = `${v.plan_id}:${v.billing_interval}`;
-    if (!latestByPlanInterval.has(key)) {
-      latestByPlanInterval.set(key, v);
+  // Supabase relationship inference is regenerated from the local schema. Keep
+  // the nested public projection explicit so catalog size never expands an IN URL.
+  type PublicCatalogRow = {
+    id: string; code: string; name: string; description: string | null; sort_order: number;
+    platform_plan_versions: Array<{
+      id: string; plan_id: string; version_number: number; billing_interval: string;
+      price: number; currency: string; trial_days: number; effective_from: string;
+      status: string;
+      platform_plan_entitlements: Array<{
+        plan_version_id: string; feature_id: string; is_enabled: boolean; limit_value: number | null;
+        platform_features: { key: string; name: string; feature_type: string; entitlement_scope: string; unit: string | null; status: string } | null;
+      }>;
+    }>;
+  };
+  const catalog = plans as unknown as PublicCatalogRow[];
+  return catalog.map((p) => {
+    const latestByInterval = new Map<string, PublicCatalogRow['platform_plan_versions'][number]>();
+    for (const version of p.platform_plan_versions) {
+      const key = version.billing_interval;
+      const current = latestByInterval.get(key);
+      if (!current || version.effective_from > current.effective_from ||
+          (version.effective_from === current.effective_from && version.version_number > current.version_number)) {
+        latestByInterval.set(key, version);
+      }
     }
-  }
-
-  const selectedVersions = [...latestByPlanInterval.values()];
-  const entMap = await fetchEntitlementsByVersionIds(
-    db,
-    selectedVersions.map((v) => v.id),
-  );
-
-  const versionsByPlan = new Map<string, PublicPlan['versions']>();
-  for (const v of selectedVersions) {
-    const list = versionsByPlan.get(v.plan_id) ?? [];
-    list.push({
-      id: v.id,
-      version_number: v.version_number,
-      billing_interval: v.billing_interval as BillingInterval,
-      price: Number(v.price).toFixed(2),
-      currency: v.currency,
-      trial_days: v.trial_days,
-      effective_from: v.effective_from,
-      entitlements: (entMap.get(v.id) ?? []).map(toPublicEntitlement),
-    });
-    versionsByPlan.set(v.plan_id, list);
-  }
-
-  return plans
-    .map((p) => ({
-      id: p.id,
-      code: p.code,
-      name: p.name,
-      description: p.description,
-      sort_order: p.sort_order,
-      versions: (versionsByPlan.get(p.id) ?? []).sort((a, b) =>
-        a.billing_interval.localeCompare(b.billing_interval),
-      ),
-    }))
-    .filter((p) => p.versions.length > 0);
+    const versions = [...latestByInterval.values()].map((version) => ({
+      id: version.id,
+      version_number: version.version_number,
+      billing_interval: version.billing_interval as BillingInterval,
+      price: Number(version.price).toFixed(2),
+      currency: version.currency,
+      trial_days: version.trial_days,
+      effective_from: version.effective_from,
+      entitlements: version.platform_plan_entitlements.flatMap((entitlement) => {
+        const feature = entitlement.platform_features;
+        return feature ? [toPublicEntitlement({
+          plan_version_id: entitlement.plan_version_id,
+          feature_id: entitlement.feature_id,
+          feature_key: feature.key,
+          feature_name: feature.name,
+          feature_type: feature.feature_type as FeatureType,
+          entitlement_scope: feature.entitlement_scope as EntitlementScope,
+          unit: feature.unit,
+          is_enabled: entitlement.is_enabled,
+          limit_value: entitlement.limit_value,
+        })] : [];
+      }).sort((a, b) => a.feature_key.localeCompare(b.feature_key)),
+    })).sort((a, b) => a.billing_interval.localeCompare(b.billing_interval));
+    return { id: p.id, code: p.code, name: p.name, description: p.description, sort_order: p.sort_order, versions };
+  }).filter((p) => p.versions.length > 0);
 };
