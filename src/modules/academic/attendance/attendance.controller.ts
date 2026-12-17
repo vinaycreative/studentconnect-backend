@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { AppError } from '../../../middleware/error.middleware.js';
 import {
   attendanceHistoryQuerySchema, attendanceSummaryQuerySchema, bulkMarkAttendanceSchema,
-  correctAttendanceSchema, instituteAttendanceParamsSchema, lectureAttendanceParamsSchema,
+  correctAttendanceSchema, createDailyAttendanceSessionSchema, dailyBatchAttendanceParamsSchema, instituteAttendanceParamsSchema, lectureAttendanceParamsSchema,
   listAttendanceSessionsSchema, markAttendanceStatusSchema, recordAttendanceParamsSchema,
   reopenAttendanceSchema, sessionAttendanceParamsSchema, studentAttendanceParamsSchema,
   batchAttendanceParamsSchema, subjectAttendanceParamsSchema,
@@ -20,6 +20,12 @@ export const createAcademicAttendanceController = (service: AcademicAttendanceSe
     const { token, context } = authAndContext(req); const { lectureId } = lectureAttendanceParamsSchema.parse(req.params);
     const result = await service.createSession(token, context, lectureId);
     res.status(201).json({ data: result });
+  },
+  createDailySession: async (req: Request, res: Response) => {
+    const { token, context } = authAndContext(req);
+    const { batchId } = dailyBatchAttendanceParamsSchema.parse(req.params);
+    const result = await service.createDailySession(token, context, batchId, createDailyAttendanceSessionSchema.parse(req.body ?? {}));
+    res.status(result.created ? 201 : 200).json({ data: { session: result.session } });
   },
   listSessions: async (req: Request, res: Response) => {
     const { token, context } = authAndContext(req); instituteAttendanceParamsSchema.parse(req.params);
@@ -78,6 +84,7 @@ export const createAcademicAttendanceController = (service: AcademicAttendanceSe
   subjectSummary: async (req: Request, res: Response) => {
     const { token, context } = authAndContext(req); const { subjectId } = subjectAttendanceParamsSchema.parse(req.params);
     const query = attendanceSummaryQuerySchema.parse(req.query);
+    if (query.attendance_type === 'daily') throw new AppError(400, 'INVALID_ATTENDANCE_TYPE', 'Daily attendance summaries are batch-scoped');
     res.status(200).json({ data: await service.summary(token, context, { ...query, subject_id: subjectId }) });
   },
 });

@@ -270,11 +270,11 @@ Student and enrollment information derives through `student_batch_assignments`.
 
 These batch and lecture attendance tables remain separate from institute reception visits. See [Institute Attendance](./08-institute-attendance.md); reception visits do not determine academic absence.
 
-### Lecture attendance implementation (BE-05)
+### Attendance implementation (BE-05, BE-08)
 
-Migration `20261216200010_be05_lecture_attendance.sql` materializes the `academic_attendance_sessions` and `academic_student_attendance` logical specifications for lecture attendance. Forward migration `20261216200011_be07_attendance_history_integrity.sql` repairs the authenticated session/history projections and permits valid effective-date boundary changes while preserving finalized participation. Together they enforce one lecture session per lecture, one mark per effective-dated batch assignment per session, tenant-scoped composite foreign keys, branch-aware RLS, and protected transaction RPC writes. Daily sessions remain available to the institute-attendance domain and are not exposed by BE-05.
+Migration `20261216200010_be05_lecture_attendance.sql` materializes the `academic_attendance_sessions` and `academic_student_attendance` logical specifications. Forward migration `20261216200011_be07_attendance_history_integrity.sql` repairs authenticated session/history projections and permits valid effective-date boundary changes while preserving finalized participation. Together they enforce one lecture session per lecture, one daily session per institute/batch/date, one mark per effective-dated batch assignment per session, tenant-scoped composite foreign keys, branch-aware RLS, and protected transaction RPC writes. Daily attendance is exposed by BE-08 through the same tables and module.
 
-The migration adds `academic_attendance_events` as append-only, purpose-specific history for session creation, marks, corrections, finalization, reopening, and lecture cancellation. Event rows retain before/after snapshots and require correction/reopen reasons. Rescheduling a lecture with an unmarked draft session updates its attendance date; rescheduling after marks or finalization is rejected. Lecture cancellation cancels only draft sessions. See [Lecture Attendance](../features/lecture-attendance.md) for lifecycle and API behavior.
+The migration adds `academic_attendance_events` as append-only, purpose-specific history for session creation, marks, corrections, finalization, reopening, and lecture cancellation. Event rows retain before/after snapshots and require correction/reopen reasons. Rescheduling a lecture with an unmarked draft session updates its attendance date; rescheduling after marks or finalization is rejected. Lecture cancellation cancels only draft lecture sessions. See [Lecture Attendance](../features/lecture-attendance.md) and [Daily Attendance](../features/daily-attendance.md) for mode-specific lifecycle and API behavior.
 
 ### Attendance calculation
 
@@ -282,7 +282,7 @@ Calculate attendance using eligible finalized sessions and applicable student at
 
 Daily and lecture attendance must be reported separately unless an approved calculation policy defines their combined interpretation.
 
-BE-05 applies the approved lecture-attendance formula recorded in `DEC-2026-033`. Daily attendance reporting remains separate and is not changed by BE-05.
+BE-05 and BE-08 apply the approved formula `(present + late) / (present + late + absent)` to their own finalized attendance type. Excused marks are excluded and a zero denominator yields null. Daily and lecture totals remain separate; reception visits are excluded from both.
 
 ## 6. academic_materials
 

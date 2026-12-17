@@ -1,12 +1,13 @@
 import type { InstituteContext } from '../../../shared/express.d.js';
 import * as repo from './attendance.repository.js';
 import type {
-  AttendanceHistoryQuery, AttendanceSummaryQuery, BulkMarkAttendanceInput,
+  AttendanceHistoryQuery, AttendanceSummaryQuery, BulkMarkAttendanceInput, CreateDailyAttendanceSessionInput,
   CorrectAttendanceInput, ListAttendanceSessionsQuery, MarkAttendanceInput, ReopenAttendanceInput,
 } from './attendance.schema.js';
 
 export const createAcademicAttendanceService = () => ({
   createSession: (token: string, context: InstituteContext, lectureId: string) => repo.createSession(token, context.instituteId, lectureId),
+  createDailySession: (token: string, context: InstituteContext, batchId: string, input: CreateDailyAttendanceSessionInput) => repo.createDailySession(token, context.instituteId, batchId, input),
   markOne: (token: string, context: InstituteContext, sessionId: string, input: MarkAttendanceInput) => repo.markOne(token, context.instituteId, sessionId, input),
   markBulk: (token: string, context: InstituteContext, sessionId: string, input: BulkMarkAttendanceInput) => repo.markBulk(token, context.instituteId, sessionId, input),
   finalize: (token: string, context: InstituteContext, sessionId: string) => repo.finalize(token, context.instituteId, sessionId),

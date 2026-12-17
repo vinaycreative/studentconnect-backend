@@ -18,6 +18,15 @@
 - **Affected files:** `supabase/migrations/20261216200011_be07_attendance_history_integrity.sql`, `src/modules/platform/plans/plans.repository.ts`, `src/types/supabase.ts`, `tests/academic-lecture-attendance.integration.test.ts`, `tests/platform-plans.integration.test.ts`
 - **Supersedes:** None.
 
+## DEC-2026-035 — Daily Batch Attendance Rules
+
+- **Date:** 2026-12-17
+- **Status:** Approved to proceed by product owner
+- **Decision:** Implement daily batch attendance using the existing `academic_attendance_sessions`, `academic_student_attendance`, and `academic_attendance_events` tables. Enforce one session per institute, batch, and institute-local date using the existing unique index and return the existing session for duplicate creation requests. Use the selected institute-local date with effective-dated batch assignments and enrollment start/admission dates for roster eligibility. Permit authorized past-date entry, reject future dates, and do not block an explicitly requested daily session because of an academic holiday; no non-teaching-day calendar is introduced. Professors may manage daily sessions for an effective batch teaching assignment, without a lecture or subject requirement. Reuse `present`, `absent`, `late`, and `excused`; require explicit marks for all eligible students before finalization; retain the approved reasoned correction/reopen event workflow. Apply the approved percentage formula to finalized daily sessions: `(present + late) / (present + late + absent)`, with excused excluded and null for a zero denominator. Keep summaries batch-scoped; a student assigned to multiple batches has independent daily records in each and no cross-batch percentage is calculated. Daily and lecture attendance remain independent from each other and from reception visits. Daily session cancellation is not added in BE-08.
+- **Reason:** Adds daily batch attendance to the existing auditable model without changing lecture lifecycle or implying attendance from reception or other academic records.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/05-academic-operations.md`, `docs/domains/academic-operations.md`, `docs/features/daily-attendance.md`, `supabase/migrations/20261216200012_be08_daily_attendance.sql`, `src/modules/academic/attendance/`, `tests/academic-lecture-attendance.integration.test.ts`
+- **Supersedes:** None.
+
 ## Approved Baseline
 
 | ID         | Decision                                                                    |

@@ -57,3 +57,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 # 2026-12-11
 
 - Implemented BE-05 fee agreement and installment query APIs, finance permissions/RLS, and local-only validation migration.
+
+# 2026-12-17
+
+- Implemented BE-08 daily batch attendance using the existing academic attendance tables, session lifecycle, permissions, and event history. Daily-session rules are recorded in `DEC-2026-035`; no separate daily attendance subsystem is introduced. Focused tests (2 files / 8 tests), full suite (54 files / 180 tests), typecheck, lint, build, local migration application, and database lint pass. No local reset or remote database operation was performed.

@@ -41,13 +41,12 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-07 Academic Backend Stabilization & Regression Fixes is integrated into `dev` at merge commit `2c58988`:
+BE-08 Daily Attendance Management APIs is implemented and ready for review on `codex/be-08-daily-attendance`, based on `dev` at `f15b2f3` (BE-07 is integrated). Approved daily rules are recorded in `DEC-2026-035` and `features/daily-attendance.md`.
 
-- The approved BE-05 rules remain recorded in `DEC-2026-033`. Forward migration `20261216200011` is applied to the existing local Supabase stack without reset. It fixes attendance list/history projections and permits valid transfer/completion date boundaries while keeping finalized attendance attached to its original assignment.
-- Replaced the platform plan catalog's expanding `.in()` queries with a nested relational query. Large-catalog regression passes with the existing 394-plan active catalog plus 160 isolated active fixtures; test cleanup archives only its own fixtures.
-- Added authenticated attendance API regression coverage for populated/empty/filter/paginated session and history reads, roster, individual/bulk marks, atomic rollback, concurrent updates, finalization, correction/reopen, reports, tenant isolation, lifecycle boundaries and preservation. Reception records remain independent.
-- Regenerated `src/types/supabase.ts` from the applied local schema. BE-06 reported 177 tests (176 passed plus the platform-plan failure). During BE-07, three BE-05 smoke tests were initially consolidated into one comprehensive workflow while one catalog test was added, producing the 176-test total. All three smoke tests are now retained alongside the workflow. Final full suite: 54 test files / 179 tests passed, with no coverage removed. Typecheck, lint, production build, local migration application, database lint without errors, and clean full-chain replay on a separate disposable Supabase stack also passed. Existing database-lint warnings remain in unrelated legacy routines and the BE-01 lecture routine; the two BE-05 SQL errors are gone.
-- The platform catalog change remains a separate commit `e31bd19`; attendance/docs/types stabilization is commit `a686974`. Feature branch `codex/be-07-academic-backend-stabilization` and the merge to `dev` were pushed. Final verification on `dev` passed: 54 files / 179 tests, typecheck, lint, build, local migration status and database lint without errors. No local reset or remote database operation was performed.
+- Reuses BE-05/BE-07 attendance tables, permissions, session lifecycle, and immutable events. No new attendance table is planned.
+- Added daily session creation, type-specific filters/history/summary contracts, daily professor batch scope, and authenticated regression coverage. Migration `20261216200012` is applied to the existing local stack without reset.
+- Focused attendance tests passed (2 files / 8 tests); the full suite passed (54 files / 180 tests). Typecheck, lint, production build, local database lint, migration status, and diff checks completed without errors. Database lint has only existing warnings outside the BE-08 functions.
+- No local database reset or remote database operation has been performed. The feature branch is not yet committed or pushed; the next step is review and integration authorization.
 
 BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
 
