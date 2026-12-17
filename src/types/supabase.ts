@@ -2185,6 +2185,71 @@ export type Database = {
           },
         ];
       };
+      student_id_cards: {
+        Row: {
+          card_token: string;
+          id: string;
+          institute_id: string;
+          issued_at: string;
+          issued_by: string;
+          revocation_reason: string | null;
+          revoked_at: string | null;
+          revoked_by: string | null;
+          source: string;
+          status: string;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          card_token: string;
+          id?: string;
+          institute_id: string;
+          issued_at?: string;
+          issued_by: string;
+          revocation_reason?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          source: string;
+          status?: string;
+          student_id: string;
+        };
+        Update: {
+          card_token?: string;
+          id?: string;
+          institute_id?: string;
+          issued_at?: string;
+          issued_by?: string;
+          revocation_reason?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          source?: string;
+          status?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_student_id_cards_issuer";
+            columns: ["institute_id", "issued_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_id_cards_revoker";
+            columns: ["institute_id", "revoked_by"];
+            isOneToOne: false;
+            referencedRelation: "institute_members";
+            referencedColumns: ["institute_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_student_id_cards_student";
+            columns: ["institute_id", "student_id"];
+            isOneToOne: false;
+            referencedRelation: "students";
+            referencedColumns: ["institute_id", "id"];
+          },
+        ];
+      };
       student_documents: {
         Row: {
           created_at: string;
@@ -3287,6 +3352,14 @@ export type Database = {
     Functions: {
       manage_academic_holiday: {
         Args: { p_action: string; p_institute_id: string; p_holiday_id?: string | null; p_payload?: Json };
+        Returns: Json;
+      };
+      manage_student_id_cards: {
+        Args: { p_action: string; p_institute_id: string; p_payload?: Json };
+        Returns: Json;
+      };
+      resolve_student_id_card: {
+        Args: { p_card_token: string; p_institute_id: string };
         Returns: Json;
       };
       generate_academic_lectures: {

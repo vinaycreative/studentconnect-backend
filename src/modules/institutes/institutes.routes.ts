@@ -43,7 +43,7 @@ import {
 } from './members/index.js';
 import { createInstituteRbacRouter } from './rbac/index.js';
 import { createProfessorsRouter } from './professors/index.js';
-import { createAdmissionDraftsRouter, createAdmissionsRouter, createAdjustmentsRouter, createBatchAllocationsRouter, createCollectionsRouter, createEnquiriesRouter, createFeesRouter, createStudentsRouter } from '../students/index.js';
+import { createAdmissionDraftsRouter, createAdmissionsRouter, createAdjustmentsRouter, createBatchAllocationsRouter, createCollectionsRouter, createEnquiriesRouter, createFeesRouter, createStudentIdCardsRouter, createStudentsRouter } from '../students/index.js';
 import { createExpensesRouter } from '../finance/index.js';
 import { createLecturesRouter, createTimetablesRouter } from '../academic/timetables/index.js';
 
@@ -70,6 +70,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   lecturesRouter?: Router;
   enquiriesRouter?: Router;
   studentsRouter?: Router;
+  studentIdCardsRouter?: Router;
   admissionsRouter?: Router;
   admissionDraftsRouter?: Router;
   professorScopedAcademicRouter?: Router;
@@ -356,6 +357,12 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     subscriptionMiddleware: activeSubscription,
   });
   router.use('/:instituteId/students', studentsRouter);
+
+  router.use('/:instituteId', options.studentIdCardsRouter ?? createStudentIdCardsRouter({
+    authMiddleware: auth,
+    contextMiddleware: instituteContext,
+    subscriptionMiddleware: activeSubscription,
+  }));
 
   const admissionsRouter = options.admissionsRouter ?? createAdmissionsRouter({
     authMiddleware: auth,

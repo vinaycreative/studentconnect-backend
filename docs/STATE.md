@@ -41,7 +41,13 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-BE-02 (STU-38) — Academic Holidays APIs is implemented, verified and merged into `dev` at `9a7dee8` (feature commit `6c0e7cd`):
+BE-03 Student ID Card Management (STU-39) is implemented and locally verified on `codex/stu-39-student-id-cards`; it is pending review and integration approval:
+
+- Approved card decisions are recorded in `DEC-2026-031`. One tenant-owned `student_id_cards` table supports institute-wide, generated/external identifiers, single-active-card lifecycle, replacement, revocation and scan resolution. Bulk issue is atomic and capped at 100; archival revokes active cards.
+- API/module and migration `20261216200006` are implemented. Local migration `20261216200006` is applied without reset. Focused tests (2 files / 4 tests), typecheck, lint and build pass. Full suite: 166 passed, 1 unrelated failure in the existing platform-plans integration test (`GET /v1/plans` returned 500). Attendance write operations remain out of scope.
+- No remote database operation was performed. Do not merge into `dev` before separate approval.
+
+Previous completed task: BE-02 (STU-38) — Academic Holidays APIs is integrated into `dev` at `9a7dee8` (documentation follow-up `c0d4693`; feature commit `6c0e7cd`):
 
 - Reuses the existing `academic_holidays` table; no duplicate schema or module was introduced. Implements institute-wide and branch-specific CRUD, transactional RPC writes, existing timetable RBAC reuse, branch isolation, strict date validation, overlapping holidays, and hard deletion. Creation and reassignment reject inactive branches at both API and database transaction layers; editing an existing holiday without reassignment remains allowed after branch deactivation.
 - Preserves the approved BE-01 behavior: holiday changes do not modify generated lectures or attendance; on-demand generation consults current holiday rows. `DELETE` removes only holiday configuration.

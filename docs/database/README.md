@@ -4,7 +4,7 @@
 **Status:** Approved logical architecture
 **Database:** PostgreSQL
 **Tenancy:** Shared database and shared schema
-**Logical table count:** 85
+**Logical table count:** 86
 
 ## 1. Documentation
 
@@ -18,12 +18,12 @@ Milestone closure migrations `20261204140000` and `20261204150000` preserve the 
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | -----: |
 | [01-foundation.md](./01-foundation.md)                       | [Foundation](../domains/foundation.md)                                         |     12 |
 | [02-academic-structure.md](./02-academic-structure.md)       | [Academic Structure](../domains/academic-structure.md)                         |      9 |
-| [03-student-lifecycle.md](./03-student-lifecycle.md)         | [Student Lifecycle](../domains/student-lifecycle.md)                           |      9 |
+| [03-student-lifecycle.md](./03-student-lifecycle.md)         | [Student Lifecycle](../domains/student-lifecycle.md)                           |     10 |
 | [04-finance.md](./04-finance.md)                             | [Finance](../domains/finance.md)                                               |      8 |
 | [05-academic-operations.md](./05-academic-operations.md)     | [Academic Operations](../domains/academic-operations.md)                       |     14 |
 | [06-communication-website.md](./06-communication-website.md) | [Communication](../domains/communication.md), [Website](../domains/website.md) |      8 |
 | [07-platform.md](./07-platform.md)                           | [Platform](../domains/platform.md)                                             |     25 |
-| **Total**                                                    |                                                                                | **85** |
+| **Total**                                                    |                                                                                | **86** |
 
 ## 2. Master Table Directory
 
@@ -54,7 +54,7 @@ Milestone closure migrations `20261204140000` and `20261204150000` preserve the 
 - `academic_professor_batch_assignments`
 - `institute_classrooms`
 
-### Student Lifecycle — 9 tables
+### Student Lifecycle — 10 tables
 
 - `student_auth`
 - `student_auth_sessions`
@@ -65,6 +65,7 @@ Milestone closure migrations `20261204140000` and `20261204150000` preserve the 
 - `student_enrollments`
 - `student_batch_assignments`
 - `student_documents`
+- `student_id_cards`
 
 ### Finance — 8 tables
 

@@ -5,6 +5,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 ## 2026-12-17
 
 - Implemented and merged BE-01 timetable and lecture APIs into `dev`: recurring schedules, on-demand idempotent 30-day generation, one-off lectures, rescheduling, cancellation, lifecycle transitions, eligible professor substitutions, branch/tenant RLS, permission seeding, and transaction-serialized conflict checks. Migration `20261216200003` adds approved DST gap/overlap handling, skipped-date reporting, and stable local-date occurrence identity across institute timezone changes. No remote database migration or deployment was performed. See `features/timetable-lecture-management.md`.
+- Implemented BE-03 Student ID Card Management on `codex/stu-39-student-id-cards` under approved `DEC-2026-031`: one tenant-owned card table, transactional generated/external identifier issuance, replacement/revocation, archive-triggered invalidation, exact authenticated scan resolution, and 100-card atomic bulk issuance. Focused tests (2 files / 4 tests), typecheck, lint, build and local migration status passed. The full suite had 166 passing tests and one unrelated failure in the existing platform-plans integration test (`GET /v1/plans` returned 500). No database reset or remote database operation was performed. Merge approval is pending.
 
 ## 2026-12-16
 

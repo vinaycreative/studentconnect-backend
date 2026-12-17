@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Approved logical schema
-**Tables:** 9
+**Tables:** 10
 **Business requirements:** [Student Lifecycle Domain](../domains/student-lifecycle.md)
 **Standards:** [Database Standards](./STANDARDS.md)
 
@@ -459,7 +459,44 @@ Actual file content is managed through shared file infrastructure.
 
 Do not store binary document content or permanent public document URLs.
 
-## 10. Relationship Summary
+## 10. student_id_cards
+
+Institute-wide issued card identifiers linked to persistent student profiles.
+
+| Column            | Type        | Constraint / Default                  |
+| ----------------- | ----------- | ------------------------------------- |
+| id                | UUID        | PK                                    |
+| institute_id      | UUID        | FK → institutes.id                    |
+| student_id        | UUID        | FK → students.id                      |
+| card_token        | TEXT        | Unique within institute, never reused |
+| source            | TEXT        | `studentconnect` or `external`         |
+| status            | TEXT        | Default: active                       |
+| issued_at         | TIMESTAMPTZ | Default: now()                        |
+| issued_by         | UUID        | FK → institute_members.id             |
+| revoked_at        | TIMESTAMPTZ | Nullable                              |
+| revoked_by        | UUID        | Nullable, FK → institute_members.id   |
+| revocation_reason | TEXT        | Nullable                              |
+
+**Statuses:** `active`, `revoked`.
+
+**Constraints:**
+
+- Tenant-aware foreign keys ensure the student and responsible members belong to the same institute.
+- `(institute_id, card_token)` remains unique across active and revoked records; revoked identifiers cannot be reused.
+- A partial unique index permits at most one active card per student in an institute.
+- Generated card tokens use an unpredictable StudentConnect prefix plus a database-generated UUID. Existing institute identifiers are stored exactly as supplied.
+- Card mutations use an authenticated transaction RPC; authenticated direct writes are revoked.
+- Archiving a student revokes the active card in the same transaction. Inactive students cannot resolve scanned identifiers.
+- Replacement revokes the current card before issuing a new one atomically. Batch transfers and enrollment completion do not change card state.
+- Cards are institute-wide and are not tied to an enrollment or branch. Cards have no mandatory expiry initially.
+
+**Indexes:**
+
+- Unique `(institute_id, card_token)`.
+- Partial unique `(institute_id, student_id)` WHERE `status = 'active'`.
+- `(institute_id, student_id, issued_at DESC)` for card history.
+
+## 11. Relationship Summary
 
 | Parent              | Child                     | Cardinality               |
 | ------------------- | ------------------------- | ------------------------- |
@@ -479,9 +516,10 @@ Do not store binary document content or permanent public document URLs.
 | academic_batches    | student_batch_assignments | 1:N                       |
 | student_enrollments | student_fee_agreements    | 1:1                       |
 | students            | student_documents         | 1:N                       |
+| students            | student_id_cards          | 1:N historical            |
 | shared_files        | student_documents         | 1:N                       |
 
-## 11. Transactional Invariants
+## 12. Transactional Invariants
 
 ### Admission
 
@@ -533,7 +571,7 @@ The one-agreement-per-enrollment requirement must be enforced through the admiss
 - Preserve historical academic records.
 - Do not automatically delete student profiles or authentication identities.
 
-## 12. Tenant Isolation
+## 13. Tenant Isolation
 
 Tenant-owned entities:
 
@@ -544,6 +582,7 @@ Tenant-owned entities:
 - student_enrollments
 - student_batch_assignments
 - student_documents
+- student_id_cards
 
 Global authentication entities:
 
@@ -560,7 +599,7 @@ Global authentication entities:
 - Public enquiry endpoints must resolve trusted institute context and cannot expose registered student data.
 - Private student documents require resource-level authorization.
 
-## 13. Migration Dependency Order
+## 14. Migration Dependency Order
 
 Requires:
 
@@ -584,7 +623,7 @@ Finance schema must be available before implementing the complete admission work
 
 Migration order follows actual dependencies rather than document numbering.
 
-## 14. Pending Implementation Decisions
+## 15. Pending Implementation Decisions
 
 - Student authentication provider and credential implementation.
 - Password and PIN activation, verification and recovery.
