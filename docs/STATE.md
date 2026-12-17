@@ -41,6 +41,13 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
+BE-02 (STU-38) — Academic Holidays APIs is implemented and verified on `codex/stu-38-academic-holidays`, ready for integration:
+
+- Reuses the existing `academic_holidays` table; no duplicate schema or module was introduced. Implements institute-wide and branch-specific CRUD, transactional RPC writes, existing timetable RBAC reuse, branch isolation, strict date validation, overlapping holidays, and hard deletion. Creation and reassignment reject inactive branches at both API and database transaction layers; editing an existing holiday without reassignment remains allowed after branch deactivation.
+- Preserves the approved BE-01 behavior: holiday changes do not modify generated lectures or attendance; on-demand generation consults current holiday rows. `DELETE` removes only holiday configuration.
+- Focused BE-02 tests passed (2 files / 5 tests); typecheck, lint and build pass. Migrations `20261216200004` (authenticated transactional holiday RPC) and `20261216200005` (inactive-branch enforcement) are applied locally and registered in order. No remote database operation or local database reset was performed.
+- See `features/academic-holidays.md` and `DEC-2026-030`.
+
 BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `6b6ce32`; feature branch: `codex/stu-37-timetable-lecture-management`:
 
 - Added `academic_timetables`, `academic_lectures`, and `academic_holidays` from the approved logical schema, with tenant-aware foreign keys, RLS, permissions, and RPC-backed writes. Added `/v1/institutes/:instituteId/timetables` and `/lectures` endpoints for recurring schedules, idempotent 30-day generation, one-off lectures, rescheduling, substitutions, cancellation, start, completion, and lifecycle operations.
@@ -62,7 +69,7 @@ BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `
 
 ## Next Action
 
-Continue with the next approved Academic Operations milestone. Hosted advisor review, remote migration application, or deployment must be handled as a separate explicitly approved operation. Student authentication remains a separate future slice.
+Merge the verified BE-02 feature branch into `dev` and run final verification there. Hosted advisor review, remote migration application, or deployment must be handled as a separate explicitly approved operation. Student authentication remains a separate future slice.
 
 ## Blockers
 
