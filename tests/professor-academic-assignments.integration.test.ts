@@ -29,6 +29,8 @@ describeLive('Task 14 — Professor Academic Assignments (live Supabase)', () =>
   const createdProfessorIds: string[] = [];
   const createdMemberIds: string[] = [];
   const createdAssignmentIds: string[] = [];
+  const createdTimetableIds: string[] = [];
+  const createdLectureIds: string[] = [];
   const closureSessionIds: string[] = [];
   const createdProfessorSubjectKeys: Array<{ professorId: string; subjectId: string }> = [];
   const createdOverrideKeys: Array<{ subscriptionId: string; featureId: string }> = [];
@@ -624,6 +626,12 @@ describeLive('Task 14 — Professor Academic Assignments (live Supabase)', () =>
         .from('academic_professor_batch_assignments')
         .delete()
         .in('id', createdAssignmentIds);
+    }
+    if (createdLectureIds.length > 0) {
+      await adminDb().from('academic_lectures').delete().in('id', createdLectureIds);
+    }
+    if (createdTimetableIds.length > 0) {
+      await adminDb().from('academic_timetables').delete().in('id', createdTimetableIds);
     }
     for (const ps of createdProfessorSubjectKeys) {
       await adminDb()
@@ -1383,4 +1391,101 @@ describeLive('Task 14 — Professor Academic Assignments (live Supabase)', () =>
     },
     120_000,
   );
+
+  it('BE-01: generates idempotent lectures, detects conflicts, reconciles future rows, and supports cancellation/substitution', async () => {
+    const base = `/v1/institutes/${instA.instituteId}`;
+    const auth = `Bearer ${instA.accessToken}`;
+    const futureLocalDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date(Date.now() + 4 * 24 * 60 * 60 * 1000));
+    const weekday = new Date(`${futureLocalDate}T00:00:00Z`).getUTCDay() || 7;
+
+    const timetableRes = await request(app).post(`${base}/timetables`).set('Authorization', auth)
+      .send({
+        batch_id: batchMainWithSubjId, professor_id: profMainId, subject_id: subjPhysId,
+        day_of_week: weekday, start_time: '09:30', end_time: '10:30', effective_from: futureLocalDate,
+      }).expect(201);
+    const timetableId = timetableRes.body.data.timetable.id as string;
+    createdTimetableIds.push(timetableId);
+    await request(app).get(`${base}/timetables/${timetableId}`).set('Authorization', `Bearer ${instB.accessToken}`).expect(403);
+    await request(app).get(`${base}/timetables`).expect(401);
+    const crossTenantRows = await userDb(instB.accessToken).from('academic_timetables')
+      .select('id').eq('institute_id', instA.instituteId).eq('id', timetableId);
+    expect(crossTenantRows.data ?? []).toEqual([]);
+
+    const [firstGeneration, retryGeneration] = await Promise.all([
+      request(app).post(`${base}/timetables/${timetableId}/generate`).set('Authorization', auth),
+      request(app).post(`${base}/timetables/${timetableId}/generate`).set('Authorization', auth),
+    ]);
+    expect([firstGeneration.status, retryGeneration.status]).toEqual([200, 200]);
+    expect(firstGeneration.body.data.skipped_occurrences).toEqual([]);
+    expect(retryGeneration.body.data.skipped_occurrences).toEqual([]);
+    const generated = [...firstGeneration.body.data.lectures, ...retryGeneration.body.data.lectures] as Array<{ id: string; starts_at: string; original_local_date: string; status: string }>;
+    expect(generated.length).toBeGreaterThan(0);
+    expect(new Set(generated.map((lecture) => lecture.id)).size).toBe(generated.length);
+    createdLectureIds.push(...generated.map((lecture) => lecture.id));
+    const occurrence = generated[0]!;
+
+    const { data: instituteTimeZone, error: timezoneReadError } = await adminDb()
+      .from('institutes').select('timezone').eq('id', instA.instituteId).single();
+    expect(timezoneReadError).toBeNull();
+    try {
+      const { error: timezoneUpdateError } = await adminDb().from('institutes')
+        .update({ timezone: 'Asia/Kathmandu' }).eq('id', instA.instituteId);
+      expect(timezoneUpdateError).toBeNull();
+      const timezoneGeneration = await request(app).post(`${base}/timetables/${timetableId}/generate`)
+        .set('Authorization', auth).expect(200);
+      expect(timezoneGeneration.body.data.skipped_occurrences).toEqual([]);
+      const timezoneCreated = timezoneGeneration.body.data.lectures as Array<{ id: string }>;
+      createdLectureIds.push(...timezoneCreated.map((lecture) => lecture.id));
+      const sameLocalDate = await adminDb().from('academic_lectures').select('id,starts_at')
+        .eq('institute_id', instA.instituteId).eq('timetable_id', timetableId)
+        .eq('original_local_date', occurrence.original_local_date);
+      expect(sameLocalDate.error).toBeNull();
+      expect(sameLocalDate.data).toHaveLength(1);
+      expect(sameLocalDate.data?.[0]?.starts_at).toBe(occurrence.starts_at);
+    } finally {
+      const { error: restoreTimezoneError } = await adminDb().from('institutes')
+        .update({ timezone: instituteTimeZone!.timezone }).eq('id', instA.instituteId);
+      expect(restoreTimezoneError).toBeNull();
+    }
+
+    const collision = await request(app).post(`${base}/lectures`).set('Authorization', auth)
+      .send({ batch_id: batchMainWithSubjId, professor_id: profMainId, subject_id: subjPhysId,
+        starts_at: occurrence.starts_at, ends_at: new Date(Date.parse(occurrence.starts_at) + 60 * 60 * 1000).toISOString() })
+      .expect(409);
+    expect(collision.body.error.code).toBe('SCHEDULE_CONFLICT');
+
+    await request(app).patch(`${base}/timetables/${timetableId}`).set('Authorization', auth)
+      .send({ start_time: '14:00', end_time: '15:00' }).expect(200);
+    const reconciled = await request(app).get(`${base}/lectures/${occurrence.id}`).set('Authorization', auth).expect(200);
+    expect(Date.parse(reconciled.body.data.lecture.starts_at)).toBe(
+      Date.parse(`${futureLocalDate}T14:00:00+05:30`),
+    );
+
+    await request(app).post(`${base}/lectures/${occurrence.id}/substitute`).set('Authorization', auth)
+      .send({ professor_id: profExternalId, reason: 'Primary professor unavailable' }).expect(200);
+    await request(app).post(`${base}/lectures/${occurrence.id}/cancel`).set('Authorization', auth)
+      .send({ reason: 'Institute closure' }).expect(200);
+    const finalLecture = await request(app).get(`${base}/lectures/${occurrence.id}`).set('Authorization', auth).expect(200);
+    expect(finalLecture.body.data.lecture.status).toBe('cancelled');
+    expect(finalLecture.body.data.lecture.cancellation_reason).toBe('Institute closure');
+    const repeatedGeneration = await request(app).post(`${base}/timetables/${timetableId}/generate`).set('Authorization', auth).expect(200);
+    expect(repeatedGeneration.body.data.generated_count).toBe(0);
+
+    const concurrencyDay = (weekday % 7) + 1;
+    const concurrentBodies = [0, 1].map(() => ({
+      batch_id: batchMainWithSubjId, professor_id: profExternalId, subject_id: subjPhysId,
+      day_of_week: concurrencyDay, start_time: '06:00', end_time: '07:00', effective_from: futureLocalDate,
+    }));
+    const concurrentResults = await Promise.all(concurrentBodies.map((body) =>
+      request(app).post(`${base}/timetables`).set('Authorization', auth).send(body)));
+    const concurrentA = concurrentResults[0]!;
+    const concurrentB = concurrentResults[1]!;
+    expect([concurrentA.status, concurrentB.status].sort((a, b) => a - b)).toEqual([201, 409]);
+    const concurrentWinner = concurrentA.status === 201 ? concurrentA : concurrentB;
+    const concurrentLoser = concurrentA.status === 409 ? concurrentA : concurrentB;
+    expect(concurrentLoser.body.error.code).toBe('SCHEDULE_CONFLICT');
+    createdTimetableIds.push(concurrentWinner.body.data.timetable.id as string);
+  }, 120_000);
 });

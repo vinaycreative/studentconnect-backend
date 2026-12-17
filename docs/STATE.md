@@ -41,30 +41,28 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-Milestone 02 — Workflow & Usability Refinement (BE-10 through BE-13) is implemented and verified locally on branch `feat/complete-admission-api-contract`:
+BE-01 (STU-37) — Timetable & Lecture Management APIs is implemented on `codex/stu-37-timetable-lecture-management`:
 
-- BE-10 (`supabase/migrations/20261216170000_complete_admission_api_contract.sql`): extended `POST /v1/institutes/:instituteId/admissions` for full student profile fields, non-destructive missing-field completion during enquiry conversion and profile reuse, batch session/overlap alignment, complete initial & replay response identifiers, `fee_agreement_id` on `GET /enrollments/:enrollmentId`, and fixed `GET /payments/:paymentId/receipt`.
-- BE-11 (`supabase/migrations/20261216180000_admission_drafts.sql`): added `public.admission_drafts` table, RLS, and transactional RPCs with `/v1/institutes/:instituteId/admission-drafts` CRUD, search/filter/pagination, optimistic revision concurrency, sensitive payment key rejection, discard lifecycle, price/availability drift detection, and atomic completion via BE-10 (`create_student_admission`).
-- BE-12 (`supabase/migrations/20261216190000_public_website_enquiry.sql`): added `idempotency_key` on `student_enquiries`, `service_submit_public_student_enquiry` RPC, and `POST /v1/public/institutes/:instituteSlug/enquiries` with rate limiting, 32 KB payload cap, honeypot/control-char spam protection, active institute/subscription/`website.enabled` entitlement enforcement, cross-tenant course/branch rejection, retry/double-click deduplication, and minimal confirmation responses.
-- BE-13 (Student Profile & Related Data Integration Review, no DB changes): added `GET /v1/institutes/:instituteId/students/:studentId/overview` (permission-, entitlement-, and branch-RLS-scoped student/enrollment/financial/document/enquiry summary), batched enrollment/batch-history/course/branch/session hydration on `GET /enrollments` and `GET /enrollments/:enrollmentId`, batched `GET /fee-agreements` with `student_id` filter + `adjustment_net_amount`/`overdue_amount`/`next_due_date`, added `student_id`/`enrollment_id` filters on `GET /payments` (plus batched `enrollment_id`/`allocations`/`receipt`), `GET /receipts`, `GET /fee-adjustments`, and `GET /fee-refunds`, aligned adjustment/refund reads to `student.fees.read | manage`, and batched `file` metadata on `GET /students/:studentId/documents`.
-- Applied migrations locally (`npx supabase migration up --local`; no destructive reset or remote operation). Added unit and live Supabase integration tests (`tests/student-admissions.*.ts`, `tests/admission-drafts.*.ts`, `tests/public-enquiries.*.ts`, `tests/student-profile-integration.integration.test.ts`).
-
-Prior Milestone 02 BE-09 (STU-36) verification report remains in `features/milestone-02-final-verification.md`. No remote database operation or deployment was performed.
+- Added `academic_timetables`, `academic_lectures`, and `academic_holidays` from the approved logical schema, with tenant-aware foreign keys, RLS, permissions, and RPC-backed writes. Added `/v1/institutes/:instituteId/timetables` and `/lectures` endpoints for recurring schedules, idempotent 30-day generation, one-off lectures, rescheduling, substitutions, cancellation, start, completion, and lifecycle operations.
+- Scheduling RPCs serialize changes per institute and reject recurring/occurrence conflicts; generation respects effective dates, institute timezone, and applicable holiday rows. Timetable updates reconcile untouched future generated occurrences while preserving completed, in-progress, cancelled, manual, and rescheduled lectures.
+- Local migrations `20261216200001` and `20261216200002` remain applied on the existing local stack. All three migrations, including `20261216200003` for approved DST/timezone identity behavior, cleanly replayed on a separate disposable Supabase stack; the existing development database was not reset. No remote migration or deployment was performed. Focused unit and local Supabase integration tests cover generation retries, concurrent conflicting timetable writes, conflict rejection, reconciliation, substitutions, cancellation, and cross-tenant reads.
+- Verification: typecheck, lint, build, local migration application, and database lint completed. The full suite has one failure in the unchanged `tests/platform-plans.integration.test.ts` (`GET /v1/plans` returns 500, URI too long); platform plans code and tests are unchanged from `dev`, but the failure has not been independently reproduced on a clean pre-BE-01 baseline. All other 45 test files / 157 tests pass when that file is excluded. Database lint exits successfully with warnings, including pre-existing function warnings.
+- See `features/timetable-lecture-management.md`. DST and timezone-change policies are approved under `DEC-2026-029`. Clean migration replay and focused tests passed on a separate disposable Supabase stack; the primary local database is untouched.
 
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of the BE-06/BE-07 migrations require a separate approved remote operation. Local migration replay and finance transaction checks pass; no remote database operation was performed.
-- Domain-wide permission catalog expansion as dependent modules (Student Lifecycle, Fees, Academic Operations, etc.) are built.
+- Remaining Academic Operations milestones (attendance, materials, assignments, examinations, and reporting) and the broader permission catalog.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle tables/workflows after BE-01, plus Academic Operations (`04-academic-operations.md`) and Website (`06-website.md`).
+- Remaining Student Lifecycle workflows, Website (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Review and accept the local Milestone 02 verification. Any hosted advisor recheck, remote migration application or deployment must be handled as a separate explicitly approved operation. Student authentication remains a separate future slice.
+Continue with the next approved Academic Operations milestone. Hosted advisor review, remote migration application, or deployment must be handled as a separate explicitly approved operation. Student authentication remains a separate future slice.
 
 ## Blockers
 

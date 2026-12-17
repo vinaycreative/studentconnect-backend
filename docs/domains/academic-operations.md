@@ -18,6 +18,8 @@ Manage timetables, lectures, holidays, student attendance, learning materials, a
 - Prevent overlapping schedules involving the same professor, batch or classroom.
 - Timetable changes must not overwrite completed lecture history.
 - Recurring schedules and actual lecture occurrences have independent lifecycles.
+- Timetable states are `active`, `inactive`, and terminal `archived`; active and inactive may transition between one another.
+- Timetable edits reconcile only future, unmodified generated lectures. Completed, in-progress, cancelled, manually created, and rescheduled lectures remain unchanged.
 
 ## 2. Lecture Management
 
@@ -30,6 +32,11 @@ Manage timetables, lectures, holidays, student attendance, learning materials, a
 - Preserve original scheduling information and historical changes.
 - Prevent conflicting professor, batch and classroom allocations.
 - Repeated lecture generation must not create duplicate occurrences.
+- Generate a rolling 30-day window on demand, using the institute timezone; exclude past occurrences and matching holidays.
+- Serialize scheduling writes per institute and check professor, batch, and classroom overlap within the database transaction.
+- A substitute must have an active batch teaching assignment effective on the occurrence date and matching its subject or using a null subject.
+- Use the institute's configured IANA timezone to interpret recurring local dates and wall-clock times, then store each occurrence as an absolute timestamp. Skip and report nonexistent spring-forward local times; resolve ambiguous fall-back times to the earlier instant.
+- Institute timezone changes apply to future generation only. Existing lecture timestamps remain unchanged, and generated occurrences are idempotent by timetable and local calendar date.
 
 ### Lecture lifecycle
 
@@ -37,6 +44,8 @@ Manage timetables, lectures, holidays, student attendance, learning materials, a
 - In progress
 - Completed
 - Cancelled
+
+Scheduled lectures may start or be cancelled; in-progress lectures may complete or be cancelled. Completed and cancelled lectures are terminal.
 
 Completed lectures must remain historically accurate when future timetable configurations change.
 
@@ -48,6 +57,8 @@ Completed lectures must remain historically accurate when future timetable confi
 - Branch-specific holidays affect only the applicable branch.
 - Holiday configuration must be considered during lecture generation and scheduling.
 - Changes to holiday configuration must not silently delete historical lectures or attendance.
+- Holiday data changes do not rewrite already-generated lectures. Holiday CRUD APIs are outside BE-01.
+- A holiday added after generation leaves an existing lecture scheduled; removing a holiday allows a later generation request to create an occurrence previously skipped, if its date is still in the generation window.
 
 ## 4. Student Attendance
 
@@ -229,8 +240,6 @@ Communication failures must not invalidate completed academic operations.
 
 ## 15. Pending Decisions
 
-- Exact recurring lecture generation window and timetable change behavior.
-- Holiday conflicts and existing scheduled lecture handling.
 - Attendance roster finalization and correction policies.
 - Attendance percentage treatment for late and excused statuses.
 - Historical assignment eligibility and late joiner handling.

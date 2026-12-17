@@ -10,6 +10,7 @@
 ## 2. Plan
 
 - Create a dedicated feature branch (e.g., `feat/<slug>`) before starting implementation.
+- Name new Supabase migrations with the next monotonically increasing numeric version after the latest existing version, followed by a descriptive slug (for example, `<latest+1>_be01_timetable_lecture_management.sql`). Never rename historical migrations.
 - Define implementation scope and acceptance criteria.
 - Create or update the relevant feature specification using `features/_TEMPLATE.md`.
 - Identify affected modules, migrations, APIs and tests.

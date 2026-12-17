@@ -2,6 +2,10 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+## 2026-12-17
+
+- Implemented BE-01 timetable and lecture APIs locally: recurring schedules, on-demand idempotent 30-day generation, one-off lectures, rescheduling, cancellation, lifecycle transitions, eligible professor substitutions, branch/tenant RLS, permission seeding, and transaction-serialized conflict checks. Migration `20261216200003` adds approved DST gap/overlap handling, skipped-date reporting, and stable local-date occurrence identity across institute timezone changes. No remote migration or deployment was performed. See `features/timetable-lecture-management.md`.
+
 ## 2026-12-16
 
 - Implemented Milestone 02 BE-13 Student Profile & Related Data Integration Review locally: added `GET /v1/institutes/:instituteId/students/:studentId/overview` with branch-RLS-, permission-, and entitlement-scoped enrollment, consolidated financial, document, and enquiry summaries; eliminated N+1 hydration in `GET /enrollments`, `GET /fee-agreements`, `GET /payments`, and `GET /students/:studentId/documents`; added `student_id` and `enrollment_id` filters across fees, payments, receipts, adjustments, and refunds; aligned adjustment/refund reads to `student.fees.read | manage`.
