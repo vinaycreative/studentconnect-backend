@@ -1,5 +1,14 @@
 # Architecture Decisions
 
+## DEC-2026-033 — Lecture Attendance Lifecycle, Roster and Correction Rules
+
+- **Date:** 2026-12-17
+- **Status:** Approved to proceed by product owner
+- **Decision:** Lecture attendance is separate from institute reception attendance. A session may be prepared for a scheduled lecture, but can be marked/finalized only while its lecture is in progress or completed; cancelled lectures cannot create sessions. Eligibility uses effective-dated batch assignment and enrollment start/admission date on the lecture's institute-local date, preserving historical eligibility after current enrollment status changes. Draft rosters are dynamic. Finalization requires each eligible student to have an explicit mark; missing rows are never inferred as absences. Statuses are `present`, `absent`, `late`, and `excused`; `late` counts as attended and `excused` is excluded from the percentage denominator. Percentage is `(present + late) / (present + late + absent)`, null for denominator zero; reports use finalized sessions only. Administrators and authorized academic staff manage sessions; professors are limited to effective teaching assignments. Only members with `academic.attendance.correct` may correct finalized records or reopen sessions, and both actions require a reason and immutable event history. A lecture with marks/finalization cannot be rescheduled; an unmarked draft follows the new date. Lecture cancellation cancels only a draft session and preserves its rows; finalized sessions remain finalized. Reception attendance never implies lecture attendance.
+- **Reason:** Establishes auditable lecture attendance while preserving effective-dated enrollment history, preventing silent absence creation, and maintaining the independent reception-attendance domain.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/05-academic-operations.md`, `docs/features/lecture-attendance.md`, `supabase/migrations/20261216200010_be05_lecture_attendance.sql`, `src/modules/academic/attendance/`
+- **Supersedes:** None.
+
 ## Approved Baseline
 
 | ID         | Decision                                                                    |

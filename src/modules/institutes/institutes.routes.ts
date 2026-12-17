@@ -18,6 +18,7 @@ import {
   createBatchScopedProfessorRouter,
   createClassroomsRouter,
   createCoursesRouter,
+  createAcademicAttendanceRouter,
   createHolidaysRouter,
   createProfessorAssignmentsRouter,
   createProfessorScopedAcademicRouter,
@@ -65,6 +66,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   batchesRouter?: Router;
   classroomsRouter?: Router;
   holidaysRouter?: Router;
+  academicAttendanceRouter?: Router;
   instituteAttendanceRouter?: Router;
   professorAssignmentsRouter?: Router;
   professorSubjectsRouter?: Router;
@@ -336,6 +338,12 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
   });
   router.use('/:instituteId/lectures', lecturesRouter);
+
+  // Lecture attendance uses the existing academic attendance session model (BE-05).
+  const academicAttendanceRouter = options.academicAttendanceRouter ?? createAcademicAttendanceRouter({
+    authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
+  });
+  router.use('/:instituteId', academicAttendanceRouter);
 
   // Academic Holidays (BE-02)
   const holidaysRouter = options.holidaysRouter ?? createHolidaysRouter({

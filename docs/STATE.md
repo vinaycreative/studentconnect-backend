@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operations.
+Milestone 03 — Academic Operations.
 
 ## Completed
 
@@ -40,6 +40,13 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 - Institute Authentication, Onboarding, Profile/Branding/Settings Management, Branch Lifecycle Management, Member Management & CRM Invitations, Employee & Professor Management, RBAC & Branch Authorization, and complete Academic Structure (Sessions/Courses/Subjects/Batches/Classrooms/Professor Assignments) endpoints active at `/v1/auth/institute/*` and `/v1/institutes/*`, strictly isolated from platform authentication boundaries, with `requireInstituteAuth`, `requireInstituteContext`, `requireActiveSubscription`, `requireFeatureEntitlement`, `requireInstitutePermission`, `requireAnyInstitutePermission`, `requireBranchAccess`, `requireInstituteAuthorization`, and atomic `FOR UPDATE` limit enforcement resolved through the institute primary owner.
 
 ## Current Task
+
+BE-05 Lecture Attendance Management APIs is in progress on `codex/be-05-lecture-attendance`:
+
+- Product defaults are recorded in `DEC-2026-033`: effective-date roster eligibility, explicit marks before finalization, `late` included and `excused` excluded from the denominator, role and professor assignment scoping, reasoned corrections/reopening, and safe lecture reschedule/cancellation handling.
+- The module and migration `20261216200010` are implemented locally. The migration materializes the approved logical attendance session/record tables and adds append-only attendance event history, RLS, tenant-aware constraints/indexes, and transactional RPCs. Reception attendance remains independent.
+- Focused tests pass (2 files / 6 tests), as do typecheck, lint, build, and `supabase migration up --local`; migration status has no pending migrations. The full suite has 53 passing files / 176 passing tests and one unrelated pre-existing platform-plans integration failure (`GET /v1/plans` returns 500 with `URI too long`). No local reset or remote database operation was performed.
+- Remaining before handoff: expand database-backed coverage for the attendance lifecycle and perform a final review. Changes are uncommitted on the feature branch; no push or merge has been authorized.
 
 BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
 

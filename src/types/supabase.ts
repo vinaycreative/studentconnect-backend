@@ -44,6 +44,60 @@ export type Database = {
         Relationships: [];
         ComputedFields: never;
       };
+      academic_attendance_sessions: {
+        Row: {
+          id: string; institute_id: string; batch_id: string; lecture_id: string | null;
+          attendance_date: string; attendance_type: string; status: string; marked_by: string;
+          finalized_by: string | null; finalized_at: string | null; created_at: string; updated_at: string;
+        };
+        Insert: {
+          id?: string; institute_id: string; batch_id: string; lecture_id?: string | null;
+          attendance_date: string; attendance_type: string; status?: string; marked_by: string;
+          finalized_by?: string | null; finalized_at?: string | null; created_at?: string; updated_at?: string;
+        };
+        Update: {
+          id?: string; institute_id?: string; batch_id?: string; lecture_id?: string | null;
+          attendance_date?: string; attendance_type?: string; status?: string; marked_by?: string;
+          finalized_by?: string | null; finalized_at?: string | null; created_at?: string; updated_at?: string;
+        };
+        Relationships: [];
+        ComputedFields: never;
+      };
+      academic_student_attendance: {
+        Row: {
+          id: string; institute_id: string; attendance_session_id: string; batch_assignment_id: string;
+          status: string; remarks: string | null; marked_by: string; marked_at: string; updated_at: string;
+        };
+        Insert: {
+          id?: string; institute_id: string; attendance_session_id: string; batch_assignment_id: string;
+          status: string; remarks?: string | null; marked_by: string; marked_at?: string; updated_at?: string;
+        };
+        Update: {
+          id?: string; institute_id?: string; attendance_session_id?: string; batch_assignment_id?: string;
+          status?: string; remarks?: string | null; marked_by?: string; marked_at?: string; updated_at?: string;
+        };
+        Relationships: [];
+        ComputedFields: never;
+      };
+      academic_attendance_events: {
+        Row: {
+          id: string; institute_id: string; attendance_session_id: string; attendance_record_id: string | null;
+          actor_member_id: string; event_type: string; reason: string | null; before_state: Json;
+          after_state: Json; created_at: string;
+        };
+        Insert: {
+          id?: string; institute_id: string; attendance_session_id: string; attendance_record_id?: string | null;
+          actor_member_id: string; event_type: string; reason?: string | null; before_state?: Json;
+          after_state?: Json; created_at?: string;
+        };
+        Update: {
+          id?: string; institute_id?: string; attendance_session_id?: string; attendance_record_id?: string | null;
+          actor_member_id?: string; event_type?: string; reason?: string | null; before_state?: Json;
+          after_state?: Json; created_at?: string;
+        };
+        Relationships: [];
+        ComputedFields: never;
+      };
       academic_batches: {
         Row: {
           branch_id: string;
@@ -3530,6 +3584,36 @@ export type Database = {
       };
       manage_academic_lecture: {
         Args: { p_action: string; p_institute_id: string; p_lecture_id?: string | null; p_payload?: Json };
+        Returns: Json;
+      };
+      manage_academic_lecture_attendance: {
+        Args: { p_action: string; p_institute_id: string; p_payload?: Json };
+        Returns: Json;
+      };
+      list_academic_attendance_roster: {
+        Args: { p_attendance_session_id: string; p_institute_id: string };
+        Returns: Json;
+      };
+      list_academic_attendance_sessions: {
+        Args: {
+          p_batch_id?: string | null; p_from_date?: string | null; p_institute_id: string;
+          p_limit?: number; p_offset?: number; p_status?: string | null;
+          p_subject_id?: string | null; p_to_date?: string | null;
+        };
+        Returns: Json;
+      };
+      get_student_lecture_attendance_history: {
+        Args: {
+          p_from_date?: string | null; p_institute_id: string; p_limit?: number; p_offset?: number;
+          p_student_id: string; p_to_date?: string | null;
+        };
+        Returns: Json;
+      };
+      get_academic_attendance_summary: {
+        Args: {
+          p_batch_id?: string | null; p_from_date?: string | null; p_institute_id: string;
+          p_subject_id?: string | null; p_to_date?: string | null;
+        };
         Returns: Json;
       };
       manage_academic_timetable: {
