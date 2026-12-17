@@ -120,6 +120,8 @@ Biometric attendance and advanced automated check-in mechanisms are extended fea
 
 Native video hosting and advanced learning management capabilities are outside the initial scope.
 
+BE-09 uses course or batch targets. Subject association describes a resource but does not independently target it. Current access follows active course enrollment or the student's current effective batch assignment. CRM staff can inspect an eligible student's material list; student self-service depends on the separate Student Portal authentication slice. Binary upload/download requires the shared object-storage adapter and private signed-access flow; `shared_files` currently stores metadata only.
+
 ## 6. Assignments
 
 - Create assignments with titles, instructions and optional attachments.

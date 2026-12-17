@@ -304,9 +304,9 @@ Reusable academic learning resources.
 | created_at    | TIMESTAMPTZ |                                     |
 | updated_at    | TIMESTAMPTZ |                                     |
 
-**Proposed resource types:** `document`, `image`, `external_link`, `video_link`.
+**Resource types:** `document`, `image`, `external_link`, `video_link`.
 
-**Statuses:** `draft`, `published`, `archived`.
+**Statuses:** `draft`, `published`, `archived`. Unpublishing returns a material to `draft`; archiving is terminal. Hard deletion is not exposed.
 
 **Constraints:**
 
@@ -319,6 +319,7 @@ Reusable academic learning resources.
 - Publication requires at least one valid audience target.
 - Private files must remain protected.
 - Native video hosting is outside the initial scope.
+- File references must be available, private, and owned by the same institute. APIs must not expose storage keys.
 
 **Indexes:**
 
@@ -364,6 +365,10 @@ Audience relationships for academic learning materials.
 Students receive material access through applicable authorized enrollments and batch participation.
 
 Overlapping targets must not cause duplicate material listings.
+
+**BE-09 implementation:** Migrations `20261216200013` and `20261216200014` implement these tables with tenant-aware composite foreign keys, RLS, indexed course/batch targets, and authenticated transactional material lifecycle/target RPCs. Current access requires an active profile and enrollment; batch targets additionally require a currently effective batch assignment. Professors are restricted to active assigned batches. Student lookup requires CRM enrollment read scope; student self-service awaits the separate Student Portal authentication slice.
+
+**Storage limitation:** `shared_files` remains metadata-only. BE-09 accepts references to available private file rows but does not upload file bytes or issue signed download URLs. Provider, private upload/download flow, MIME allowlist, and file/storage limits remain unresolved and block binary transfer endpoints. External HTTPS links work now; hosted video remains excluded.
 
 ## 8. academic_assignments
 

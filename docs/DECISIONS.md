@@ -344,6 +344,14 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Implements BE-02 against the approved schema and existing authorization model while preserving BE-01's approved generation and history behavior.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/05-academic-operations.md`, `docs/domains/academic-operations.md`, `docs/features/academic-holidays.md`, `supabase/migrations/20261216200004_be02_academic_holidays.sql`, `supabase/migrations/20261216200005_be02_reject_inactive_holiday_branches.sql`, `src/modules/academic/holidays/`, `tests/academic-holidays.*.test.ts`
 
+### DEC-2026-036 — Academic Material Audience, Lifecycle, and Eligibility
+
+- **Date:** 2026-12-17
+- **Status:** Approved for BE-09 implementation
+- **Decision:** Reuse `academic_materials`, `academic_material_targets`, and private `shared_files` metadata. Materials target courses or batches; optional subject association is metadata, and individual-student, direct-branch, and institute-wide targeting are excluded. Support document/image file references and HTTPS external/video links, without native video hosting. Use draft/published/archived lifecycle; unpublish returns a material to draft, archive is terminal, hard delete is not exposed, and resource edits require draft status. Current access requires an active student profile and enrollment; course targets follow active course enrollment, while batch targets additionally require the current effective batch assignment. Completed/cancelled enrollments and inactive profiles lose current access. Professors manage batch-targeted materials only for effective active teaching assignments; CRM student lookup requires enrollment read permission and branch scope. External links use HTTPS only, with no server-side fetching.
+- **Reason:** Applies the existing tenant, branch, assignment, enrollment, and private-file boundaries while avoiding a second audience model or content history subsystem.
+- **Implementation limitation:** The existing shared file layer stores metadata only. No binary upload/download endpoints or storage provider are implemented in BE-09; a provider, private access flow, MIME allowlist, and size/quota limits are required before adding those endpoints.
+
 ### DEC-2026-031 — Student ID Card Identifiers, Lifecycle, and Issuance
 
 - **Date:** 2026-12-17

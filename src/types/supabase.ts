@@ -445,6 +445,70 @@ export type Database = {
           },
         ];
       };
+      academic_materials: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          description: string | null;
+          external_url: string | null;
+          file_id: string | null;
+          id: string;
+          institute_id: string;
+          published_at: string | null;
+          resource_type: string;
+          status: string;
+          subject_id: string | null;
+          title: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by: string;
+          description?: string | null;
+          external_url?: string | null;
+          file_id?: string | null;
+          id?: string;
+          institute_id: string;
+          published_at?: string | null;
+          resource_type: string;
+          status?: string;
+          subject_id?: string | null;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          description?: string | null;
+          external_url?: string | null;
+          file_id?: string | null;
+          id?: string;
+          institute_id?: string;
+          published_at?: string | null;
+          resource_type?: string;
+          status?: string;
+          subject_id?: string | null;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "fk_academic_materials_created_by"; columns: ["institute_id", "created_by"]; isOneToOne: false; referencedRelation: "institute_members"; referencedColumns: ["institute_id", "id"]; },
+          { foreignKeyName: "fk_academic_materials_file"; columns: ["institute_id", "file_id"]; isOneToOne: false; referencedRelation: "shared_files"; referencedColumns: ["institute_id", "id"]; },
+          { foreignKeyName: "fk_academic_materials_institute"; columns: ["institute_id"]; isOneToOne: false; referencedRelation: "institutes"; referencedColumns: ["id"]; },
+          { foreignKeyName: "fk_academic_materials_subject"; columns: ["institute_id", "subject_id"]; isOneToOne: false; referencedRelation: "academic_subjects"; referencedColumns: ["institute_id", "id"]; },
+        ];
+      };
+      academic_material_targets: {
+        Row: { batch_id: string | null; course_id: string | null; id: string; institute_id: string; material_id: string };
+        Insert: { batch_id?: string | null; course_id?: string | null; id?: string; institute_id: string; material_id: string };
+        Update: { batch_id?: string | null; course_id?: string | null; id?: string; institute_id?: string; material_id?: string };
+        Relationships: [
+          { foreignKeyName: "fk_academic_material_targets_batch"; columns: ["institute_id", "batch_id"]; isOneToOne: false; referencedRelation: "academic_batches"; referencedColumns: ["institute_id", "id"]; },
+          { foreignKeyName: "fk_academic_material_targets_course"; columns: ["institute_id", "course_id"]; isOneToOne: false; referencedRelation: "academic_courses"; referencedColumns: ["institute_id", "id"]; },
+          { foreignKeyName: "fk_academic_material_targets_institute"; columns: ["institute_id"]; isOneToOne: false; referencedRelation: "institutes"; referencedColumns: ["id"]; },
+          { foreignKeyName: "fk_academic_material_targets_material"; columns: ["institute_id", "material_id"]; isOneToOne: false; referencedRelation: "academic_materials"; referencedColumns: ["institute_id", "id"]; },
+        ];
+      };
       academic_lectures: {
         Row: {
           batch_id: string;
@@ -5066,6 +5130,14 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      manage_academic_material: {
+        Args: { p_action: string; p_institute_id: string; p_material_id?: string; p_payload?: Json };
+        Returns: Json;
+      };
+      list_student_academic_materials: {
+        Args: { p_institute_id: string; p_student_id: string; p_limit?: number; p_offset?: number };
+        Returns: Json;
       };
       manage_academic_lecture: {
         Args: { p_action: string; p_institute_id: string; p_lecture_id?: string; p_payload?: Json };
