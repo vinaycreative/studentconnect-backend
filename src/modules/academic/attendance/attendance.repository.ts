@@ -89,8 +89,10 @@ export const getRoster = async (token: string, instituteId: string, sessionId: s
 
 export const listSessions = async (token: string, instituteId: string, query: ListAttendanceSessionsQuery): Promise<AcademicAttendanceListPage> => {
   const { data, error } = await userDb(token).rpc('list_academic_attendance_sessions', {
-    p_institute_id: instituteId, p_batch_id: query.batch_id ?? null, p_subject_id: query.subject_id ?? null,
-    p_from_date: query.from_date ?? null, p_to_date: query.to_date ?? null, p_status: query.status ?? null,
+    p_institute_id: instituteId, ...(query.batch_id ? { p_batch_id: query.batch_id } : {}),
+    ...(query.subject_id ? { p_subject_id: query.subject_id } : {}),
+    ...(query.from_date ? { p_from_date: query.from_date } : {}),
+    ...(query.to_date ? { p_to_date: query.to_date } : {}), ...(query.status ? { p_status: query.status } : {}),
     p_limit: query.limit, p_offset: query.offset,
   });
   if (error) mapAttendanceError(error);
@@ -107,8 +109,9 @@ export const listEvents = async (token: string, instituteId: string, sessionId: 
 
 export const studentHistory = async (token: string, instituteId: string, studentId: string, query: AttendanceHistoryQuery) => {
   const { data, error } = await userDb(token).rpc('get_student_lecture_attendance_history', {
-    p_institute_id: instituteId, p_student_id: studentId, p_from_date: query.from_date ?? null,
-    p_to_date: query.to_date ?? null, p_limit: query.limit, p_offset: query.offset,
+    p_institute_id: instituteId, p_student_id: studentId,
+    ...(query.from_date ? { p_from_date: query.from_date } : {}),
+    ...(query.to_date ? { p_to_date: query.to_date } : {}), p_limit: query.limit, p_offset: query.offset,
   });
   if (error) mapAttendanceError(error);
   return data;
@@ -118,8 +121,10 @@ export const summary = async (
   token: string, instituteId: string, filters: AttendanceSummaryQuery & { batch_id?: string; subject_id?: string },
 ) => {
   const { data, error } = await userDb(token).rpc('get_academic_attendance_summary', {
-    p_institute_id: instituteId, p_batch_id: filters.batch_id ?? null, p_subject_id: filters.subject_id ?? null,
-    p_from_date: filters.from_date ?? null, p_to_date: filters.to_date ?? null,
+    p_institute_id: instituteId, ...(filters.batch_id ? { p_batch_id: filters.batch_id } : {}),
+    ...(filters.subject_id ? { p_subject_id: filters.subject_id } : {}),
+    ...(filters.from_date ? { p_from_date: filters.from_date } : {}),
+    ...(filters.to_date ? { p_to_date: filters.to_date } : {}),
   });
   if (error) mapAttendanceError(error);
   return data;

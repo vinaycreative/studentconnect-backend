@@ -243,9 +243,7 @@ Communication failures must not invalidate completed academic operations.
 
 ## 15. Pending Decisions
 
-- Attendance roster finalization and correction policies.
-- Attendance percentage treatment for late and excused statuses.
-- Historical assignment eligibility and late joiner handling.
+Lecture attendance lifecycle, roster eligibility, statuses, corrections and historical assignment rules are resolved in `DEC-2026-033`.
 - Assignment resubmission and evaluation revision policies.
 - Examination roster freezing and eligibility changes.
 - Published result correction and republication rules.

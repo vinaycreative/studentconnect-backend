@@ -41,16 +41,17 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-05 Lecture Attendance Management APIs is integrated into `dev` at `87e3fc3d2601bc7c8aea1bb1dd131b86555be16b`:
+BE-07 Academic Backend Stabilization & Regression Fixes is implemented and verified on `codex/be-07-academic-backend-stabilization`, based on `dev` at `2fba295`:
 
-- Product defaults are recorded in `DEC-2026-033`: effective-date roster eligibility, explicit marks before finalization, `late` included and `excused` excluded from the denominator, role and professor assignment scoping, reasoned corrections/reopening, and safe lecture reschedule/cancellation handling.
-- The module and migration `20261216200010` are implemented locally. The migration materializes the approved logical attendance session/record tables and adds append-only attendance event history, RLS, tenant-aware constraints/indexes, and transactional RPCs. Reception attendance remains independent.
-- Focused tests pass (2 files / 6 tests), as do typecheck, lint, build, and `supabase migration up --local`; migration status includes sequential migration `20261216200010`. The full suite has 53 passing files / 176 passing tests and one unrelated pre-existing platform-plans integration failure (`GET /v1/plans` returns 500 with `URI too long`). No local reset or remote database operation was performed.
-- Follow-up: expand database-backed coverage for attendance lifecycle, roster changes, corrections, and transaction/concurrency behavior. Clean migration replay on a separate disposable stack remains unverified.
+- The approved BE-05 rules remain recorded in `DEC-2026-033`. Forward migration `20261216200011` is applied to the existing local Supabase stack without reset. It fixes attendance list/history projections and permits valid transfer/completion date boundaries while keeping finalized attendance attached to its original assignment.
+- Replaced the platform plan catalog's expanding `.in()` queries with a nested relational query. Large-catalog regression passes with the existing 394-plan active catalog plus 160 isolated active fixtures; test cleanup archives only its own fixtures.
+- Added authenticated attendance API regression coverage for populated/empty/filter/paginated session and history reads, roster, individual/bulk marks, atomic rollback, concurrent updates, finalization, correction/reopen, reports, tenant isolation, lifecycle boundaries and preservation. Reception records remain independent.
+- Regenerated `src/types/supabase.ts` from the applied local schema. BE-06 reported 177 tests (176 passed plus the platform-plan failure). During BE-07, three BE-05 smoke tests were initially consolidated into one comprehensive workflow while one catalog test was added, producing the 176-test total. All three smoke tests are now retained alongside the workflow. Final full suite: 54 test files / 179 tests passed, with no coverage removed. Typecheck, lint, production build, local migration application, database lint without errors, and clean full-chain replay on a separate disposable Supabase stack also passed. Existing database-lint warnings remain in unrelated legacy routines and the BE-01 lecture routine; the two BE-05 SQL errors are gone.
+- The independent platform catalog change is committed as `e31bd19` (`fix(platform): scale public plan catalog query`). The BE-07 stabilization changes remain uncommitted for final review. Neither change has been pushed or merged; `dev` and remote databases were not modified.
 
 BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
 
-- BE-03 Student ID Card Management (STU-39) is integrated into `dev` at `726373b`; BE-04 reuses its approved card resolver.
+- BE-03 Student ID Card Management (STU-39) is integrated into `dev` at `726373b`; BE-04 reuses its approved card resolver. The feature specification now reflects integration status.
 - BE-04 defaults are approved in `DEC-2026-032`. The visit/event schema and APIs are implemented on the BE-04 branch; migrations `20261216200007`–`20261216200009` are applied to the existing local stack without reset.
 - Focused tests (2 files / 4 tests), typecheck, lint and build pass. The full suite has 170 passing tests and one unrelated existing platform-plans integration failure (`GET /v1/plans` returns 500 with `URI too long`).
 - The feature branch was committed and pushed; `dev` received a fast-forward merge. No remote database operation or reset was performed. Reception visits remain separate from academic attendance and do not imply absence.

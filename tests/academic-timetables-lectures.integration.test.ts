@@ -26,7 +26,6 @@ describeLive('BE-01 timetable and lecture database integration', () => {
     const { error } = await adminDb().rpc('manage_academic_timetable', {
       p_institute_id: randomUUID(),
       p_action: 'create',
-      p_timetable_id: null,
       p_payload: {},
     });
     expect(error).not.toBeNull();

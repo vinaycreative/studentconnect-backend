@@ -70,9 +70,9 @@ const listVisits = async (
 ): Promise<PaginatedInstituteAttendanceVisits> => {
   const { data, error } = await userDb(token).rpc('list_institute_attendance_visits', {
     p_institute_id: instituteId,
-    p_branch_id: filters.branch_id ?? null,
-    p_attendance_date: filters.attendance_date ?? null,
-    p_student_id: filters.student_id ?? null,
+    ...(filters.branch_id ? { p_branch_id: filters.branch_id } : {}),
+    ...(filters.attendance_date ? { p_attendance_date: filters.attendance_date } : {}),
+    ...(filters.student_id ? { p_student_id: filters.student_id } : {}),
     p_open_only: filters.open_only ?? false,
     p_limit: filters.limit,
     p_offset: filters.offset,

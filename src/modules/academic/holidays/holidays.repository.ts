@@ -33,7 +33,7 @@ export const getBranchStatus = async (token: string, instituteId: string, branch
 
 const holidayRpc = async (token: string, instituteId: string, action: string, id: string | null, payload: object) => {
   const { data, error } = await userDb(token).rpc('manage_academic_holiday', {
-    p_institute_id: instituteId, p_action: action, p_holiday_id: id, p_payload: payload as Json,
+    p_institute_id: instituteId, p_action: action, ...(id ? { p_holiday_id: id } : {}), p_payload: payload as Json,
   });
   if (error) mapAcademicPgError(error);
   return data as unknown as AcademicHoliday;

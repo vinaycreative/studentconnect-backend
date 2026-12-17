@@ -1,6 +1,6 @@
 # Student ID Card Management APIs (Milestone 03)
 
-- **Status:** Implemented and verified on feature branch; pending integration approval
+- **Status:** Integrated into `dev` at `726373b`; reused by BE-04 reception attendance
 - **Decision:** `DEC-2026-031`
 
 ## Scope
