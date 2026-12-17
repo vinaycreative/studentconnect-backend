@@ -41,12 +41,12 @@ Customer Subscriptions, Entitlement Enforcement & Institute Foundation Operation
 
 ## Current Task
 
-BE-04 Institute Attendance & Reception Check-in (Milestone 03) is implemented and locally verified on `codex/be-04-institute-attendance-reception`; review and integration remain:
+BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
 
 - BE-03 Student ID Card Management (STU-39) is integrated into `dev` at `726373b`; BE-04 reuses its approved card resolver.
 - BE-04 defaults are approved in `DEC-2026-032`. The visit/event schema and APIs are implemented on the BE-04 branch; migrations `20261216200007`–`20261216200009` are applied to the existing local stack without reset.
 - Focused tests (2 files / 4 tests), typecheck, lint and build pass. The full suite has 170 passing tests and one unrelated existing platform-plans integration failure (`GET /v1/plans` returns 500 with `URI too long`).
-- Branch is locally verified and ready for review; it has not been committed, pushed or merged. No remote database operation or reset was performed. Reception visits remain separate from academic attendance and do not imply absence.
+- The feature branch was committed and pushed; `dev` received a fast-forward merge. No remote database operation or reset was performed. Reception visits remain separate from academic attendance and do not imply absence.
 
 Previous completed task: BE-03 Student ID Card Management (STU-39), merged into `dev` at `726373b`:
 

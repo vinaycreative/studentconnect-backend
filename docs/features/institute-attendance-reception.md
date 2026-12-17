@@ -1,6 +1,6 @@
 # BE-04 — Institute Attendance & Reception Check-in APIs
 
-- **Status:** Implemented and verified on `codex/be-04-institute-attendance-reception`; integration pending
+- **Status:** Implemented and verified; merged into `dev` at `92b061c`
 - **Decision:** `DEC-2026-032`
 
 ## Scope and approved behavior
