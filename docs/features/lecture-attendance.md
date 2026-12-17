@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation in progress on `codex/be-05-lecture-attendance`. Product defaults below were approved to proceed after the architecture audit. Institute reception attendance remains independent.
+Integrated into `dev` at merge commit `87e3fc3d2601bc7c8aea1bb1dd131b86555be16b`. Product defaults below were approved to proceed after the architecture audit. Institute reception attendance remains independent.
 
 ## API
 

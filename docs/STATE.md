@@ -41,12 +41,12 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-05 Lecture Attendance Management APIs is in progress on `codex/be-05-lecture-attendance`:
+BE-05 Lecture Attendance Management APIs is integrated into `dev` at `87e3fc3d2601bc7c8aea1bb1dd131b86555be16b`:
 
 - Product defaults are recorded in `DEC-2026-033`: effective-date roster eligibility, explicit marks before finalization, `late` included and `excused` excluded from the denominator, role and professor assignment scoping, reasoned corrections/reopening, and safe lecture reschedule/cancellation handling.
 - The module and migration `20261216200010` are implemented locally. The migration materializes the approved logical attendance session/record tables and adds append-only attendance event history, RLS, tenant-aware constraints/indexes, and transactional RPCs. Reception attendance remains independent.
-- Focused tests pass (2 files / 6 tests), as do typecheck, lint, build, and `supabase migration up --local`; migration status has no pending migrations. The full suite has 53 passing files / 176 passing tests and one unrelated pre-existing platform-plans integration failure (`GET /v1/plans` returns 500 with `URI too long`). No local reset or remote database operation was performed.
-- Remaining before handoff: expand database-backed coverage for the attendance lifecycle and perform a final review. Changes are uncommitted on the feature branch; no push or merge has been authorized.
+- Focused tests pass (2 files / 6 tests), as do typecheck, lint, build, and `supabase migration up --local`; migration status includes sequential migration `20261216200010`. The full suite has 53 passing files / 176 passing tests and one unrelated pre-existing platform-plans integration failure (`GET /v1/plans` returns 500 with `URI too long`). No local reset or remote database operation was performed.
+- Follow-up: expand database-backed coverage for attendance lifecycle, roster changes, corrections, and transaction/concurrency behavior. Clean migration replay on a separate disposable stack remains unverified.
 
 BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
 
