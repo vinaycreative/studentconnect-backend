@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import { env } from "./env.js"
 import type { Database } from "../types/supabase.js"
+import { supabaseFetch } from "../shared/fetch-pool.js"
 
 export type DbClient = SupabaseClient<Database>
 
@@ -32,7 +33,7 @@ let cachedAdminClient: DbClient | undefined
 export function userDb(accessToken: string): DbClient {
   const { url, key } = getConfig(false)
   return createClient<Database>(url, key, {
-    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    global: { headers: { Authorization: `Bearer ${accessToken}` }, fetch: supabaseFetch },
     auth: AUTH_OPTIONS,
   })
 }
@@ -41,7 +42,10 @@ export function userDb(accessToken: string): DbClient {
 export function adminDb(): DbClient {
   if (!cachedAdminClient) {
     const { url, key } = getConfig(true)
-    cachedAdminClient = createClient<Database>(url, key, { auth: AUTH_OPTIONS })
+    cachedAdminClient = createClient<Database>(url, key, {
+      global: { fetch: supabaseFetch },
+      auth: AUTH_OPTIONS,
+    })
   }
   return cachedAdminClient
 }
