@@ -23,6 +23,7 @@ import {
   createMaterialsRouter,
   createAssignmentsRouter,
   createExaminationsRouter,
+  createExamResultsRouter,
   createProfessorAssignmentsRouter,
   createProfessorScopedAcademicRouter,
   createProfessorSubjectsRouter,
@@ -72,6 +73,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   materialsRouter?: Router;
   assignmentsRouter?: Router;
   examinationsRouter?: Router;
+  examResultsRouter?: Router;
   academicAttendanceRouter?: Router;
   instituteAttendanceRouter?: Router;
   professorAssignmentsRouter?: Router;
@@ -374,6 +376,12 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
   });
   router.use('/:instituteId', examinationsRouter);
+
+  // Student Examination Results, Marks Entry, Publication & Corrections (BE-12)
+  const examResultsRouter = options.examResultsRouter ?? createExamResultsRouter({
+    authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
+  });
+  router.use('/:instituteId', examResultsRouter);
 
   // Student Enquiries & Follow-ups (Milestone 02 / BE-01)
   const enquiriesRouter =

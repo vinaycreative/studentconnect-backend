@@ -192,6 +192,8 @@ Expected result records may remain pending until marks or examination attendance
 
 Examination completion and result publication are separate business operations.
 
+BE-12 (`DEC-2026-042`) enforces marks entry on `in_progress`/`completed` unpublished exams, all-or-nothing bulk entry (max 200 rows), dynamic exact half-up calculation (absent = `0/max` and fail, excused excluded from denominator, pending/ungraded present = incomplete, pass every paper with `passing_marks`, no letter grades), optional review, exam-wide publication on completed complete rosters, and reasoned post-publication corrections logged in append-only `academic_exam_result_events`. Student-facing published result history is CRM-authenticated until `student_auth` exists.
+
 ## 11. Academic Performance and Reporting
 
 Support authorized reporting for:

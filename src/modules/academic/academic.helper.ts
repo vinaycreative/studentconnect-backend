@@ -183,6 +183,9 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['LECTURE_NOT_FOUND', 404, 'LECTURE_NOT_FOUND', 'Lecture not found in this institute'],
       ['HOLIDAY_NOT_FOUND', 404, 'HOLIDAY_NOT_FOUND', 'Holiday not found in this institute'],
       ['EXAM_NOT_FOUND', 404, 'EXAM_NOT_FOUND', 'Academic examination not found in this institute'],
+      ['EXAM_PAPER_NOT_FOUND', 404, 'EXAM_PAPER_NOT_FOUND', 'Examination paper not found in this examination'],
+      ['STUDENT_NOT_IN_EXAM_ROSTER', 404, 'STUDENT_NOT_IN_EXAM_ROSTER', 'Enrollment is not in the examination roster for this paper'],
+      ['EXAM_RESULT_NOT_FOUND', 404, 'EXAM_RESULT_NOT_FOUND', 'Examination result record not found'],
     ]);
     throw new AppError(404, 'NOT_FOUND', 'Academic resource not found');
   }
@@ -198,6 +201,7 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['ENROLLMENT_NOT_ELIGIBLE', 403, 'ENROLLMENT_NOT_ELIGIBLE', 'Enrollment is not eligible for this assignment'],
       ['EXAM_SCOPE_DENIED', 403, 'EXAM_SCOPE_DENIED', 'You do not have access to all participating examination batches'],
       ['PROFESSOR_BATCH_SCOPE_DENIED', 403, 'PROFESSOR_BATCH_SCOPE_DENIED', 'Professor must have an effective teaching assignment for each participating batch'],
+      ['PROFESSOR_SUBJECT_SCOPE_DENIED', 403, 'PROFESSOR_SUBJECT_SCOPE_DENIED', 'Professor must have an active teaching assignment matching this paper subject'],
     ]);
     throw new AppError(403, 'PERMISSION_DENIED', 'You do not have permission to perform this operation');
   }
@@ -218,6 +222,7 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['uq_academic_student_assignment_submissions_assignment_enrollment', 409, 'SUBMISSION_ALREADY_EXISTS', 'A submission already exists for this assignment and enrollment'],
       ['SUBMISSION_ALREADY_EXISTS', 409, 'SUBMISSION_ALREADY_EXISTS', 'A submission already exists for this assignment and enrollment'],
       ['DUPLICATE_EXAM_BATCH', 409, 'DUPLICATE_EXAM_BATCH', 'A batch can only participate once in an examination'],
+      ['DUPLICATE_RESULT_ENTRY', 409, 'DUPLICATE_RESULT_ENTRY', 'Duplicate result entry in request'],
     ]);
     throw new AppError(409, 'CONFLICT', 'Academic resource conflict');
   }
@@ -314,6 +319,9 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['EXAM_PAPER_OUTSIDE_PERIOD', 400, 'EXAM_PAPER_OUTSIDE_PERIOD', 'Paper schedule must fall within the examination date range in institute time'],
       ['EXAM_PAPER_TIME_INVALID', 400, 'EXAM_PAPER_TIME_INVALID', 'Paper end time must be after its start time'],
       ['EXAM_MARKS_INVALID', 400, 'EXAM_MARKS_INVALID', 'Paper marks and passing marks are invalid'],
+      ['MARKS_NOT_ALLOWED_FOR_STATUS', 400, 'MARKS_NOT_ALLOWED_FOR_STATUS', 'Marks cannot be set unless attendance_status is present'],
+      ['EXAM_ROSTER_EMPTY', 409, 'EXAM_ROSTER_EMPTY', 'Cannot publish results for an examination with an empty roster'],
+      ['EXAM_RESULTS_INCOMPLETE', 409, 'EXAM_RESULTS_INCOMPLETE', 'All roster rows must have resolved attendance and marks before completing this operation'],
     ]);
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid academic lifecycle or constraint state');
   }
@@ -356,8 +364,16 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['EXAM_PAPER_TIME_INVALID', 400, 'EXAM_PAPER_TIME_INVALID', 'Paper end time must be after its start time'],
       ['EXAM_PAPER_OUTSIDE_PERIOD', 400, 'EXAM_PAPER_OUTSIDE_PERIOD', 'Paper schedule must fall within the examination date range in institute time'],
       ['EXAM_MARKS_INVALID', 400, 'EXAM_MARKS_INVALID', 'Paper marks and passing marks are invalid'],
+      ['MARKS_NOT_ALLOWED_FOR_STATUS', 400, 'MARKS_NOT_ALLOWED_FOR_STATUS', 'Marks cannot be set unless attendance_status is present'],
+      ['EXAM_ROSTER_EMPTY', 409, 'EXAM_ROSTER_EMPTY', 'Cannot publish results for an examination with an empty roster'],
+      ['EXAM_RESULTS_INCOMPLETE', 409, 'EXAM_RESULTS_INCOMPLETE', 'All roster rows must have resolved attendance and marks before completing this operation'],
       ['EXAM_SUBJECT_INVALID', 400, 'EXAM_SUBJECT_INVALID', 'Paper subject must be active in this institute'],
       ['EXAM_ACTION_INVALID', 400, 'EXAM_ACTION_INVALID', 'Examination action is not supported'],
+      ['EXAM_RESULT_ACTION_INVALID', 400, 'EXAM_RESULT_ACTION_INVALID', 'Examination result action is not supported'],
+      ['EXAM_RESULT_ENTRIES_INVALID', 400, 'EXAM_RESULT_ENTRIES_INVALID', 'Result entries payload is invalid'],
+      ['EXAM_RESULT_STATUS_INVALID', 400, 'EXAM_RESULT_STATUS_INVALID', 'Result attendance_status is invalid'],
+      ['INVALID_MARKS', 400, 'INVALID_MARKS', 'Marks must be nonnegative, have at most 2 decimal places, and not exceed maximum marks'],
+      ['CORRECTION_REASON_REQUIRED', 400, 'CORRECTION_REASON_REQUIRED', 'A reason is required to correct published examination results'],
     ]);
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid academic input');
   }
@@ -366,6 +382,12 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
     matchTable([
       ['EXAM_IMMUTABLE', 409, 'EXAM_IMMUTABLE', 'Scheduled examination metadata, batches, and papers cannot be changed'],
       ['EXAM_TRANSITION_INVALID', 409, 'EXAM_TRANSITION_INVALID', 'Examination cannot transition from its current lifecycle state'],
+      ['EXAM_NOT_GRADABLE', 409, 'EXAM_NOT_GRADABLE', 'Marks can only be entered for in-progress or completed examinations'],
+      ['EXAM_NOT_COMPLETED', 409, 'EXAM_NOT_COMPLETED', 'Only completed examinations can have results published'],
+      ['EXAM_RESULTS_ALREADY_PUBLISHED', 409, 'EXAM_RESULTS_ALREADY_PUBLISHED', 'Examination results have already been published'],
+      ['EXAM_RESULTS_NOT_PUBLISHED', 409, 'EXAM_RESULTS_NOT_PUBLISHED', 'Corrections require published examination results'],
+      ['EXAM_RESULT_IDENTITY_IMMUTABLE', 409, 'EXAM_RESULT_IDENTITY_IMMUTABLE', 'Examination result identity fields cannot be changed'],
+      ['EXAM_RESULT_EVENT_IMMUTABLE', 409, 'EXAM_RESULT_EVENT_IMMUTABLE', 'Examination result audit events are immutable'],
     ]);
     throw new AppError(409, 'INVALID_EXAM_STATE', 'Examination cannot be changed in its current state');
   }

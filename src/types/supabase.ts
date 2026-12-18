@@ -3,25 +3,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type Database = {
 
-  "graphql_public": {
-          Tables: {
-            [_ in never]: never
-          }
-          Views: {
-            [_ in never]: never
-          }
-          Functions: {
-            "graphql":
-{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
-                           }
-          }
-          Enums: {
-            [_ in never]: never
-          }
-          CompositeTypes: {
-            [_ in never]: never
-          }
-        },"public": {
+  "public": {
           Tables: {
             "academic_assignment_targets": {
                   Row: {
@@ -92,53 +74,6 @@ isOneToOne: false
       referencedRelation: "academic_subjects"
       referencedColumns: ["institute_id","id"]
     }
-                  ]
-                },"academic_exam_batches": {
-                  Row: { "batch_id": string,"exam_id": string,"institute_id": string }
-                  ComputedFields: never
-                  Insert: { "batch_id": string,"exam_id": string,"institute_id": string }
-                  Update: { "batch_id"?: string,"exam_id"?: string,"institute_id"?: string }
-                  Relationships: [
-                    { foreignKeyName: "fk_academic_exam_batches_batch"; columns: ["institute_id","batch_id"]; isOneToOne: false; referencedRelation: "academic_batches"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_exam_batches_exam"; columns: ["institute_id","exam_id"]; isOneToOne: false; referencedRelation: "academic_exams"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_exam_batches_institute"; columns: ["institute_id"]; isOneToOne: false; referencedRelation: "institutes"; referencedColumns: ["id"] }
-                  ]
-                },"academic_exam_subjects": {
-                  Row: { "created_at": string,"ends_at": string | null,"exam_id": string,"id": string,"institute_id": string,"instructions": string | null,"max_marks": number,"passing_marks": number | null,"sort_order": number,"starts_at": string | null,"subject_id": string | null,"title": string,"updated_at": string }
-                  ComputedFields: never
-                  Insert: { "created_at"?: string,"ends_at"?: string | null,"exam_id": string,"id"?: string,"institute_id": string,"instructions"?: string | null,"max_marks": number,"passing_marks"?: number | null,"sort_order"?: number,"starts_at"?: string | null,"subject_id"?: string | null,"title": string,"updated_at"?: string }
-                  Update: { "created_at"?: string,"ends_at"?: string | null,"exam_id"?: string,"id"?: string,"institute_id"?: string,"instructions"?: string | null,"max_marks"?: number,"passing_marks"?: number | null,"sort_order"?: number,"starts_at"?: string | null,"subject_id"?: string | null,"title"?: string,"updated_at"?: string }
-                  Relationships: [
-                    { foreignKeyName: "fk_academic_exam_subjects_exam"; columns: ["institute_id","exam_id"]; isOneToOne: false; referencedRelation: "academic_exams"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_exam_subjects_institute"; columns: ["institute_id"]; isOneToOne: false; referencedRelation: "institutes"; referencedColumns: ["id"] },
-                    { foreignKeyName: "fk_academic_exam_subjects_subject"; columns: ["institute_id","subject_id"]; isOneToOne: false; referencedRelation: "academic_subjects"; referencedColumns: ["institute_id","id"] }
-                  ]
-                },"academic_exams": {
-                  Row: { "cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"created_by": string,"description": string | null,"end_date": string,"exam_type": string,"id": string,"institute_id": string,"name": string,"results_published_at": string | null,"results_published_by": string | null,"scheduled_at": string | null,"scheduled_by": string | null,"start_date": string,"started_at": string | null,"started_by": string | null,"status": string,"updated_at": string }
-                  ComputedFields: never
-                  Insert: { "cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by": string,"description"?: string | null,"end_date": string,"exam_type": string,"id"?: string,"institute_id": string,"name": string,"results_published_at"?: string | null,"results_published_by"?: string | null,"scheduled_at"?: string | null,"scheduled_by"?: string | null,"start_date": string,"started_at"?: string | null,"started_by"?: string | null,"status"?: string,"updated_at"?: string }
-                  Update: { "cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string,"description"?: string | null,"end_date"?: string,"exam_type"?: string,"id"?: string,"institute_id"?: string,"name"?: string,"results_published_at"?: string | null,"results_published_by"?: string | null,"scheduled_at"?: string | null,"scheduled_by"?: string | null,"start_date"?: string,"started_at"?: string | null,"started_by"?: string | null,"status"?: string,"updated_at"?: string }
-                  Relationships: [
-                    { foreignKeyName: "fk_academic_exams_cancelled_by"; columns: ["institute_id","cancelled_by"]; isOneToOne: false; referencedRelation: "institute_members"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_exams_completed_by"; columns: ["institute_id","completed_by"]; isOneToOne: false; referencedRelation: "institute_members"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_exams_created_by"; columns: ["institute_id","created_by"]; isOneToOne: false; referencedRelation: "institute_members"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_exams_institute"; columns: ["institute_id"]; isOneToOne: false; referencedRelation: "institutes"; referencedColumns: ["id"] },
-                    { foreignKeyName: "fk_academic_exams_results_published_by"; columns: ["institute_id","results_published_by"]; isOneToOne: false; referencedRelation: "institute_members"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_exams_scheduled_by"; columns: ["institute_id","scheduled_by"]; isOneToOne: false; referencedRelation: "institute_members"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_exams_started_by"; columns: ["institute_id","started_by"]; isOneToOne: false; referencedRelation: "institute_members"; referencedColumns: ["institute_id","id"] }
-                  ]
-                },"academic_student_exam_results": {
-                  Row: { "attendance_status": string,"batch_assignment_id": string,"created_at": string,"entered_by": string | null,"enrollment_id": string,"exam_subject_id": string,"id": string,"institute_id": string,"marks_obtained": number | null,"remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"updated_at": string }
-                  ComputedFields: never
-                  Insert: { "attendance_status"?: string,"batch_assignment_id": string,"created_at"?: string,"entered_by"?: string | null,"enrollment_id": string,"exam_subject_id": string,"id"?: string,"institute_id": string,"marks_obtained"?: number | null,"remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string }
-                  Update: { "attendance_status"?: string,"batch_assignment_id"?: string,"created_at"?: string,"entered_by"?: string | null,"enrollment_id"?: string,"exam_subject_id"?: string,"id"?: string,"institute_id"?: string,"marks_obtained"?: number | null,"remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string }
-                  Relationships: [
-                    { foreignKeyName: "fk_academic_student_exam_results_batch_assignment"; columns: ["institute_id","batch_assignment_id"]; isOneToOne: false; referencedRelation: "student_batch_assignments"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_student_exam_results_enrollment"; columns: ["institute_id","enrollment_id"]; isOneToOne: false; referencedRelation: "student_enrollments"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_student_exam_results_exam_subject"; columns: ["institute_id","exam_subject_id"]; isOneToOne: false; referencedRelation: "academic_exam_subjects"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_student_exam_results_institute"; columns: ["institute_id"]; isOneToOne: false; referencedRelation: "institutes"; referencedColumns: ["id"] },
-                    { foreignKeyName: "fk_academic_student_exam_results_entered_by"; columns: ["institute_id","entered_by"]; isOneToOne: false; referencedRelation: "institute_members"; referencedColumns: ["institute_id","id"] },
-                    { foreignKeyName: "fk_academic_student_exam_results_reviewed_by"; columns: ["institute_id","reviewed_by"]; isOneToOne: false; referencedRelation: "institute_members"; referencedColumns: ["institute_id","id"] }
                   ]
                 },"academic_attendance_events": {
                   Row: {
@@ -342,6 +277,164 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "institutes"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"academic_exam_batches": {
+                  Row: {
+                    "batch_id": string,"exam_id": string,"institute_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"exam_id": string,"institute_id": string
+                  }
+                  Update: {
+                    "batch_id"?: string,"exam_id"?: string,"institute_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_academic_exam_batches_batch"
+      columns: ["institute_id","batch_id"]
+isOneToOne: false
+      referencedRelation: "academic_batches"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exam_batches_exam"
+      columns: ["institute_id","exam_id"]
+isOneToOne: false
+      referencedRelation: "academic_exams"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exam_batches_institute"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"academic_exam_result_events": {
+                  Row: {
+                    "actor_member_id": string,"created_at": string,"event_type": string,"exam_id": string,"id": string,"institute_id": string,"new_state": Json | null,"previous_state": Json | null,"reason": string | null,"result_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_member_id": string,"created_at"?: string,"event_type": string,"exam_id": string,"id"?: string,"institute_id": string,"new_state"?: Json | null,"previous_state"?: Json | null,"reason"?: string | null,"result_id"?: string | null
+                  }
+                  Update: {
+                    "actor_member_id"?: string,"created_at"?: string,"event_type"?: string,"exam_id"?: string,"id"?: string,"institute_id"?: string,"new_state"?: Json | null,"previous_state"?: Json | null,"reason"?: string | null,"result_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_academic_exam_result_events_actor"
+      columns: ["institute_id","actor_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exam_result_events_exam"
+      columns: ["institute_id","exam_id"]
+isOneToOne: false
+      referencedRelation: "academic_exams"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exam_result_events_institute"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_academic_exam_result_events_result"
+      columns: ["institute_id","result_id"]
+isOneToOne: false
+      referencedRelation: "academic_student_exam_results"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
+                },"academic_exam_subjects": {
+                  Row: {
+                    "created_at": string,"ends_at": string | null,"exam_id": string,"id": string,"institute_id": string,"instructions": string | null,"max_marks": number,"passing_marks": number | null,"sort_order": number,"starts_at": string | null,"subject_id": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"ends_at"?: string | null,"exam_id": string,"id"?: string,"institute_id": string,"instructions"?: string | null,"max_marks": number,"passing_marks"?: number | null,"sort_order"?: number,"starts_at"?: string | null,"subject_id"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"ends_at"?: string | null,"exam_id"?: string,"id"?: string,"institute_id"?: string,"instructions"?: string | null,"max_marks"?: number,"passing_marks"?: number | null,"sort_order"?: number,"starts_at"?: string | null,"subject_id"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_academic_exam_subjects_exam"
+      columns: ["institute_id","exam_id"]
+isOneToOne: false
+      referencedRelation: "academic_exams"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exam_subjects_institute"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_academic_exam_subjects_subject"
+      columns: ["institute_id","subject_id"]
+isOneToOne: false
+      referencedRelation: "academic_subjects"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
+                },"academic_exams": {
+                  Row: {
+                    "cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"created_by": string,"description": string | null,"end_date": string,"exam_type": string,"id": string,"institute_id": string,"name": string,"results_published_at": string | null,"results_published_by": string | null,"scheduled_at": string | null,"scheduled_by": string | null,"start_date": string,"started_at": string | null,"started_by": string | null,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by": string,"description"?: string | null,"end_date": string,"exam_type": string,"id"?: string,"institute_id": string,"name": string,"results_published_at"?: string | null,"results_published_by"?: string | null,"scheduled_at"?: string | null,"scheduled_by"?: string | null,"start_date": string,"started_at"?: string | null,"started_by"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string,"description"?: string | null,"end_date"?: string,"exam_type"?: string,"id"?: string,"institute_id"?: string,"name"?: string,"results_published_at"?: string | null,"results_published_by"?: string | null,"scheduled_at"?: string | null,"scheduled_by"?: string | null,"start_date"?: string,"started_at"?: string | null,"started_by"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_academic_exams_cancelled_by"
+      columns: ["institute_id","cancelled_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exams_completed_by"
+      columns: ["institute_id","completed_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exams_created_by"
+      columns: ["institute_id","created_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exams_institute"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_academic_exams_results_published_by"
+      columns: ["institute_id","results_published_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exams_scheduled_by"
+      columns: ["institute_id","scheduled_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_exams_started_by"
+      columns: ["institute_id","started_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
     }
                   ]
                 },"academic_holidays": {
@@ -677,6 +770,56 @@ isOneToOne: false
       columns: ["institute_id","attendance_session_id"]
 isOneToOne: false
       referencedRelation: "academic_attendance_sessions"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
+                },"academic_student_exam_results": {
+                  Row: {
+                    "attendance_status": string,"batch_assignment_id": string,"created_at": string,"enrollment_id": string,"entered_by": string | null,"exam_subject_id": string,"id": string,"institute_id": string,"marks_obtained": number | null,"remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attendance_status"?: string,"batch_assignment_id": string,"created_at"?: string,"enrollment_id": string,"entered_by"?: string | null,"exam_subject_id": string,"id"?: string,"institute_id": string,"marks_obtained"?: number | null,"remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "attendance_status"?: string,"batch_assignment_id"?: string,"created_at"?: string,"enrollment_id"?: string,"entered_by"?: string | null,"exam_subject_id"?: string,"id"?: string,"institute_id"?: string,"marks_obtained"?: number | null,"remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_academic_student_exam_results_batch_assignment"
+      columns: ["institute_id","batch_assignment_id"]
+isOneToOne: false
+      referencedRelation: "student_batch_assignments"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_student_exam_results_enrollment"
+      columns: ["institute_id","enrollment_id"]
+isOneToOne: false
+      referencedRelation: "student_enrollments"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_student_exam_results_entered_by"
+      columns: ["institute_id","entered_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_student_exam_results_exam_subject"
+      columns: ["institute_id","exam_subject_id"]
+isOneToOne: false
+      referencedRelation: "academic_exam_subjects"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_academic_student_exam_results_institute"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_academic_student_exam_results_reviewed_by"
+      columns: ["institute_id","reviewed_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
       referencedColumns: ["institute_id","id"]
     }
                   ]
@@ -2648,6 +2791,9 @@ isOneToOne: false
 "list_academic_course_summaries":
 { Args: { "p_course_ids"?: (string)[],"p_institute_id": string }; Returns: Json
                            },
+"list_academic_exam_eligibility":
+{ Args: { "p_exam_id": string,"p_institute_id": string,"p_limit"?: number,"p_offset"?: number }; Returns: Json
+                           },
 "list_academic_professor_summaries":
 { Args: { "p_institute_id": string,"p_professor_ids"?: (string)[] }; Returns: Json
                            },
@@ -2656,9 +2802,6 @@ isOneToOne: false
                            },
 "list_academic_subject_summaries":
 { Args: { "p_institute_id": string,"p_subject_ids"?: (string)[] }; Returns: Json
-                           },
-"list_academic_exam_eligibility":
-{ Args: { "p_exam_id": string,"p_institute_id": string,"p_limit"?: number,"p_offset"?: number }; Returns: Json
                            },
 "list_admission_drafts":
 { Args: { "p_branch_id"?: string,"p_course_id"?: string,"p_created_by"?: string,"p_current_step"?: number,"p_enquiry_id"?: string,"p_entry_type"?: string,"p_institute_id": string,"p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_session_id"?: string,"p_status"?: string,"p_student_id"?: string }; Returns: {
@@ -2702,6 +2845,9 @@ isOneToOne: false
                            },
 "manage_academic_exam":
 { Args: { "p_action": string,"p_exam_id"?: string,"p_institute_id": string,"p_payload"?: Json }; Returns: Json
+                           },
+"manage_academic_exam_results":
+{ Args: { "p_action": string,"p_exam_id": string,"p_institute_id": string,"p_payload"?: Json }; Returns: Json
                            },
 "manage_academic_holiday":
 { Args: { "p_action": string,"p_holiday_id"?: string,"p_institute_id": string,"p_payload"?: Json }; Returns: {
@@ -2780,6 +2926,9 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "manage_institute_attendance_visit":
+{ Args: { "p_action": string,"p_institute_id": string,"p_payload"?: Json }; Returns: Json
+                           },
+"manage_institute_attendance_visit_pre_daily":
 { Args: { "p_action": string,"p_institute_id": string,"p_payload"?: Json }; Returns: Json
                            },
 "manage_student_id_cards":
@@ -3291,11 +3440,7 @@ export type CompositeTypes<
   : never
 
 export const Constants = {
-  "graphql_public": {
-          Enums: {
-
-          }
-        },"public": {
+  "public": {
           Enums: {
 
           }

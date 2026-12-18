@@ -730,7 +730,7 @@ The `enrollment_id` reference and paper-level uniqueness prevent duplicate resul
 
 Do not reconstruct historical examination participation solely from current batch membership.
 
-BE-11 creates pending roster rows atomically when scheduling. Each enrollment appears once per paper, with its effective batch assignment retained on the row. Roster corrections after scheduling remain an open decision for a later result workflow.
+BE-11 creates pending roster rows atomically when scheduling. Each enrollment appears once per paper, with its effective batch assignment retained on the row. BE-12 (`DEC-2026-042`, migration `20261216200031`) keeps the roster strictly frozen, adds the append-only `academic_exam_result_events` audit table (`marks_entered`, `reviewed`, `corrected`, `published`), protects result identity columns, registers admin-only `academic.exams.publish`/`academic.exams.correct`, and executes marks entry, optional review, exam-wide publication, and reasoned post-publication corrections through `public.manage_academic_exam_results`.
 
 ### Result interpretation
 
