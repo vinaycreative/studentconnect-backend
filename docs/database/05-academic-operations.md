@@ -268,13 +268,15 @@ Individual student attendance records associated with attendance sessions.
 
 Student and enrollment information derives through `student_batch_assignments`.
 
-These batch and lecture attendance tables remain separate from institute reception visits. See [Institute Attendance](./08-institute-attendance.md); reception visits do not determine academic absence.
+These batch and lecture attendance tables remain distinct from institute reception visit rows. A successful reception scanner operation records one selected lecture mark and its applicable daily assignment in the same transaction under `DEC-2026-040`; absent reception visits do not determine academic absence. Existing daily marks are not overwritten and finalized sessions remain protected.
 
 ### Attendance implementation (BE-05, BE-08)
 
 Migration `20261216200010_be05_lecture_attendance.sql` materializes the `academic_attendance_sessions` and `academic_student_attendance` logical specifications. Forward migration `20261216200011_be07_attendance_history_integrity.sql` repairs authenticated session/history projections and permits valid effective-date boundary changes while preserving finalized participation. Together they enforce one lecture session per lecture, one daily session per institute/batch/date, one mark per effective-dated batch assignment per session, tenant-scoped composite foreign keys, branch-aware RLS, and protected transaction RPC writes. Daily attendance is exposed by BE-08 through the same tables and module.
 
 The migration adds `academic_attendance_events` as append-only, purpose-specific history for session creation, marks, corrections, finalization, reopening, and lecture cancellation. Event rows retain before/after snapshots and require correction/reopen reasons. Rescheduling a lecture with an unmarked draft session updates its attendance date; rescheduling after marks or finalization is rejected. Lecture cancellation cancels only draft lecture sessions. See [Lecture Attendance](../features/lecture-attendance.md) and [Daily Attendance](../features/daily-attendance.md) for mode-specific lifecycle and API behavior.
+
+Migration `20261216200024_be04_be05_be08_unified_lecture_attendance.sql` adds idempotency and append-only fee approval/denial event types, a transactional lecture-and-daily write path in the reception RPC, per-enrollment fee eligibility checks, and receptionist read access to academic attendance. Professors retain attendance read access and lose default attendance management. Migration `20261216200025_be04_be05_be08_unified_attendance_audit_locking.sql` refines installment locking and audit immutability. Fee approval events store the actor, reason, selected student/enrollment/lecture, and overdue ledger snapshot; they do not mutate finance rows. Migration `20261216200026_be04_fee_decision_idempotency_lock.sql` serializes concurrent retries that use the same idempotency key. Migration `20261216200027_be04_reception_attendance_read_permission.sql` grants attendance read access to the existing receptionist role. Migration `20261216200028_be04_unified_attendance_rpc_cleanup.sql` removes unused RPC variables without changing behavior.
 
 ### Attendance calculation
 
@@ -553,23 +555,34 @@ Examination definitions and result publication lifecycle.
 | results_published_at | TIMESTAMPTZ | Nullable                            |
 | results_published_by | UUID        | Nullable, FK → institute_members.id |
 | created_by           | UUID        | FK → institute_members.id           |
+| scheduled_at         | TIMESTAMPTZ | Nullable                            |
+| scheduled_by         | UUID        | Nullable, FK → institute_members.id |
+| started_at           | TIMESTAMPTZ | Nullable                            |
+| started_by           | UUID        | Nullable, FK → institute_members.id |
+| completed_at         | TIMESTAMPTZ | Nullable                            |
+| completed_by         | UUID        | Nullable, FK → institute_members.id |
+| cancelled_at         | TIMESTAMPTZ | Nullable                            |
+| cancelled_by         | UUID        | Nullable, FK → institute_members.id |
+| cancellation_reason  | TEXT        | Nullable                            |
 | created_at           | TIMESTAMPTZ |                                     |
 | updated_at           | TIMESTAMPTZ |                                     |
 
-**Proposed statuses:** `draft`, `scheduled`, `in_progress`, `completed`, `cancelled`.
+**Statuses:** `draft`, `scheduled`, `in_progress`, `completed`, `cancelled` (`DEC-2026-041`).
 
-**Proposed exam types:** `unit_test`, `monthly_test`, `mock_test`, `midterm`, `final`, `other`.
+**Exam types:** `unit_test`, `monthly_test`, `mock_test`, `midterm`, `final`, `other` (`DEC-2026-041`).
 
 **Constraints:**
 
 - UQ `(institute_id, id)`.
 - Responsible members must belong to the same institute.
 - `end_date >= start_date`.
-- Scheduled examinations require applicable papers and participating batches.
+- Scheduled examinations require at least one paper with a complete schedule and participating batches.
 - Result publication requires an eligible completed examination.
 - Published results require publication timestamp and responsible member.
 - Cancelled examinations must not expose results as valid published outcomes.
 - Preserve historical examination records.
+
+**Lifecycle:** `draft -> scheduled|cancelled`, `scheduled -> in_progress|cancelled`, and `in_progress -> completed|cancelled`. `completed` and `cancelled` are terminal. Exam metadata, batches, and papers are immutable after scheduling. Exams cannot be deleted or archived. Results and publication are managed in BE-12.
 
 ### Publication state
 
@@ -616,8 +629,10 @@ Individual examination papers and assessment configuration.
 - Start and end timestamps must either both exist or both be null.
 - `ends_at > starts_at` when scheduled.
 - Scheduled paper dates must correspond to the examination period in institute-local time.
+- Eligibility is snapshotted per paper when the examination is scheduled, using the participating batch assignment effective on that paper's institute-local date.
 - `sort_order >= 0`.
 - Subject must be compatible with participating courses.
+- A paper subject must be associated with each participating batch's course.
 - Preserve assessment configurations after results are published.
 
 **Indexes:**
@@ -650,6 +665,7 @@ Participating batch relationships for examinations.
 - Assignment requires appropriate branch and academic authorization.
 - Multiple batches may share one examination configuration.
 - Participating batch changes must preserve established examination rosters and results.
+- Batch participation is mutable only while the examination is a draft.
 
 **Indexes:**
 
@@ -713,6 +729,8 @@ Expected records may remain pending until examination attendance and marks are r
 The `enrollment_id` reference and paper-level uniqueness prevent duplicate results for the same enrollment following batch transfers.
 
 Do not reconstruct historical examination participation solely from current batch membership.
+
+BE-11 creates pending roster rows atomically when scheduling. Each enrollment appears once per paper, with its effective batch assignment retained on the row. Roster corrections after scheduling remain an open decision for a later result workflow.
 
 ### Result interpretation
 
@@ -891,14 +909,12 @@ Apply required foreign keys, uniqueness constraints, temporal constraints, index
 
 ## 20. Pending Implementation Decisions
 
-- Final lifecycle status and examination type values.
 - Material access after enrollment completion or batch transfer.
 - Historical assignment audience reconstruction.
 - Assignment deadline changes and late submission handling.
 - Assignment resubmission and evaluation revision history.
 - Attachment reference validation and lifecycle management.
-- Examination roster establishment and authorized roster changes.
-- Examination paper compatibility across participating courses.
+- Examination roster correction after scheduling.
 - Examination review and publication completeness requirements.
 - Published result correction and republication.
 - Academic percentage, pass/fail and ranking calculations.
@@ -906,4 +922,4 @@ Apply required foreign keys, uniqueness constraints, temporal constraints, index
 
 The enrollment-level examination result reference and uniqueness constraint consolidate the approved final architecture review.
 
-Open decisions listed here apply only to the remaining assignment, examination, and reporting work. BE-01 scheduling and BE-05 attendance rules are approved in `DEC-2026-029` and `DEC-2026-033`.
+Open decisions listed here apply only to the remaining assignment, examination-result, and reporting work. BE-11 examination types, lifecycle, eligibility snapshot, subject compatibility, and authorization are resolved in `DEC-2026-041`. BE-01 scheduling and BE-05 attendance rules are approved in `DEC-2026-029` and `DEC-2026-033`.

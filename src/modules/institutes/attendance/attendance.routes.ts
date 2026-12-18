@@ -41,6 +41,7 @@ export const createInstituteAttendanceRouter = (options: InstituteAttendanceRout
   router.post('/check-in', ...common, manage, branchBody, controller.checkIn);
   router.post('/check-out', ...common, manage, checkoutBranchBody, controller.checkOut);
   router.post('/manual', ...common, manage, branchBody, controller.manual);
+  router.post('/fee-decisions', ...common, manage, branchBody, controller.feeDecision);
   router.get('/visits', ...common, read, branchQuery, controller.listDaily);
   router.get('/on-premises', ...common, read, branchQuery, controller.listOnPremises);
   router.get('/students/:studentId/visits', ...common, read, controller.listStudent);

@@ -1,12 +1,12 @@
 # BE-08 — Daily Attendance Management APIs
 
-- **Status:** Needs review
-- **Branch:** `codex/be-08-daily-attendance`
+- **Status:** Integrated in `dev`; scanner integration implemented locally and unmerged
+- **Branch:** `codex/reception-daily-attendance-enhancement`
 - **Decision:** `DEC-2026-035`
 
 ## Scope
 
-Add date-based batch attendance to the existing academic attendance module. Reuse `academic_attendance_sessions`, `academic_student_attendance`, `academic_attendance_events`, the academic attendance permissions, and the existing transactional attendance workflow. Reception visits and lecture attendance remain independent.
+Add date-based batch attendance to the existing academic attendance module. Reuse `academic_attendance_sessions`, `academic_student_attendance`, `academic_attendance_events`, the academic attendance permissions, and the existing transactional attendance workflow. The unified reception scanner marks daily attendance only as a consequence of successful attendance for a specifically selected lecture.
 
 Daily session cancellation, attendance synchronization, new attendance tables, and frontend work are out of scope.
 
@@ -15,10 +15,16 @@ Daily session cancellation, attendance synchronization, new attendance tables, a
 - There is one daily session per institute, batch, and institute-local date. Repeated create requests return that existing session.
 - The API accepts a calendar date (`YYYY-MM-DD`) in the institute timezone. Authorized past dates are allowed; future dates are rejected. Explicit daily sessions are allowed on configured academic holidays.
 - Roster eligibility uses inclusive effective batch assignment dates and enrollment start/admission date. Current enrollment status does not erase historical eligibility; draft rosters remain dynamic.
-- Administrators and authorized staff use `academic.attendance.manage`; professors also require an effective batch teaching assignment on the attendance date. Branch authorization, active subscription, and `academic.enabled` remain enforced.
+- Administrators and authorized non-professor staff use `academic.attendance.manage`; professors have attendance read access only. Branch authorization, active subscription, and `academic.enabled` remain enforced.
 - `present`, `absent`, `late`, and `excused` are supported. Every eligible student must have a mark before finalization. Corrections and reopening require `academic.attendance.correct`, a reason, and append-only event history.
 - Finalized daily reports use `(present + late) / (present + late + absent)`. Excused marks are excluded; a zero denominator yields null. Summaries are batch-scoped. No student-level cross-batch percentage is calculated.
-- Reception visits never imply daily attendance. Daily and lecture attendance are returned separately by `attendance_type`.
+- Daily and lecture attendance remain separate types and are returned separately by `attendance_type`; reception integration only applies to daily attendance under the rule below.
+
+## Lecture scanner integration (DEC-2026-040)
+
+After the selected lecture attendance record is inserted, the same transaction creates or reuses the selected lecture batch's daily session for the lecture's institute-local start date and marks the enrollment's effective batch assignment present if no mark exists. This resolves batch scope from the lecture; other batches or lectures are not marked. If the matching daily session is finalized, not draft, or already contains a mark, that daily mark stays unchanged and the scanner result reports `daily_attendance.outcome: skipped` or `already_marked` with a reason. Lecture attendance and reception remain recorded. A transaction failure rolls back both academic writes and the reception mutation.
+
+Daily attendance remains a separate session type and reporting denominator. Session finalization is explicit. Unmarked students are not automatically marked absent; missing roster marks prevent finalization under the existing rule, so institutes need an authorized manual attendance workflow to complete the roster before reports include absences. No background finalization was added.
 
 ## API
 
@@ -43,7 +49,7 @@ The subject-summary route remains lecture-only. The shared session list and stud
 
 ## Storage and integrity
 
-Migration `20261216200012_be08_daily_attendance.sql` extends transactional RPCs, professor scope checks, and attendance projections. The existing daily-session unique index and tenant-aware relationships are reused. No new table or attendance-type synchronization is added. BE-07 assignment-history protections remain applicable to finalized daily attendance.
+Migration `20261216200012_be08_daily_attendance.sql` extends transactional RPCs, teaching-scope checks, and attendance projections. The existing daily-session unique index and tenant-aware relationships are reused. No new table or attendance-type synchronization is added. BE-07 assignment-history protections remain applicable to finalized daily attendance. The unified attendance migration removes professor attendance-write access; see `DEC-2026-040`.
 
 ## Verification
 

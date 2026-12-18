@@ -70,14 +70,14 @@ Support two attendance modes:
 
 Institutes may use either or both modes according to their operational requirements.
 
-Reception check-in/check-out visits are institute-level presence records specified separately in [Institute Attendance](./institute-attendance.md). They are not batch or lecture attendance, and a missing reception visit does not imply an academic absence.
+Reception visits remain institute-level arrival records. Under [Institute Attendance](./institute-attendance.md), each successful reception scan records the selected lecture and applicable daily batch attendance in one transaction. Missing reception visits do not imply an academic absence. A scan never marks a subsequent lecture; overlapping eligible lectures may each be recorded through their own explicit scan.
 
 ### Attendance sessions
 
 - Daily attendance represents one attendance session per batch and applicable date.
 - Lecture attendance represents attendance for a specific lecture.
 - Attendance sessions support draft, finalized and cancelled states.
-- Authorized professors and staff may record attendance.
+- Authorized non-professor staff manage attendance. Professors have attendance read access only; receptionists use `institute.attendance.manage` for scanning and manual entry.
 - Support individual and bulk attendance marking.
 - Attendance must reference eligible historical batch participation.
 - Attendance sessions must not be duplicated.
@@ -103,7 +103,7 @@ Attendance percentages must derive from eligible attendance records.
 
 Daily and lecture attendance must not be combined in a way that produces misleading attendance percentages.
 
-Daily batch attendance uses one session per batch and institute-local date. The roster is based on effective-dated batch assignments and enrollment start/admission dates. Authorized historical entry is allowed, future dates are rejected, and explicitly requested sessions remain allowed on configured holidays. Daily professor access requires an effective batch teaching assignment. See `DEC-2026-035`; daily and lecture attendance use separate finalized reports and neither is inferred from reception visits.
+Daily batch attendance uses one session per batch and institute-local date. The roster is based on effective-dated batch assignments and enrollment start/admission dates. Authorized historical entry is allowed, future dates are rejected, and explicitly requested sessions remain allowed on configured holidays. Professors have attendance read access only. See `DEC-2026-035` and unified reception scanning in `DEC-2026-040`: each card scan marks only its selected lecture and the matching daily batch record in one transaction. Daily and lecture attendance use separate finalized reports; missing marks are not automatically converted into absences, and finalization remains explicit.
 
 Biometric attendance and advanced automated check-in mechanisms are extended features.
 
@@ -164,6 +164,8 @@ A missing submission is distinct from an evaluated submission receiving zero mar
 - Support examination scheduling, cancellation and completion.
 
 Online examination delivery, question banks and automatic grading are extended features.
+
+BE-11 lifecycle, types, batch compatibility, historical roster snapshot, and role access follow `DEC-2026-041`. Examination schedules do not implicitly conflict with lectures or holidays; invigilator availability is not checked because no approved policy exists. Results, marks, and publication are separate BE-12 operations.
 
 ## 9. Examination Participation
 
@@ -249,7 +251,7 @@ Communication failures must not invalidate completed academic operations.
 
 ## 15. Pending Decisions
 
-Lecture attendance lifecycle, roster eligibility, statuses, corrections and historical assignment rules are resolved in `DEC-2026-033`. Daily batch attendance rules are resolved in `DEC-2026-035`.
+Lecture attendance lifecycle, roster eligibility, statuses, corrections and historical assignment rules are resolved in `DEC-2026-033`. Daily batch attendance rules are resolved in `DEC-2026-035`; the unified reception-to-lecture-and-daily integration is in `DEC-2026-040`.
 - Assignment resubmission and evaluation revision policies.
 - Examination roster freezing and eligibility changes.
 - Published result correction and republication rules.

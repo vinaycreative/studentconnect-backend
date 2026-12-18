@@ -5,6 +5,7 @@ export * from './attendance/index.js';
 export * from './holidays/index.js';
 export * from './materials/index.js';
 export * from './assignments/index.js';
+export * from './examinations/index.js';
 export * from './professor-assignments/index.js';
 export * from './timetables/index.js';
 export * from './sessions/index.js';

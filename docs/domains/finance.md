@@ -49,6 +49,8 @@ Installment payment status is derived from effective payment allocations and due
 
 An unpaid installment is overdue only after its applicable due date has passed.
 
+Reception lecture eligibility consults the fee agreement for the selected course enrollment only when the institute's `fees.enabled` feature is active. It reuses effective non-superseded installments and the existing signed payment-allocation ledger; balances are not recomputed from a parallel finance model. Only installment due dates earlier than the current UTC calendar date count as overdue. A past-due outstanding balance is a soft attendance restriction: an authorized receptionist may approve or deny attendance for that one lecture with a required reason. The transaction snapshots the outstanding installment details and actor for both decisions. Approval does not alter the agreement, installment, allocation or due date, and the next lecture scan evaluates the then-current ledger again. Institute subscription and academic entitlement checks are independent hard gates.
+
 ## 4. Payment Recording
 
 Institutes may record payments collected through:
