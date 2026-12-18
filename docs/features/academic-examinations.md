@@ -1,7 +1,7 @@
 # BE-11 — Examinations & Exam Scheduling
 
 - **Status:** Implemented; locally verified
-- **Branch:** `feature/examinations`
+- **Branch:** `feat/be-11-exam-hardening`
 
 ## Goal & scope
 

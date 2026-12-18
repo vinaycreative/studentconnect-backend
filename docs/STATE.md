@@ -41,13 +41,13 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-04/BE-05/BE-08 unified reception, lecture and daily attendance implementation is merged into `dev` at `d76dfad`. Approved product rules are recorded in `DEC-2026-038`–`DEC-2026-040`.
+BE-04/BE-05/BE-08 unified reception, lecture and daily attendance implementation is complete on `codex/reception-daily-attendance-enhancement`, based on backend `dev` at `ab6f7e7`. It was committed as `81eba26` and has not been merged. Approved product rules are recorded in `DEC-2026-038`–`DEC-2026-040`.
 
-BE-11 Examinations & Exam Scheduling is implemented on `dev` under `DEC-2026-041`. Migrations `20261216200029` and `20261216200030` are applied to the existing local Supabase stack without reset. Draft exam setup, participating batches and papers, eligibility preview, time-zone-aware immutable scheduling snapshots, lifecycle transitions, new-institute role seeding (`private.initialize_institute_roles`), schedule-time paper date-range revalidation, and consistent error-code mapping are included. Results, grading, and publication remain BE-12. No remote database operation was performed.
+BE-11 Examinations & Exam Scheduling is implemented on `dev` under `DEC-2026-041`; follow-up hardening is on `feat/be-11-exam-hardening`. Migrations `20261216200029` and `20261216200030` are applied to the existing local Supabase stack without reset. Draft exam setup, participating batches and papers, eligibility preview, time-zone-aware immutable scheduling snapshots, lifecycle transitions, new-institute role seeding (`private.initialize_institute_roles`), schedule-time paper date-range revalidation, and consistent error-code mapping are included. Results, grading, and publication remain BE-12. No remote database operation was performed.
 
 - Migrations `20261216200022`–`20261216200028` are applied to the existing local Supabase stack without reset. Each reception scan records only its selected lecture, then marks that enrollment's daily assignment in the same transaction. Subsequent lecture scans reuse the open reception visit. Existing marks/finalized sessions remain unchanged. `/attendance/fee-decisions` revalidates and audits one overdue-fee approval or denial. Professors are read-only; receptionists use `institute.attendance.manage` for scan/manual entry.
 - Verification passed: full suite (58 files / 193 tests), typecheck, lint, production build, local migration status and `git diff --check`. Local database lint exits successfully with pre-existing warnings in unrelated functions. No reset or remote database operation was performed. Transaction rollback injection, fee-payment-versus-approval concurrency, and broad timezone boundary coverage are not individually covered by the new tests.
-- Follow-up load verification added a 32-request process-wide limit for outbound Supabase HTTP calls. The full local benchmark passed all burst levels (10/50/100/250/500) and 5,000 paced scans over five minutes with zero failures. Throughput was 16.67 requests/second for the sustained workload; peak sampled DB CPU was 57.07%, maximum DB connections 24. This is local-only and does not establish production capacity.
+- The five-minute local workload completed 5,000 arrivals at 16.67 requests/second with zero failures (75.75 ms average, 196.37 ms P95, 296.61 ms P99). Progressive bursts passed at concurrency 10/50/100. Across seven runs, 250/500 burst failures ranged from 29 to 195 requests out of 750. Sanitized diagnostics identified unmapped failures as Node Undici `UND_ERR_SOCKET`; there were no matching PostgREST requests or PostgreSQL errors in local container logs. The REST pool is capped at 10 connections and sampling saw up to 23 database connections, but the reason the local socket is closed is not confirmed. The local 250/500 burst behavior remains unresolved and merge readiness is blocked pending a root cause or an explicit acceptance of this local capacity limit. These are local-only capacity observations.
 - CRM handoff file requiring synchronization after backend review: `studentconnect-crm/docs/api/attendance.md`. CRM files are outside this backend task and remain unchanged.
 
 ## Pending
@@ -64,7 +64,7 @@ BE-11 Examinations & Exam Scheduling is implemented on `dev` under `DEC-2026-041
 
 ## Next Action
 
-Continue with BE-12 results entry, grading, and publication after the current examination work is finalized. Hosted advisor review or remote migration/deployment requires separate approval.
+Resolve or obtain explicit acceptance of the local 250/500 transport failure limitation, add direct coverage for any code fix, and rerun the progressive bursts. Then complete final review before committing, pushing or merging into `dev`. Hosted advisor review or remote migration/deployment requires separate approval.
 
 ## Blockers
 

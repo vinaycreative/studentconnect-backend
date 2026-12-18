@@ -1,6 +1,6 @@
 import { userDb } from '../../../config/db.js';
 import type { Json } from '../../../types/supabase.js';
-import { fetchAcademicBatchSummaries, fetchAcademicCourseSummaries, mapAcademicPgError } from '../academic.helper.js';
+import { fetchAcademicBatchSummaries, fetchAcademicCourseSummaries, mapAcademicPgError, sanitizeSearch } from '../academic.helper.js';
 import type { CreateExamInput, ExamFilters, ExamPaperInput, UpdateExamInput } from './examinations.schema.js';
 
 type ExamRow = import('../../../types/supabase.js').Database['public']['Tables']['academic_exams']['Row'];
@@ -45,7 +45,10 @@ export async function listExams(token: string, instituteId: string, filters: Exa
   if (filters.start_from) query = query.gte('end_date', filters.start_from);
   if (filters.start_through) query = query.lte('start_date', filters.start_through);
   if (examIds) query = query.in('id', examIds);
-  if (filters.search) query = query.ilike('name', `%${filters.search.replace(/[,%_*]/g, '')}%`);
+  if (filters.search) {
+    const cleaned = sanitizeSearch(filters.search);
+    if (cleaned) query = query.ilike('name', `%${cleaned}%`);
+  }
   const { data, count, error } = await query;
   if (error) mapAcademicPgError(error);
   const exams = await hydrate(token, instituteId, (data ?? []) as ExamRow[]);
