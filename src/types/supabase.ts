@@ -95,14 +95,14 @@ isOneToOne: false
                   ]
                 },"academic_attendance_events": {
                   Row: {
-                    "actor_member_id": string,"after_state": NonNullable<Json>,"attendance_record_id": string | null,"attendance_session_id": string,"before_state": NonNullable<Json>,"created_at": string,"event_type": string,"id": string,"institute_id": string,"reason": string | null
+                    "actor_member_id": string,"after_state": NonNullable<Json>,"attendance_record_id": string | null,"attendance_session_id": string,"before_state": NonNullable<Json>,"created_at": string,"event_type": string,"id": string,"idempotency_key": string | null,"institute_id": string,"reason": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_member_id": string,"after_state"?: NonNullable<Json>,"attendance_record_id"?: string | null,"attendance_session_id": string,"before_state"?: NonNullable<Json>,"created_at"?: string,"event_type": string,"id"?: string,"institute_id": string,"reason"?: string | null
+                    "actor_member_id": string,"after_state"?: NonNullable<Json>,"attendance_record_id"?: string | null,"attendance_session_id": string,"before_state"?: NonNullable<Json>,"created_at"?: string,"event_type": string,"id"?: string,"idempotency_key"?: string | null,"institute_id": string,"reason"?: string | null
                   }
                   Update: {
-                    "actor_member_id"?: string,"after_state"?: NonNullable<Json>,"attendance_record_id"?: string | null,"attendance_session_id"?: string,"before_state"?: NonNullable<Json>,"created_at"?: string,"event_type"?: string,"id"?: string,"institute_id"?: string,"reason"?: string | null
+                    "actor_member_id"?: string,"after_state"?: NonNullable<Json>,"attendance_record_id"?: string | null,"attendance_session_id"?: string,"before_state"?: NonNullable<Json>,"created_at"?: string,"event_type"?: string,"id"?: string,"idempotency_key"?: string | null,"institute_id"?: string,"reason"?: string | null
                   }
                   Relationships: [
                     {

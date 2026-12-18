@@ -42,12 +42,13 @@ One physical visit by a student to a reception branch.
 
 - Tenant-aware foreign keys bind the student, branch and responsible members to the same institute.
 - `checked_out_at` must be later than `checked_in_at`.
-- A partial unique index permits one open visit per student per institute.
-- A GiST exclusion constraint prevents overlapping non-voided visits for the same student.
+- A partial unique index permits one open visit per student per institute-local date. The same student may have an older open visit and a current-day open visit.
+- A GiST exclusion constraint prevents overlapping closed intervals for the same student. Open visits have no fabricated end timestamp and may span local dates.
 - `(institute_id, branch_id, attendance_date, checked_in_at DESC)` supports daily branch listing.
 - `(institute_id, student_id, checked_in_at DESC)` supports student history.
-- A partial `(institute_id, branch_id, checked_in_at)` index supports current on-premises queries.
-- Repeated visits on one local date are valid. Open visits are not auto-closed at midnight.
+- A partial `(institute_id, attendance_date, branch_id, checked_in_at DESC)` index supports current-day on-premises queries.
+- Repeated visits on one local date are valid after explicit checkout. Subsequent lecture scans reuse the existing open visit and duplicate marks for the same lecture are idempotent. Open visits are not auto-closed at midnight.
+- The on-premises projection includes only open visits whose attendance date is today in the institute timezone. It reports unclosed arrivals, not verified physical occupancy.
 - Visits store `student_id` and do not depend on card status or identifier after creation.
 
 ## 2. institute_attendance_visit_events
@@ -79,4 +80,8 @@ Authenticated actors may read events within their authorized branch scope. Write
 | institute_branches          | institute_attendance_visits   | 1:N         |
 | institute_attendance_visits | institute_attendance_visit_events | 1:N      |
 
-No relationship to academic attendance sessions, lectures, batches or card identifiers is required.
+Reception visits remain distinct from academic attendance tables. The scanner RPC resolves and writes a selected lecture attendance session and the applicable daily session inside the same transaction; the visit table itself does not replace either academic table. See [Institute Attendance](../features/institute-attendance-reception.md) and [Lecture Attendance](../features/lecture-attendance.md).
+
+### Unified academic attendance behavior
+
+Migration `20261216200024` extends `manage_institute_attendance_visit` with explicit lecture/enrollment selection, active branch/course/batch eligibility, fee gate and automatic selected-lecture plus daily attendance writes. It does not change the visit schema. Migration `20261216200025` refines immutable approval/denial audit and locks effective installment rows before evaluating allocations. Fee decisions are recorded in `academic_attendance_events` and scoped to one student, enrollment, branch and lecture by the stored snapshot and idempotency key. Migration `20261216200026` serializes concurrent requests sharing an idempotency key; `20261216200027` grants the receptionist role attendance read access; `20261216200028` removes unused variables from the unified attendance RPC without changing behavior. Receptionists retain `institute.attendance.manage`; professors have `academic.attendance.read` but no default `academic.attendance.manage` permission.

@@ -268,13 +268,15 @@ Individual student attendance records associated with attendance sessions.
 
 Student and enrollment information derives through `student_batch_assignments`.
 
-These batch and lecture attendance tables remain separate from institute reception visits. See [Institute Attendance](./08-institute-attendance.md); reception visits do not determine academic absence.
+These batch and lecture attendance tables remain distinct from institute reception visit rows. A successful reception scanner operation records one selected lecture mark and its applicable daily assignment in the same transaction under `DEC-2026-040`; absent reception visits do not determine academic absence. Existing daily marks are not overwritten and finalized sessions remain protected.
 
 ### Attendance implementation (BE-05, BE-08)
 
 Migration `20261216200010_be05_lecture_attendance.sql` materializes the `academic_attendance_sessions` and `academic_student_attendance` logical specifications. Forward migration `20261216200011_be07_attendance_history_integrity.sql` repairs authenticated session/history projections and permits valid effective-date boundary changes while preserving finalized participation. Together they enforce one lecture session per lecture, one daily session per institute/batch/date, one mark per effective-dated batch assignment per session, tenant-scoped composite foreign keys, branch-aware RLS, and protected transaction RPC writes. Daily attendance is exposed by BE-08 through the same tables and module.
 
 The migration adds `academic_attendance_events` as append-only, purpose-specific history for session creation, marks, corrections, finalization, reopening, and lecture cancellation. Event rows retain before/after snapshots and require correction/reopen reasons. Rescheduling a lecture with an unmarked draft session updates its attendance date; rescheduling after marks or finalization is rejected. Lecture cancellation cancels only draft lecture sessions. See [Lecture Attendance](../features/lecture-attendance.md) and [Daily Attendance](../features/daily-attendance.md) for mode-specific lifecycle and API behavior.
+
+Migration `20261216200024_be04_be05_be08_unified_lecture_attendance.sql` adds idempotency and append-only fee approval/denial event types, a transactional lecture-and-daily write path in the reception RPC, per-enrollment fee eligibility checks, and receptionist read access to academic attendance. Professors retain attendance read access and lose default attendance management. Migration `20261216200025_be04_be05_be08_unified_attendance_audit_locking.sql` refines installment locking and audit immutability. Fee approval events store the actor, reason, selected student/enrollment/lecture, and overdue ledger snapshot; they do not mutate finance rows. Migration `20261216200026_be04_fee_decision_idempotency_lock.sql` serializes concurrent retries that use the same idempotency key. Migration `20261216200027_be04_reception_attendance_read_permission.sql` grants attendance read access to the existing receptionist role. Migration `20261216200028_be04_unified_attendance_rpc_cleanup.sql` removes unused RPC variables without changing behavior.
 
 ### Attendance calculation
 

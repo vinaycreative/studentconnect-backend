@@ -10,9 +10,12 @@ export const attendanceInstituteParamsSchema = z.object({ instituteId: z.uuid() 
 export const attendanceStudentParamsSchema = attendanceInstituteParamsSchema.extend({ studentId: z.uuid() });
 export const attendanceVisitParamsSchema = attendanceInstituteParamsSchema.extend({ visitId: z.uuid() });
 
-const scanSchema = z.object({ branch_id: z.uuid(), card_token: cardToken }).strict();
+const scanSchema = z.object({
+  branch_id: z.uuid(), card_token: cardToken,
+  lecture_id: z.uuid().optional(), enrollment_id: z.uuid().optional(),
+}).strict();
 export const checkInSchema = scanSchema;
-export const checkOutSchema = scanSchema;
+export const checkOutSchema = z.object({ branch_id: z.uuid(), card_token: cardToken }).strict();
 
 export const manualVisitSchema = z.object({
   branch_id: z.uuid(),
@@ -20,8 +23,24 @@ export const manualVisitSchema = z.object({
   checked_in_at: timestamp.optional(),
   checked_out_at: timestamp.optional(),
   reason,
+  lecture_id: z.uuid().optional(),
+  enrollment_id: z.uuid().optional(),
 }).strict().refine((value) => !value.checked_out_at || !value.checked_in_at || Date.parse(value.checked_out_at) > Date.parse(value.checked_in_at), {
   message: 'checked_out_at must follow checked_in_at', path: ['checked_out_at'],
+});
+
+export const feeDecisionSchema = z.object({
+  branch_id: z.uuid(),
+  card_token: cardToken.optional(),
+  student_id: z.uuid().optional(),
+  visit_id: z.uuid(),
+  lecture_id: z.uuid(),
+  enrollment_id: z.uuid(),
+  decision: z.enum(['approve', 'deny']),
+  reason,
+  idempotency_key: z.uuid(),
+}).strict().refine((value) => Boolean(value.card_token) !== Boolean(value.student_id), {
+  message: 'Provide exactly one of card_token or student_id', path: ['student_id'],
 });
 
 export const correctVisitSchema = z.object({
@@ -59,6 +78,7 @@ export type CheckInInput = z.infer<typeof checkInSchema>;
 export type CheckOutInput = z.infer<typeof checkOutSchema>;
 export type ManualVisitInput = z.infer<typeof manualVisitSchema>;
 export type CorrectVisitInput = z.infer<typeof correctVisitSchema>;
+export type FeeDecisionInput = z.infer<typeof feeDecisionSchema>;
 export type ListVisitsQuery = z.infer<typeof listVisitsSchema>;
 export type ListOnPremisesQuery = z.infer<typeof listOnPremisesSchema>;
 export type StudentVisitsQuery = z.infer<typeof studentVisitsQuerySchema>;

@@ -41,39 +41,12 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-10 Academic Assignments & Submissions implementation is complete on `codex/be-10-assignments-submissions`, based on `dev` at `257ddf0`. BE-09 is integrated into `dev` at `257ddf0`. BE-10 rules are recorded in `DEC-2026-037` and `features/academic-assignments-submissions.md`. The feature branch is uncommitted and has not been pushed or merged.
+BE-04/BE-05/BE-08 unified reception, lecture and daily attendance implementation is complete on `codex/reception-daily-attendance-enhancement`, based on backend `dev` at `ab6f7e7`. Approved product rules are recorded in `DEC-2026-038`–`DEC-2026-040`. The branch is uncommitted and has not been merged.
 
-- Reuses the three specified assignment tables, effective-dated enrollment/batch model, professor assignments, shared private file metadata, academic RBAC, `academic.enabled`, RLS, and authenticated transactional RPCs.
-- Migrations `20261216200015`–`20261216200021` are applied to the existing local Supabase stack without reset and replayed from empty state on a separate disposable Supabase stack. Generated database types were refreshed from local Supabase.
-- Added assignment CRUD/list/detail, targets, publish/close/cancel/archive, CRM student assignment lookup, submission recording/listing, evaluation, and summary APIs. Student self-service submissions are not exposed because Student Portal authentication is not implemented. Binary storage remains unavailable. Corrections overwrite current evaluation values without version history.
-- Verification passed: focused tests 2 files / 5 tests; full suite 58 files / 193 tests; typecheck, lint, production build; local migration application; isolated clean migration replay; database lint; and final diff hygiene review. Database lint reports existing warnings in unrelated functions. A dedicated professor-token/branch-scope test remains outstanding. No local reset or remote database operation was performed.
-
-BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
-
-- BE-03 Student ID Card Management (STU-39) is integrated into `dev` at `726373b`; BE-04 reuses its approved card resolver. The feature specification now reflects integration status.
-- BE-04 defaults are approved in `DEC-2026-032`. The visit/event schema and APIs are implemented on the BE-04 branch; migrations `20261216200007`–`20261216200009` are applied to the existing local stack without reset.
-- Focused tests (2 files / 4 tests), typecheck, lint and build pass. The full suite has 170 passing tests and one unrelated existing platform-plans integration failure (`GET /v1/plans` returns 500 with `URI too long`).
-- The feature branch was committed and pushed; `dev` received a fast-forward merge. No remote database operation or reset was performed. Reception visits remain separate from academic attendance and do not imply absence.
-
-Previous completed task: BE-03 Student ID Card Management (STU-39), merged into `dev` at `726373b`:
-
-- Approved card decisions are recorded in `DEC-2026-031`. One tenant-owned `student_id_cards` table supports institute-wide, generated/external identifiers, single-active-card lifecycle, replacement, revocation and scan resolution. Bulk issue is atomic and capped at 100; archival revokes active cards.
-- Migration `20261216200006` is applied locally without reset. Focused tests (2 files / 4 tests), typecheck, lint and build passed. The full suite had 166 passing tests and one unrelated existing platform-plans failure (`GET /v1/plans` returned 500). No remote database migration or deployment was performed.
-
-Previous completed task: BE-02 (STU-38) — Academic Holidays APIs is integrated into `dev` at `9a7dee8` (documentation follow-up `c0d4693`; feature commit `6c0e7cd`):
-
-- Reuses the existing `academic_holidays` table; no duplicate schema or module was introduced. Implements institute-wide and branch-specific CRUD, transactional RPC writes, existing timetable RBAC reuse, branch isolation, strict date validation, overlapping holidays, and hard deletion. Creation and reassignment reject inactive branches at both API and database transaction layers; editing an existing holiday without reassignment remains allowed after branch deactivation.
-- Preserves the approved BE-01 behavior: holiday changes do not modify generated lectures or attendance; on-demand generation consults current holiday rows. `DELETE` removes only holiday configuration.
-- Focused BE-02 tests passed (2 files / 5 tests); typecheck, lint and build pass. Migrations `20261216200004` (authenticated transactional holiday RPC) and `20261216200005` (inactive-branch enforcement) are applied locally and registered in order. No remote database operation or local database reset was performed.
-- See `features/academic-holidays.md` and `DEC-2026-030`.
-
-BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `6b6ce32`; feature branch: `codex/stu-37-timetable-lecture-management`:
-
-- Added `academic_timetables`, `academic_lectures`, and `academic_holidays` from the approved logical schema, with tenant-aware foreign keys, RLS, permissions, and RPC-backed writes. Added `/v1/institutes/:instituteId/timetables` and `/lectures` endpoints for recurring schedules, idempotent 30-day generation, one-off lectures, rescheduling, substitutions, cancellation, start, completion, and lifecycle operations.
-- Scheduling RPCs serialize changes per institute and reject recurring/occurrence conflicts; generation respects effective dates, institute timezone, and applicable holiday rows. Timetable updates reconcile untouched future generated occurrences while preserving completed, in-progress, cancelled, manual, and rescheduled lectures.
-- Local migrations `20261216200001` and `20261216200002` remain applied on the existing local stack. All three migrations, including `20261216200003` for approved DST/timezone identity behavior, cleanly replayed on a separate disposable Supabase stack; the existing development database was not reset. No remote migration or deployment was performed. Focused unit and local Supabase integration tests cover generation retries, concurrent conflicting timetable writes, conflict rejection, reconciliation, substitutions, cancellation, and cross-tenant reads.
-- Verification on `dev`: typecheck, lint, build, clean isolated migration replay, DST SQL checks, and 12 focused BE-01 tests pass. The prior broad suite had one failure in unchanged `tests/platform-plans.integration.test.ts` (`GET /v1/plans` returns 500, URI too long); this was not reproduced on a clean pre-BE-01 baseline. The other 45 test files / 157 tests had passed when that file was excluded. Database lint exits successfully with existing warnings.
-- See `features/timetable-lecture-management.md`. DST and timezone-change policies are approved under `DEC-2026-029`. Clean migration replay and focused tests passed on a separate disposable Supabase stack; the primary local database is untouched.
+- Migrations `20261216200022`–`20261216200028` are applied to the existing local Supabase stack without reset. Each reception scan records only its selected lecture, then marks that enrollment's daily assignment in the same transaction. Subsequent lecture scans reuse the open reception visit. Existing marks/finalized sessions remain unchanged. `/attendance/fee-decisions` revalidates and audits one overdue-fee approval or denial. Professors are read-only; receptionists use `institute.attendance.manage` for scan/manual entry.
+- Verification passed: full suite (58 files / 193 tests), typecheck, lint, production build, local migration status and `git diff --check`. Local database lint exits successfully with pre-existing warnings in unrelated functions. No reset or remote database operation was performed. Transaction rollback injection, fee-payment-versus-approval concurrency, and broad timezone boundary coverage are not individually covered by the new tests.
+- The five-minute local workload completed 5,000 arrivals at 16.67 requests/second with zero failures (75.75 ms average, 196.37 ms P95, 296.61 ms P99). Progressive bursts passed at concurrency 10/50/100. Across seven runs, 250/500 burst failures ranged from 29 to 195 requests out of 750. Sanitized diagnostics identified unmapped failures as Node Undici `UND_ERR_SOCKET`; there were no matching PostgREST requests or PostgreSQL errors in local container logs. The REST pool is capped at 10 connections and sampling saw up to 23 database connections, but the reason the local socket is closed is not confirmed. The local 250/500 burst behavior remains unresolved and merge readiness is blocked pending a root cause or an explicit acceptance of this local capacity limit. These are local-only capacity observations.
+- CRM handoff file requiring synchronization after backend review: `studentconnect-crm/docs/api/attendance.md`. CRM files are outside this backend task and remain unchanged.
 
 ## Pending
 
@@ -89,7 +62,7 @@ BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `
 
 ## Next Action
 
-Add a dedicated professor-token/branch-scope regression test before integration. Student Portal authentication and private binary storage remain separate follow-up work. Hosted advisor review, remote migration application, or deployment must be handled as a separately approved operation.
+Resolve or obtain explicit acceptance of the local 250/500 transport failure limitation, add direct coverage for any code fix, and rerun the progressive bursts. Then complete final review before committing, pushing or merging into `dev`. Hosted advisor review or remote migration/deployment requires separate approval.
 
 ## Blockers
 

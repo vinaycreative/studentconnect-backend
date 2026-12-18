@@ -214,7 +214,7 @@ describeLive('BE-05/BE-08 academic attendance authenticated API integration', ()
 
     await request(app).get(`${base}/attendance-sessions`).expect(401);
     await request(app).post(`${base}/lectures/${lecture.id}/attendance-session`).set({ Authorization: `Bearer ${unassignedToken}` }).send({}).expect(403)
-      .then((response) => expect(response.body.error.code).toBe('PROFESSOR_ASSIGNMENT_REQUIRED'));
+      .then((response) => expect(response.body.error.code).toBe('PERMISSION_DENIED'));
     const created = await request(app).post(`${base}/lectures/${lecture.id}/attendance-session`).set(auth).send({}).expect(201);
     const sessionId = created.body.data.session.id as string; sessionIds.push(sessionId);
     const roster = await request(app).get(`${base}/attendance-sessions/${sessionId}/roster`).set(auth).expect(200);

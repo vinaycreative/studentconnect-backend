@@ -7,6 +7,7 @@ import {
   checkInSchema,
   checkOutSchema,
   correctVisitSchema,
+  feeDecisionSchema,
   listOnPremisesSchema,
   listVisitsSchema,
   manualVisitSchema,
@@ -23,7 +24,8 @@ const authAndContext = (req: Request) => {
 export const createInstituteAttendanceController = (service: InstituteAttendanceService = instituteAttendanceService) => ({
   checkIn: async (req: Request, res: Response) => {
     const { token, context } = authAndContext(req); attendanceInstituteParamsSchema.parse(req.params);
-    res.status(201).json({ data: { visit: await service.checkIn(token, context, checkInSchema.parse(req.body ?? {})) } });
+    const result = await service.checkIn(token, context, checkInSchema.parse(req.body ?? {}));
+    res.status(result.reception?.visit_created || result.outcome === 'recorded' ? 201 : 200).json({ data: result });
   },
   checkOut: async (req: Request, res: Response) => {
     const { token, context } = authAndContext(req); attendanceInstituteParamsSchema.parse(req.params);
@@ -31,7 +33,13 @@ export const createInstituteAttendanceController = (service: InstituteAttendance
   },
   manual: async (req: Request, res: Response) => {
     const { token, context } = authAndContext(req); attendanceInstituteParamsSchema.parse(req.params);
-    res.status(201).json({ data: { visit: await service.manual(token, context, manualVisitSchema.parse(req.body ?? {})) } });
+    const result = await service.manual(token, context, manualVisitSchema.parse(req.body ?? {}));
+    res.status(result.reception?.visit_created || result.outcome === 'recorded' ? 201 : 200).json({ data: result });
+  },
+  feeDecision: async (req: Request, res: Response) => {
+    const { token, context } = authAndContext(req); attendanceInstituteParamsSchema.parse(req.params);
+    const result = await service.feeDecision(token, context, feeDecisionSchema.parse(req.body ?? {}));
+    res.status(result.attendance?.recorded ? 201 : 200).json({ data: result });
   },
   correct: async (req: Request, res: Response) => {
     const { token, context } = authAndContext(req); const { visitId } = attendanceVisitParamsSchema.parse(req.params);
