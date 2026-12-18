@@ -4,7 +4,8 @@ Track meaningful *completed* user-visible features and notable architectural cha
 
 ## 2026-12-19
 
-- Implemented BE-11 academic examinations and scheduling under `DEC-2026-041`: institute-scoped exam CRUD, batch and paper management, course/subject compatibility validation, time-zone-aware eligibility preview and roster snapshots, immutable post-schedule configuration, and lifecycle transitions. Migration `20261216200029` is applied to local Supabase without reset. Focused unit and local integration tests, typecheck, lint, production build, and diff checks passed. No remote database operation was performed.
+- Implemented BE-11 academic examinations and scheduling under `DEC-2026-041`: institute-scoped exam CRUD, batch and paper management, course/subject compatibility validation, time-zone-aware eligibility preview and roster snapshots, immutable post-schedule configuration, and lifecycle transitions. Forward migration `20261216200030` adds `academic.exams.*` default role grants to `private.initialize_institute_roles` for newly registered institutes, revalidates paper schedules against the exam date range in institute timezone at schedule time, rejects explicit blank/null required update fields and malformed `subject_id` values, and fixes error-code mapping across `23514`/`22023`. Both `20261216200029` and `20261216200030` are applied to local Supabase without reset. No remote database operation was performed.
+- Fixed local scanner burst socket failures by limiting concurrent outbound Supabase HTTP calls to 32 per backend process. The full local benchmark passed 250/500 bursts and 5,000 paced arrivals over five minutes with zero failures; see the reception feature's load-run notes. No remote database operation was performed.
 
 ## 2026-12-18
 
