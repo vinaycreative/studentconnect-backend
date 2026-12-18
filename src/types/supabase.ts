@@ -2755,6 +2755,15 @@ isOneToOne: false
 "get_academic_daily_attendance_summary":
 { Args: { "p_batch_id"?: string,"p_from_date"?: string,"p_institute_id": string,"p_to_date"?: string }; Returns: Json
                            },
+"get_batch_academic_performance":
+{ Args: { "p_batch_id": string,"p_exam_id"?: string,"p_from_date"?: string,"p_institute_id": string,"p_limit"?: number,"p_offset"?: number,"p_subject_id"?: string,"p_to_date"?: string }; Returns: Json
+                           },
+"get_course_academic_performance":
+{ Args: { "p_course_id": string,"p_from_date"?: string,"p_institute_id": string,"p_subject_id"?: string,"p_to_date"?: string }; Returns: Json
+                           },
+"get_institute_academic_overview":
+{ Args: { "p_branch_id"?: string,"p_from_date"?: string,"p_institute_id": string,"p_to_date"?: string }; Returns: Json
+                           },
 "get_institute_entitlement_snapshot":
 { Args: { "p_institute_id": string }; Returns: Json
                            },
@@ -2767,8 +2776,14 @@ isOneToOne: false
 "get_student_academic_attendance_history":
 { Args: { "p_attendance_type"?: string,"p_from_date"?: string,"p_institute_id": string,"p_limit"?: number,"p_offset"?: number,"p_student_id": string,"p_to_date"?: string }; Returns: Json
                            },
+"get_student_academic_performance":
+{ Args: { "p_batch_id"?: string,"p_course_id"?: string,"p_from_date"?: string,"p_institute_id": string,"p_student_id": string,"p_subject_id"?: string,"p_to_date"?: string }; Returns: Json
+                           },
 "get_student_lecture_attendance_history":
 { Args: { "p_from_date"?: string,"p_institute_id": string,"p_limit"?: number,"p_offset"?: number,"p_student_id": string,"p_to_date"?: string }; Returns: Json
+                           },
+"get_subject_academic_performance":
+{ Args: { "p_batch_id"?: string,"p_course_id"?: string,"p_from_date"?: string,"p_institute_id": string,"p_subject_id": string,"p_to_date"?: string }; Returns: Json
                            },
 "inspect_institute_member_invitation":
 { Args: { "p_token_hash": string }; Returns: Json

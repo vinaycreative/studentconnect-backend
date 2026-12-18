@@ -24,6 +24,7 @@ import {
   createAssignmentsRouter,
   createExaminationsRouter,
   createExamResultsRouter,
+  createAcademicReportingRouter,
   createProfessorAssignmentsRouter,
   createProfessorScopedAcademicRouter,
   createProfessorSubjectsRouter,
@@ -74,6 +75,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   assignmentsRouter?: Router;
   examinationsRouter?: Router;
   examResultsRouter?: Router;
+  academicReportingRouter?: Router;
   academicAttendanceRouter?: Router;
   instituteAttendanceRouter?: Router;
   professorAssignmentsRouter?: Router;
@@ -382,6 +384,12 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
   });
   router.use('/:instituteId', examResultsRouter);
+
+  // Academic Performance & Reporting (BE-13)
+  const academicReportingRouter = options.academicReportingRouter ?? createAcademicReportingRouter({
+    authMiddleware: auth, contextMiddleware: instituteContext,
+  });
+  router.use('/:instituteId', academicReportingRouter);
 
   // Student Enquiries & Follow-ups (Milestone 02 / BE-01)
   const enquiriesRouter =

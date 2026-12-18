@@ -374,6 +374,8 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['EXAM_RESULT_STATUS_INVALID', 400, 'EXAM_RESULT_STATUS_INVALID', 'Result attendance_status is invalid'],
       ['INVALID_MARKS', 400, 'INVALID_MARKS', 'Marks must be nonnegative, have at most 2 decimal places, and not exceed maximum marks'],
       ['CORRECTION_REASON_REQUIRED', 400, 'CORRECTION_REASON_REQUIRED', 'A reason is required to correct published examination results'],
+      ['INVALID_DATE_RANGE', 400, 'INVALID_DATE_RANGE', 'to_date must be on or after from_date'],
+      ['PAGINATION_INVALID', 400, 'PAGINATION_INVALID', 'Pagination limit or offset is out of bounds'],
     ]);
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid academic input');
   }

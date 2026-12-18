@@ -7,6 +7,7 @@ export * from './materials/index.js';
 export * from './assignments/index.js';
 export * from './examinations/index.js';
 export * from './exam-results/index.js';
+export * from './reporting/index.js';
 export * from './professor-assignments/index.js';
 export * from './timetables/index.js';
 export * from './sessions/index.js';
