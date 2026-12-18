@@ -2,6 +2,10 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+## 2026-12-19
+
+- Implemented BE-11 academic examinations and scheduling under `DEC-2026-041`: institute-scoped exam CRUD, batch and paper management, course/subject compatibility validation, time-zone-aware roster eligibility preview and scheduling snapshots, immutable post-schedule configuration, and lifecycle transitions. Migration `20261216200029` was applied to local Supabase without reset. Focused unit and local integration tests, typecheck, lint, production TypeScript build, and diff checks pass. No remote database operation was performed.
+
 ## 2026-12-17
 
 - BE-09 implements academic materials and course/batch targeting, RBAC, RLS, authenticated transaction RPCs, draft/publish/unpublish/archive lifecycle, paginated filters, and CRM student eligibility lookup. Migrations `20261216200013` and `20261216200014` are applied locally and replayed cleanly in a separate disposable Supabase stack. Focused tests passed (2 files / 8 tests); the full suite passed (56 files / 188 tests), along with typecheck, lint, build, and database lint. Binary upload/download remains pending an approved storage adapter/provider and limits; no reset or remote database operation was performed.

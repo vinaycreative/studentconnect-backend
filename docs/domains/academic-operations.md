@@ -165,6 +165,8 @@ A missing submission is distinct from an evaluated submission receiving zero mar
 
 Online examination delivery, question banks and automatic grading are extended features.
 
+BE-11 lifecycle, types, batch compatibility, historical roster snapshot, and role access follow `DEC-2026-041`. Examination schedules do not implicitly conflict with lectures or holidays; invigilator availability is not checked because no approved policy exists. Results, marks, and publication are separate BE-12 operations.
+
 ## 9. Examination Participation
 
 - Preserve examination participation independently of current batch membership.

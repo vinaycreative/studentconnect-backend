@@ -41,12 +41,12 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-10 Academic Assignments & Submissions implementation is complete on `codex/be-10-assignments-submissions`, based on `dev` at `257ddf0`. BE-09 is integrated into `dev` at `257ddf0`. BE-10 rules are recorded in `DEC-2026-037` and `features/academic-assignments-submissions.md`. The feature branch is uncommitted and has not been pushed or merged.
+BE-11 Examinations & Exam Scheduling is implemented on `feature/examinations` from the current `dev` baseline. Product rules are recorded in `DEC-2026-041` and `features/academic-examinations.md`. The feature branch is uncommitted and has not been pushed or merged.
 
-- Reuses the three specified assignment tables, effective-dated enrollment/batch model, professor assignments, shared private file metadata, academic RBAC, `academic.enabled`, RLS, and authenticated transactional RPCs.
-- Migrations `20261216200015`–`20261216200021` are applied to the existing local Supabase stack without reset and replayed from empty state on a separate disposable Supabase stack. Generated database types were refreshed from local Supabase.
-- Added assignment CRUD/list/detail, targets, publish/close/cancel/archive, CRM student assignment lookup, submission recording/listing, evaluation, and summary APIs. Student self-service submissions are not exposed because Student Portal authentication is not implemented. Binary storage remains unavailable. Corrections overwrite current evaluation values without version history.
-- Verification passed: focused tests 2 files / 5 tests; full suite 58 files / 193 tests; typecheck, lint, production build; local migration application; isolated clean migration replay; database lint; and final diff hygiene review. Database lint reports existing warnings in unrelated functions. A dedicated professor-token/branch-scope test remains outstanding. No local reset or remote database operation was performed.
+- Reuses the approved examination and result tables with institute-scoped permissions, branch and professor scope, RLS, and transactional RPCs.
+- Migration `20261216200029` was applied to the existing local Supabase stack without reset. The local database already had user-owned migrations `20261216200022`–`20261216200028`; temporary copies were used only to align migration discovery during verification and are not part of this feature branch.
+- Added draft exam setup, participant and paper management, paginated filters, eligibility preview, immutable scheduling snapshots, and lifecycle transitions. Results grading and publication remain BE-12.
+- Focused unit and local integration tests pass, as do typecheck and lint. No remote database operation or local reset was performed.
 
 BE-04 Institute Attendance & Reception Check-in (Milestone 03) is integrated into `dev` at `92b061c`:
 
@@ -78,7 +78,7 @@ BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of the BE-06/BE-07 migrations require a separate approved remote operation. Local migration replay and finance transaction checks pass; no remote database operation was performed.
-- Remaining Academic Operations milestones (assignments, examinations, and reporting) and the broader permission catalog.
+- BE-12 results entry, grading, publication, and reporting remain to be scoped and approved; the broader permission catalog also remains.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Website (`06-website.md`), and shared institute audit-log implementation.
@@ -89,7 +89,7 @@ BE-01 (STU-37) — Timetable & Lecture Management APIs is merged into `dev` at `
 
 ## Next Action
 
-Add a dedicated professor-token/branch-scope regression test before integration. Student Portal authentication and private binary storage remain separate follow-up work. Hosted advisor review, remote migration application, or deployment must be handled as a separately approved operation.
+Continue with the next approved Academic Operations milestone. Student Portal authentication and private binary storage remain separate follow-up work. Hosted advisor review, remote migration application, or deployment must be handled as a separately approved operation.
 
 ## Blockers
 
