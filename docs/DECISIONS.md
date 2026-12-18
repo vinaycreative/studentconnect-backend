@@ -377,6 +377,14 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Implementation limitation:** Because no student authentication exists, the submitted-on-behalf-of-student API is CRM-only; this is not a secure student portal submission endpoint. Evaluation corrections overwrite the current evaluation and do not provide historical versions.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/05-academic-operations.md`, `docs/domains/academic-operations.md`, `docs/features/academic-assignments-submissions.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `supabase/migrations/20261216200015_be10_academic_assignments.sql`–`20261216200021_be10_professor_branch_scope.sql`, `src/modules/academic/assignments/`, `tests/academic-assignments.*.test.ts`
 
+### DEC-2026-041 — Examination Types, Lifecycle, Batch Eligibility, and Authorization
+
+- **Date:** 2026-12-19
+- **Status:** Approved by product owner for BE-11
+- **Decision:** Implement the approved logical examination tables. Use exam types `unit_test`, `monthly_test`, `mock_test`, `midterm`, `final`, and `other`; statuses `draft`, `scheduled`, `in_progress`, `completed`, and `cancelled`. Permit `draft -> scheduled|cancelled`, `scheduled -> in_progress|cancelled`, and `in_progress -> completed|cancelled`; completed and cancelled are terminal. Scheduling requires participating batches and fully scheduled papers. Once scheduled, examination metadata, participants, and paper configurations are immutable; do not expose hard delete or archive. Snapshot each eligible enrollment once per paper, with its effective batch assignment, using the paper's date in the institute IANA timezone. Subject papers must be associated with every participating batch's course; course metadata derives from participating batches. Register `academic.exams.read` and `academic.exams.manage`: administrators manage; professors manage only examinations whose participating batches they teach; receptionist, accountant, and counselor roles receive read access, with branch scope enforced. Do not add exam/lecture/holiday/invigilator conflict rules or invigilator fields because no approved policy/schema exists. Result entry, grading, and publication remain BE-12.
+- **Reason:** Resolves the examination-specific open decisions needed for BE-11 without adding a parallel roster, course, or result-history model.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/05-academic-operations.md`, `docs/domains/academic-operations.md`, `docs/features/academic-examinations.md`, `supabase/migrations/20261216200029_be11_academic_exams.sql`, `src/modules/academic/examinations/`, `tests/academic-examinations.*.test.ts`
+
 ### DEC-2026-038 — Optional Reception Check-out and Local-Day Visits
 
 - **Date:** 2026-12-18

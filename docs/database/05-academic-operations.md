@@ -555,23 +555,34 @@ Examination definitions and result publication lifecycle.
 | results_published_at | TIMESTAMPTZ | Nullable                            |
 | results_published_by | UUID        | Nullable, FK → institute_members.id |
 | created_by           | UUID        | FK → institute_members.id           |
+| scheduled_at         | TIMESTAMPTZ | Nullable                            |
+| scheduled_by         | UUID        | Nullable, FK → institute_members.id |
+| started_at           | TIMESTAMPTZ | Nullable                            |
+| started_by           | UUID        | Nullable, FK → institute_members.id |
+| completed_at         | TIMESTAMPTZ | Nullable                            |
+| completed_by         | UUID        | Nullable, FK → institute_members.id |
+| cancelled_at         | TIMESTAMPTZ | Nullable                            |
+| cancelled_by         | UUID        | Nullable, FK → institute_members.id |
+| cancellation_reason  | TEXT        | Nullable                            |
 | created_at           | TIMESTAMPTZ |                                     |
 | updated_at           | TIMESTAMPTZ |                                     |
 
-**Proposed statuses:** `draft`, `scheduled`, `in_progress`, `completed`, `cancelled`.
+**Statuses:** `draft`, `scheduled`, `in_progress`, `completed`, `cancelled` (`DEC-2026-041`).
 
-**Proposed exam types:** `unit_test`, `monthly_test`, `mock_test`, `midterm`, `final`, `other`.
+**Exam types:** `unit_test`, `monthly_test`, `mock_test`, `midterm`, `final`, `other` (`DEC-2026-041`).
 
 **Constraints:**
 
 - UQ `(institute_id, id)`.
 - Responsible members must belong to the same institute.
 - `end_date >= start_date`.
-- Scheduled examinations require applicable papers and participating batches.
+- Scheduled examinations require at least one paper with a complete schedule and participating batches.
 - Result publication requires an eligible completed examination.
 - Published results require publication timestamp and responsible member.
 - Cancelled examinations must not expose results as valid published outcomes.
 - Preserve historical examination records.
+
+**Lifecycle:** `draft -> scheduled|cancelled`, `scheduled -> in_progress|cancelled`, and `in_progress -> completed|cancelled`. `completed` and `cancelled` are terminal. Exam metadata, batches, and papers are immutable after scheduling. Exams cannot be deleted or archived. Results and publication are managed in BE-12.
 
 ### Publication state
 
@@ -618,8 +629,10 @@ Individual examination papers and assessment configuration.
 - Start and end timestamps must either both exist or both be null.
 - `ends_at > starts_at` when scheduled.
 - Scheduled paper dates must correspond to the examination period in institute-local time.
+- Eligibility is snapshotted per paper when the examination is scheduled, using the participating batch assignment effective on that paper's institute-local date.
 - `sort_order >= 0`.
 - Subject must be compatible with participating courses.
+- A paper subject must be associated with each participating batch's course.
 - Preserve assessment configurations after results are published.
 
 **Indexes:**
@@ -652,6 +665,7 @@ Participating batch relationships for examinations.
 - Assignment requires appropriate branch and academic authorization.
 - Multiple batches may share one examination configuration.
 - Participating batch changes must preserve established examination rosters and results.
+- Batch participation is mutable only while the examination is a draft.
 
 **Indexes:**
 
@@ -715,6 +729,8 @@ Expected records may remain pending until examination attendance and marks are r
 The `enrollment_id` reference and paper-level uniqueness prevent duplicate results for the same enrollment following batch transfers.
 
 Do not reconstruct historical examination participation solely from current batch membership.
+
+BE-11 creates pending roster rows atomically when scheduling. Each enrollment appears once per paper, with its effective batch assignment retained on the row. Roster corrections after scheduling remain an open decision for a later result workflow.
 
 ### Result interpretation
 
@@ -893,14 +909,12 @@ Apply required foreign keys, uniqueness constraints, temporal constraints, index
 
 ## 20. Pending Implementation Decisions
 
-- Final lifecycle status and examination type values.
 - Material access after enrollment completion or batch transfer.
 - Historical assignment audience reconstruction.
 - Assignment deadline changes and late submission handling.
 - Assignment resubmission and evaluation revision history.
 - Attachment reference validation and lifecycle management.
-- Examination roster establishment and authorized roster changes.
-- Examination paper compatibility across participating courses.
+- Examination roster correction after scheduling.
 - Examination review and publication completeness requirements.
 - Published result correction and republication.
 - Academic percentage, pass/fail and ranking calculations.
@@ -908,4 +922,4 @@ Apply required foreign keys, uniqueness constraints, temporal constraints, index
 
 The enrollment-level examination result reference and uniqueness constraint consolidate the approved final architecture review.
 
-Open decisions listed here apply only to the remaining assignment, examination, and reporting work. BE-01 scheduling and BE-05 attendance rules are approved in `DEC-2026-029` and `DEC-2026-033`.
+Open decisions listed here apply only to the remaining assignment, examination-result, and reporting work. BE-11 examination types, lifecycle, eligibility snapshot, subject compatibility, and authorization are resolved in `DEC-2026-041`. BE-01 scheduling and BE-05 attendance rules are approved in `DEC-2026-029` and `DEC-2026-033`.

@@ -182,6 +182,7 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['TIMETABLE_NOT_FOUND', 404, 'TIMETABLE_NOT_FOUND', 'Timetable not found in this institute'],
       ['LECTURE_NOT_FOUND', 404, 'LECTURE_NOT_FOUND', 'Lecture not found in this institute'],
       ['HOLIDAY_NOT_FOUND', 404, 'HOLIDAY_NOT_FOUND', 'Holiday not found in this institute'],
+      ['EXAM_NOT_FOUND', 404, 'EXAM_NOT_FOUND', 'Academic examination not found in this institute'],
     ]);
     throw new AppError(404, 'NOT_FOUND', 'Academic resource not found');
   }
@@ -195,6 +196,8 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['IMMUTABLE_IDENTIFIER', 403, 'IMMUTABLE_IDENTIFIER', 'Protected academic identifiers cannot be changed'],
       ['PROFESSOR_ASSIGNMENT_REQUIRED', 403, 'PROFESSOR_ASSIGNMENT_REQUIRED', 'Professor must have an active teaching assignment for this batch and subject'],
       ['ENROLLMENT_NOT_ELIGIBLE', 403, 'ENROLLMENT_NOT_ELIGIBLE', 'Enrollment is not eligible for this assignment'],
+      ['EXAM_SCOPE_DENIED', 403, 'EXAM_SCOPE_DENIED', 'You do not have access to all participating examination batches'],
+      ['PROFESSOR_BATCH_SCOPE_DENIED', 403, 'PROFESSOR_BATCH_SCOPE_DENIED', 'Professor must have an effective teaching assignment for each participating batch'],
     ]);
     throw new AppError(403, 'PERMISSION_DENIED', 'You do not have permission to perform this operation');
   }
@@ -214,6 +217,7 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['CLASSROOM_CODE_ALLOCATION_FAILED', 409, 'CLASSROOM_CONFLICT', 'Classroom code conflict in this branch'],
       ['uq_academic_student_assignment_submissions_assignment_enrollment', 409, 'SUBMISSION_ALREADY_EXISTS', 'A submission already exists for this assignment and enrollment'],
       ['SUBMISSION_ALREADY_EXISTS', 409, 'SUBMISSION_ALREADY_EXISTS', 'A submission already exists for this assignment and enrollment'],
+      ['DUPLICATE_EXAM_BATCH', 409, 'DUPLICATE_EXAM_BATCH', 'A batch can only participate once in an examination'],
     ]);
     throw new AppError(409, 'CONFLICT', 'Academic resource conflict');
   }
@@ -301,6 +305,13 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['UNGRADED_ASSIGNMENT', 409, 'UNGRADED_ASSIGNMENT', 'Marks cannot be recorded for an ungraded assignment'],
       ['FILE_NOT_AVAILABLE', 400, 'FILE_NOT_AVAILABLE', 'Attachment must reference an available private file in this institute'],
       ['BATCH_ASSIGNMENT_MISMATCH', 400, 'BATCH_ASSIGNMENT_MISMATCH', 'Batch assignment must belong to the selected enrollment'],
+      ['EXAM_BATCHES_REQUIRED', 409, 'EXAM_BATCHES_REQUIRED', 'Add at least one participating batch before scheduling the examination'],
+      ['EXAM_PAPERS_REQUIRED', 409, 'EXAM_PAPERS_REQUIRED', 'Add at least one paper before scheduling the examination'],
+      ['EXAM_PAPER_TIME_REQUIRED', 400, 'EXAM_PAPER_TIME_REQUIRED', 'Every paper needs a start and end time before scheduling'],
+      ['EXAM_SUBJECT_COURSE_MISMATCH', 400, 'EXAM_SUBJECT_COURSE_MISMATCH', 'Each paper subject must be assigned to every participating batch course'],
+      ['EXAM_PAPER_OUTSIDE_PERIOD', 400, 'EXAM_PAPER_OUTSIDE_PERIOD', 'Paper schedule must fall within the examination date range in institute time'],
+      ['EXAM_PAPER_TIME_INVALID', 400, 'EXAM_PAPER_TIME_INVALID', 'Paper end time must be after its start time'],
+      ['EXAM_MARKS_INVALID', 400, 'EXAM_MARKS_INVALID', 'Paper marks and passing marks are invalid'],
     ]);
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid academic lifecycle or constraint state');
   }
@@ -331,8 +342,25 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['INVALID_CLASSROOM_NAME', 400, 'VALIDATION_ERROR', 'Classroom name cannot be empty'],
       ['INVALID_CLASSROOM_CAPACITY', 400, 'VALIDATION_ERROR', 'Classroom capacity must be a positive integer'],
       ['INVALID_CLASSROOM_AMENITIES', 400, 'VALIDATION_ERROR', 'Classroom amenities do not match the approved schema'],
+      ['EXAM_NAME_INVALID', 400, 'VALIDATION_ERROR', 'Examination name is required and must be at most 200 characters'],
+      ['EXAM_FIELDS_INVALID', 400, 'VALIDATION_ERROR', 'Examination request contains unsupported or missing fields'],
+      ['EXAM_TYPE_INVALID', 400, 'VALIDATION_ERROR', 'Exam type is not supported'],
+      ['EXAM_DATE_RANGE_INVALID', 400, 'VALIDATION_ERROR', 'Examination end date cannot precede its start date'],
+      ['EXAM_BATCHES_INVALID', 400, 'VALIDATION_ERROR', 'Participating batches must be a list of valid batch IDs'],
+      ['EXAM_BATCH_INVALID', 400, 'VALIDATION_ERROR', 'Batch is not eligible for examination participation'],
+      ['EXAM_PAPERS_INVALID', 400, 'VALIDATION_ERROR', 'Papers must be a list of at most 100 papers'],
+      ['EXAM_PAPER_TITLE_INVALID', 400, 'VALIDATION_ERROR', 'Paper title is required and must be at most 200 characters'],
+      ['EXAM_SUBJECT_INVALID', 400, 'VALIDATION_ERROR', 'Paper subject must be active in this institute'],
     ]);
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid academic input');
+  }
+
+  if (error.code === '55000') {
+    matchTable([
+      ['EXAM_IMMUTABLE', 409, 'EXAM_IMMUTABLE', 'Scheduled examination metadata, batches, and papers cannot be changed'],
+      ['EXAM_TRANSITION_INVALID', 409, 'EXAM_TRANSITION_INVALID', 'Examination cannot transition from its current lifecycle state'],
+    ]);
+    throw new AppError(409, 'INVALID_EXAM_STATE', 'Examination cannot be changed in its current state');
   }
 
   throw error;

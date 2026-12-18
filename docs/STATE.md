@@ -41,7 +41,9 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-04/BE-05/BE-08 unified reception, lecture and daily attendance implementation is complete on `codex/reception-daily-attendance-enhancement`, based on backend `dev` at `ab6f7e7`. Approved product rules are recorded in `DEC-2026-038`–`DEC-2026-040`. The branch is uncommitted and has not been merged.
+BE-04/BE-05/BE-08 unified reception, lecture and daily attendance implementation is complete on `codex/reception-daily-attendance-enhancement`, based on backend `dev` at `ab6f7e7`. It was committed as `81eba26` and has not been merged. Approved product rules are recorded in `DEC-2026-038`–`DEC-2026-040`.
+
+BE-11 Examinations & Exam Scheduling is also implemented on this branch under `DEC-2026-041`. Migration `20261216200029` is applied to the existing local Supabase stack without reset. Draft exam setup, participating batches and papers, eligibility preview, time-zone-aware immutable scheduling snapshots, and lifecycle transitions are included. Results, grading, and publication remain BE-12. Focused unit and integration tests, typecheck, and lint passed. No remote database operation was performed.
 
 - Migrations `20261216200022`–`20261216200028` are applied to the existing local Supabase stack without reset. Each reception scan records only its selected lecture, then marks that enrollment's daily assignment in the same transaction. Subsequent lecture scans reuse the open reception visit. Existing marks/finalized sessions remain unchanged. `/attendance/fee-decisions` revalidates and audits one overdue-fee approval or denial. Professors are read-only; receptionists use `institute.attendance.manage` for scan/manual entry.
 - Verification passed: full suite (58 files / 193 tests), typecheck, lint, production build, local migration status and `git diff --check`. Local database lint exits successfully with pre-existing warnings in unrelated functions. No reset or remote database operation was performed. Transaction rollback injection, fee-payment-versus-approval concurrency, and broad timezone boundary coverage are not individually covered by the new tests.
@@ -51,7 +53,7 @@ BE-04/BE-05/BE-08 unified reception, lecture and daily attendance implementation
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of the BE-06/BE-07 migrations require a separate approved remote operation. Local migration replay and finance transaction checks pass; no remote database operation was performed.
-- Remaining Academic Operations milestones (assignments, examinations, and reporting) and the broader permission catalog.
+- BE-12 results entry, grading, publication, and reporting, along with the broader permission catalog.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Website (`06-website.md`), and shared institute audit-log implementation.
