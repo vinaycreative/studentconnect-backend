@@ -41,34 +41,33 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-04/BE-05/BE-08 unified reception, lecture and daily attendance implementation is complete on `codex/reception-daily-attendance-enhancement`, based on backend `dev` at `ab6f7e7`. It was committed as `81eba26` and has not been merged. Approved product rules are recorded in `DEC-2026-038`–`DEC-2026-040`.
+BE-14 — Final Milestone Integration Verification for Milestone 03 (Academic Operations, BE-01 through BE-13) is complete on `dev`. See `docs/features/milestone-03-final-verification.md`.
 
-BE-11 Examinations & Exam Scheduling is implemented on `dev` under `DEC-2026-041`; follow-up hardening is on `feat/be-11-exam-hardening`. Migrations `20261216200029` and `20261216200030` are applied to the existing local Supabase stack without reset. Draft exam setup, participating batches and papers, eligibility preview, time-zone-aware immutable scheduling snapshots, lifecycle transitions, new-institute role seeding (`private.initialize_institute_roles`), schedule-time paper date-range revalidation, and consistent error-code mapping are included. No remote database operation was performed.
+- Forward migration `20261216200033_be14_academic_privilege_hardening.sql` (applied locally via `supabase migration up --local` without reset) revokes leftover default `anon` grants, non-`SELECT` `authenticated` table privileges (including `TRUNCATE`) on 14 academic/attendance/ID-card tables, and `PUBLIC`/`authenticated` `EXECUTE` on 8 internal `private.*` `SECURITY DEFINER` helpers.
+- Mapped `ATTENDANCE_FINALIZED_ASSIGNMENT_IMMUTABLE` to `409` in `src/modules/students/admissions/admissions.repository.ts` with regression coverage in `tests/academic-lecture-attendance.integration.test.ts`.
+- Verification passed: clean 75-migration replay in an isolated temporary local DB, `supabase/tests/milestone_01_security.sql`, `supabase db lint --local` (warnings only), `typecheck`, `lint`, `build`, 64/64 test files (213/213 tests, 0 skipped), DST helper checks, and live multi-course end-to-end lifecycle + cross-tenant/RBAC security verification. No remote database operation, commit, push, or merge was performed.
 
-BE-12 Student Results & Grading is implemented on `feat/be-12-student-results-grading` (branched from `feat/be-11-exam-hardening`) under `DEC-2026-042`. Migration `20261216200031` is applied locally without reset. Includes result roster/summary/events, individual/subject-wise/bulk (all-or-nothing, max 200) marks entry, authoritative dynamic calculation (no letter grades), optional review, exam-wide publication (`academic.exams.publish`), reasoned post-publication corrections (`academic.exams.correct`) with append-only `academic_exam_result_events`, and CRM-authenticated published student result history. Self-service Student Portal endpoints remain deferred until `student_auth` exists. No remote database operation was performed.
+BE-04/BE-05/BE-08 unified reception, lecture and daily attendance implementation is merged into `dev` under `DEC-2026-038`–`DEC-2026-040`.
 
-BE-13 Academic Performance & Reporting is implemented on `feat/be-13-academic-performance-reporting` (branched from `feat/be-12-student-results-grading`). Migration `20261216200032` adds 5 read-only SQL aggregation RPCs (no new tables or materialized views) backing `/v1/institutes/:instituteId/academic-reports/{overview,students/:studentId,batches/:batchId,courses/:courseId,subjects/:subjectId}`. Enforces course separation, published-only exams, weighted denominators, pagination-independent batch aggregates, branch scope, and professor teaching scope. No remote database operation was performed.
+BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-2026-041`), BE-12 Student Results & Grading (`20261216200031`, `DEC-2026-042`), and BE-13 Academic Performance & Reporting (`20261216200032`) are all on `dev` and applied locally without reset.
 
-- Migrations `20261216200022`–`20261216200028` are applied to the existing local Supabase stack without reset. Each reception scan records only its selected lecture, then marks that enrollment's daily assignment in the same transaction. Subsequent lecture scans reuse the open reception visit. Existing marks/finalized sessions remain unchanged. `/attendance/fee-decisions` revalidates and audits one overdue-fee approval or denial. Professors are read-only; receptionists use `institute.attendance.manage` for scan/manual entry.
-- Verification passed: full suite (58 files / 193 tests), typecheck, lint, production build, local migration status and `git diff --check`. Local database lint exits successfully with pre-existing warnings in unrelated functions. No reset or remote database operation was performed. Transaction rollback injection, fee-payment-versus-approval concurrency, and broad timezone boundary coverage are not individually covered by the new tests.
-- The five-minute local workload completed 5,000 arrivals at 16.67 requests/second with zero failures (75.75 ms average, 196.37 ms P95, 296.61 ms P99). Progressive bursts passed at concurrency 10/50/100. Across seven runs, 250/500 burst failures ranged from 29 to 195 requests out of 750. Sanitized diagnostics identified unmapped failures as Node Undici `UND_ERR_SOCKET`; there were no matching PostgREST requests or PostgreSQL errors in local container logs. The REST pool is capped at 10 connections and sampling saw up to 23 database connections, but the reason the local socket is closed is not confirmed. The local 250/500 burst behavior remains unresolved and merge readiness is blocked pending a root cause or an explicit acceptance of this local capacity limit. These are local-only capacity observations.
+- Historical local workload observation from `scripts/bench-reception-attendance.ts`: five-minute run completed 5,000 arrivals at 16.67 rps with zero failures (75.75 ms avg, 196.37 ms P95, 296.61 ms P99); bursts passed at concurrency 10/50/100; 250/500 burst saw 29–195/750 `UND_ERR_SOCKET` failures in the local stack (not re-benchmarked in BE-14).
 - CRM handoff file requiring synchronization after backend review: `studentconnect-crm/docs/api/attendance.md`. CRM files are outside this backend task and remain unchanged.
 
 ## Pending
 
-- Hosted Supabase advisor recheck and deployment of the BE-06/BE-07 migrations require a separate approved remote operation. Local migration replay and finance transaction checks pass; no remote database operation was performed.
-- BE-12 results entry, grading, publication, and reporting, along with the broader permission catalog.
+- Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Website (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal self-service APIs (`student_auth`), Website (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
-- BE-09 binary material upload/download remains blocked on the shared file storage provider, access method, MIME allowlist, and size/quota policy.
+- BE-09/BE-10 binary file upload/download remains blocked on the shared file storage provider, access method, MIME allowlist, and size/quota policy.
 
 ## Next Action
 
-Resolve or obtain explicit acceptance of the local 250/500 transport failure limitation, add direct coverage for any code fix, and rerun the progressive bursts. Then complete final review before committing, pushing or merging into `dev`. Hosted advisor review or remote migration/deployment requires separate approval.
+Review BE-14 diff (`git diff`) and approve commit/push/merge if desired. Begin remaining CRM frontend integration for examinations, scheduling, marks entry, result publication, and academic reporting using `docs/api/academic-*.md`. Hosted advisor review or remote migration/deployment requires separate approval.
 
 ## Blockers
 

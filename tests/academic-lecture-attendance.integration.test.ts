@@ -272,8 +272,19 @@ describeLive('BE-05/BE-08 academic attendance authenticated API integration', ()
     await request(app).post(`${base}/attendance-sessions/${sessionId}/reopen`).set(auth).send({ reason: 'Approved reopen test' }).expect(200);
     await request(app).post(`${base}/attendance-sessions/${sessionId}/finalize`).set(auth).send({}).expect(200);
 
-    // A valid future transfer closes the old effective period at the attendance date.
+    // A same-day completion that would exclude finalized attendance returns 409 conflict.
+    const dayBefore = new Date(new Date(`${attendanceDate}T00:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
     const transferDate = new Date(new Date(`${attendanceDate}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
+    const { error: widenErr } = await db.from('student_batch_assignments').update({ start_date: dayBefore }).eq('id', assignments[1]!);
+    if (widenErr) throw widenErr;
+    const sameDayBlocked = await request(app)
+      .patch(`${base}/enrollments/${enrollmentIds[1]!}/status`)
+      .set(auth)
+      .send({ status: 'completed', effective_date: attendanceDate })
+      .expect(409);
+    expect(sameDayBlocked.body.error.code).toBe('ATTENDANCE_FINALIZED_ASSIGNMENT_IMMUTABLE');
+
+    // A valid future transfer closes the old effective period at the attendance date.
     const transfer = await userDb(owner.accessToken).rpc('assign_student_to_batch', {
       p_institute_id: owner.instituteId, p_enrollment_id: enrollmentIds[0]!, p_batch_id: nextBatch.id,
       p_start_date: transferDate, p_roll_number: `R${suffix}1`, p_change_reason: 'BE07 transfer regression', p_branch_id: owner.mainBranchId,

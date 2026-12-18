@@ -52,6 +52,7 @@ const mapError = (e: { code?: string; message?: string }): never => {
     ['INVALID_ENROLLMENT_STATUS', 400, 'INVALID_ENROLLMENT_STATUS', 'Invalid enrollment status'],
     ['ENROLLMENT_STATUS_TERMINAL', 409, 'ENROLLMENT_STATUS_TERMINAL', 'Completed or cancelled enrollments are terminal'],
     ['CANCELLATION_REASON_REQUIRED', 400, 'CANCELLATION_REASON_REQUIRED', 'Cancellation reason is required'],
+    ['ATTENDANCE_FINALIZED_ASSIGNMENT_IMMUTABLE', 409, 'ATTENDANCE_FINALIZED_ASSIGNMENT_IMMUTABLE', 'Cannot close or change a batch assignment in a way that excludes finalized attendance'],
   ];
   for (const [n, s, c, msg] of map) if (m.includes(n)) throw new AppError(s, c, msg);
   if (e.code === '23505') throw new AppError(409, 'DUPLICATE_RESOURCE', 'The requested enrollment already exists');
