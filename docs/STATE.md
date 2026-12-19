@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-18 — Rankings, Leaderboards & Rewards is in progress on `feat/be16-examination-attempt-engine`, as requested. Added optional ranking scopes/visibility, versioned finalized ranking snapshots, reasoned refinalization after corrections, reward and award lifecycles, CRM leaderboard/reward endpoints, and student own-rank APIs. See `docs/features/be-18-rankings-leaderboards-rewards.md`. Online competitive attempt results are not yet connected to official result rows, limiting online ranking. No remote database operation was performed.
+BE-19 — Student Achievements & Public Topper Showcase is implemented locally on `feat/be16-examination-attempt-engine`, as requested. Added idempotent generation from finalized BE-18 ranks and eligible awards; private-by-default achievement, consent, and event history; CRM review/publication and guardian evidence workflows; student consent/history APIs; and sanitized public/featured institute APIs. Local migrations `20261217200010`–`20261217200011` are applied without reset. Public photos remain disabled pending revocable storage access; student account issuance, guardian accounts, custom-domain resolution, subject rankings, and official online attempt result integration remain dependencies. See `docs/features/be-19-student-achievements-topper-showcase.md` and `docs/api/academic-achievements.md`. No remote database operation was performed.
 
 - Forward migration `20261216200033_be14_academic_privilege_hardening.sql` (applied locally via `supabase migration up --local` without reset) revokes leftover default `anon` grants, non-`SELECT` `authenticated` table privileges (including `TRUNCATE`) on 14 academic/attendance/ID-card tables, and `PUBLIC`/`authenticated` `EXECUTE` on 8 internal `private.*` `SECURITY DEFINER` helpers.
 - Mapped `ATTENDANCE_FINALIZED_ASSIGNMENT_IMMUTABLE` to `409` in `src/modules/students/admissions/admissions.repository.ts` with regression coverage in `tests/academic-lecture-attendance.integration.test.ts`.
@@ -67,7 +67,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 
 ## Next Action
 
-Integrate online competitive attempt results with official examination result rows and verify online ranking gates; add subject-wise ranking snapshots. FE-12 and remaining CRM examination frontend tasks stay paused until BE-21 and synchronized API documentation. Hosted advisor review or remote migration/deployment requires separate approval.
+Implement student account issuance and guardian self-service consent after the Student Portal auth foundation, then add revocable public photo delivery when shared storage supports it. Online competitive attempt results still need integration with official result rows. FE-12 and remaining CRM examination frontend tasks stay paused until BE-21 and synchronized API documentation. Hosted advisor review or remote migration/deployment requires separate approval.
 
 ## Blockers
 

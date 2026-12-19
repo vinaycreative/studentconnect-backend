@@ -9,6 +9,7 @@ import { logger } from './shared/logger.js';
 import { instituteAuthRouter } from './modules/auth/institute/index.js';
 import { platformAuthRouter, platformRbacRouter } from './modules/auth/platform/index.js';
 import { institutesRouter } from './modules/institutes/index.js';
+import { createPublicStudentAchievementsRouter, createStudentAchievementHistoryRouter } from './modules/academic/index.js';
 import {
   platformFeaturesRouter,
   platformPlansRouter,
@@ -85,9 +86,11 @@ export function createApp(options: CreateAppOptions = {}) {
     origins.length ? cors({ origin: origins, credentials: false }) : (_req, _res, next) => next(),
     options.publicEnquiriesRouter ?? publicEnquiriesRouter,
   );
+  app.use('/v1/public/institutes', createPublicStudentAchievementsRouter());
   app.use('/v1/subscriptions', options.ownerSubscriptionsRouter ?? ownerSubscriptionsRouter);
   app.use('/v1/student', options.studentPracticeRouter ?? createStudentPracticeRouter());
   app.use('/v1/student/notifications', options.studentNotificationsRouter ?? createStudentNotificationsRouter());
+  app.use('/v1/student', createStudentAchievementHistoryRouter());
   app.use('/v1/student', options.studentRankingsRouter ?? createStudentRankingsRouter());
   app.use('/v1/institutes', options.institutesRouter ?? institutesRouter);
 

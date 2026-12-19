@@ -393,6 +393,14 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Resolves BE-12 open decisions on calculation rules, completeness, publication scope, correction auditability, permissions, and roster immutability without inventing grading scales or student authentication.
 - **Affected files:** `docs/DECISIONS.md`, `docs/database/05-academic-operations.md`, `docs/domains/academic-operations.md`, `docs/features/academic-exam-results.md`, `docs/api/academic-exam-results.md`, `supabase/migrations/20261216200031_be12_academic_exam_results.sql`, `src/modules/academic/exam-results/`, `tests/academic-exam-results.*.test.ts`
 
+### DEC-2026-043 — Verified Achievements, Consent, and Public Showcase
+
+- **Date:** 2026-12-19
+- **Status:** Implemented for BE-19; product review pending before external publication.
+- **Decision:** Store one unified `student_achievements` record per current ranking entry/category, referencing BE-18 rank entries and existing confirmed/distributed reward awards rather than duplicating academic scores. Generate rank recognition for ranks 1–3 and invalidate old snapshot achievements when rankings are superseded or exams cancelled. Keep generated achievements private; use `verified -> approved -> published -> unpublished` with `invalidated` terminal. Store per-achievement consent fields and evidence; require student-auth consent for adults and verified guardian evidence recorded by authorized staff for profiles under 18 or with unknown date of birth. Public JSON is an allowlisted publication snapshot. Do not publish photos until an object-scoped private storage signing and revocation adapter exists; never expose the whole bucket or pass through `students.photo_url`. Public institute resolution reuses slug/code identifiers and does not add custom-domain resolution.
+- **Reason:** Preserve finalized ranking authority, maintain correction history, and separate academic recognition from disclosure consent without adding category-specific achievement tables or a landing-page CMS.
+- **Affected files:** `docs/DECISIONS.md`, `docs/database/05-academic-operations.md`, `docs/features/be-19-student-achievements-topper-showcase.md`, `docs/api/academic-achievements.md`, `supabase/migrations/20261217200010_be19_student_achievements.sql`, `src/modules/academic/achievements/`, `tests/academic-achievements.integration.test.ts`
+
 ### DEC-2026-038 — Optional Reception Check-out and Local-Day Visits
 
 - **Date:** 2026-12-18

@@ -157,10 +157,10 @@ describeLive('BE-12 academic exam results, publication & corrections (local Supa
     const batchId = batchRes.body.data.batch.id as string;
     batchIds.push(batchId);
 
-    const admit = async (first: string, last: string, key: string) => {
+    const admit = async (first: string, last: string, key: string, student: Record<string, unknown> = {}) => {
       const res = await request(app).post(`${base}/admissions`).set(headers).send({
         course_id: course.id, branch_id: owner.mainBranchId, idempotency_key: `${key}-${suffix}`,
-        student: { first_name: first, last_name: last },
+        student: { first_name: first, last_name: last, ...student },
       }).expect(201);
       const eid = res.body.data.enrollment.id as string;
       const sid = res.body.data.student.id as string;
@@ -168,7 +168,7 @@ describeLive('BE-12 academic exam results, publication & corrections (local Supa
       return { studentId: sid, enrollmentId: eid };
     };
     const st1 = await admit('Alice', 'Pass', 'st1'); // passes both (80 + 70 = 150/200 = 75%)
-    const st2 = await admit('Bob', 'ZeroFail', 'st2'); // 0 in math (fail), 40 in physics
+    const st2 = await admit('Bob', 'ZeroFail', 'st2', { date_of_birth: '2010-06-01', guardian_details: [{ name: 'Morgan ZeroFail', relationship: 'parent', phone: '+919000000001', is_primary: true }] }); // 0 in math (fail), 40 in physics
     const st3 = await admit('Cara', 'Absent', 'st3'); // absent in math (0/100 fail), 90 in physics
     const st4 = await admit('Dan', 'Excused', 'st4'); // excused in math, 60 in physics -> 60/100 = 60% passed
 
@@ -353,6 +353,36 @@ describeLive('BE-12 academic exam results, publication & corrections (local Supa
     expect(rankHistory?.map((row) => row.status)).toEqual(['superseded', 'finalized']);
     expect(rankHistory?.[1]?.refinalization_reason).toBe('Approved post-ranking recheck');
     await request(app).get(`/v1/student/institutes/${owner.instituteId}/exams/${examId}/rankings`).expect(401);
+
+    const generatedAchievements = await request(app).post(`${base}/academic-exams/${examId}/achievements/generate`).set(headers).send({}).expect(200);
+    expect(generatedAchievements.body.data.rank_achievements_created).toBe(4);
+    const secondGeneration = await request(app).post(`${base}/academic-exams/${examId}/achievements/generate`).set(headers).send({}).expect(200);
+    expect(secondGeneration.body.data.rank_achievements_created).toBe(0);
+    const achievements = await request(app).get(`${base}/student-achievements?exam_id=${examId}`).set(headers).expect(200);
+    expect(achievements.body.data.achievements).toHaveLength(4);
+    expect(achievements.body.data.achievements.every((achievement: { status: string }) => achievement.status === 'verified')).toBe(true);
+    const rankOneAchievement = achievements.body.data.achievements.find((achievement: { student_id: string; category: string; academic_exam_ranking_entries: { academic_exam_rankings: { scope_type: string } } }) => achievement.student_id === st2.studentId && achievement.category === 'exam_rank' && achievement.academic_exam_ranking_entries.academic_exam_rankings.scope_type === 'batch');
+    const { data: currentBatchRanking } = await db.from('academic_exam_rankings').select('id').eq('institute_id', owner.instituteId).eq('exam_id', examId).eq('scope_type', 'batch').eq('batch_id', batchId).eq('version', 2).single();
+    const { data: rankOneAward } = await db.from('academic_exam_reward_awards').select('id').eq('institute_id', owner.instituteId).eq('ranking_id', currentBatchRanking!.id).eq('status', 'pending').single();
+    await request(app).post(`${base}/academic-exams/${examId}/reward-awards/${rankOneAward!.id}/confirm`).set(headers).send({}).expect(200);
+    await request(app).post(`${base}/academic-exams/${examId}/reward-awards/${rankOneAward!.id}/distribute`).set(headers).send({}).expect(200);
+    const { data: rewardRecognition } = await db.from('student_achievements').select('id,status').eq('institute_id', owner.instituteId).eq('reward_award_id', rankOneAward!.id).single();
+    expect(rewardRecognition?.status).toBe('verified');
+    await request(app).post(`${base}/student-achievements/${rankOneAchievement.id}/approve`).set(headers).send({}).expect(200);
+    await request(app).post(`${base}/student-achievements/${rankOneAchievement.id}/publish`).set(headers).send({ fields: ['name', 'exam', 'rank', 'marks'] }).expect(403);
+    const { data: evidenceFile } = await db.from('shared_files').insert({ institute_id: owner.instituteId, storage_provider: 'test-private', storage_key: `private/${suffix}/consent.pdf`, original_filename: 'consent.pdf', mime_type: 'application/pdf', size_bytes: 100, visibility: 'private', status: 'available', uploaded_by_member_id: owner.ownerMemberId }).select('id').single();
+    const { data: evidenceDocument } = await db.from('student_documents').insert({ institute_id: owner.instituteId, student_id: st2.studentId, file_id: evidenceFile!.id, document_type: 'achievement_public_consent', name: 'Public recognition consent', verification_status: 'verified', verified_by: owner.ownerMemberId, verified_at: new Date().toISOString(), uploaded_by: owner.ownerMemberId }).select('id').single();
+    await request(app).post(`${base}/student-achievements/${rankOneAchievement.id}/guardian-consent`).set(headers).send({ guardian_name: 'Morgan ZeroFail', relationship: 'parent', document_id: evidenceDocument!.id, fields: ['name', 'exam', 'rank', 'marks', 'reward'] }).expect(201);
+    await request(app).post(`${base}/student-achievements/${rankOneAchievement.id}/publish`).set(headers).send({ fields: ['name', 'exam', 'rank', 'photo'] }).expect(409);
+    await request(app).post(`${base}/student-achievements/${rankOneAchievement.id}/publish`).set(headers).send({ fields: ['name', 'exam', 'rank', 'marks', 'reward'], is_featured: true, display_order: 4 }).expect(200);
+    const { data: instituteSlug } = await db.from('institutes').select('slug').eq('id', owner.instituteId).single();
+    const publicShowcase = await request(app).get(`/v1/public/institutes/${instituteSlug!.slug}/achievements?exam_id=${examId}`).expect(200);
+    expect(publicShowcase.body.data.achievements).toHaveLength(1);
+    expect(publicShowcase.body.data.achievements[0]).toMatchObject({ student_name: 'Bob ZeroFail', exam_name: expect.stringContaining('Term Exam'), rank: 1, obtained_marks: 90, reward_description: 'Trophy', is_featured: true });
+    expect(JSON.stringify(publicShowcase.body.data)).not.toMatch(/student_id|student_code|email|phone|guardian|address|enrollment_id/i);
+    await request(app).post(`${base}/student-achievements/${rankOneAchievement.id}/guardian-consent/withdraw`).set(headers).send({ reason: 'Guardian withdrew recognition consent' }).expect(200);
+    const publicAfterWithdrawal = await request(app).get(`/v1/public/institutes/${instituteSlug!.slug}/achievements?exam_id=${examId}`).expect(200);
+    expect(publicAfterWithdrawal.body.data.achievements).toHaveLength(0);
 
     const events = await request(app).get(`${base}/academic-exams/${examId}/results/events?event_type=corrected`).set(headers).expect(200);
     expect(events.body.data.events).toHaveLength(2);
