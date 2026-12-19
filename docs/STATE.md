@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-17 — Practice Tests & Examination Notifications is in progress on `feat/be16-examination-attempt-engine`, as requested. Added local-only notification schema/triggers, student notification APIs, practice discovery/progress/history/review APIs, and question analytics. See `docs/features/be-17-practice-tests-notifications.md`. BE-16 online attempt runtime remains incomplete on this branch, limiting complete BE-17 flow verification. No remote database operation was performed.
+BE-18 — Rankings, Leaderboards & Rewards is in progress on `feat/be16-examination-attempt-engine`, as requested. Added optional ranking scopes/visibility, versioned finalized ranking snapshots, reasoned refinalization after corrections, reward and award lifecycles, CRM leaderboard/reward endpoints, and student own-rank APIs. See `docs/features/be-18-rankings-leaderboards-rewards.md`. Online competitive attempt results are not yet connected to official result rows, limiting online ranking. No remote database operation was performed.
 
 - Forward migration `20261216200033_be14_academic_privilege_hardening.sql` (applied locally via `supabase migration up --local` without reset) revokes leftover default `anon` grants, non-`SELECT` `authenticated` table privileges (including `TRUNCATE`) on 14 academic/attendance/ID-card tables, and `PUBLIC`/`authenticated` `EXECUTE` on 8 internal `private.*` `SECURITY DEFINER` helpers.
 - Mapped `ATTENDANCE_FINALIZED_ASSIGNMENT_IMMUTABLE` to `409` in `src/modules/students/admissions/admissions.repository.ts` with regression coverage in `tests/academic-lecture-attendance.integration.test.ts`.
@@ -67,7 +67,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 
 ## Next Action
 
-Finish BE-17 integration tests and remaining lifecycle/reporting gaps; complete BE-16 attempt runtime where required by practice APIs. FE-12 and remaining CRM examination frontend tasks stay paused until BE-21 and synchronized API documentation. Hosted advisor review or remote migration/deployment requires separate approval.
+Integrate online competitive attempt results with official examination result rows and verify online ranking gates; add subject-wise ranking snapshots. FE-12 and remaining CRM examination frontend tasks stay paused until BE-21 and synchronized API documentation. Hosted advisor review or remote migration/deployment requires separate approval.
 
 ## Blockers
 

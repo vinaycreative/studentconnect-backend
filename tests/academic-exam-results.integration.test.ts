@@ -193,7 +193,14 @@ describeLive('BE-12 academic exam results, publication & corrections (local Supa
         { subject_id: sPhys.id, title: 'Physics', max_marks: 100, passing_marks: 35, starts_at: `${examDate}T12:00:00+05:30`, ends_at: `${examDate}T14:00:00+05:30`, sort_order: 2 },
       ],
     }).expect(200);
+    await request(app).put(`${base}/academic-exams/${examId}/rankings`).set(headers).send({ enabled: true, scopes: ['batch', 'institute'], visibility: 'full_leaderboard' }).expect(200);
+    const reward = await request(app).post(`${base}/academic-exams/${examId}/rewards`).set(headers).send({
+      scope_type: 'batch', scope_id: batchId, rank_from: 1, rank_through: 1, name: 'Trophy',
+    }).expect(201);
+    expect(reward.body.data.reward.status).toBe('draft');
     await request(app).post(`${base}/academic-exams/${examId}/schedule`).set(headers).send({}).expect(200);
+    const scheduledReward = await request(app).get(`${base}/academic-exams/${examId}/rewards`).set(headers).expect(200);
+    expect(scheduledReward.body.data.rewards[0].status).toBe('published');
 
     const detail = await request(app).get(`${base}/academic-exams/${examId}`).set(headers).expect(200);
     const papers = detail.body.data.exam.papers as Array<{ id: string; title: string }>;
@@ -326,9 +333,30 @@ describeLive('BE-12 academic exam results, publication & corrections (local Supa
       total_max_marks: 200, total_obtained_marks: 90, percentage: 45, result_status: 'passed',
     });
 
+    const finalizedRanks = await request(app).post(`${base}/academic-exams/${examId}/rankings/finalize`).set(headers).send({}).expect(200);
+    expect(finalizedRanks.body.data.rankings_created).toBe(2);
+    const batchLeaderboard = await request(app).get(`${base}/academic-exams/${examId}/leaderboard?scope_type=batch&scope_id=${batchId}`).set(headers).expect(200);
+    expect(batchLeaderboard.body.data.ranking.participant_count).toBe(2);
+    expect(batchLeaderboard.body.data.entries.map((entry: { rank: number }) => entry.rank)).toEqual([1, 2]);
+    expect(batchLeaderboard.body.data.entries[0].rewards).toHaveLength(1);
+    await request(app).post(`${base}/academic-exams/${examId}/results/${st1Pub.body.data.enrollments[0].papers.find((p: { exam_subject_id: string }) => p.exam_subject_id === mathPaperId).result_id}/correct`).set(headers).send({
+      attendance_status: 'present', marks_obtained: 0, remarks: 'Rechecked answer sheet', reason: 'Approved post-ranking recheck',
+    }).expect(200);
+    await request(app).post(`${base}/academic-exams/${examId}/rankings/finalize`).set(headers).send({}).expect(400);
+    const refinalizedRanks = await request(app).post(`${base}/academic-exams/${examId}/rankings/finalize`).set(headers).send({ reason: 'Approved post-ranking recheck' }).expect(200);
+    expect(refinalizedRanks.body.data.refinalized).toBe(true);
+    const correctedLeaderboard = await request(app).get(`${base}/academic-exams/${examId}/leaderboard?scope_type=batch&scope_id=${batchId}`).set(headers).expect(200);
+    expect(correctedLeaderboard.body.data.ranking.version).toBe(2);
+    expect(correctedLeaderboard.body.data.entries.map((entry: { rank: number }) => entry.rank)).toEqual([1, 2]);
+    expect(correctedLeaderboard.body.data.entries[0].student_id).toBe(st2.studentId);
+    const { data: rankHistory } = await db.from('academic_exam_rankings').select('status,refinalization_reason').eq('exam_id', examId).eq('scope_type', 'batch').eq('batch_id', batchId).order('version');
+    expect(rankHistory?.map((row) => row.status)).toEqual(['superseded', 'finalized']);
+    expect(rankHistory?.[1]?.refinalization_reason).toBe('Approved post-ranking recheck');
+    await request(app).get(`/v1/student/institutes/${owner.instituteId}/exams/${examId}/rankings`).expect(401);
+
     const events = await request(app).get(`${base}/academic-exams/${examId}/results/events?event_type=corrected`).set(headers).expect(200);
-    expect(events.body.data.events).toHaveLength(1);
-    expect(events.body.data.events[0]).toMatchObject({
+    expect(events.body.data.events).toHaveLength(2);
+    expect(events.body.data.events.find((event: { result_id: string }) => event.result_id === st2MathResultId)).toMatchObject({
       result_id: st2MathResultId,
       reason: 'Rechecking correction',
       previous_state: expect.objectContaining({ marks_obtained: 0 }),

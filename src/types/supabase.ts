@@ -463,6 +463,94 @@ isOneToOne: false
       referencedColumns: ["institute_id","id"]
     }
                   ]
+                },"academic_exam_ranking_entries": {
+                  Row: {
+                    "batch_assignment_id": string,"batch_id": string,"branch_id": string,"enrollment_id": string,"id": string,"institute_id": string,"maximum_marks": number,"obtained_marks": number,"percentage": number,"rank": number,"ranking_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_assignment_id": string,"batch_id": string,"branch_id": string,"enrollment_id": string,"id"?: string,"institute_id": string,"maximum_marks": number,"obtained_marks": number,"percentage": number,"rank": number,"ranking_id": string,"student_id": string
+                  }
+                  Update: {
+                    "batch_assignment_id"?: string,"batch_id"?: string,"branch_id"?: string,"enrollment_id"?: string,"id"?: string,"institute_id"?: string,"maximum_marks"?: number,"obtained_marks"?: number,"percentage"?: number,"rank"?: number,"ranking_id"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_exam_rank_entry_assignment"
+      columns: ["institute_id","batch_assignment_id"]
+isOneToOne: false
+      referencedRelation: "student_batch_assignments"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_rank_entry_enrollment"
+      columns: ["institute_id","enrollment_id"]
+isOneToOne: false
+      referencedRelation: "student_enrollments"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_rank_entry_run"
+      columns: ["institute_id","ranking_id"]
+isOneToOne: false
+      referencedRelation: "academic_exam_rankings"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_rank_entry_student"
+      columns: ["institute_id","student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
+                },"academic_exam_rankings": {
+                  Row: {
+                    "batch_id": string | null,"branch_id": string | null,"exam_id": string,"finalized_at": string,"finalized_by": string,"id": string,"institute_id": string,"participant_count": number,"refinalization_reason": string | null,"scope_type": string,"status": string,"superseded_at": string | null,"superseded_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id"?: string | null,"branch_id"?: string | null,"exam_id": string,"finalized_at"?: string,"finalized_by": string,"id"?: string,"institute_id": string,"participant_count": number,"refinalization_reason"?: string | null,"scope_type": string,"status"?: string,"superseded_at"?: string | null,"superseded_by"?: string | null,"version": number
+                  }
+                  Update: {
+                    "batch_id"?: string | null,"branch_id"?: string | null,"exam_id"?: string,"finalized_at"?: string,"finalized_by"?: string,"id"?: string,"institute_id"?: string,"participant_count"?: number,"refinalization_reason"?: string | null,"scope_type"?: string,"status"?: string,"superseded_at"?: string | null,"superseded_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_exam_rank_batch"
+      columns: ["institute_id","batch_id"]
+isOneToOne: false
+      referencedRelation: "academic_batches"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_rank_branch"
+      columns: ["institute_id","branch_id"]
+isOneToOne: false
+      referencedRelation: "institute_branches"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_rank_exam"
+      columns: ["institute_id","exam_id"]
+isOneToOne: false
+      referencedRelation: "academic_exams"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_rank_finalizer"
+      columns: ["institute_id","finalized_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_rank_institute"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_exam_rank_superseded_by"
+      columns: ["institute_id","superseded_by"]
+isOneToOne: false
+      referencedRelation: "academic_exam_rankings"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
                 },"academic_exam_result_events": {
                   Row: {
                     "actor_member_id": string,"created_at": string,"event_type": string,"exam_id": string,"id": string,"institute_id": string,"new_state": Json | null,"previous_state": Json | null,"reason": string | null,"result_id": string | null
@@ -501,6 +589,94 @@ isOneToOne: false
       referencedColumns: ["institute_id","id"]
     }
                   ]
+                },"academic_exam_reward_awards": {
+                  Row: {
+                    "cancellation_reason": string | null,"confirmed_at": string | null,"confirmed_by": string | null,"created_at": string,"distributed_at": string | null,"distributed_by": string | null,"id": string,"institute_id": string,"ranking_entry_id": string,"ranking_id": string,"reward_id": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancellation_reason"?: string | null,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"distributed_at"?: string | null,"distributed_by"?: string | null,"id"?: string,"institute_id": string,"ranking_entry_id": string,"ranking_id": string,"reward_id": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "cancellation_reason"?: string | null,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"distributed_at"?: string | null,"distributed_by"?: string | null,"id"?: string,"institute_id"?: string,"ranking_entry_id"?: string,"ranking_id"?: string,"reward_id"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_exam_award_confirmer"
+      columns: ["institute_id","confirmed_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_award_distributor"
+      columns: ["institute_id","distributed_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_award_entry"
+      columns: ["institute_id","ranking_entry_id"]
+isOneToOne: false
+      referencedRelation: "academic_exam_ranking_entries"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_award_ranking"
+      columns: ["institute_id","ranking_id"]
+isOneToOne: false
+      referencedRelation: "academic_exam_rankings"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_award_reward"
+      columns: ["institute_id","reward_id"]
+isOneToOne: false
+      referencedRelation: "academic_exam_rewards"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
+                },"academic_exam_rewards": {
+                  Row: {
+                    "batch_id": string | null,"branch_id": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"created_at": string,"created_by": string,"currency": string | null,"description": string | null,"exam_id": string,"id": string,"institute_id": string,"name": string,"published_at": string | null,"rank_from": number,"rank_through": number,"scope_type": string,"status": string,"value_amount": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id"?: string | null,"branch_id"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by": string,"currency"?: string | null,"description"?: string | null,"exam_id": string,"id"?: string,"institute_id": string,"name": string,"published_at"?: string | null,"rank_from": number,"rank_through": number,"scope_type": string,"status"?: string,"value_amount"?: number | null
+                  }
+                  Update: {
+                    "batch_id"?: string | null,"branch_id"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string,"currency"?: string | null,"description"?: string | null,"exam_id"?: string,"id"?: string,"institute_id"?: string,"name"?: string,"published_at"?: string | null,"rank_from"?: number,"rank_through"?: number,"scope_type"?: string,"status"?: string,"value_amount"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_exam_reward_batch"
+      columns: ["institute_id","batch_id"]
+isOneToOne: false
+      referencedRelation: "academic_batches"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_reward_branch"
+      columns: ["institute_id","branch_id"]
+isOneToOne: false
+      referencedRelation: "institute_branches"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_reward_canceller"
+      columns: ["institute_id","cancelled_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_reward_creator"
+      columns: ["institute_id","created_by"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_reward_exam"
+      columns: ["institute_id","exam_id"]
+isOneToOne: false
+      referencedRelation: "academic_exams"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
                 },"academic_exam_subjects": {
                   Row: {
                     "created_at": string,"ends_at": string | null,"exam_id": string,"id": string,"institute_id": string,"instructions": string | null,"max_marks": number,"passing_marks": number | null,"sort_order": number,"starts_at": string | null,"subject_id": string | null,"title": string,"updated_at": string
@@ -535,14 +711,14 @@ isOneToOne: false
                   ]
                 },"academic_exams": {
                   Row: {
-                    "answer_visibility": string,"availability_ends_at": string | null,"availability_starts_at": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"created_by": string,"delivery_mode": string,"description": string | null,"duration_minutes": number | null,"end_date": string,"exam_type": string,"id": string,"institute_id": string,"max_attempts": number,"name": string,"purpose": string,"result_visibility": string,"results_published_at": string | null,"results_published_by": string | null,"scheduled_at": string | null,"scheduled_by": string | null,"shuffle_options": boolean,"shuffle_questions": boolean,"start_date": string,"started_at": string | null,"started_by": string | null,"status": string,"updated_at": string
+                    "answer_visibility": string,"availability_ends_at": string | null,"availability_starts_at": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"created_by": string,"delivery_mode": string,"description": string | null,"duration_minutes": number | null,"end_date": string,"exam_type": string,"id": string,"institute_id": string,"max_attempts": number,"name": string,"purpose": string,"ranking_scopes": (string)[],"ranking_visibility": string,"rankings_enabled": boolean,"result_visibility": string,"results_published_at": string | null,"results_published_by": string | null,"scheduled_at": string | null,"scheduled_by": string | null,"shuffle_options": boolean,"shuffle_questions": boolean,"start_date": string,"started_at": string | null,"started_by": string | null,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "answer_visibility"?: string,"availability_ends_at"?: string | null,"availability_starts_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by": string,"delivery_mode"?: string,"description"?: string | null,"duration_minutes"?: number | null,"end_date": string,"exam_type": string,"id"?: string,"institute_id": string,"max_attempts"?: number,"name": string,"purpose"?: string,"result_visibility"?: string,"results_published_at"?: string | null,"results_published_by"?: string | null,"scheduled_at"?: string | null,"scheduled_by"?: string | null,"shuffle_options"?: boolean,"shuffle_questions"?: boolean,"start_date": string,"started_at"?: string | null,"started_by"?: string | null,"status"?: string,"updated_at"?: string
+                    "answer_visibility"?: string,"availability_ends_at"?: string | null,"availability_starts_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by": string,"delivery_mode"?: string,"description"?: string | null,"duration_minutes"?: number | null,"end_date": string,"exam_type": string,"id"?: string,"institute_id": string,"max_attempts"?: number,"name": string,"purpose"?: string,"ranking_scopes"?: (string)[],"ranking_visibility"?: string,"rankings_enabled"?: boolean,"result_visibility"?: string,"results_published_at"?: string | null,"results_published_by"?: string | null,"scheduled_at"?: string | null,"scheduled_by"?: string | null,"shuffle_options"?: boolean,"shuffle_questions"?: boolean,"start_date": string,"started_at"?: string | null,"started_by"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "answer_visibility"?: string,"availability_ends_at"?: string | null,"availability_starts_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string,"delivery_mode"?: string,"description"?: string | null,"duration_minutes"?: number | null,"end_date"?: string,"exam_type"?: string,"id"?: string,"institute_id"?: string,"max_attempts"?: number,"name"?: string,"purpose"?: string,"result_visibility"?: string,"results_published_at"?: string | null,"results_published_by"?: string | null,"scheduled_at"?: string | null,"scheduled_by"?: string | null,"shuffle_options"?: boolean,"shuffle_questions"?: boolean,"start_date"?: string,"started_at"?: string | null,"started_by"?: string | null,"status"?: string,"updated_at"?: string
+                    "answer_visibility"?: string,"availability_ends_at"?: string | null,"availability_starts_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string,"delivery_mode"?: string,"description"?: string | null,"duration_minutes"?: number | null,"end_date"?: string,"exam_type"?: string,"id"?: string,"institute_id"?: string,"max_attempts"?: number,"name"?: string,"purpose"?: string,"ranking_scopes"?: (string)[],"ranking_visibility"?: string,"rankings_enabled"?: boolean,"result_visibility"?: string,"results_published_at"?: string | null,"results_published_by"?: string | null,"scheduled_at"?: string | null,"scheduled_by"?: string | null,"shuffle_options"?: boolean,"shuffle_questions"?: boolean,"start_date"?: string,"started_at"?: string | null,"started_by"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -2765,6 +2941,9 @@ isOneToOne: false
 "complete_professor_batch_assignment":
 { Args: { "p_assignment_id": string,"p_end_date"?: string,"p_institute_id": string,"p_set_end_date"?: boolean }; Returns: Json
                            },
+"configure_academic_exam_rankings":
+{ Args: { "p_enabled": boolean,"p_exam_id": string,"p_institute_id": string,"p_scopes": (string)[],"p_visibility": string }; Returns: Json
+                           },
 "configure_online_academic_exam":
 { Args: { "p_answer_visibility": string,"p_availability_ends_at": string,"p_availability_starts_at": string,"p_duration_minutes": number,"p_exam_id": string,"p_institute_id": string,"p_max_attempts": number,"p_purpose": string,"p_result_visibility": string,"p_shuffle_options": boolean,"p_shuffle_questions": boolean }; Returns: Json
                            },
@@ -3002,6 +3181,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"finalize_academic_exam_rankings":
+{ Args: { "p_exam_id": string,"p_institute_id": string,"p_reason"?: string }; Returns: Json
+                           },
 "generate_academic_lectures":
 { Args: { "p_institute_id": string,"p_timetable_id": string }; Returns: Json
                            },
@@ -3119,6 +3301,12 @@ isOneToOne: false
                            },
 "manage_academic_exam_results":
 { Args: { "p_action": string,"p_exam_id": string,"p_institute_id": string,"p_payload"?: Json }; Returns: Json
+                           },
+"manage_academic_exam_reward":
+{ Args: { "p_action": string,"p_exam_id": string,"p_institute_id": string,"p_payload"?: Json,"p_reward_id"?: string }; Returns: Json
+                           },
+"manage_academic_exam_reward_award":
+{ Args: { "p_action": string,"p_award_id": string,"p_institute_id": string,"p_reason"?: string }; Returns: Json
                            },
 "manage_academic_holiday":
 { Args: { "p_action": string,"p_holiday_id"?: string,"p_institute_id": string,"p_payload"?: Json }; Returns: {
