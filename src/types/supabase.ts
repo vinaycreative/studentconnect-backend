@@ -1555,6 +1555,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"institute_notifications": {
+                  Row: {
+                    "action_data": NonNullable<Json>,"created_at": string,"event_key": string,"expires_at": string | null,"id": string,"institute_id": string,"member_id": string | null,"message": string,"notification_type": string,"read_at": string | null,"student_id": string | null,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action_data"?: NonNullable<Json>,"created_at"?: string,"event_key": string,"expires_at"?: string | null,"id"?: string,"institute_id": string,"member_id"?: string | null,"message": string,"notification_type": string,"read_at"?: string | null,"student_id"?: string | null,"title": string
+                  }
+                  Update: {
+                    "action_data"?: NonNullable<Json>,"created_at"?: string,"event_key"?: string,"expires_at"?: string | null,"id"?: string,"institute_id"?: string,"member_id"?: string | null,"message"?: string,"notification_type"?: string,"read_at"?: string | null,"student_id"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_institute_notification_member"
+      columns: ["institute_id","member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_institute_notification_student"
+      columns: ["institute_id","student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "institute_notifications_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"institute_permissions": {
                   Row: {
                     "description": string | null,"id": string,"key": string,"module": string
@@ -2756,6 +2788,9 @@ isOneToOne: false
                            },
 "create_admission_draft":
 { Args: { "p_admission_date"?: string,"p_batch_id"?: string,"p_branch_id"?: string,"p_course_id"?: string,"p_current_step"?: number,"p_enquiry_id"?: string,"p_entry_type": string,"p_expected_end_date"?: string,"p_fee_payload"?: Json,"p_idempotency_key"?: string,"p_institute_id": string,"p_intended_payment_payload"?: Json,"p_notes"?: string,"p_roll_number"?: string,"p_session_id"?: string,"p_start_date"?: string,"p_student_id"?: string,"p_student_payload"?: Json }; Returns: Json
+                           },
+"create_exam_publication_notifications":
+{ Args: { "p_exam_id": string,"p_institute_id": string }; Returns: Json
                            },
 "create_institute_branch":
 { Args: { "p_address"?: string,"p_city"?: string,"p_email"?: string,"p_institute_id": string,"p_name": string,"p_phone"?: string,"p_postal_code"?: string,"p_state"?: string }; Returns: Json

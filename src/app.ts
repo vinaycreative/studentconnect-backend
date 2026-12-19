@@ -20,6 +20,7 @@ import {
   platformSubscriptionsRouter,
 } from './modules/platform/subscriptions/index.js';
 import { publicEnquiriesRouter } from './modules/students/index.js';
+import { createStudentPracticeRouter, createStudentNotificationsRouter } from './modules/academic/index.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
@@ -33,6 +34,8 @@ export interface CreateAppOptions {
   platformOwnersRouter?: Router;
   publicPlansRouter?: Router;
   publicEnquiriesRouter?: Router;
+  studentPracticeRouter?: Router;
+  studentNotificationsRouter?: Router;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -82,6 +85,8 @@ export function createApp(options: CreateAppOptions = {}) {
     options.publicEnquiriesRouter ?? publicEnquiriesRouter,
   );
   app.use('/v1/subscriptions', options.ownerSubscriptionsRouter ?? ownerSubscriptionsRouter);
+  app.use('/v1/student', options.studentPracticeRouter ?? createStudentPracticeRouter());
+  app.use('/v1/student/notifications', options.studentNotificationsRouter ?? createStudentNotificationsRouter());
   app.use('/v1/institutes', options.institutesRouter ?? institutesRouter);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));

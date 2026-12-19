@@ -19,6 +19,8 @@ Announcements, recipient notifications and external deliveries have independent 
 
 Communication must remain isolated within the applicable institute.
 
+Examination notifications use recipient-specific `institute_notifications` rows with stable event keys. Publication notifications are created transactionally from the frozen examination eligibility roster; duplicate event retries are ignored. Student read state is stored only in `read_at`. BE-17 currently covers in-app publication and official result publication events; reminders, rescheduling and cancellation delivery depend on lifecycle/scheduling support and remain pending.
+
 ## 2. Communication Channels
 
 ### Initial channels
