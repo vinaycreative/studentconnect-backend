@@ -1,6 +1,6 @@
 # BE-15 — Examination Domain Review & Architecture Finalization
 
-- **Status:** Architecture review complete; proposed changes require product/architecture approval before BE-16 implementation.
+- **Status:** Architecture review complete; the BE-15 decision register remains partly unresolved. BE-16 through BE-20 implementation began before all proposals were approved; that work does not itself approve unresolved product decisions.
 - **Scope:** Extend BE-11/12/13 while preserving their shipped offline behavior. No migrations or runtime implementation are part of BE-15.
 
 ## Verified baseline
@@ -77,20 +77,19 @@ All new records use institute-aware FKs/RLS, branch authorization, permission an
 
 Transactions: lock exam for publication/config freeze; lock exam+enrollment for attempt creation; lock attempt for deadline/state and submission; unique idempotency keys; bulk answer writes atomic with per-answer conflict version; evaluation and official row/event writes atomic; rank finalize locks exam and records version; reward/achievement changes append audit. Add indexes for `(institute_id, exam_id, status, deadline_at)`, `(institute_id, enrollment_id, exam_id, attempt_no)`, unique attempt/question answers, exam question order, eligible roster, and ranking scope/rank. Validate plans against actual query patterns before DDL.
 
-BE-16/17/21 load acceptance proposal: 500 eligible students start within 30 seconds; 500 concurrent answer saves sustain 50 writes/sec for 5 minutes; 500 final submissions finish evaluation and official result persistence within 60 seconds; p95 answer save ≤500 ms and p95 result retrieval ≤1 s under representative seeded data; no duplicate attempts/results, lost acknowledged answers, cross-tenant visibility, or deadline bypass. Test large-bank pagination and multi-institute concurrency. Thresholds are proposed and require product/ops agreement.
+BE-20 load acceptance proposal: 500 eligible students start within 30 seconds; 500 concurrent answer saves sustain 50 writes/sec for 5 minutes; 500 final submissions finish evaluation and official result persistence within 60 seconds; p95 answer save ≤500 ms and p95 result retrieval ≤1 s under representative seeded data; no duplicate attempts/results, lost acknowledged answers, cross-tenant visibility, or deadline bypass. Test large-bank pagination and multi-institute concurrency. Thresholds are proposed and require product/ops agreement.
 
 Breaking risks: changing marks constraint for negative scoring, expanding `academic_exams` lifecycle/config fields, distinction between online individual result visibility and exam-wide publication, and adding attempt-derived rows to official reports. Compatibility strategy is nullable/defaulted additive fields and backfill offline exams to offline/official; keep current endpoints and existing result semantics for offline rows. Never reinterpret old `exam_type` or recalculate published historical marks without explicit migration plan.
 
 ## Roadmap and open decisions
 
-1. **BE-16** Question bank, snapshots, unified exam configuration, publish/duplicate; approve field/default matrix first.
-2. **BE-17** Attempts, durable answers, deadline enforcement, evaluation and official result integration.
-3. **BE-18** Practice history/analytics and in-app notifications (dependent on attempt model; notification implementation depends on shared tables/outbox availability).
-4. **BE-19** Finalized rankings, leaderboards and institute-defined rewards.
-5. **BE-20** Consent, achievement approval and public topper projection.
-6. **BE-21** Cross-domain integration, security review and measurable concurrency/load verification.
+1. **BE-16** Online exam configuration, question bank/snapshots, attempt lifecycle and automatic evaluation. Current implementation has configuration/snapshot storage and a deterministic evaluator, but attempt runtime and student credentials are incomplete.
+2. **BE-17** Practice discovery/progress, in-app exam notifications and question analytics. Practice attempt creation/submission and scheduled reminder behavior remain dependencies.
+3. **BE-18** Finalized rankings, leaderboards and institute-defined rewards, currently based on official result rows.
+4. **BE-19** Consent, achievement approval and public topper projection.
+5. **BE-20** Cross-domain integration, security review and measurable concurrency/load verification. Current status and evidence are in `be-20-final-examination-integration-verification.md`.
 
-CRM FE-12 and remaining CRM exam work stay paused until BE-21 and synchronized API documentation. No CRM, public landing or Student Portal implementation is included.
+CRM FE-12 and remaining CRM exam work stay paused until BE-20 blockers are resolved and API documentation is synchronized. No CRM, public landing or Student Portal implementation is included.
 
 Product decisions before dependent implementation: online visibility timing/defaults; competitive schedule/duration defaults and duration cap; negative total clamp policy; whether individual competitive scores are officially published before exam-wide publication; active-attempt cancellation/reschedule policy; authorized reattempt approval and prior-attempt invalidation; absent ranking eligibility; tied reward allocation/confirmation; guardian consent requirements and public photo policy/retention; notification reminder timing; finalization trigger/worker availability; load thresholds and representative target volumes. These are unresolved, not approved requirements. Question image storage depends on the already pending shared storage decision.
 

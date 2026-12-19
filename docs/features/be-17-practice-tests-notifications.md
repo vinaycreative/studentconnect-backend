@@ -23,10 +23,12 @@
 ## Remaining work
 
 - BE-16 attempt start/save/submit/history runtime APIs and student credential issuance are still incomplete in this branch, so discovery/progress currently read the attempt schema but a complete student flow cannot be exercised.
-- Practice attempt review with correct keys/explanations, date-range filters and pagination-independent aggregates remain incomplete.
+- The attempt review route returns correct keys/explanations only when configured release policies permit it. End-to-end review remains blocked by missing attempt start/save/submit APIs; date-range filters are not available.
 - Practice lifecycle creation/duplication endpoints and participation reporting remain incomplete.
 - Reminder scheduling, reschedule/cancel notifications, notification pagination/filter regression tests, and recipient eligibility cases remain incomplete. No scheduler/worker is present; reminder delivery must wait for an approved existing scheduling mechanism.
 - Validate notification publication triggers and the new routes with local integration fixtures, including RLS and isolation tests.
+
+BE-20 audit note: the existing read-only practice discovery/history/progress/review routes do not have a supported attempt creation or submission flow. Their score and answer fields now honor configured result/answer visibility. Practice answer disclosure still cannot be reconciled with later reuse of the same question in a competitive exam; the reuse policy is unresolved.
 
 ## Verification
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { adminDb } from '../../../config/db.js';
 import { requireStudentAuth } from '../../../middleware/student-auth.middleware.js';
 import { AppError } from '../../../middleware/error.middleware.js';
+import { areAnswersVisible, isResultVisible, type AnswerVisibility, type ResultVisibility } from './visibility.js';
 
 const uuid = z.uuid();
 const querySchema = z.object({
@@ -39,7 +40,7 @@ export const createStudentPracticeRouter = () => {
     if (paperError) throw new AppError(500,'PRACTICE_DISCOVERY_FAILED','Unable to load practice subjects');
     const examIds = [...new Set((papers ?? []).map((paper) => paper.exam_id))];
     if (!examIds.length) return res.status(200).json({ data: { practice_tests: [] }, pagination: { total: 0, limit: filters.limit, offset: filters.offset } });
-    const { data: exams, error: examError } = await db.from('academic_exams').select('id,institute_id,name,description,purpose,delivery_mode,status,availability_starts_at,availability_ends_at,duration_minutes,max_attempts,shuffle_questions,shuffle_options').eq('institute_id',instituteId).eq('purpose','practice').eq('delivery_mode','online').in('status',['scheduled','in_progress']).in('id',examIds);
+    const { data: exams, error: examError } = await db.from('academic_exams').select('id,institute_id,name,description,purpose,delivery_mode,status,availability_starts_at,availability_ends_at,duration_minutes,max_attempts,shuffle_questions,shuffle_options,result_visibility,results_published_at').eq('institute_id',instituteId).eq('purpose','practice').eq('delivery_mode','online').in('status',['scheduled','in_progress']).in('id',examIds);
     if (examError) throw new AppError(500,'PRACTICE_DISCOVERY_FAILED','Unable to load practice tests');
     const now = Date.now();
     const openExams = (exams ?? []).filter((exam) => new Date(exam.availability_ends_at ?? 0).getTime() > now);
@@ -50,7 +51,8 @@ export const createStudentPracticeRouter = () => {
       const examPapers = (papers ?? []).filter((paper) => paper.exam_id === exam.id);
       const examAttempts = (attempts ?? []).filter((attempt) => attempt.exam_id === exam.id);
       const completed = examAttempts.filter((attempt) => ['evaluated','expired'].includes(attempt.status));
-      const scores = completed.map((attempt) => Number(attempt.percentage ?? 0));
+      const visibleResults = completed.filter(() => isResultVisible(exam, exam.result_visibility as ResultVisibility, true));
+      const scores = visibleResults.map((attempt) => Number(attempt.percentage ?? 0));
       const inProgress = examAttempts.some((attempt) => attempt.status === 'in_progress');
       const eligibleRows = (rosterRows ?? []).filter((row) => examPapers.some((paper) => paper.id === row.exam_subject_id));
       const questionCount = 0; // snapshots are queried below to avoid relying on the editable bank.
@@ -61,7 +63,7 @@ export const createStudentPracticeRouter = () => {
         duration_minutes: exam.duration_minutes, availability_starts_at: exam.availability_starts_at, availability_ends_at: exam.availability_ends_at,
         attempt_limit: exam.max_attempts === 0 ? null : exam.max_attempts, remaining_attempts: exam.max_attempts === 0 ? null : Math.max(0,exam.max_attempts-examAttempts.length),
         attempt_count: examAttempts.length, personal_best_percentage: scores.length ? Math.max(...scores) : null,
-        latest_attempt_percentage: completed.length ? Number(completed.sort((a,b) => new Date(b.submitted_at ?? b.started_at).getTime()-new Date(a.submitted_at ?? a.started_at).getTime())[0]?.percentage ?? 0) : null,
+        latest_attempt_percentage: visibleResults.length ? Number(visibleResults.sort((a,b) => new Date(b.submitted_at ?? b.started_at).getTime()-new Date(a.submitted_at ?? a.started_at).getTime())[0]?.percentage ?? 0) : null,
         status: inProgress ? 'in_progress' : completed.length ? 'completed' : 'unattempted', eligible_enrollment_count: new Set(eligibleRows.map((row) => row.enrollment_id)).size,
       };
     });
@@ -80,34 +82,37 @@ export const createStudentPracticeRouter = () => {
 
   router.get('/institutes/:instituteId/practice-progress', async (req,res) => {
     const instituteId = uuid.parse(req.params.instituteId); const profile = await resolveStudent(req.studentAuth!.authId,instituteId);
-    const attempts: Array<{exam_id:string;status:string;obtained_marks:number|null;maximum_marks:number|null;correct_answers:number|null;incorrect_answers:number|null;unanswered_questions:number|null;percentage:number|null;submitted_at:string|null;created_at:string}> = [];
+    const attempts: Array<{exam_id:string;status:string;obtained_marks:number|null;maximum_marks:number|null;correct_answers:number|null;incorrect_answers:number|null;unanswered_questions:number|null;percentage:number|null;submitted_at:string|null;created_at:string;academic_exams:{name:string;purpose:string;result_visibility:string;availability_ends_at:string|null;results_published_at:string|null;status:string}}> = [];
     for(let offset=0;;offset+=1000){
-      const {data,error}=await adminDb().from('academic_exam_attempts').select('exam_id,status,obtained_marks,maximum_marks,correct_answers,incorrect_answers,unanswered_questions,percentage,submitted_at,created_at,academic_exams!inner(name,purpose)').eq('institute_id',instituteId).eq('student_id',profile.id).eq('academic_exams.purpose','practice').order('created_at',{ascending:false}).range(offset,offset+999);
+      const {data,error}=await adminDb().from('academic_exam_attempts').select('exam_id,status,obtained_marks,maximum_marks,correct_answers,incorrect_answers,unanswered_questions,percentage,submitted_at,created_at,academic_exams!inner(name,purpose,result_visibility,availability_ends_at,results_published_at,status)').eq('institute_id',instituteId).eq('student_id',profile.id).eq('academic_exams.purpose','practice').order('created_at',{ascending:false}).range(offset,offset+999);
       if(error)throw new AppError(500,'PRACTICE_PROGRESS_FAILED','Unable to load practice progress');
       attempts.push(...(data??[]) as typeof attempts);
       if((data??[]).length<1000)break;
     }
     const completed = attempts.filter((item) => ['evaluated','expired'].includes(item.status));
-    const counts = completed.reduce((acc,item) => ({ correct: acc.correct+Number(item.correct_answers ?? 0), incorrect: acc.incorrect+Number(item.incorrect_answers ?? 0), unanswered: acc.unanswered+Number(item.unanswered_questions ?? 0) }),{correct:0,incorrect:0,unanswered:0});
+    const visibleResults = completed.filter((item) => isResultVisible(item.academic_exams, item.academic_exams.result_visibility as ResultVisibility, true));
+    const visibleIds = new Set(visibleResults);
+    const counts = visibleResults.reduce((acc,item) => ({ correct: acc.correct+Number(item.correct_answers ?? 0), incorrect: acc.incorrect+Number(item.incorrect_answers ?? 0), unanswered: acc.unanswered+Number(item.unanswered_questions ?? 0) }),{correct:0,incorrect:0,unanswered:0});
     const attemptedQuestions = counts.correct+counts.incorrect;
-    const percentages = completed.map((item) => Number(item.percentage ?? 0));
+    const percentages = visibleResults.map((item) => Number(item.percentage ?? 0));
     return res.status(200).json({ data: {
       practice_test_count: new Set(completed.map((item) => item.exam_id)).size,
       attempt_count: attempts.length, completed_attempt_count: completed.length,
       average_percentage: percentages.length ? Number((percentages.reduce((sum,item)=>sum+item,0)/percentages.length).toFixed(2)) : null,
       accuracy_percentage: attemptedQuestions ? Number((counts.correct/attemptedQuestions*100).toFixed(2)) : null,
-      ...counts, recent_attempts: attempts.slice(0,20),
+      ...counts, recent_attempts: attempts.slice(0,20).map((item) => visibleIds.has(item) ? item : { ...item, obtained_marks:null, maximum_marks:null, correct_answers:null, incorrect_answers:null, unanswered_questions:null, percentage:null }),
     } });
   });
 
   router.get('/institutes/:instituteId/practice-tests/:examId/attempts', async (req,res)=>{
     const instituteId=uuid.parse(req.params.instituteId); const examId=uuid.parse(req.params.examId); const profile=await resolveStudent(req.studentAuth!.authId,instituteId);
-    const {data:exam,error:examError}=await adminDb().from('academic_exams').select('id,name,purpose,delivery_mode').eq('institute_id',instituteId).eq('id',examId).maybeSingle();
+    const {data:exam,error:examError}=await adminDb().from('academic_exams').select('id,name,purpose,delivery_mode,result_visibility,availability_ends_at,results_published_at,status').eq('institute_id',instituteId).eq('id',examId).maybeSingle();
     if(examError)throw new AppError(500,'PRACTICE_HISTORY_FAILED','Unable to load practice test');
     if(!exam || exam.purpose!=='practice' || exam.delivery_mode!=='online')throw new AppError(404,'PRACTICE_TEST_NOT_FOUND','Practice test not found');
     const {data:attempts,error}=await adminDb().from('academic_exam_attempts').select('id,attempt_number,status,started_at,deadline_at,submitted_at,evaluated_at,total_questions,attempted_questions,correct_answers,incorrect_answers,unanswered_questions,maximum_marks,positive_marks,negative_marks,obtained_marks,percentage').eq('institute_id',instituteId).eq('exam_id',examId).eq('student_id',profile.id).order('attempt_number',{ascending:false});
     if(error)throw new AppError(500,'PRACTICE_HISTORY_FAILED','Unable to load practice attempt history');
-    return res.status(200).json({data:{exam:{id:exam.id,name:exam.name},attempts:attempts??[]}});
+    const visible = isResultVisible(exam, exam.result_visibility as ResultVisibility, true);
+    return res.status(200).json({data:{exam:{id:exam.id,name:exam.name},attempts:(attempts??[]).map((attempt)=>visible?attempt:{...attempt,attempted_questions:null,correct_answers:null,incorrect_answers:null,unanswered_questions:null,maximum_marks:null,positive_marks:null,negative_marks:null,obtained_marks:null,percentage:null})}});
   });
 
   router.get('/institutes/:instituteId/practice-tests/:examId/attempts/:attemptId/review',async(req,res)=>{
@@ -115,9 +120,11 @@ export const createStudentPracticeRouter = () => {
     const {data:attempt,error:attemptError}=await db.from('academic_exam_attempts').select('id,status,total_questions,attempted_questions,correct_answers,incorrect_answers,unanswered_questions,maximum_marks,obtained_marks,percentage,started_at,submitted_at').eq('institute_id',instituteId).eq('exam_id',examId).eq('student_id',profile.id).eq('id',attemptId).maybeSingle();
     if(attemptError)throw new AppError(500,'PRACTICE_REVIEW_FAILED','Unable to load practice attempt');
     if(!attempt || !['evaluated','expired'].includes(attempt.status))throw new AppError(404,'PRACTICE_ATTEMPT_NOT_FOUND','Completed practice attempt not found');
-    const {data:exam,error:examError}=await db.from('academic_exams').select('id,name,purpose,answer_visibility').eq('institute_id',instituteId).eq('id',examId).maybeSingle();
+    const {data:exam,error:examError}=await db.from('academic_exams').select('id,name,purpose,answer_visibility,result_visibility,availability_ends_at,results_published_at,status').eq('institute_id',instituteId).eq('id',examId).maybeSingle();
     if(examError)throw new AppError(500,'PRACTICE_REVIEW_FAILED','Unable to load practice test');
     if(!exam || exam.purpose!=='practice')throw new AppError(404,'PRACTICE_TEST_NOT_FOUND','Practice test not found');
+    const completed=['evaluated','expired'].includes(attempt.status);
+    if(!isResultVisible(exam,exam.result_visibility as ResultVisibility,completed) || !areAnswersVisible(exam,exam.answer_visibility as AnswerVisibility,completed))throw new AppError(403,'PRACTICE_REVIEW_NOT_AVAILABLE','Practice result or answer review is not available yet');
     const {data:answers,error:answerError}=await db.from('academic_exam_attempt_answers').select('question_snapshot_id,selected_option_ids,evaluation_status,awarded_marks,marked_for_review').eq('institute_id',instituteId).eq('attempt_id',attemptId);
     if(answerError)throw new AppError(500,'PRACTICE_REVIEW_FAILED','Unable to load saved answers');
     const answerMap=new Map((answers??[]).map((answer)=>[answer.question_snapshot_id,answer]));

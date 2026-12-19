@@ -15,6 +15,8 @@ Progress uses completed attempt percentage as a per-attempt normalized value. Ac
 
 Practice discovery is scoped by the frozen BE-11 roster, active profile and active/on-hold enrollment. It returns no answer keys. Practice review verifies the attempt belongs to the authenticated student's profile and that the exam purpose is `practice` before returning answer keys.
 
+Scores and answer keys follow the exam's configured `result_visibility` and `answer_visibility` policies. Until released, score fields in discovery/history/progress are `null`, and answer review returns `403 PRACTICE_REVIEW_NOT_AVAILABLE`. Practice review can reveal correct answers and explanations. The question bank does not prevent reuse of a disclosed practice question in a competitive exam; that reuse integrity policy remains unresolved and such reuse carries an inherent disclosure risk.
+
 ## Student notifications
 
 | Method | Path | Purpose |

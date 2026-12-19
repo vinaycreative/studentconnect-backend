@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-19 — Student Achievements & Public Topper Showcase is implemented locally on `feat/be16-examination-attempt-engine`, as requested. Added idempotent generation from finalized BE-18 ranks and eligible awards; private-by-default achievement, consent, and event history; CRM review/publication and guardian evidence workflows; student consent/history APIs; and sanitized public/featured institute APIs. Local migrations `20261217200010`–`20261217200011` are applied without reset. Public photos remain disabled pending revocable storage access; student account issuance, guardian accounts, custom-domain resolution, subject rankings, and official online attempt result integration remain dependencies. See `docs/features/be-19-student-achievements-topper-showcase.md` and `docs/api/academic-achievements.md`. No remote database operation was performed.
+BE-20 — Final Examination Integration, Security & Load Verification is **NOT READY** on `feat/be16-examination-attempt-engine`, per user direction to use the same branch. Full suite passes (66 files / 217 tests), and all 87 migrations replay cleanly in an isolated PostgreSQL 17 project. Typecheck, lint, build, type synchronization, DB lint and read-only catalog checks completed. Fixed practice result/answer visibility leaks and updated the security catalog allowlist. The audit confirmed online attempts remain schema-only: no student start/resume/save/submit APIs or transaction RPCs, credential issuance, expiry worker, online official-result integration or load coverage exists. BE-15 approval is unresolved and BE-16–BE-19 commits are not on `dev` (`origin/dev` is `baa633d`). See `docs/features/be-20-final-examination-integration-verification.md`. No remote operation, commit, push, merge or CRM change occurred.
 
 - Forward migration `20261216200033_be14_academic_privilege_hardening.sql` (applied locally via `supabase migration up --local` without reset) revokes leftover default `anon` grants, non-`SELECT` `authenticated` table privileges (including `TRUNCATE`) on 14 academic/attendance/ID-card tables, and `PUBLIC`/`authenticated` `EXECUTE` on 8 internal `private.*` `SECURITY DEFINER` helpers.
 - Mapped `ATTENDANCE_FINALIZED_ASSIGNMENT_IMMUTABLE` to `409` in `src/modules/students/admissions/admissions.repository.ts` with regression coverage in `tests/academic-lecture-attendance.integration.test.ts`.
@@ -67,7 +67,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 
 ## Next Action
 
-Implement student account issuance and guardian self-service consent after the Student Portal auth foundation, then add revocable public photo delivery when shared storage supports it. Online competitive attempt results still need integration with official result rows. FE-12 and remaining CRM examination frontend tasks stay paused until BE-21 and synchronized API documentation. Hosted advisor review or remote migration/deployment requires separate approval.
+Implement the missing BE-16 student attempt/auth lifecycle and expiry processing before attempting BE-20 readiness again. Then add online result integration, end-to-end security tests and representative load tests. FE-12 and remaining CRM examination frontend tasks stay paused until BE-20 passes and API documentation is synchronized. Hosted advisor review or remote migration/deployment requires separate approval.
 
 ## Blockers
 
