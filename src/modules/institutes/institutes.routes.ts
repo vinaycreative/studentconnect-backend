@@ -23,6 +23,7 @@ import {
   createMaterialsRouter,
   createAssignmentsRouter,
   createExaminationsRouter,
+  createExamConfigurationRouter,
   createExamResultsRouter,
   createAcademicReportingRouter,
   createProfessorAssignmentsRouter,
@@ -378,6 +379,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     authMiddleware: auth, contextMiddleware: instituteContext, subscriptionMiddleware: activeSubscription,
   });
   router.use('/:instituteId', examinationsRouter);
+  router.use('/:instituteId', createExamConfigurationRouter());
 
   // Student Examination Results, Marks Entry, Publication & Corrections (BE-12)
   const examResultsRouter = options.examResultsRouter ?? createExamResultsRouter({

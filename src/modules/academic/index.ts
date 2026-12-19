@@ -12,3 +12,4 @@ export * from './professor-assignments/index.js';
 export * from './timetables/index.js';
 export * from './sessions/index.js';
 export * from './subjects/index.js';
+export { createExamConfigurationRouter } from './exam-attempts/exam-configuration.routes.js';

@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-BE-14 — Final Milestone Integration Verification for Milestone 03 (Academic Operations, BE-01 through BE-13) is complete on `dev`. See `docs/features/milestone-03-final-verification.md`.
+BE-16 — Examination Attempts, Answer Submission & Automatic Evaluation is in progress. The repository did not contain the BE-15 runtime implementation referenced by the task, so three local-only forward migrations now establish online exam configuration, question bank/snapshots, attempts/answers, and student auth/session persistence. Deterministic evaluator and student JWT session middleware are present. See `docs/features/be-16-examination-attempt-engine.md` for exact scope and remaining work. No remote database operation was performed.
 
 - Forward migration `20261216200033_be14_academic_privilege_hardening.sql` (applied locally via `supabase migration up --local` without reset) revokes leftover default `anon` grants, non-`SELECT` `authenticated` table privileges (including `TRUNCATE`) on 14 academic/attendance/ID-card tables, and `PUBLIC`/`authenticated` `EXECUTE` on 8 internal `private.*` `SECURITY DEFINER` helpers.
 - Mapped `ATTENDANCE_FINALIZED_ASSIGNMENT_IMMUTABLE` to `409` in `src/modules/students/admissions/admissions.repository.ts` with regression coverage in `tests/academic-lecture-attendance.integration.test.ts`.
@@ -67,7 +67,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 
 ## Next Action
 
-Review BE-14 diff (`git diff`) and approve commit/push/merge if desired. Begin remaining CRM frontend integration for examinations, scheduling, marks entry, result publication, and academic reporting using `docs/api/academic-*.md`. Hosted advisor review or remote migration/deployment requires separate approval.
+Continue BE-16 by implementing transactional attempt RPCs, student auth issuance, discovery/attempt APIs, CRM question-bank APIs, official result integration, and integration/concurrency verification. FE-12 and remaining CRM examination frontend tasks stay paused until BE-21 and synchronized API documentation. Hosted advisor review or remote migration/deployment requires separate approval.
 
 ## Blockers
 

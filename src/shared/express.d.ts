@@ -63,6 +63,12 @@ export interface PlatformRbacContext {
   permissions: string[];
 }
 
+export interface StudentAuthContext {
+  authId: string;
+  sessionId: string;
+  accessToken: string;
+}
+
 export interface SubscriptionMiddlewareContext {
   instituteId: string;
   subscriptionStatus: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
@@ -81,6 +87,7 @@ declare global {
       subscriptionContext?: SubscriptionMiddlewareContext;
       platformAuth?: PlatformAuthContext;
       platformRbac?: PlatformRbacContext;
+      studentAuth?: StudentAuthContext;
     }
   }
 }
