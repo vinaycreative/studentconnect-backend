@@ -32,8 +32,24 @@ begin
     raise exception 'SECURITY DEFINER function without pinned search_path';
   end if;
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')) then
-    raise exception 'Anonymous execution grant on application RPC';
+    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+      and p.oid <> to_regprocedure('public.get_public_student_achievements(text,uuid,boolean,integer,integer)')) then
+    raise exception 'Anonymous execution grant on non-public application RPC';
+  end if;
+  if not has_function_privilege('anon', 'public.get_public_student_achievements(text,uuid,boolean,integer,integer)', 'execute') then
+    raise exception 'Public achievement showcase RPC must be callable by anonymous visitors';
+  end if;
+  if has_table_privilege('anon', 'public.academic_questions', 'SELECT')
+    or has_table_privilege('anon', 'public.academic_exam_question_snapshots', 'SELECT')
+    or has_table_privilege('anon', 'public.academic_exam_attempts', 'SELECT')
+    or has_table_privilege('anon', 'public.academic_exam_attempt_answers', 'SELECT') then
+    raise exception 'Anonymous access to online examination content or attempts';
+  end if;
+  if exists (select 1 from pg_policies
+    where schemaname = 'public' and tablename in ('academic_exam_attempts', 'academic_exam_attempt_answers')
+      and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+      and ('anon' = any(roles) or 'authenticated' = any(roles) or 'public' = any(roles))) then
+    raise exception 'Online attempt tables expose a direct client write policy';
   end if;
 
   foreach v_table in array array[

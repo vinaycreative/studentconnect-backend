@@ -923,3 +923,9 @@ Apply required foreign keys, uniqueness constraints, temporal constraints, index
 The enrollment-level examination result reference and uniqueness constraint consolidate the approved final architecture review.
 
 Open decisions listed here apply only to the remaining assignment, examination-result, and reporting work. BE-11 examination types, lifecycle, eligibility snapshot, subject compatibility, and authorization are resolved in `DEC-2026-041`. BE-01 scheduling and BE-05 attendance rules are approved in `DEC-2026-029` and `DEC-2026-033`.
+
+## 21. Student Achievements (BE-19)
+
+Migration `20261217200010_be19_student_achievements.sql` adds tenant-owned `student_achievements`, `student_achievement_consents`, and append-only `student_achievement_events`. Achievements reference BE-18 finalized ranking entries and existing reward awards; they do not copy academic scores into a second source of truth. Current finalized result snapshots may create rank 1–3 recognition, and confirmed/distributed awards create reward recognition. Practice examinations are excluded. Migration `20261217200011_be19_achievement_consent_evidence_hardening.sql` requires guardian evidence to reference a verified document backed by a private, available, non-deleted file.
+
+Generated recognition is private and verified. Approval, consent, and publication are distinct. Publication requires current ranking/result state, approval, active consent for every displayed field, and valid optional dates. Withdrawn consent, ranking supersession, and exam cancellation remove or invalidate public display while preserving event history and reward records. Public reads use a sanitized allowlisted snapshot and recheck current eligibility. Student photos are not publishable until revocable public storage access exists. RLS and RPC permission checks are tenant scoped; no remote migration has been applied.
