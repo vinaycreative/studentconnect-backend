@@ -23,6 +23,7 @@ import {
 import { publicEnquiriesRouter } from './modules/students/index.js';
 import { createStudentPracticeRouter, createStudentNotificationsRouter, createStudentRankingsRouter } from './modules/academic/index.js';
 import { createStudentAuthRouter } from './modules/auth/student/student-auth.routes.js';
+import { studentPortalRouter } from './modules/auth/student/student-portal.routes.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
@@ -40,6 +41,7 @@ export interface CreateAppOptions {
   studentNotificationsRouter?: Router;
   studentRankingsRouter?: Router;
   studentAuthRouter?: Router;
+  studentPortalRouter?: Router;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -74,6 +76,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' } }));
   app.use('/v1/auth/institute', options.instituteAuthRouter ?? instituteAuthRouter);
   app.use('/v1/auth/student', options.studentAuthRouter ?? createStudentAuthRouter());
+  app.use('/v1/student', options.studentPortalRouter ?? studentPortalRouter);
   app.use('/v1/auth/platform', options.platformAuthRouter ?? platformAuthRouter);
   app.use('/v1/platform/rbac', options.platformRbacRouter ?? platformRbacRouter);
   app.use('/v1/platform/plans', options.platformPlansRouter ?? platformPlansRouter);

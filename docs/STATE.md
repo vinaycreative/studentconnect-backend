@@ -41,7 +41,9 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-01 — Student Authentication & Account Lifecycle is complete. `/v1/auth/student` supports activation/password setup, login by code or verified email, token refresh rotation and reuse revocation, logout, identity/session reads and revocation, password change, verified-email reset, and institute-assisted recovery. CRM activation, credential regeneration, status, membership restriction/restoration, and recovery APIs require institute RBAC. Migration `20261220120000_student_auth_lifecycle.sql` is applied and catalog-verified locally. The final local suite passed (67 files / 219 tests); typecheck, lint, and build passed. Student lifecycle integration coverage verified expiry and reuse rejection, institute isolation, shared-identity recovery blocking, reset session revocation, and login flows. No remote database operation was performed.
+SP-BE-02 — Student Institute Membership & Context is implemented on `feat/sp-be-02-student-institute-context`. Added `/v1/student/institutes` and `/v1/student/institutes/:instituteId/context`, plus reusable `requireStudentInstituteContext` validation for identity membership, institute status, subscription, and `student_portal.enabled`. Context responses include allow-listed branding, student profile, active/on-hold course enrollments, current batch assignments, and relevant entitlements. Migration `20261220130000_sp_be_02_student_membership_uniqueness.sql` enforces one profile per institute per global identity; applied locally without reset after confirming no conflicting rows. Focused membership/context tests and existing institute/platform/student auth regression suites pass. Typecheck, lint, and build pass. Full suite result: 66 files passed / 1 failed (218/219 tests); the isolated failure is `tests/platform-plans.integration.test.ts`, whose public-list test cannot find its newly created plan in the current local catalog. This is outside SP-BE-02 and was not changed.
+
+SP-BE-01 — Student Authentication & Account Lifecycle is complete on `dev` (`9317d7d`). The student auth APIs and CRM account lifecycle APIs are documented and verified locally. The final suite at completion passed 67 files / 219 tests; typecheck, lint, and build passed. No remote database operation was performed.
 
 BE-20 — Final Examination Integration, Security & Load Verification is **NOT READY** on `feat/be16-examination-attempt-engine`, per user direction to use the same branch. Full suite passes (66 files / 217 tests), and all 87 migrations replay cleanly in an isolated PostgreSQL 17 project. Typecheck, lint, build, type synchronization, DB lint and read-only catalog checks completed. Fixed practice result/answer visibility leaks and updated the security catalog allowlist. The audit confirmed online attempts remain schema-only: no student start/resume/save/submit APIs or transaction RPCs, credential issuance, expiry worker, online official-result integration or load coverage exists. BE-15 approval is unresolved and BE-16–BE-19 commits are not on `dev` (`origin/dev` is `baa633d`). See `docs/features/be-20-final-examination-integration-verification.md`. No remote operation, commit, push, merge or CRM change occurred.
 
@@ -69,7 +71,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 
 ## Next Action
 
-Wait for approval before starting SP-BE-02. Other pending work and hosted/remote operations retain their existing approvals and blockers.
+Review the isolated platform plan catalog test failure in the next test-maintenance task. SP-BE-02 implementation and API verification are complete; await the user's next task.
 
 ## Blockers
 
