@@ -41,6 +41,8 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
+SP-BE-01 — Student Authentication & Account Lifecycle is complete. `/v1/auth/student` supports activation/password setup, login by code or verified email, token refresh rotation and reuse revocation, logout, identity/session reads and revocation, password change, verified-email reset, and institute-assisted recovery. CRM activation, credential regeneration, status, membership restriction/restoration, and recovery APIs require institute RBAC. Migration `20261220120000_student_auth_lifecycle.sql` is applied and catalog-verified locally. The final local suite passed (67 files / 219 tests); typecheck, lint, and build passed. Student lifecycle integration coverage verified expiry and reuse rejection, institute isolation, shared-identity recovery blocking, reset session revocation, and login flows. No remote database operation was performed.
+
 BE-20 — Final Examination Integration, Security & Load Verification is **NOT READY** on `feat/be16-examination-attempt-engine`, per user direction to use the same branch. Full suite passes (66 files / 217 tests), and all 87 migrations replay cleanly in an isolated PostgreSQL 17 project. Typecheck, lint, build, type synchronization, DB lint and read-only catalog checks completed. Fixed practice result/answer visibility leaks and updated the security catalog allowlist. The audit confirmed online attempts remain schema-only: no student start/resume/save/submit APIs or transaction RPCs, credential issuance, expiry worker, online official-result integration or load coverage exists. BE-15 approval is unresolved and BE-16–BE-19 commits are not on `dev` (`origin/dev` is `baa633d`). See `docs/features/be-20-final-examination-integration-verification.md`. No remote operation, commit, push, merge or CRM change occurred.
 
 - Forward migration `20261216200033_be14_academic_privilege_hardening.sql` (applied locally via `supabase migration up --local` without reset) revokes leftover default `anon` grants, non-`SELECT` `authenticated` table privileges (including `TRUNCATE`) on 14 academic/attendance/ID-card tables, and `PUBLIC`/`authenticated` `EXECUTE` on 8 internal `private.*` `SECURITY DEFINER` helpers.
@@ -59,7 +61,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal self-service APIs (`student_auth`), Website (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal self-service APIs beyond authentication, Website (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
@@ -67,7 +69,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 
 ## Next Action
 
-Implement the missing BE-16 student attempt/auth lifecycle and expiry processing before attempting BE-20 readiness again. Then add online result integration, end-to-end security tests and representative load tests. FE-12 and remaining CRM examination frontend tasks stay paused until BE-20 passes and API documentation is synchronized. Hosted advisor review or remote migration/deployment requires separate approval.
+Wait for approval before starting SP-BE-02. Other pending work and hosted/remote operations retain their existing approvals and blockers.
 
 ## Blockers
 

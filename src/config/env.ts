@@ -87,6 +87,7 @@ const schema = z.object({
   INSTITUTE_PASSWORD_RESET_TTL_SECONDS: z.coerce.number().int().min(300).max(86400).default(3600),
   INSTITUTE_PASSWORD_RESET_BASE_URL: z.string().min(1).default("http://localhost:3000/reset-password"),
   INSTITUTE_REFRESH_COOKIE_NAME: z.string().min(1).default("sc_institute_refresh"),
+  STUDENT_REFRESH_COOKIE_NAME: z.string().min(1).default("sc_student_refresh"),
   PLATFORM_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   PLATFORM_REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()
