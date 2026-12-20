@@ -2363,28 +2363,60 @@ isOneToOne: false
                   ]
                 },"student_auth": {
                   Row: {
-                    "created_at": string,"email": string | null,"id": string,"last_login_at": string | null,"login_code": string,"password_hash": string | null,"phone": string | null,"status": string,"updated_at": string
+                    "activation_expires_at": string | null,"activation_token_hash": string | null,"created_at": string,"email": string | null,"email_verified_at": string | null,"id": string,"last_login_at": string | null,"login_code": string,"password_hash": string | null,"password_reset_expires_at": string | null,"password_reset_token_hash": string | null,"phone": string | null,"status": string,"suspended_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email"?: string | null,"id"?: string,"last_login_at"?: string | null,"login_code": string,"password_hash"?: string | null,"phone"?: string | null,"status"?: string,"updated_at"?: string
+                    "activation_expires_at"?: string | null,"activation_token_hash"?: string | null,"created_at"?: string,"email"?: string | null,"email_verified_at"?: string | null,"id"?: string,"last_login_at"?: string | null,"login_code": string,"password_hash"?: string | null,"password_reset_expires_at"?: string | null,"password_reset_token_hash"?: string | null,"phone"?: string | null,"status"?: string,"suspended_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string | null,"id"?: string,"last_login_at"?: string | null,"login_code"?: string,"password_hash"?: string | null,"phone"?: string | null,"status"?: string,"updated_at"?: string
+                    "activation_expires_at"?: string | null,"activation_token_hash"?: string | null,"created_at"?: string,"email"?: string | null,"email_verified_at"?: string | null,"id"?: string,"last_login_at"?: string | null,"login_code"?: string,"password_hash"?: string | null,"password_reset_expires_at"?: string | null,"password_reset_token_hash"?: string | null,"phone"?: string | null,"status"?: string,"suspended_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
 
                   ]
-                },"student_auth_sessions": {
+                },"student_auth_events": {
                   Row: {
-                    "auth_id": string,"created_at": string,"expires_at": string,"id": string,"last_used_at": string,"refresh_token_hash": string,"revoked_at": string | null
+                    "actor_member_id": string | null,"auth_id": string,"created_at": string,"event_type": string,"id": string,"institute_id": string | null,"metadata": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "auth_id": string,"created_at"?: string,"expires_at": string,"id"?: string,"last_used_at"?: string,"refresh_token_hash": string,"revoked_at"?: string | null
+                    "actor_member_id"?: string | null,"auth_id": string,"created_at"?: string,"event_type": string,"id"?: string,"institute_id"?: string | null,"metadata"?: NonNullable<Json>
                   }
                   Update: {
-                    "auth_id"?: string,"created_at"?: string,"expires_at"?: string,"id"?: string,"last_used_at"?: string,"refresh_token_hash"?: string,"revoked_at"?: string | null
+                    "actor_member_id"?: string | null,"auth_id"?: string,"created_at"?: string,"event_type"?: string,"id"?: string,"institute_id"?: string | null,"metadata"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_auth_events_actor_member_id_fkey"
+      columns: ["actor_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_auth_events_auth_id_fkey"
+      columns: ["auth_id"]
+isOneToOne: false
+      referencedRelation: "student_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_auth_events_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"student_auth_sessions": {
+                  Row: {
+                    "auth_id": string,"created_at": string,"expires_at": string,"id": string,"ip_address": unknown,"last_used_at": string,"refresh_token_hash": string,"revoked_at": string | null,"user_agent": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth_id": string,"created_at"?: string,"expires_at": string,"id"?: string,"ip_address"?: unknown,"last_used_at"?: string,"refresh_token_hash": string,"revoked_at"?: string | null,"user_agent"?: string | null
+                  }
+                  Update: {
+                    "auth_id"?: string,"created_at"?: string,"expires_at"?: string,"id"?: string,"ip_address"?: unknown,"last_used_at"?: string,"refresh_token_hash"?: string,"revoked_at"?: string | null,"user_agent"?: string | null
                   }
                   Relationships: [
                     {

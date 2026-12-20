@@ -19,6 +19,15 @@ export const createStudentAuthMiddleware = () => async (req: Request, _res: Resp
   if (!session) throw new AppError(401, 'SESSION_INVALID', 'Authentication session is not active');
   assertSessionActive(session, claims.sub);
   if (session.student_auth.status !== 'active') throw new AppError(401, 'ACCOUNT_DISABLED', 'Student account is not active');
+  const { data: activeMembership, error: membershipError } = await adminDb()
+    .from('students')
+    .select('id')
+    .eq('auth_id', claims.sub)
+    .eq('status', 'active')
+    .limit(1)
+    .maybeSingle();
+  if (membershipError) throw new AppError(401, 'SESSION_INVALID', 'Unable to validate student membership');
+  if (!activeMembership) throw new AppError(401, 'MEMBERSHIP_INACTIVE', 'No active student institute membership');
   req.studentAuth = { authId: claims.sub, sessionId: claims.session_id, accessToken: token };
   next();
 };
