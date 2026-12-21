@@ -24,8 +24,9 @@ suite('student authentication API (local Supabase integration)', () => {
   const ids: string[] = []; const studentIds: string[] = []; const instituteIds: string[] = []; const staffAuthIds: string[] = []; const staffMemberIds: string[] = [];
   const enrollmentIds: string[] = []; const assignmentIds: string[] = []; const batchIds: string[] = []; const courseIds: string[] = [];
   const notificationIds: string[] = [];
+  const cardIds: string[] = [];
   const emailedToken = (notice: StudentEmailNotice) => new URL(notice.text.match(/https?:\/\/[^\s]+/)![0].replace(/[.,]+$/, '')).searchParams.get('token')!;
-  afterAll(async () => { if(notificationIds.length)await adminDb().from('institute_notifications').delete().in('id',notificationIds);if (assignmentIds.length) await adminDb().from('student_batch_assignments').delete().in('id', assignmentIds); if (enrollmentIds.length) await adminDb().from('student_enrollments').delete().in('id', enrollmentIds); if (batchIds.length) await adminDb().from('academic_batches').delete().in('id', batchIds); if (courseIds.length) await adminDb().from('academic_courses').delete().in('id', courseIds); if (studentIds.length) await adminDb().from('students').delete().in('id', studentIds); if (ids.length) await adminDb().from('student_auth').delete().in('id', ids); if (staffMemberIds.length) await adminDb().from('institute_members').delete().in('id', staffMemberIds); if (staffAuthIds.length) await adminDb().from('institute_auth').delete().in('id', staffAuthIds); for (const id of instituteIds) await adminDb().from('institutes').update({ status: 'deactivated' }).eq('id', id); });
+  afterAll(async () => { if(cardIds.length)await adminDb().from('student_id_cards').delete().in('id',cardIds);if(notificationIds.length)await adminDb().from('institute_notifications').delete().in('id',notificationIds);if (assignmentIds.length) await adminDb().from('student_batch_assignments').delete().in('id', assignmentIds); if (enrollmentIds.length) await adminDb().from('student_enrollments').delete().in('id', enrollmentIds); if (batchIds.length) await adminDb().from('academic_batches').delete().in('id', batchIds); if (courseIds.length) await adminDb().from('academic_courses').delete().in('id', courseIds); if (studentIds.length) await adminDb().from('students').delete().in('id', studentIds); if (ids.length) await adminDb().from('student_auth').delete().in('id', ids); if (staffMemberIds.length) await adminDb().from('institute_members').delete().in('id', staffMemberIds); if (staffAuthIds.length) await adminDb().from('institute_auth').delete().in('id', staffAuthIds); for (const id of instituteIds) await adminDb().from('institutes').update({ status: 'deactivated' }).eq('id', id); });
 
   const registerOwner = async (suffix: string) => {
     const email = `student-auth-owner-${suffix}@example.test`;
@@ -134,6 +135,8 @@ suite('student authentication API (local Supabase integration)', () => {
     expect(contextResponse.body.data).toMatchObject({ institute: { id: ownerA.instituteId }, student: { id: studentId } });
     expect(contextResponse.body.data.enrollments).toHaveLength(2);
     expect(contextResponse.body.data.enrollments[0].batches).toHaveLength(1);
+    const ownProfile=await request(app).get(`/v1/student/institutes/${ownerA.instituteId}/profile`).set('authorization',`Bearer ${studentAccess}`).expect(200);
+    expect(ownProfile.body.data.profile).toMatchObject({id:studentId,student_code:`PORTAL-${suffix}`});expect(ownProfile.body.data.branches.some((branch:{id:string})=>branch.id===ownerA.mainBranchId)).toBe(true);expect(ownProfile.body.data.profile).not.toHaveProperty('notes');
 
     await request(app).patch(`${accessUrl}/restriction`).set('authorization', `Bearer ${ownerA.token}`).send({ restricted: true }).expect(200);
     await request(app).get('/v1/auth/student/me').set('authorization', `Bearer ${studentAccess}`).expect(200);
@@ -177,6 +180,18 @@ suite('student authentication API (local Supabase integration)', () => {
     expect(contextA.body.data.institute.branding).toEqual({ logo_url: 'https://example.test/logo.png', primary_color: '#123456', secondary_color: '#abcdef' });
     const contextB = await request(app).get(`/v1/student/institutes/${ownerB.instituteId}/context`).set('authorization', `Bearer ${sharedAccess}`).expect(200);
     expect(contextB.body.data.student.id).toBe(sharedProfileId);
+    await adminDb().from('students').update({date_of_birth:'2008-02-03',gender:'female',phone:'+919876543210',address:'12 Portal Road',city:'Pune',state:'MH',postal_code:'411001',guardian_details:[{name:'Guardian Example',relationship:'parent',phone:'+919900000000'}],education_details:{institution:'Example School',class:'12'}}).eq('id',noEmailId);
+    const profileA=await request(app).get(`/v1/student/institutes/${ownerA.instituteId}/profile`).set('authorization',`Bearer ${sharedAccess}`).expect(200);
+    expect(profileA.body.data.profile).toMatchObject({id:noEmailId,date_of_birth:'2008-02-03',gender:'female',guardian_information:[{name:'Guardian Example'}],education_information:{institution:'Example School',class:'12'}});
+    expect(profileA.body.data.profile).not.toHaveProperty('notes');
+    expect((await request(app).get(`/v1/student/institutes/${ownerB.instituteId}/profile`).set('authorization',`Bearer ${sharedAccess}`).expect(200)).body.data.profile.id).toBe(sharedProfileId);
+    const issuedCard=await request(app).post(`/v1/institutes/${ownerA.instituteId}/student-id-cards/issue`).set('authorization',`Bearer ${ownerA.token}`).send({cards:[{student_id:noEmailId}]}).expect(201);
+    const activeCard=issuedCard.body.data.cards[0].card as {id:string;card_token:string};cardIds.push(activeCard.id);
+    const studentCard=await request(app).get(`/v1/student/institutes/${ownerA.instituteId}/id-card`).set('authorization',`Bearer ${sharedAccess}`).expect(200);
+    expect(studentCard.body.data.card).toMatchObject({id:activeCard.id,card_token:activeCard.card_token,barcode_format:'code128',barcode_value:activeCard.card_token});
+    expect((await request(app).get(`/v1/student/institutes/${ownerB.instituteId}/id-card`).set('authorization',`Bearer ${sharedAccess}`).expect(200)).body.data.card).toBeNull();
+    await request(app).post(`/v1/institutes/${ownerA.instituteId}/student-id-cards/${activeCard.id}/revoke`).set('authorization',`Bearer ${ownerA.token}`).send({reason:'SP-BE-06 test'}).expect(200);
+    expect((await request(app).get(`/v1/student/institutes/${ownerA.instituteId}/id-card`).set('authorization',`Bearer ${sharedAccess}`).expect(200)).body.data.card).toBeNull();
     const {data:notifications,error:notificationInsertError}=await adminDb().from('institute_notifications').insert([
       {institute_id:ownerA.instituteId,student_id:noEmailId,notification_type:'security_test',title:'A notification',message:'A',event_key:`spbe05:${suffix}:a`},
       {institute_id:ownerB.instituteId,student_id:sharedProfileId,notification_type:'security_test',title:'B notification',message:'B',event_key:`spbe05:${suffix}:b`},
