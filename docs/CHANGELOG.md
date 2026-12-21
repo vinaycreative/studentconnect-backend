@@ -2,6 +2,14 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+## 2026-12-21
+
+- Completed SP-BE-04 Student Account Management API Refactoring. Moved institute-authorized student activation, access status, credential regeneration, restriction/restoration, and assisted recovery endpoints to `/v1/institutes/:instituteId/students/:studentId/access`; removed the former `/v1/auth/student/manage` routes. The endpoints use existing institute authentication, context, subscription, and `student.profiles.manage` authorization. Integration tests cover lifecycle behavior, shared-identity recovery protection, permissions, subscription enforcement, and cross-institute isolation. The initial runtime 404 came from a stale backend process; restarting from the current checkout exposed the canonical routes and returned 404 for the retired routes. Focused lifecycle tests, typecheck, lint, and build pass. Full suite: 66 files passed, 1 failed (220/221 tests); the platform plans public catalog assertion matches the pre-existing failure reproduced on baseline `9317d7d`.
+
+## 2026-12-20
+
+- Completed SP-BE-03 Student Authentication Integration & Security Verification. Added service-only transaction RPCs and `20261220140000_sp_be_03_student_auth_atomicity.sql` for atomic CRM account activation/profile linking, password reset/session revocation, and password change/session revocation. Added cookie-refresh Origin checks and student auth integration coverage for token isolation, CORS/CSRF behavior, concurrency, and rate limits. Applied the forward migration locally without reset; clean isolated migration replay, student auth integration (4 tests), typecheck, lint, and build pass. Full suite: 66 files / 220 tests pass; one pre-existing `platform-plans.integration.test.ts` catalog assertion fails on the pre-SP-BE-02 baseline. Shared identities without verified email remain blocked from institute-assisted recovery.
+
 ## 2026-12-19
 
 - Fixed BE-17 practice score and answer-key release handling: discovery, history, progress and answer review now honor configured result/answer visibility. Added policy unit coverage and tightened the database security catalog test to allow only the exact sanitized public achievement RPC. BE-20 verification remains NOT READY because online attempts, student credential issuance, scheduled expiry and load coverage are absent. Full suite: 66 files / 217 tests; typecheck, lint, build and isolated 87-migration replay pass. No remote database action was performed.

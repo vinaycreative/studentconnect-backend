@@ -53,7 +53,7 @@ import {
 } from './members/index.js';
 import { createInstituteRbacRouter } from './rbac/index.js';
 import { createProfessorsRouter } from './professors/index.js';
-import { createAdmissionDraftsRouter, createAdmissionsRouter, createAdjustmentsRouter, createBatchAllocationsRouter, createCollectionsRouter, createEnquiriesRouter, createFeesRouter, createStudentIdCardsRouter, createStudentsRouter } from '../students/index.js';
+import { createAdmissionDraftsRouter, createAdmissionsRouter, createAdjustmentsRouter, createBatchAllocationsRouter, createCollectionsRouter, createEnquiriesRouter, createFeesRouter, createStudentIdCardsRouter, createStudentsRouter, type StudentPortalAccessService } from '../students/index.js';
 import { createExpensesRouter } from '../finance/index.js';
 import { createLecturesRouter, createTimetablesRouter } from '../academic/timetables/index.js';
 
@@ -87,6 +87,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   lecturesRouter?: Router;
   enquiriesRouter?: Router;
   studentsRouter?: Router;
+  studentPortalAccessService?: StudentPortalAccessService;
   studentIdCardsRouter?: Router;
   admissionsRouter?: Router;
   admissionDraftsRouter?: Router;
@@ -411,6 +412,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
     authMiddleware: auth,
     contextMiddleware: instituteContext,
     subscriptionMiddleware: activeSubscription,
+    portalAccessService: options.studentPortalAccessService,
   });
   router.use('/:instituteId/students', studentsRouter);
 
