@@ -36,3 +36,12 @@ All routes require a Student Portal access token, an institute-specific active s
 - `GET /v1/student/institutes/:instituteId/holidays[?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD][&course_id=:courseId]` returns institute-wide holidays plus holidays for the student's enrolled branches. Holiday date filters are inclusive and optional.
 - Lecture access is checked against the student's enrollment and batch assignment window at the lecture's institute-local date. Reads only select existing timetable, lecture and holiday records; no academic rows are created or changed.
 - Schedule results include the institute timezone. Lecture projections contain subject, faculty, batch, course, branch, location, start/end timestamps and status. Lecture notes and cancellation reasons are omitted.
+
+## Attendance
+
+- `GET /v1/student/institutes/:instituteId/attendance-summary[?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD][&course_id=:courseId]` returns lecture totals, attended/missed counts, attendance percentage, daily counts, and course/subject aggregates for the authenticated student's own effective enrollment and batch history.
+- `GET /v1/student/institutes/:instituteId/daily-attendance[?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD][&course_id=:courseId][&limit=50&offset=0]` returns finalized daily attendance marks, including branch and associated non-voided institute visit check-in/check-out times.
+- `GET /v1/student/institutes/:instituteId/lecture-attendance[?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD][&course_id=:courseId][&batch_id=:batchId][&subject_id=:subjectId][&limit=50&offset=0]` returns finalized lecture marks with safe course, subject, faculty, batch and location projections.
+- Attendance reads require the institute-scoped Student Portal context and `academic.enabled`. Student identity comes from that authorized context; query filters cannot select another student's records.
+- Cancelled lectures are excluded. Present and late count as attended; absent counts as missed; excused is reported but excluded from the percentage denominator. Upcoming lectures and unmarked records do not become absences. Percentage is `null` when no eligible marks exist.
+- Date filters are inclusive institute-local attendance dates. Empty history returns an empty list and zero counts. Attendance reads do not create or modify attendance sessions, marks or visits.

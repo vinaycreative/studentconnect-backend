@@ -1,4 +1,4 @@
-import { userDb } from '../../../config/db.js';
+import { adminDb, userDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import type { Json } from '../../../types/supabase.js';
 import type {
@@ -12,6 +12,176 @@ import type {
   AttendanceSummaryQuery,
 } from './attendance.schema.js';
 import type { AcademicAttendanceEventsPage, AcademicAttendanceListPage, AcademicAttendanceRecord, AcademicAttendanceSession } from './attendance.types.js';
+import { studentAssignmentWindow, type StudentAcademicEnrollment, type StudentBatchAssignment } from '../../auth/student/student-academic.helpers.js';
+
+export type StudentAttendanceReadFilters = {
+  from_date?: string; to_date?: string; course_id?: string; batch_id?: string; subject_id?: string;
+};
+
+type StudentAttendanceHistoryQuery = StudentAttendanceReadFilters & { limit: number; offset: number };
+
+const loadStudentAttendanceRows = async (
+  instituteId: string, studentId: string, attendanceType: 'daily' | 'lecture', filters: StudentAttendanceReadFilters,
+) => {
+  const db = adminDb();
+  const { data: institute, error: instituteError } = await db.from('institutes').select('timezone').eq('id', instituteId).maybeSingle();
+  const { data: enrollmentsResult, error: enrollmentError } = await db.from('student_enrollments')
+    .select('id,course_id,branch_id,status,enrollment_code,admission_date,start_date,expected_end_date,completed_at,cancelled_at')
+    .eq('institute_id', instituteId).eq('student_id', studentId);
+  if (instituteError || enrollmentError || !institute) throw new AppError(500, 'STUDENT_ATTENDANCE_LOOKUP_FAILED', 'Unable to load student attendance');
+  const enrollments = (enrollmentsResult ?? []) as StudentAcademicEnrollment[];
+  const filteredEnrollments = enrollments.filter((row) => !filters.course_id || row.course_id === filters.course_id);
+  const enrollmentIds = filteredEnrollments.map((row) => row.id);
+  const { data: assignmentsResult, error: assignmentError } = enrollmentIds.length
+    ? await db.from('student_batch_assignments').select('id,enrollment_id,batch_id,roll_number,start_date,end_date')
+      .eq('institute_id', instituteId).in('enrollment_id', enrollmentIds)
+    : { data: null, error: null };
+  if (assignmentError) throw new AppError(500, 'STUDENT_ATTENDANCE_LOOKUP_FAILED', 'Unable to load student attendance');
+  const assignments = ((assignmentsResult ?? []) as StudentBatchAssignment[]).filter((row) => !filters.batch_id || row.batch_id === filters.batch_id);
+  const batchIds = [...new Set(assignments.map((row) => row.batch_id))];
+  if (!batchIds.length) return { records: [], total: 0, visits: [], timezone: institute.timezone };
+
+  const [{ data: batches, error: batchError }, sessionResult] = await Promise.all([
+    db.from('academic_batches').select('id,code,name,course_id,branch_id').eq('institute_id', instituteId).in('id', batchIds),
+    (() => {
+      let query = db.from('academic_attendance_sessions').select('id,batch_id,lecture_id,attendance_date,attendance_type,status')
+        .eq('institute_id', instituteId).eq('attendance_type', attendanceType).eq('status', 'finalized').in('batch_id', batchIds);
+      if (filters.from_date) query = query.gte('attendance_date', filters.from_date);
+      if (filters.to_date) query = query.lte('attendance_date', filters.to_date);
+      return query.order('attendance_date', { ascending: false });
+    })(),
+  ]);
+  if (batchError || sessionResult.error) throw new AppError(500, 'STUDENT_ATTENDANCE_LOOKUP_FAILED', 'Unable to load student attendance');
+  const sessions = sessionResult.data ?? [];
+  const sessionIds = sessions.map((row) => row.id);
+  if (!sessionIds.length) return { records: [], total: 0, visits: [], timezone: institute.timezone };
+  const assignmentIds = assignments.map((row) => row.id);
+  const { data: attendance, error: attendanceError } = await db.from('academic_student_attendance')
+    .select('id,attendance_session_id,batch_assignment_id,status,marked_at')
+    .eq('institute_id', instituteId).in('attendance_session_id', sessionIds).in('batch_assignment_id', assignmentIds);
+  if (attendanceError) throw new AppError(500, 'STUDENT_ATTENDANCE_LOOKUP_FAILED', 'Unable to load student attendance');
+
+  const lectureIds = [...new Set(sessions.map((row) => row.lecture_id).filter((id): id is string => Boolean(id)))];
+  const [{ data: lectures, error: lectureError }, { data: courses, error: courseError }, { data: branches, error: branchError }] = await Promise.all([
+    lectureIds.length ? db.from('academic_lectures').select('id,title,subject_id,professor_id,classroom_id,starts_at,ends_at,status').eq('institute_id', instituteId).in('id', lectureIds) : Promise.resolve({ data: null, error: null }),
+    filteredEnrollments.length ? db.from('academic_courses').select('id,code,name').eq('institute_id', instituteId).in('id', [...new Set(filteredEnrollments.map((row) => row.course_id))]) : Promise.resolve({ data: null, error: null }),
+    db.from('institute_branches').select('id,code,name').eq('institute_id', instituteId).in('id', [...new Set((batches ?? []).map((row) => row.branch_id))]),
+  ]);
+  if (lectureError || courseError || branchError) throw new AppError(500, 'STUDENT_ATTENDANCE_LOOKUP_FAILED', 'Unable to load student attendance');
+  const lecturesById = new Map((lectures ?? []).map((row) => [row.id, row]));
+  const batchesById = new Map((batches ?? []).map((row) => [row.id, row]));
+  const enrollmentsById = new Map(filteredEnrollments.map((row) => [row.id, row]));
+  const assignmentsById = new Map(assignments.map((row) => [row.id, row]));
+  const coursesById = new Map((courses ?? []).map((row) => [row.id, row]));
+  const branchesById = new Map((branches ?? []).map((row) => [row.id, row]));
+
+  const validRows = (attendance ?? []).flatMap((mark) => {
+    const session = sessions.find((row) => row.id === mark.attendance_session_id);
+    const assignment = assignmentsById.get(mark.batch_assignment_id);
+    const enrollment = assignment ? enrollmentsById.get(assignment.enrollment_id) : undefined;
+    const batch = session ? batchesById.get(session.batch_id) : undefined;
+    if (!session || !assignment || !enrollment || !batch || assignment.batch_id !== session.batch_id) return [];
+    const window = studentAssignmentWindow(assignment, enrollment, institute.timezone);
+    if (session.attendance_date < window.from || (window.through && session.attendance_date > window.through)) return [];
+    const lecture = session.lecture_id ? lecturesById.get(session.lecture_id) ?? null : null;
+    if (attendanceType === 'lecture' && (!lecture || lecture.status === 'cancelled')) return [];
+    const subjectId = lecture?.subject_id ?? null;
+    if (filters.subject_id && subjectId !== filters.subject_id) return [];
+    return [{ mark, session, assignment, enrollment, batch, lecture, subject: null as { id: string; code: string; name: string } | null }];
+  });
+  const subjectIds = [...new Set(validRows.map((row) => row.lecture?.subject_id).filter((id): id is string => Boolean(id)))];
+  const professorIds = [...new Set(validRows.map((row) => row.lecture?.professor_id).filter((id): id is string => Boolean(id)))];
+  const classroomIds = [...new Set(validRows.map((row) => row.lecture?.classroom_id).filter((id): id is string => Boolean(id)))];
+  const [{ data: subjects, error: subjectError }, { data: professors, error: professorError }, { data: classrooms, error: classroomError }] = await Promise.all([
+    subjectIds.length ? db.from('academic_subjects').select('id,code,name').eq('institute_id', instituteId).in('id', subjectIds) : Promise.resolve({ data: null, error: null }),
+    professorIds.length ? db.from('institute_professors').select('id,professor_code,member_id').eq('institute_id', instituteId).in('id', professorIds) : Promise.resolve({ data: null, error: null }),
+    classroomIds.length ? db.from('institute_classrooms').select('id,code,name,branch_id').eq('institute_id', instituteId).in('id', classroomIds) : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (subjectError || professorError || classroomError) throw new AppError(500, 'STUDENT_ATTENDANCE_LOOKUP_FAILED', 'Unable to load student attendance');
+  const memberIds = [...new Set((professors ?? []).map((row) => row.member_id))];
+  const { data: members, error: memberError } = memberIds.length
+    ? await db.from('institute_members').select('id,first_name,last_name,avatar_url').eq('institute_id', instituteId).in('id', memberIds)
+    : { data: null, error: null };
+  if (memberError) throw new AppError(500, 'STUDENT_ATTENDANCE_LOOKUP_FAILED', 'Unable to load student attendance');
+  const subjectsById = new Map((subjects ?? []).map((row) => [row.id, row]));
+  const membersById = new Map((members ?? []).map((row) => [row.id, row]));
+  const professorsById = new Map((professors ?? []).map((row) => {
+    const member = membersById.get(row.member_id);
+    return [row.id, { id: row.id, professor_code: row.professor_code, name: [member?.first_name, member?.last_name].filter(Boolean).join(' '), photo_url: member?.avatar_url ?? null }];
+  }));
+  const classroomsById = new Map((classrooms ?? []).map((row) => [row.id, row]));
+
+  let visits: Array<{ id: string; branch_id: string; attendance_date: string; status: string; checked_in_at: string; checked_out_at: string | null }> = [];
+  if (attendanceType === 'daily') {
+    let visitQuery = db.from('institute_attendance_visits').select('id,branch_id,attendance_date,status,checked_in_at,checked_out_at')
+      .eq('institute_id', instituteId).eq('student_id', studentId).neq('status', 'voided').is('voided_at', null)
+      .in('branch_id', [...new Set((batches ?? []).map((row) => row.branch_id))]);
+    if (filters.from_date) visitQuery = visitQuery.gte('attendance_date', filters.from_date);
+    if (filters.to_date) visitQuery = visitQuery.lte('attendance_date', filters.to_date);
+    const { data, error } = await visitQuery.order('checked_in_at', { ascending: false });
+    if (error) throw new AppError(500, 'STUDENT_ATTENDANCE_LOOKUP_FAILED', 'Unable to load student attendance');
+    visits = data ?? [];
+  }
+
+  const records = validRows.map(({ mark, session, assignment, enrollment, batch, lecture }) => {
+    const subject = lecture?.subject_id ? subjectsById.get(lecture.subject_id) ?? null : null;
+    const branch = branchesById.get(batch.branch_id) ?? null;
+    const matchingVisits = attendanceType === 'daily' ? visits.filter((visit) => visit.attendance_date === session.attendance_date && visit.branch_id === batch.branch_id) : [];
+    return {
+      id: mark.id, status: mark.status, marked_at: mark.marked_at,
+      attendance_date: session.attendance_date, attendance_type: session.attendance_type,
+      session_id: session.id, batch_assignment_id: assignment.id,
+      course: coursesById.get(enrollment.course_id) ?? null,
+      batch: { id: batch.id, code: batch.code, name: batch.name }, branch,
+      lecture: lecture ? {
+        id: lecture.id, title: lecture.title, starts_at: lecture.starts_at, ends_at: lecture.ends_at, status: lecture.status,
+        subject, faculty: professorsById.get(lecture.professor_id) ?? null,
+        location: lecture.classroom_id ? classroomsById.get(lecture.classroom_id) ?? null : null,
+      } : null,
+      check_in_at: matchingVisits[0]?.checked_in_at ?? null,
+      check_out_at: matchingVisits.find((visit) => visit.checked_out_at)?.checked_out_at ?? null,
+      visits: matchingVisits.map((visit) => ({ id: visit.id, status: visit.status, checked_in_at: visit.checked_in_at, checked_out_at: visit.checked_out_at })),
+    };
+  }).sort((a, b) => b.attendance_date.localeCompare(a.attendance_date) || (b.lecture?.starts_at ?? b.marked_at).localeCompare(a.lecture?.starts_at ?? a.marked_at) || a.id.localeCompare(b.id));
+  return { records, total: records.length, visits, timezone: institute.timezone };
+};
+
+export const studentAttendanceHistory = async (
+  instituteId: string, studentId: string, attendanceType: 'daily' | 'lecture', query: StudentAttendanceHistoryQuery,
+) => {
+  const { records, total, timezone } = await loadStudentAttendanceRows(instituteId, studentId, attendanceType, query);
+  return { records: records.slice(query.offset, query.offset + query.limit), total, limit: query.limit, offset: query.offset, timezone };
+};
+
+const studentMetrics = (records: Array<{ status: string }>) => {
+  const present = records.filter((row) => row.status === 'present').length;
+  const late = records.filter((row) => row.status === 'late').length;
+  const absent = records.filter((row) => row.status === 'absent').length;
+  const excused = records.filter((row) => row.status === 'excused').length;
+  const attended = present + late;
+  const denominator = attended + absent;
+  return { total_sessions: records.length, present, late, absent, excused, attended, missed: absent, attendance_percentage: denominator ? Math.round((attended * 10000) / denominator) / 100 : null };
+};
+
+export const studentAttendanceSummary = async (instituteId: string, studentId: string, filters: StudentAttendanceReadFilters) => {
+  const [{ records: lectureRecords }, { records: dailyRecords }] = await Promise.all([
+    loadStudentAttendanceRows(instituteId, studentId, 'lecture', filters),
+    loadStudentAttendanceRows(instituteId, studentId, 'daily', filters),
+  ]);
+  const groupBy = <T extends { status: string }>(records: T[], keyFor: (row: T) => string | null, projection: (key: string) => object | null) => {
+    const groups = new Map<string, T[]>();
+    for (const record of records) { const key = keyFor(record); if (key) groups.set(key, [...(groups.get(key) ?? []), record]); }
+    return [...groups].map(([key, rows]) => ({ ...projection(key), ...studentMetrics(rows) }));
+  };
+  const courseById = new Map(lectureRecords.flatMap((row) => row.course ? [[row.course.id, row.course] as const] : []));
+  const subjectById = new Map(lectureRecords.filter((row) => row.lecture?.subject).map((row) => [row.lecture!.subject!.id, row.lecture!.subject!]));
+  return {
+    lectures: { ...studentMetrics(lectureRecords), total_eligible_lectures: lectureRecords.length, attended_lectures: lectureRecords.filter((row) => row.status === 'present' || row.status === 'late').length, missed_lectures: lectureRecords.filter((row) => row.status === 'absent').length },
+    daily: studentMetrics(dailyRecords),
+    courses: groupBy(lectureRecords, (row) => row.course?.id ?? null, (id) => courseById.get(id) ?? null),
+    subjects: groupBy(lectureRecords.filter((row) => row.lecture?.subject), (row) => row.lecture?.subject?.id ?? null, (id) => subjectById.get(id) ?? null),
+  };
+};
 
 const mapAttendanceError = (error: { code?: string; message?: string }): never => {
   const message = error.message ?? '';
