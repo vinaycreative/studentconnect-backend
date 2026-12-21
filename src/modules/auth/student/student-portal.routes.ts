@@ -13,6 +13,7 @@ import { studentAssignmentsRouter } from './student-assignments.routes.js';
 import { studentExamsRouter } from './student-exams.routes.js';
 import { studentCompetitiveAttemptRouter } from './student-exam-attempts.routes.js';
 import { studentExamResultsRouter } from './student-exam-results.routes.js';
+import { studentPerformanceRouter } from './student-performance.routes.js';
 
 const portalFeatureKeys = new Set(['student_portal.enabled', 'academic.enabled', 'fees.enabled', 'website.enabled']);
 const fail = (code: string, message: string) => new AppError(500, code, message);
@@ -38,6 +39,7 @@ export const createStudentPortalRouter = (): Router => {
   router.use(studentExamsRouter);
   router.use(studentCompetitiveAttemptRouter);
   router.use(studentExamResultsRouter);
+  router.use(studentPerformanceRouter);
 
   router.get('/institutes', async (req, res) => {
     const db = adminDb();

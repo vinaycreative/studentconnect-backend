@@ -46,6 +46,15 @@ All routes require a Student Portal access token, an institute-specific active s
 - Cancelled lectures are excluded. Present and late count as attended; absent counts as missed; excused is reported but excluded from the percentage denominator. Upcoming lectures and unmarked records do not become absences. Percentage is `null` when no eligible marks exist.
 - Date filters are inclusive institute-local attendance dates. Empty history returns an empty list and zero counts. Attendance reads do not create or modify attendance sessions, marks or visits.
 
+## Academic performance
+
+- `GET /v1/student/institutes/:instituteId/academic-performance[?course_id=:courseId&from_date=YYYY-MM-DD&to_date=YYYY-MM-DD]` returns overall and enrollment-scoped course performance, recent activity, and attendance, assignment, published examination and practice trends.
+- `GET /v1/student/institutes/:instituteId/academic-performance/courses/:courseId[?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD]` returns only the student's course enrollments and their effective batch assignment history.
+- `GET /v1/student/institutes/:instituteId/academic-performance/subjects/:subjectId[?course_id=:courseId&from_date=YYYY-MM-DD&to_date=YYYY-MM-DD]` returns lecture attendance, eligible assignment completion/evaluation and visible examination marks for subject associations within the student's own courses.
+- All endpoints enforce the standard student institute context, subscription and `academic.enabled`. Course and subject IDs are checked against the student's enrollments and existing course/subject associations; records use the resolved student identity.
+- Attendance reuses finalized-session rules, excludes cancelled lectures and leaves missing marks uncounted. Assignment completion is separate from evaluation; grading uses evaluated submissions only. Official exam performance uses existing grading calculations and publication/visibility rules.
+- Practice history and scores remain separate from formal examination results. Trend buckets use the institute timezone and do not invent a combined score or infer zero performance from missing data.
+
 ## Fees and receipts
 
 - `GET /v1/student/institutes/:instituteId/fee-summary` returns agreed and effective fee totals, paid amount, outstanding and overdue balances, the next non-overdue installment amount and date, currency, and course-level summaries.

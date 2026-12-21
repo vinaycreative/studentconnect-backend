@@ -41,21 +41,21 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-17 — Student Rankings, Rewards & Achievements is implemented on `feat/sp-be-17-student-rankings-rewards`. Added student-scoped published competitive rankings with safe leaderboard fields, own reward history, and achievement list/detail projections across authorized institute memberships. Existing consent grant and restricted-access withdrawal behavior remain in place; public showcase and CRM workflows are unchanged. Direct database ranking access remains denied by RLS. No migration or frontend change. Focused student examination integration and CRM result regression tests pass; typecheck, lint and build pass. Full backend suite: 69/70 files and 226/227 tests passed; the established platform plans catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-17-student-rankings-rewards-achievements.md`.
+SP-BE-18 — Student Academic Performance & Progress is implemented on `feat/sp-be-18-student-academic-performance`. Added student-scoped overview, course and subject performance APIs with institute-local monthly trends. Summaries reuse existing attendance rules, evaluated assignment data, published/visible examination calculations and practice attempt visibility; course enrollments remain separate and no combined score is invented. All reads require student institute context and `academic.enabled`, and use the authenticated institute profile/enrollment IDs. No migration or frontend change. Student performance and CRM academic reporting integration tests pass; typecheck, lint and build pass. Full backend suite: 69/70 files and 226/227 tests passed; the established platform plans catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-18-student-academic-performance.md`.
 
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-14, Website (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, Website (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-SP-BE-17 is implemented and locally verified on its feature branch. The one full-suite failure remains at `tests/platform-plans.integration.test.ts:317`.
+SP-BE-18 is implemented and locally verified on its feature branch. The one full-suite failure remains at `tests/platform-plans.integration.test.ts:317`.
 
 ## Blockers
 
