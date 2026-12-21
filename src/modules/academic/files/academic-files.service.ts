@@ -104,16 +104,23 @@ function anyRecordReferences(rows: unknown, fileId: string) {
 }
 
 export async function signAvailableFile(instituteId: string, fileId: string) {
+  const file = await getAvailableAcademicFileSummary(instituteId, fileId);
+  if (!file) throw new AppError(404, 'ACADEMIC_FILE_NOT_FOUND', 'Academic file is unavailable');
   const db = adminDb();
-  const { data: file, error } = await db.from('shared_files').select('id,storage_provider,storage_key,original_filename,mime_type,size_bytes,status,visibility,deleted_at').eq('id', fileId).eq('institute_id', instituteId).maybeSingle();
-  if (error) throw new AppError(500, 'ACADEMIC_FILE_ACCESS_FAILED', 'Unable to retrieve academic file');
-  if (!file || file.storage_provider !== provider || file.status !== 'available' || file.visibility !== 'private' || file.deleted_at) throw new AppError(404, 'ACADEMIC_FILE_NOT_FOUND', 'Academic file is unavailable');
   const storage = db.storage.from(ACADEMIC_FILE_BUCKET);
-  const { data: object, error: objectError } = await storage.info(file.storage_key);
-  if (objectError || !object || typeof object.size !== 'number' || object.size !== file.size_bytes || object.contentType !== file.mime_type) throw new AppError(404, 'ACADEMIC_FILE_NOT_FOUND', 'Academic file storage object is unavailable');
   const { data, error: signError } = await storage.createSignedUrl(file.storage_key, ACADEMIC_FILE_SIGNED_URL_SECONDS, { download: file.original_filename });
   if (signError || !data?.signedUrl) throw new AppError(404, 'ACADEMIC_FILE_NOT_FOUND', 'Academic file storage object is unavailable');
   return { url: data.signedUrl, expires_in_seconds: ACADEMIC_FILE_SIGNED_URL_SECONDS };
+}
+
+export async function getAvailableAcademicFileSummary(instituteId: string, fileId: string) {
+  const db = adminDb();
+  const { data: file, error } = await db.from('shared_files').select('id,storage_provider,storage_key,original_filename,mime_type,size_bytes,status,visibility,deleted_at').eq('id', fileId).eq('institute_id', instituteId).maybeSingle();
+  if (error) throw new AppError(500, 'ACADEMIC_FILE_ACCESS_FAILED', 'Unable to retrieve academic file');
+  if (!file || file.storage_provider !== provider || file.status !== 'available' || file.visibility !== 'private' || file.deleted_at) return null;
+  const { data: object, error: objectError } = await db.storage.from(ACADEMIC_FILE_BUCKET).info(file.storage_key);
+  if (objectError || !object || typeof object.size !== 'number' || object.size !== file.size_bytes || object.contentType !== file.mime_type) return null;
+  return { id: file.id, original_filename: file.original_filename, mime_type: file.mime_type, size_bytes: file.size_bytes, storage_key: file.storage_key };
 }
 
 /** Safe maintenance operation for uploads interrupted before metadata finalization. */

@@ -41,21 +41,21 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-10 — Private Academic File Storage & Access is implemented on `feat/sp-be-10-private-academic-storage`. Reuses `shared_files`, adds the private `academic-private-files` bucket and restrictive direct-access policy, institute-scoped backend object keys, 20 MiB/type/signature validation, verified upload lifecycle with compensation, safe stale-unreferenced cleanup, and 60-second record-authorized download URLs. Student downloads are checked against the resolved own institute profile and published material audience, eligible assignment audience, or own submission. Migration `20261221100001_sp_be_10_private_academic_storage.sql` was applied locally without reset. Focused storage unit tests (3) and academic material/assignment integration suites pass, covering validation, private upload/download, material/assignment/submission record access, cross-institute rejection, and stale orphan cleanup; typecheck, lint, and build pass. Full suite: 68 files / 225 tests passed, 1 failed; the unrelated existing public plan catalog assertion remains at `tests/platform-plans.integration.test.ts:317`. No remote database operation or frontend change occurred. See `docs/features/sp-be-10-private-academic-file-storage.md`.
+SP-BE-11 — Student Academic Materials APIs are implemented on `feat/sp-be-11-student-academic-materials`. Added student-authenticated material list and detail endpoints with academic entitlement enforcement, own active enrollment/effective current batch targeting, filtering/search/pagination, and safe author/course/subject/batch projection. Unavailable private file objects are omitted from attachment summaries; downloads reuse SP-BE-10 record authorization and 60-second signed URLs. No migration or frontend change. Focused integration coverage passes (2 tests), including student discovery/detail, external links, private attachment summary/download, and existing CRM material workflows. Typecheck, lint and build pass. Full suite: 68 files / 225 tests passed, one existing platform plans public catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-11-student-academic-materials.md`.
 
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-07 read APIs, Website (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-11 read APIs, Website (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Review the existing platform plan public catalog test failure in a test-maintenance task. SP-BE-10 is implemented and verified locally on its feature branch; the only full-suite failure is the same unrelated catalog assertion.
+SP-BE-11 is implemented and verified on its feature branch; await review and merge direction.
 
 ## Blockers
 
