@@ -22,7 +22,12 @@ Publish fields are allowlisted: `name`, `exam`, `rank`, `marks`, `percentage`, `
 
 ## Student APIs
 
-Under `/v1/student`: `GET /achievements`, `POST /achievements/:achievementId/consent`, and `DELETE /achievements/:achievementId/consent`. These require existing student authentication and a linked profile. Account issuance is not implemented yet.
+Under `/v1/student`: `GET /achievements`, `GET /achievements/:achievementId`, `POST /achievements/:achievementId/consent`, and `DELETE /achievements/:achievementId/consent`. History spans only institute memberships that currently satisfy student academic context; detail and consent grant verify record ownership and context. Consent withdrawal uses the ownership-checked RPC without requiring active institute access, so a restricted student can withdraw consent. Student projections expose no other student's identifiers or internal administrative fields.
+
+Student rankings and awards are exposed under the selected institute:
+
+- `GET /v1/student/institutes/:instituteId/exams/:examId/rankings?scope_type=&scope_id=&limit=&offset=` returns the student's current finalized rank by applicable scope. The full leaderboard is included only for `full_leaderboard` visibility and returns names and approved score/rank fields without student IDs, codes, photos or contact details. Practice exams and unpublished results are excluded.
+- `GET /v1/student/institutes/:instituteId/rewards?limit=&offset=` returns the student's award history, reward details, ranking/exam context and existing award status dates. It does not initiate distribution or hide historical cancelled awards.
 
 ## Public APIs
 
