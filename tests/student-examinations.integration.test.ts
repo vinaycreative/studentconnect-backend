@@ -333,6 +333,29 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     await request(app).post(`/v1/student/achievements/${achievement.id}/consent`).set(studentHeaders).send({ fields: ['name', 'exam', 'rank'] }).expect(201);
     expect((await userDb(studentToken).from('student_achievements').select('id').eq('id', achievement.id)).data).toHaveLength(1);
     expect((await userDb(studentToken).from('academic_exam_ranking_entries').select('id').eq('id', rankingEntry.id)).data ?? []).toEqual([]);
+    const secondCourse = await request(app).post(`${base}/courses`).set(ownerHeaders).send({ name: `Second Performance Course ${suffix}`, base_fee: 1000, branch_availability_type: 'all' }).expect(201);
+    const secondCourseId = secondCourse.body.data.course.id as string; courseIds.push(secondCourseId);
+    const secondEnrollment = await request(app).post(`${base}/admissions`).set(ownerHeaders).send({ student_id: studentId, course_id: secondCourseId,
+      branch_id: owner.mainBranchId, idempotency_key: `student-performance-second-${suffix}` }).expect(201);
+    const secondEnrollmentId = secondEnrollment.body.data.enrollment.id as string; enrollmentIds.push(secondEnrollmentId);
+    const performance = await request(app).get(`${studentBase}/academic-performance`).set(studentHeaders).expect(200);
+    expect(performance.body.data.performance.courses).toEqual(expect.arrayContaining([
+      expect.objectContaining({ enrollment_id: enrollmentId, course: expect.objectContaining({ id: courseId }), examinations: expect.objectContaining({ result_count: expect.any(Number) }) }),
+      expect.objectContaining({ enrollment_id: secondEnrollmentId, course: expect.objectContaining({ id: secondCourseId }) }),
+    ]));
+    expect(performance.body.data.performance.overall).toMatchObject({ enrollment_count: 2 });
+    expect(performance.body.data.performance.trends).toHaveProperty('attendance');
+    expect(performance.body.data.performance.trends).toHaveProperty('assignment_completion');
+    expect(performance.body.data.performance.trends).toHaveProperty('practice');
+    const coursePerformance = await request(app).get(`${studentBase}/academic-performance/courses/${courseId}?from_date=${onlineStartDate}`).set(studentHeaders).expect(200);
+    expect(coursePerformance.body.data.course_performance[0]).toMatchObject({ enrollment_id: enrollmentId, course: { id: courseId } });
+    const filteredPerformance = await request(app).get(`${studentBase}/academic-performance?course_id=${secondCourseId}`).set(studentHeaders).expect(200);
+    expect(filteredPerformance.body.data.performance.courses.map((row: { enrollment_id: string }) => row.enrollment_id)).toEqual([secondEnrollmentId]);
+    const subjectPerformance = await request(app).get(`${studentBase}/academic-performance/subjects/${subjectId}`).set(studentHeaders).expect(200);
+    expect(subjectPerformance.body.data.courses).toEqual(expect.arrayContaining([
+      expect.objectContaining({ enrollment_id: enrollmentId, examination_results: expect.arrayContaining([expect.objectContaining({ exam_id: offlineId })]), trends: expect.objectContaining({ attendance: expect.any(Array), assignments: expect.any(Array), examinations: expect.any(Array) }) }),
+    ]));
+    await request(app).get(`${studentBase}/academic-performance/courses/${randomUUID()}`).set(studentHeaders).expect(404);
     await request(app).post(`${studentBase}/exams/${attemptExamId}/attempts`).set(studentHeaders).send({}).expect(409);
     const { data: officialRows, error: officialRowsError } = await db.from('academic_student_exam_results')
       .select('marks_obtained,source_attempt_id,attendance_status').eq('institute_id', owner.instituteId).eq('source_attempt_id', attemptId);
@@ -390,6 +413,7 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/review`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
     const { error: restrictStudentError } = await db.from('students').update({ status: 'inactive' }).eq('institute_id', owner.instituteId).eq('id', studentId);
     if (restrictStudentError) throw restrictStudentError;
+    await request(app).get(`${studentBase}/academic-performance`).set(studentHeaders).expect(403);
     await request(app).get(`/v1/student/achievements/${achievement.id}`).set(studentHeaders).expect(403);
     const withdrawnConsent = await request(app).delete(`/v1/student/achievements/${achievement.id}/consent`).set(studentHeaders).send({ reason: 'Student withdrew consent while restricted' }).expect(200);
     expect(withdrawnConsent.body.data.consent).toMatchObject({ consent_status: 'withdrawn', public_access_revoked: true });

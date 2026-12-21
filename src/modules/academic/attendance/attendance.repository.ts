@@ -168,10 +168,10 @@ export const studentAttendanceSummary = async (instituteId: string, studentId: s
     loadStudentAttendanceRows(instituteId, studentId, 'lecture', filters),
     loadStudentAttendanceRows(instituteId, studentId, 'daily', filters),
   ]);
-  const groupBy = <T extends { status: string }>(records: T[], keyFor: (row: T) => string | null, projection: (key: string) => object | null) => {
+  const groupBy = <T extends { status: string }, P extends object>(records: T[], keyFor: (row: T) => string | null, projection: (key: string) => P | null): Array<P & ReturnType<typeof studentMetrics>> => {
     const groups = new Map<string, T[]>();
     for (const record of records) { const key = keyFor(record); if (key) groups.set(key, [...(groups.get(key) ?? []), record]); }
-    return [...groups].map(([key, rows]) => ({ ...projection(key), ...studentMetrics(rows) }));
+    return [...groups].flatMap(([key, rows]) => { const projected = projection(key); return projected ? [{ ...projected, ...studentMetrics(rows) }] : []; });
   };
   const courseById = new Map(lectureRecords.flatMap((row) => row.course ? [[row.course.id, row.course] as const] : []));
   const subjectById = new Map(lectureRecords.filter((row) => row.lecture?.subject).map((row) => [row.lecture!.subject!.id, row.lecture!.subject!]));
