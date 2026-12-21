@@ -23,7 +23,7 @@ begin
   return new;
 end $$;
 
-drop trigger if exists trg_sp_be19_ranking_notification on public.academic_exam_rankings;
+drop trigger if exists trg_sp_be19_ranking_notification on public.academic_exam_ranking_entries;
 create or replace function private.emit_ranking_student_notification()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin

@@ -3354,6 +3354,9 @@ isOneToOne: false
 "finalize_expired_competitive_attempts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"finalize_expired_student_practice_attempts":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "generate_academic_lectures":
 { Args: { "p_institute_id": string,"p_timetable_id": string }; Returns: Json
                            },
@@ -3685,6 +3688,9 @@ isOneToOne: false
 "save_student_competitive_attempt_answer":
 { Args: { "p_attempt_id": string,"p_expected_version": number,"p_institute_id": string,"p_marked_for_review": boolean,"p_question_id": string,"p_selected_option_ids": (string)[],"p_student_id": string }; Returns: Json
                            },
+"save_student_practice_attempt_answer":
+{ Args: { "p_attempt_id": string,"p_expected_version": number,"p_institute_id": string,"p_marked_for_review": boolean,"p_question_id": string,"p_selected_option_ids": (string)[],"p_student_id": string }; Returns: Json
+                           },
 "service_activate_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
                            },
@@ -3736,7 +3742,13 @@ isOneToOne: false
 "start_student_competitive_exam_attempt":
 { Args: { "p_enrollment_id": string,"p_exam_id": string,"p_institute_id": string,"p_student_id": string }; Returns: Json
                            },
+"start_student_practice_attempt":
+{ Args: { "p_enrollment_id": string,"p_exam_id": string,"p_institute_id": string,"p_student_id": string }; Returns: Json
+                           },
 "submit_student_competitive_attempt":
+{ Args: { "p_attempt_id": string,"p_institute_id": string,"p_student_id": string }; Returns: Json
+                           },
+"submit_student_practice_attempt":
 { Args: { "p_attempt_id": string,"p_institute_id": string,"p_student_id": string }; Returns: Json
                            },
 "sync_platform_subscription_lifecycles":

@@ -86,10 +86,13 @@ describeLive('platform plans, features & entitlements (live Supabase integration
 
   afterAll(async () => {
     if (createdPlanIds.length > 0) {
-      await adminDb()
-        .from('platform_plans')
-        .update({ status: 'archived' })
-        .in('id', createdPlanIds);
+      for (let offset = 0; offset < createdPlanIds.length; offset += 100) {
+        const archived = await adminDb()
+          .from('platform_plans')
+          .update({ status: 'archived' })
+          .in('id', createdPlanIds.slice(offset, offset + 100));
+        if (archived.error) throw archived.error;
+      }
     }
     if (createdFeatureIds.length > 0) {
       await adminDb().from('platform_features').delete().in('id', createdFeatureIds);
@@ -373,23 +376,63 @@ describeLive('platform plans, features & entitlements (live Supabase integration
   }, 60_000);
 
   it('serves the public catalog when the active plan catalog is large', async () => {
-    const suffix = `${Date.now()}_${Math.floor(Math.random() * 1_000_000)}`;
-    const rows = Array.from({ length: 160 }, (_, index) => ({
-      code: `be07_scale_${suffix}_${index}`,
+    const codePrefix = 'be07_scale_page_fixture_';
+    const rows = Array.from({ length: 1_100 }, (_, index) => ({
+      code: `${codePrefix}${index}`,
       name: `BE07 Scale Fixture ${index}`,
       description: null,
       sort_order: 10_000 + index,
       status: 'active',
     }));
-    const { data, error } = await adminDb()
-      .from('platform_plans')
-      .insert(rows)
-      .select('id');
-    if (error) throw error;
-    createdPlanIds.push(...(data ?? []).map((plan) => plan.id));
+    const existing: Array<{ id: string; code: string }> = [];
+    for (let offset = 0; ; offset += 500) {
+      const result = await adminDb()
+        .from('platform_plans')
+        .select('id, code')
+        .like('code', `${codePrefix}%`)
+        .order('code')
+        .range(offset, offset + 499);
+      if (result.error) throw result.error;
+      existing.push(...(result.data ?? []));
+      if ((result.data ?? []).length < 500) break;
+    }
+    const existingByCode = new Map(existing.map((plan) => [plan.code, plan.id]));
+    const newRows = rows.filter((row) => !existingByCode.has(row.code));
+    const data: Array<{ id: string; code: string }> = [];
+    for (let offset = 0; offset < newRows.length; offset += 500) {
+      const result = await adminDb()
+        .from('platform_plans')
+        .insert(newRows.slice(offset, offset + 500))
+        .select('id, code');
+      if (result.error) throw result.error;
+      data.push(...(result.data ?? []));
+    }
+    const fixtureIds = rows.map((row) => existingByCode.get(row.code) ?? data.find((plan) => plan.code === row.code)?.id);
+    if (fixtureIds.some((id) => !id)) throw new Error('Incomplete platform catalog scale fixture');
+    const allFixtureIds = fixtureIds as string[];
+    createdPlanIds.push(...allFixtureIds);
+
+    if (data.length > 0) {
+      const { data: platformActor, error: actorError } = await adminDb().from('platform_auth').select('id').limit(1).single();
+      if (actorError || !platformActor) throw actorError ?? new Error('Platform actor missing for public catalog scale fixtures');
+      const effectiveFrom = new Date(Date.now() - 60_000).toISOString();
+      const versions = data.map((plan) => ({
+        plan_id: plan.id, version_number: 1, billing_interval: 'monthly', price: 100, currency: 'INR',
+        trial_days: 0, effective_from: effectiveFrom, status: 'published', created_by: platformActor.id,
+      }));
+      for (let offset = 0; offset < versions.length; offset += 500) {
+        const result = await adminDb().from('platform_plan_versions').insert(versions.slice(offset, offset + 500));
+        if (result.error) throw result.error;
+      }
+    }
+    for (let offset = 0; offset < allFixtureIds.length; offset += 100) {
+      const result = await adminDb().from('platform_plans').update({ status: 'active' }).in('id', allFixtureIds.slice(offset, offset + 100));
+      if (result.error) throw result.error;
+    }
 
     const response = await request(app).get('/v1/plans').expect(200);
     expect(response.body.data.plans).toBeInstanceOf(Array);
-    expect(response.body.data.plans.length).toBeGreaterThan(0);
+    const codes = new Set((response.body.data.plans as Array<{ code: string }>).map((plan) => plan.code));
+    expect(rows.every((row) => codes.has(row.code))).toBe(true);
   }, 30_000);
 });

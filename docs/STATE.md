@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-20 — Student Dashboard API Readiness is implemented locally on `feat/sp-be-20-dashboard-api-readiness`. `GET /v1/student/institutes/:instituteId/dashboard` provides bounded institute-scoped profile, enrollment, schedule, attendance, assignment, exam/result, finance and notification summaries with independent academic/fees entitlements. Announcements are explicitly unavailable because no backend announcement model/API exists. The focused Student Portal integration test passes; typecheck, lint and build pass. Full suite: 69/70 files and 226/227 tests pass, with the established `tests/platform-plans.integration.test.ts:317` public catalog assertion failure. See `docs/features/sp-be-20-student-dashboard-api-readiness.md` and `docs/api/student-portal.md`.
+SP-BE-21 — Student Portal Final Verification and SP-BE-15 — Practice Test Lifecycle Completion are implemented locally on `feat/sp-be-21-student-portal-final-verification`. SP-BE-21 fixed public catalog pagination, corrected the SP-BE-19 ranking notification migration, and pinned three service-only student-auth functions to an empty `search_path`. SP-BE-15 added practice start/resume/question delivery/answer-save/submit/retry flows and fixed the confirmed PostgreSQL `min(uuid)` RPC failure with a forward migration. Migrations through `20261223120000` are applied locally without resetting data and replayed on an isolated clean Supabase project. The full backend suite passes (70/70 files, 227/227 tests); the focused practice integration, database security assertions, typecheck, lint and build pass. Reports: `docs/features/sp-be-21-student-portal-final-verification.md` and `docs/features/sp-be-15-practice-test-lifecycle.md`.
 
 ## Pending
 
@@ -55,7 +55,7 @@ SP-BE-20 — Student Dashboard API Readiness is implemented locally on `feat/sp-
 
 ## Next Action
 
-Review the known platform plans public catalog assertion failure separately, then proceed to the next Student Portal milestone task.
+Integrate the verified practice attempt and current dashboard/profile/notification contracts in the Student Portal frontend as a separate task. Practice lifecycle backend readiness is complete; announcements remain unsupported without a backend feature.
 
 ## Blockers
 
