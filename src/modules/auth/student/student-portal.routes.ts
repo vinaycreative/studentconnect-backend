@@ -76,6 +76,35 @@ export const createStudentPortalRouter = (): Router => {
     const entitlements = snapshot.entitlements.filter((item) => portalFeatureKeys.has(item.feature_key)).map((item) => ({ feature_key: item.feature_key, is_enabled: item.is_enabled, limit_value: item.limit_value, unlimited: item.unlimited }));
     res.json({ data: { institute: { id: institute.id, name: institute.name, timezone: institute.timezone, branding }, student: { id: student.id, student_code: student.student_code, first_name: student.first_name, last_name: student.last_name, photo_url: student.photo_url }, enrollments: studentEnrollments, entitlements } });
   });
+
+  router.get('/institutes/:instituteId/profile', requireStudentInstituteContext, async (req, res) => {
+    const instituteId=z.uuid().parse(req.params.instituteId);const studentId=req.studentInstituteContext!.studentId;const db=adminDb();
+    const [{data:student,error:studentError},{data:institute,error:instituteError},{data:enrollments,error:enrollmentError}]=await Promise.all([
+      db.from('students').select('id,institute_id,student_code,first_name,last_name,photo_url,status,date_of_birth,gender,email,phone,address,city,state,postal_code,guardian_details,education_details').eq('id',studentId).eq('institute_id',instituteId).maybeSingle(),
+      db.from('institutes').select('id,name,branding').eq('id',instituteId).maybeSingle(),
+      db.from('student_enrollments').select('branch_id').eq('institute_id',instituteId).eq('student_id',studentId).in('status',['active','on_hold']),
+    ]);
+    if(studentError||instituteError||enrollmentError)throw fail('STUDENT_PROFILE_LOOKUP_FAILED','Unable to load student profile');
+    if(!student||!institute)throw new AppError(404,'STUDENT_PROFILE_NOT_FOUND','Student profile not found');
+    const branchIds=[...new Set((enrollments??[]).map(row=>row.branch_id))];
+    const {data:branches,error:branchError}=branchIds.length?await db.from('institute_branches').select('id,code,name,status').eq('institute_id',instituteId).in('id',branchIds):{data:[],error:null};
+    if(branchError)throw fail('STUDENT_PROFILE_LOOKUP_FAILED','Unable to load student profile');
+    const branding=brandingView(institute.branding);
+    res.status(200).json({data:{profile:{id:student.id,student_code:student.student_code,first_name:student.first_name,last_name:student.last_name,full_name:[student.first_name,student.last_name].filter(Boolean).join(' '),photo_url:student.photo_url,status:student.status,date_of_birth:student.date_of_birth,gender:student.gender,email:student.email,phone:student.phone,address:student.address,city:student.city,state:student.state,postal_code:student.postal_code,guardian_information:student.guardian_details,education_information:student.education_details},institute:{id:institute.id,name:institute.name,branding},branches:branches??[]}});
+  });
+
+  router.get('/institutes/:instituteId/id-card', requireStudentInstituteContext, async (req,res)=>{
+    const instituteId=z.uuid().parse(req.params.instituteId);const studentId=req.studentInstituteContext!.studentId;const db=adminDb();
+    const [{data:card,error:cardError},{data:student,error:studentError},{data:institute,error:instituteError}]=await Promise.all([
+      db.from('student_id_cards').select('id,institute_id,student_id,card_token,source,status,issued_at').eq('institute_id',instituteId).eq('student_id',studentId).eq('status','active').maybeSingle(),
+      db.from('students').select('id,student_code,first_name,last_name,photo_url').eq('institute_id',instituteId).eq('id',studentId).maybeSingle(),
+      db.from('institutes').select('id,name,branding').eq('id',instituteId).maybeSingle(),
+    ]);
+    if(cardError||studentError||instituteError)throw fail('STUDENT_ID_CARD_LOOKUP_FAILED','Unable to load student ID card');
+    if(!student||!institute)throw new AppError(404,'STUDENT_PROFILE_NOT_FOUND','Student profile not found');
+    const branding=brandingView(institute.branding);
+    res.status(200).json({data:{card:card?{id:card.id,card_token:card.card_token,source:card.source,status:card.status,issued_at:card.issued_at,barcode_format:'code128',barcode_value:card.card_token}:null,student:{id:student.id,student_code:student.student_code,name:[student.first_name,student.last_name].filter(Boolean).join(' '),photo_url:student.photo_url},institute:{id:institute.id,name:institute.name,branding}}});
+  });
   return router;
 };
 
