@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { adminDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import { requireStudentAcademicContext } from '../../../middleware/student-institute-context.middleware.js';
+import { studentAssignmentWindow, studentLocalDateAt, type StudentAcademicEnrollment, type StudentBatchAssignment } from './student-academic.helpers.js';
 
 const fail = (code: string) => new AppError(500, code, 'Unable to load student academic records');
 const dateSchema = z.iso.date();
@@ -12,19 +13,6 @@ const querySchema = z.object({
   course_id: z.uuid().optional(),
   batch_id: z.uuid().optional(),
 }).refine((value) => value.from_date <= value.to_date, { message: 'to_date must be on or after from_date' });
-
-type Enrollment = {
-  id: string; course_id: string; branch_id: string; status: string; enrollment_code: string;
-  admission_date: string; start_date: string | null; expected_end_date: string | null;
-  completed_at: string | null; cancelled_at: string | null;
-};
-type Assignment = { id: string; enrollment_id: string; batch_id: string; roll_number: string | null; start_date: string; end_date: string | null };
-
-const localDateAt = (instant: string, timezone: string): string => {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(instant));
-  const part = (kind: Intl.DateTimeFormatPartTypes) => parts.find((value) => value.type === kind)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-};
 
 const minDate = (...values: Array<string | null | undefined>): string | null => {
   const present = values.filter((value): value is string => Boolean(value));
@@ -43,23 +31,14 @@ export const createStudentAcademicRouter = (): Router => {
         .eq('institute_id', instituteId).eq('student_id', studentId),
     ]);
     if (instituteError || enrollmentError || !institute) throw fail('STUDENT_ACADEMIC_LOOKUP_FAILED');
-    const rows = (enrollments ?? []) as Enrollment[];
+    const rows = (enrollments ?? []) as StudentAcademicEnrollment[];
     const enrollmentIds = rows.map((row) => row.id);
     const { data: assignments, error: assignmentError } = enrollmentIds.length
       ? await db.from('student_batch_assignments').select('id,enrollment_id,batch_id,roll_number,start_date,end_date')
         .eq('institute_id', instituteId).in('enrollment_id', enrollmentIds)
       : { data: null, error: null };
     if (assignmentError) throw fail('STUDENT_ACADEMIC_LOOKUP_FAILED');
-    return { db, timezone: institute.timezone, enrollments: rows, assignments: (assignments ?? []) as Assignment[] };
-  };
-
-  const assignmentWindow = (assignment: Assignment, enrollment: Enrollment, timezone: string) => {
-    const completionDate = enrollment.completed_at ? localDateAt(enrollment.completed_at, timezone) : null;
-    const cancellationDate = enrollment.cancelled_at ? localDateAt(enrollment.cancelled_at, timezone) : null;
-    return {
-      from: maxDate(assignment.start_date, enrollment.start_date ?? enrollment.admission_date),
-      through: minDate(assignment.end_date, enrollment.expected_end_date, completionDate, cancellationDate),
-    };
+    return { db, timezone: institute.timezone, enrollments: rows, assignments: (assignments ?? []) as StudentBatchAssignment[] };
   };
   const overlaps = (from: string, through: string | null, requestedFrom: string, requestedTo: string) =>
     from <= requestedTo && (through === null || through >= requestedFrom);
@@ -203,7 +182,7 @@ export const createStudentAcademicRouter = (): Router => {
     const eligible = scope.assignments.filter((assignment) => {
       const enrollment = enrollmentById.get(assignment.enrollment_id);
       return enrollment && (!filters.course_id || enrollment.course_id === filters.course_id) && (!filters.batch_id || assignment.batch_id === filters.batch_id)
-        && overlaps(assignmentWindow(assignment, enrollment, scope.timezone).from, assignmentWindow(assignment, enrollment, scope.timezone).through, filters.from_date, filters.to_date);
+        && overlaps(studentAssignmentWindow(assignment, enrollment, scope.timezone).from, studentAssignmentWindow(assignment, enrollment, scope.timezone).through, filters.from_date, filters.to_date);
     });
     const batchIds = [...new Set(eligible.map((row) => row.batch_id))];
     const { data: timetables, error } = batchIds.length
@@ -214,8 +193,8 @@ export const createStudentAcademicRouter = (): Router => {
     if (error) throw fail('STUDENT_ACADEMIC_LOOKUP_FAILED');
     const faculty = await loadFaculty(instituteId, batchIds);
     const projected = (timetables ?? []).filter((row) => eligible.some((assignment) => assignment.batch_id === row.batch_id
-      && overlaps(assignmentWindow(assignment, enrollmentById.get(assignment.enrollment_id)!, scope.timezone).from,
-        assignmentWindow(assignment, enrollmentById.get(assignment.enrollment_id)!, scope.timezone).through,
+      && overlaps(studentAssignmentWindow(assignment, enrollmentById.get(assignment.enrollment_id)!, scope.timezone).from,
+        studentAssignmentWindow(assignment, enrollmentById.get(assignment.enrollment_id)!, scope.timezone).through,
         maxDate(filters.from_date, row.effective_from), minDate(filters.to_date, row.effective_until) ?? filters.to_date)))
       .map((row) => ({ ...row, faculty: faculty.find((item) => item.professor_id === row.professor_id && item.batch_id === row.batch_id && item.subject_id === row.subject_id)?.professor ?? null }));
     res.json({ data: { timetables: projected, from_date: filters.from_date, to_date: filters.to_date, timezone: scope.timezone } });
@@ -227,7 +206,7 @@ export const createStudentAcademicRouter = (): Router => {
     const enrollmentById = new Map(scope.enrollments.map((row) => [row.id, row]));
     const eligible = scope.assignments.filter((assignment) => {
       const enrollment = enrollmentById.get(assignment.enrollment_id); if (!enrollment) return false;
-      const window = assignmentWindow(assignment, enrollment, scope.timezone);
+      const window = studentAssignmentWindow(assignment, enrollment, scope.timezone);
       return (!filters.course_id || enrollment.course_id === filters.course_id) && (!filters.batch_id || assignment.batch_id === filters.batch_id)
         && overlaps(window.from, window.through, filters.from_date, filters.to_date);
     });
@@ -240,9 +219,9 @@ export const createStudentAcademicRouter = (): Router => {
       : { data: null, error: null };
     if (error) throw fail('STUDENT_ACADEMIC_LOOKUP_FAILED');
     const localLectures = (lectures ?? []).filter((lecture) => {
-      const day = localDateAt(lecture.starts_at, scope.timezone);
+      const day = studentLocalDateAt(lecture.starts_at, scope.timezone);
       return day >= filters.from_date && day <= filters.to_date && eligible.some((assignment) => {
-        const enrollment = enrollmentById.get(assignment.enrollment_id)!; const window = assignmentWindow(assignment, enrollment, scope.timezone);
+        const enrollment = enrollmentById.get(assignment.enrollment_id)!; const window = studentAssignmentWindow(assignment, enrollment, scope.timezone);
         return assignment.batch_id === lecture.batch_id && day >= window.from && (!window.through || day <= window.through);
       });
     });
