@@ -3015,6 +3015,9 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "claim_unreferenced_student_assignment_file":
+{ Args: { "p_file_id": string,"p_institute_id": string }; Returns: string | null
+                           },
             "accept_member_invitation_existing_account":
 { Args: { "p_auth_id": string,"p_token_hash": string }; Returns: Json
                            },

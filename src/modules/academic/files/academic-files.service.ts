@@ -44,7 +44,8 @@ export function validateAcademicFile(bytes: Buffer, mimeType: string) {
   }
 }
 
-export async function uploadAcademicFile(input: { instituteId: string; memberId: string; filename: string; mimeType: string; bytes: Buffer }) {
+export async function uploadAcademicFile(input: { instituteId: string; memberId?: string; studentId?: string; filename: string; mimeType: string; bytes: Buffer }) {
+  if (Boolean(input.memberId) === Boolean(input.studentId)) throw new AppError(400, 'FILE_UPLOADER_REQUIRED', 'Exactly one file uploader identity is required');
   validateAcademicFile(input.bytes, input.mimeType);
   const fileId = randomUUID();
   const objectKey = `${input.instituteId}/${fileId}`;
@@ -53,7 +54,8 @@ export async function uploadAcademicFile(input: { instituteId: string; memberId:
     id: fileId, institute_id: input.instituteId, storage_provider: provider, storage_key: objectKey,
     original_filename: input.filename, mime_type: input.mimeType, size_bytes: input.bytes.length,
     checksum: createHash('sha256').update(input.bytes).digest('hex'), visibility: 'private', status: 'pending',
-    uploaded_by_member_id: input.memberId,
+    uploaded_by_member_id: input.memberId ?? null,
+    uploaded_by_student_id: input.studentId ?? null,
   });
   if (insertError) throw new AppError(500, 'ACADEMIC_FILE_UPLOAD_FAILED', 'Unable to create academic file metadata');
   const storage = db.storage.from(ACADEMIC_FILE_BUCKET);
@@ -149,5 +151,22 @@ export async function cleanupUnreferencedAcademicFiles(olderThan = new Date(Date
     const { error: updateError } = await db.from('shared_files').update({ status: 'deleted', deleted_at: new Date().toISOString() }).eq('id', id).eq('institute_id', file.institute_id).in('status', ['pending', 'failed']);
     if (!updateError) removed += 1;
   }
-  return { inspected: candidates?.length ?? 0, removed };
+  let studentUploadInspected = 0;
+  let studentUploadRemoved = 0;
+  let studentUploadsQuery = db.from('shared_files').select('id,institute_id').eq('storage_provider', provider).eq('status', 'available')
+    .eq('visibility', 'private').not('uploaded_by_student_id', 'is', null).is('deleted_at', null).lt('created_at', olderThan.toISOString());
+  if (instituteId) studentUploadsQuery = studentUploadsQuery.eq('institute_id', instituteId);
+  const { data: studentUploads, error: studentUploadError } = await studentUploadsQuery.limit(200);
+  if (studentUploadError) throw new AppError(500, 'ACADEMIC_FILE_CLEANUP_FAILED', 'Unable to inspect stale student uploads');
+  for (const file of studentUploads ?? []) {
+    if (!file.institute_id) continue;
+    studentUploadInspected += 1;
+    const { data: storageKey, error: claimError } = await db.rpc('claim_unreferenced_student_assignment_file', { p_institute_id: file.institute_id, p_file_id: file.id });
+    if (claimError) continue;
+    if (typeof storageKey !== 'string') continue;
+    const { error: storageError } = await db.storage.from(ACADEMIC_FILE_BUCKET).remove([storageKey]);
+    if (!storageError) studentUploadRemoved += 1;
+    else await db.from('shared_files').update({ status: 'failed', deleted_at: null }).eq('id', file.id).eq('institute_id', file.institute_id).eq('status', 'deleted');
+  }
+  return { inspected: (candidates?.length ?? 0) + studentUploadInspected, removed, student_uploads_removed: studentUploadRemoved, student_uploads_inspected: studentUploadInspected };
 }
