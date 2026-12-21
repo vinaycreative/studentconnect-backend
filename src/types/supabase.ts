@@ -553,14 +553,14 @@ isOneToOne: false
                   ]
                 },"academic_exam_result_events": {
                   Row: {
-                    "actor_member_id": string,"created_at": string,"event_type": string,"exam_id": string,"id": string,"institute_id": string,"new_state": Json | null,"previous_state": Json | null,"reason": string | null,"result_id": string | null
+                    "actor_member_id": string | null,"created_at": string,"event_type": string,"exam_id": string,"id": string,"institute_id": string,"new_state": Json | null,"previous_state": Json | null,"reason": string | null,"result_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_member_id": string,"created_at"?: string,"event_type": string,"exam_id": string,"id"?: string,"institute_id": string,"new_state"?: Json | null,"previous_state"?: Json | null,"reason"?: string | null,"result_id"?: string | null
+                    "actor_member_id"?: string | null,"created_at"?: string,"event_type": string,"exam_id": string,"id"?: string,"institute_id": string,"new_state"?: Json | null,"previous_state"?: Json | null,"reason"?: string | null,"result_id"?: string | null
                   }
                   Update: {
-                    "actor_member_id"?: string,"created_at"?: string,"event_type"?: string,"exam_id"?: string,"id"?: string,"institute_id"?: string,"new_state"?: Json | null,"previous_state"?: Json | null,"reason"?: string | null,"result_id"?: string | null
+                    "actor_member_id"?: string | null,"created_at"?: string,"event_type"?: string,"exam_id"?: string,"id"?: string,"institute_id"?: string,"new_state"?: Json | null,"previous_state"?: Json | null,"reason"?: string | null,"result_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1135,14 +1135,14 @@ isOneToOne: false
                   ]
                 },"academic_student_exam_results": {
                   Row: {
-                    "attendance_status": string,"batch_assignment_id": string,"created_at": string,"enrollment_id": string,"entered_by": string | null,"exam_subject_id": string,"id": string,"institute_id": string,"marks_obtained": number | null,"remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"updated_at": string
+                    "attendance_status": string,"batch_assignment_id": string,"created_at": string,"enrollment_id": string,"entered_by": string | null,"exam_subject_id": string,"id": string,"institute_id": string,"marks_obtained": number | null,"remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source_attempt_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attendance_status"?: string,"batch_assignment_id": string,"created_at"?: string,"enrollment_id": string,"entered_by"?: string | null,"exam_subject_id": string,"id"?: string,"institute_id": string,"marks_obtained"?: number | null,"remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                    "attendance_status"?: string,"batch_assignment_id": string,"created_at"?: string,"enrollment_id": string,"entered_by"?: string | null,"exam_subject_id": string,"id"?: string,"institute_id": string,"marks_obtained"?: number | null,"remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source_attempt_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "attendance_status"?: string,"batch_assignment_id"?: string,"created_at"?: string,"enrollment_id"?: string,"entered_by"?: string | null,"exam_subject_id"?: string,"id"?: string,"institute_id"?: string,"marks_obtained"?: number | null,"remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                    "attendance_status"?: string,"batch_assignment_id"?: string,"created_at"?: string,"enrollment_id"?: string,"entered_by"?: string | null,"exam_subject_id"?: string,"id"?: string,"institute_id"?: string,"marks_obtained"?: number | null,"remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source_attempt_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1180,6 +1180,12 @@ isOneToOne: false
       columns: ["institute_id","reviewed_by"]
 isOneToOne: false
       referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_exam_result_source_attempt"
+      columns: ["institute_id","source_attempt_id"]
+isOneToOne: false
+      referencedRelation: "academic_exam_attempts"
       referencedColumns: ["institute_id","id"]
     }
                   ]
@@ -3015,9 +3021,6 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "claim_unreferenced_student_assignment_file":
-{ Args: { "p_file_id": string,"p_institute_id": string }; Returns: string | null
-                           },
             "accept_member_invitation_existing_account":
 { Args: { "p_auth_id": string,"p_token_hash": string }; Returns: Json
                            },
@@ -3089,6 +3092,9 @@ isOneToOne: false
                            },
 "cancel_professor_batch_assignment":
 { Args: { "p_assignment_id": string,"p_institute_id": string }; Returns: Json
+                           },
+"claim_unreferenced_student_assignment_file":
+{ Args: { "p_file_id": string,"p_institute_id": string }; Returns: string
                            },
 "complete_academic_batch":
 { Args: { "p_batch_id": string,"p_institute_id": string }; Returns: Json
@@ -3344,6 +3350,9 @@ isOneToOne: false
       } },
 "finalize_academic_exam_rankings":
 { Args: { "p_exam_id": string,"p_institute_id": string,"p_reason"?: string }; Returns: Json
+                           },
+"finalize_expired_competitive_attempts":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "generate_academic_lectures":
 { Args: { "p_institute_id": string,"p_timetable_id": string }; Returns: Json
@@ -3673,6 +3682,9 @@ isOneToOne: false
 "rotate_platform_refresh_session":
 { Args: { "p_ip_address"?: unknown,"p_new_hash": string,"p_old_hash": string,"p_user_agent"?: string }; Returns: Json
                            },
+"save_student_competitive_attempt_answer":
+{ Args: { "p_attempt_id": string,"p_expected_version": number,"p_institute_id": string,"p_marked_for_review": boolean,"p_question_id": string,"p_selected_option_ids": (string)[],"p_student_id": string }; Returns: Json
+                           },
 "service_activate_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
                            },
@@ -3720,6 +3732,12 @@ isOneToOne: false
                            },
 "set_platform_role_permissions":
 { Args: { "p_permission_ids": (string)[],"p_role_id": string }; Returns: undefined
+                           },
+"start_student_competitive_exam_attempt":
+{ Args: { "p_enrollment_id": string,"p_exam_id": string,"p_institute_id": string,"p_student_id": string }; Returns: Json
+                           },
+"submit_student_competitive_attempt":
+{ Args: { "p_attempt_id": string,"p_institute_id": string,"p_student_id": string }; Returns: Json
                            },
 "sync_platform_subscription_lifecycles":
 { Args: { "p_owner_auth_id"?: string }; Returns: Json

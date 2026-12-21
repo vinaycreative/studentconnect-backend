@@ -41,21 +41,21 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-13 — Student Examination Discovery APIs are implemented locally on `feat/sp-be-13-student-exam-discovery`. Added read-only list/detail routes for a student's rostered offline and online competitive exams, using the SP-BE-05 institute context, frozen exam roster, existing schedule/availability and attempt data. Practice discovery remains on `/practice-tests`. Responses omit questions, answer keys, marks and other students' attempts; direct student-token access to question snapshots remains denied by RLS. Focused local integration test passes, including draft and cross-student/cross-institute rejection. No migration or frontend change was required. Typecheck, lint and build pass. Full suite: 69 files / 226 tests passed, one unrelated platform plans public catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-13-student-examination-discovery.md`.
+SP-BE-14 — Competitive Examination Attempt Lifecycle is implemented locally on `feat/sp-be-14-competitive-exam-attempts`. Added authorized start/resume, stable safe snapshot delivery, version-checked answer saves, idempotent submission, exact-match scoring, official paper result linkage and audited events. Service-role-only transactional RPCs guard writes; student table write grants are revoked. Expired attempts finalize through a minute-level pg_cron job and on requests. Migrations `20261221100003`–`20261221100004` applied locally without reset; generated Supabase types updated. Focused lifecycle integration passes, including duplicate/concurrent starts and saves, scoring, answer-key confidentiality, cancellation continuity, expiry, cross-student/institute rejection, and direct DB write denial. Typecheck, lint and build pass. Full suite: 69 files / 226 tests passed; one existing platform plans public catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-14-competitive-exam-attempts.md`.
 
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-13, Website (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-14, Website (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-SP-BE-13 is implemented and locally verified on its feature branch. The one full-suite failure is unrelated and remains at `tests/platform-plans.integration.test.ts:317`.
+SP-BE-14 is implemented and locally verified on its feature branch. The one full-suite failure remains at `tests/platform-plans.integration.test.ts:317`.
 
 ## Blockers
 

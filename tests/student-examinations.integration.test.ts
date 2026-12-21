@@ -17,7 +17,7 @@ const localDateAt = (instant: Date | string, timeZone: string) => {
   return `${part('year')}-${part('month')}-${part('day')}`;
 };
 
-describeLive('SP-BE-13 student examination discovery (local Supabase integration)', () => {
+describeLive('SP-BE-13/14 student examination discovery and competitive attempts (local Supabase integration)', () => {
   const notices: ActivationNotice[] = [];
   const studentEmails: StudentPortalAccessEmailNotice[] = [];
   const authIds: string[] = [];
@@ -74,11 +74,13 @@ describeLive('SP-BE-13 student examination discovery (local Supabase integration
   afterAll(async () => {
     const db = adminDb();
     if (examIds.length) {
-      await db.from('academic_exam_attempt_answers').delete().in('attempt_id', (await db.from('academic_exam_attempts').select('id').in('exam_id', examIds)).data?.map((row) => row.id) ?? []);
-      await db.from('academic_exam_attempts').delete().in('exam_id', examIds);
       const { data: papers } = await db.from('academic_exam_subjects').select('id').in('exam_id', examIds);
       const paperIds = (papers ?? []).map((row) => row.id);
       if (paperIds.length) await db.from('academic_student_exam_results').delete().in('exam_subject_id', paperIds);
+      const { data: attemptRows } = await db.from('academic_exam_attempts').select('id').in('exam_id', examIds);
+      const attemptIds = (attemptRows ?? []).map((row) => row.id);
+      if (attemptIds.length) await db.from('academic_exam_attempt_answers').delete().in('attempt_id', attemptIds);
+      await db.from('academic_exam_attempts').delete().in('exam_id', examIds);
       await db.from('academic_exam_question_snapshots').delete().in('exam_id', examIds);
       await db.from('academic_exam_question_links').delete().in('exam_id', examIds);
       await db.from('academic_exam_batches').delete().in('exam_id', examIds);
@@ -98,7 +100,7 @@ describeLive('SP-BE-13 student examination discovery (local Supabase integration
     if (planIds.length) await db.from('platform_plans').update({ status: 'archived' }).in('id', planIds);
   }, 30_000);
 
-  it('returns only the student roster, keeps practice discovery separate, and hides private questions', async () => {
+  it('enforces roster eligibility, preserves private question boundaries, and runs resumable competitive attempts', async () => {
     const suffix = randomUUID().slice(0, 8); const owner = await register(suffix); const db = adminDb();
     const base = `/v1/institutes/${owner.instituteId}`; const ownerHeaders = { Authorization: `Bearer ${owner.token}` };
     const courseResponse = await request(app).post(`${base}/courses`).set(ownerHeaders).send({ name: `Exam Course ${suffix}`, base_fee: 1000, branch_availability_type: 'all' }).expect(201);
@@ -134,7 +136,7 @@ describeLive('SP-BE-13 student examination discovery (local Supabase integration
 
     const questionOptionA = randomUUID(); const questionOptionB = randomUUID();
     const question = await request(app).post(`${base}/academic-questions`).set(ownerHeaders).send({ subject_id: subjectId, question_type: 'single_choice',
-      content: { text: 'What is 2 + 2?' }, options: [{ id: questionOptionA, content: { text: '4' } }, { id: questionOptionB, content: { text: '5' } }], correct_option_ids: [questionOptionA], default_marks: 2 }).expect(201);
+      content: { text: 'What is 2 + 2?' }, options: [{ id: questionOptionA, content: { text: '4', is_correct: true } }, { id: questionOptionB, content: { text: '5', is_correct: false } }], correct_option_ids: [questionOptionA], default_marks: 2 }).expect(201);
     questionIds.push(question.body.data.question.id as string);
     const onlineStartDate = localDateAt(new Date(), 'Asia/Kolkata');
     const onlineStart = new Date(Date.now() + 300_000).toISOString(); const onlineEnd = new Date(Date.now() + 86_400_000).toISOString();
@@ -155,6 +157,7 @@ describeLive('SP-BE-13 student examination discovery (local Supabase integration
     expect(list.body.pagination).toMatchObject({ total: 2, limit: 10, offset: 0 });
     expect(list.body.data.exams.find((row: { id: string }) => row.id === offlineId)).toMatchObject({ examination_type: 'offline', availability_status: 'upcoming', participation_status: 'eligible', maximum_marks: 60 });
     expect(list.body.data.exams.find((row: { id: string }) => row.id === onlineId)).toMatchObject({ examination_type: 'online_competitive', availability_status: 'upcoming', attempt_availability: { available: false, maximum_attempts_per_enrollment: 1 }, total_questions: 1, maximum_marks: 2, marking: { negative_marks: 0.5 } });
+    await request(app).post(`${studentBase}/exams/${onlineId}/attempts`).set(studentHeaders).send({}).expect(409);
     const details = await request(app).get(`${studentBase}/exams/${onlineId}`).set(studentHeaders).expect(200);
     expect(details.body.data.exam.papers[0]).toMatchObject({ title: 'Online paper' });
     expect(details.body.data.exam.papers[0].duration_minutes).toBeGreaterThan(0);
@@ -177,6 +180,117 @@ describeLive('SP-BE-13 student examination discovery (local Supabase integration
     expect(practiceTests.body.data.practice_tests.map((row: { id: string }) => row.id)).toContain(practiceId);
     const generalAfterPractice = await request(app).get(`${studentBase}/exams`).set(studentHeaders).expect(200);
     expect(generalAfterPractice.body.data.exams.map((row: { id: string }) => row.id)).not.toContain(practiceId);
+
+    const multipleOptionA = randomUUID(); const multipleOptionB = randomUUID(); const multipleOptionC = randomUUID();
+    const multipleQuestion = await request(app).post(`${base}/academic-questions`).set(ownerHeaders).send({ subject_id: subjectId,
+      question_type: 'multiple_choice', content: { text: 'Choose the prime numbers' },
+      options: [{ id: multipleOptionA, content: { text: '2' } }, { id: multipleOptionB, content: { text: '3' } }, { id: multipleOptionC, content: { text: '4' } }],
+      correct_option_ids: [multipleOptionA, multipleOptionB], default_marks: 3, default_negative_marks: 1 }).expect(201);
+    const multipleQuestionId = multipleQuestion.body.data.question.id as string; questionIds.push(multipleQuestionId);
+    const attemptStart = new Date(Date.now() - 300_000).toISOString(); const attemptEnd = new Date(Date.now() + 3_600_000).toISOString();
+    const attemptExam = await request(app).post(`${base}/academic-exams`).set(ownerHeaders).send({ name: `Attempt ${suffix}`, exam_type: 'mock_test',
+      start_date: localDateAt(attemptStart, 'Asia/Kolkata'), end_date: localDateAt(attemptEnd, 'Asia/Kolkata') }).expect(201);
+    const attemptExamId = attemptExam.body.data.exam.id as string; examIds.push(attemptExamId);
+    await request(app).put(`${base}/academic-exams/${attemptExamId}/batches`).set(ownerHeaders).send({ batches: [batchId] }).expect(200);
+    const attemptPaper = await request(app).put(`${base}/academic-exams/${attemptExamId}/papers`).set(ownerHeaders).send({ papers: [{ subject_id: subjectId,
+      title: 'Competitive attempt paper', max_marks: 5, starts_at: attemptStart, ends_at: attemptEnd }] }).expect(200);
+    const attemptPaperId = attemptPaper.body.data.exam.papers[0].id as string;
+    await request(app).put(`${base}/academic-exams/${attemptExamId}/configuration`).set(ownerHeaders).send({ purpose: 'competitive',
+      availability_starts_at: attemptStart, availability_ends_at: attemptEnd, duration_minutes: 30, max_attempts: 1,
+      shuffle_questions: true, shuffle_options: true, result_visibility: 'immediate_score', answer_visibility: 'after_submission' }).expect(200);
+    await request(app).put(`${base}/academic-exams/${attemptExamId}/papers/${attemptPaperId}/questions`).set(ownerHeaders).send({ questions: [
+      { question_id: question.body.data.question.id, question_order: 0, marks: 2, negative_marks: 0.5 },
+      { question_id: multipleQuestionId, question_order: 1, marks: 3, negative_marks: 1 },
+    ] }).expect(200);
+    await request(app).post(`${base}/academic-exams/${attemptExamId}/publish-online`).set(ownerHeaders).send({}).expect(200);
+
+    const starts = await Promise.all([
+      request(app).post(`${studentBase}/exams/${attemptExamId}/attempts`).set(studentHeaders).send({}),
+      request(app).post(`${studentBase}/exams/${attemptExamId}/attempts`).set(studentHeaders).send({}),
+    ]);
+    expect(starts.map((response) => response.status)).toEqual([200, 200]);
+    const attemptId = starts[0]!.body.data.attempt.id as string;
+    expect(starts[1]!.body.data.attempt.id).toBe(attemptId);
+    expect(starts[1]!.body.data.attempt.deadline_at).toBe(starts[0]!.body.data.attempt.deadline_at);
+    const directFinalizeRpc = await userDb(studentToken).rpc('submit_student_competitive_attempt', {
+      p_institute_id: owner.instituteId, p_student_id: studentId, p_attempt_id: attemptId,
+    });
+    expect(directFinalizeRpc.error).not.toBeNull();
+    await request(app).get(`/v1/student/institutes/${randomUUID()}/exams/${attemptExamId}/attempts/${attemptId}`).set(studentHeaders).expect(404);
+    expect(starts[0]!.body.data.questions).toHaveLength(2);
+    expect(JSON.stringify(starts[0]!.body.data)).not.toContain('correct_option_ids');
+    expect(JSON.stringify(starts[0]!.body.data)).not.toContain('is_correct');
+    await request(app).post(`${base}/academic-exams/${attemptExamId}/cancel`).set(ownerHeaders).send({ reason: 'Fixture cancellation after attempt start' }).expect(200);
+    const resumed = await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}`).set(studentHeaders).expect(200);
+    expect(resumed.body.data.attempt.status).toBe('in_progress');
+    expect(JSON.stringify(resumed.body.data.questions)).not.toContain('correct_option_ids');
+    expect(resumed.body.data.questions.map((row: { id: string }) => row.id)).toEqual(starts[0]!.body.data.questions.map((row: { id: string }) => row.id));
+    expect(resumed.body.data.questions.map((row: { options: Array<{ id: string }> }) => row.options.map((option) => option.id)))
+      .toEqual(starts[0]!.body.data.questions.map((row: { options: Array<{ id: string }> }) => row.options.map((option) => option.id)));
+    const directAttemptWrite = await userDb(studentToken).from('academic_exam_attempts').update({ deadline_at: new Date().toISOString() }).eq('id', attemptId);
+    expect(directAttemptWrite.error).not.toBeNull();
+    const firstQuestion = starts[0]!.body.data.questions.find((row: { type: string }) => row.type === 'single_choice');
+    const secondQuestion = starts[0]!.body.data.questions.find((row: { type: string }) => row.type === 'multiple_choice');
+    const wrongOption = firstQuestion.options.find((option: { id: string }) => option.id !== questionOptionA)!.id;
+    await request(app).put(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/answers/${randomUUID()}`).set(studentHeaders)
+      .send({ expected_version: 0, selected_option_ids: [] }).expect(404);
+    await request(app).put(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/answers/${firstQuestion.id}`).set(studentHeaders)
+      .send({ expected_version: 0, selected_option_ids: [randomUUID()] }).expect(400);
+    await request(app).put(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/answers/${firstQuestion.id}`).set(studentHeaders)
+      .send({ expected_version: 0, selected_option_ids: [wrongOption] }).expect(200);
+    const directAnswerWrite = await userDb(studentToken).from('academic_exam_attempt_answers').update({ selected_option_ids: [questionOptionA] }).eq('attempt_id', attemptId);
+    expect(directAnswerWrite.error).not.toBeNull();
+    await request(app).put(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/answers/${firstQuestion.id}`).set(studentHeaders)
+      .send({ expected_version: 0, selected_option_ids: [questionOptionA] }).expect(409);
+    const correctMultiple = [multipleOptionA, multipleOptionB];
+    const simultaneousSaves = await Promise.all([
+      request(app).put(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/answers/${secondQuestion.id}`).set(studentHeaders).send({ expected_version: 0, selected_option_ids: correctMultiple }),
+      request(app).put(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/answers/${secondQuestion.id}`).set(studentHeaders).send({ expected_version: 0, selected_option_ids: correctMultiple }),
+    ]);
+    expect(simultaneousSaves.map((response) => response.status).sort()).toEqual([200, 409]);
+    const resumedAnswers = await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}`).set(studentHeaders).expect(200);
+    expect(resumedAnswers.body.data.questions.find((row: { id: string }) => row.id === firstQuestion.id).answer.selected_option_ids).toEqual([wrongOption]);
+    const submitted = await request(app).post(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/submit`).set(studentHeaders).send({}).expect(200);
+    expect(submitted.body.data.attempt).toMatchObject({ status: 'evaluated', result: { obtained_marks: 2.5, maximum_marks: 5, percentage: 50 } });
+    expect(submitted.body.data.questions[0]).toHaveProperty('correct_option_ids');
+    const repeatedSubmit = await request(app).post(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/submit`).set(studentHeaders).send({}).expect(200);
+    expect(repeatedSubmit.body.data.attempt.result).toMatchObject({ obtained_marks: 2.5, maximum_marks: 5, percentage: 50 });
+    expect(repeatedSubmit.body.data.questions[0]).toHaveProperty('correct_option_ids');
+    await request(app).post(`${studentBase}/exams/${attemptExamId}/attempts`).set(studentHeaders).send({}).expect(409);
+    const { data: officialRows, error: officialRowsError } = await db.from('academic_student_exam_results')
+      .select('marks_obtained,source_attempt_id,attendance_status').eq('institute_id', owner.instituteId).eq('source_attempt_id', attemptId);
+    if (officialRowsError) throw officialRowsError;
+    expect(officialRows).toHaveLength(1);
+    expect(officialRows[0]).toMatchObject({ marks_obtained: 2.5, source_attempt_id: attemptId, attendance_status: 'present' });
+
+    const expiryEnd = new Date(Date.now() + 3_600_000).toISOString();
+    const expiryExam = await request(app).post(`${base}/academic-exams`).set(ownerHeaders).send({ name: `Expiry ${suffix}`, exam_type: 'mock_test',
+      start_date: localDateAt(attemptStart, 'Asia/Kolkata'), end_date: localDateAt(expiryEnd, 'Asia/Kolkata') }).expect(201);
+    const expiryExamId = expiryExam.body.data.exam.id as string; examIds.push(expiryExamId);
+    await request(app).put(`${base}/academic-exams/${expiryExamId}/batches`).set(ownerHeaders).send({ batches: [batchId] }).expect(200);
+    const expiryPaper = await request(app).put(`${base}/academic-exams/${expiryExamId}/papers`).set(ownerHeaders).send({ papers: [{ subject_id: subjectId,
+      title: 'Expiry paper', max_marks: 5, starts_at: attemptStart, ends_at: expiryEnd }] }).expect(200);
+    const expiryPaperId = expiryPaper.body.data.exam.papers[0].id as string;
+    await request(app).put(`${base}/academic-exams/${expiryExamId}/configuration`).set(ownerHeaders).send({ purpose: 'competitive',
+      availability_starts_at: attemptStart, availability_ends_at: expiryEnd, duration_minutes: 30, max_attempts: 1,
+      shuffle_questions: false, shuffle_options: false, result_visibility: 'immediate_score', answer_visibility: 'after_closing' }).expect(200);
+    await request(app).put(`${base}/academic-exams/${expiryExamId}/papers/${expiryPaperId}/questions`).set(ownerHeaders).send({ questions: [
+      { question_id: question.body.data.question.id, question_order: 0, marks: 2, negative_marks: 0.5 },
+      { question_id: multipleQuestionId, question_order: 1, marks: 3, negative_marks: 1 },
+    ] }).expect(200);
+    await request(app).post(`${base}/academic-exams/${expiryExamId}/publish-online`).set(ownerHeaders).send({}).expect(200);
+    const expiryStart = await request(app).post(`${studentBase}/exams/${expiryExamId}/attempts`).set(studentHeaders).send({}).expect(200);
+    const expiryAttemptId = expiryStart.body.data.attempt.id as string;
+    const startedAt = Date.parse(expiryStart.body.data.attempt.started_at as string);
+    const forcedDeadline = new Date(startedAt + 500).toISOString();
+    const { error: deadlineError } = await db.from('academic_exam_attempts').update({ deadline_at: forcedDeadline }).eq('id', expiryAttemptId);
+    if (deadlineError) throw deadlineError;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const expiredAttempt = await request(app).get(`${studentBase}/exams/${expiryExamId}/attempts/${expiryAttemptId}`).set(studentHeaders).expect(200);
+    expect(expiredAttempt.body.data.attempt.status).toBe('expired');
+    expect(expiredAttempt.body.data.attempt.result).toMatchObject({ obtained_marks: 0, maximum_marks: 5, unanswered_questions: 2 });
+    await request(app).post(`${studentBase}/exams/${expiryExamId}/attempts`).set(studentHeaders).send({}).expect(409);
+
     const otherAdmission = await request(app).post(`${base}/admissions`).set(ownerHeaders).send({ course_id: courseId, branch_id: owner.mainBranchId,
       idempotency_key: `student-exam-other-${suffix}`, student: { first_name: 'Other', last_name: 'Student', email: `other-exam-${suffix}@example.test` } }).expect(201);
     enrollmentIds.push(otherAdmission.body.data.enrollment.id as string);
@@ -187,5 +301,6 @@ describeLive('SP-BE-13 student examination discovery (local Supabase integration
     await request(app).post('/v1/auth/student/activate').send({ token: otherActivationToken, password: 'StudentPassword123!' }).expect(200);
     const otherLogin = await request(app).post('/v1/auth/student/login').send({ identifier: otherAccess.body.data.login_code, password: 'StudentPassword123!' }).expect(200);
     await request(app).get(`${studentBase}/exams/${offlineId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
+    await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
   }, 60_000);
 });
