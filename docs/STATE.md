@@ -41,21 +41,21 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-11 — Student Academic Materials APIs are implemented on `feat/sp-be-11-student-academic-materials`. Added student-authenticated material list and detail endpoints with academic entitlement enforcement, own active enrollment/effective current batch targeting, filtering/search/pagination, and safe author/course/subject/batch projection. Unavailable private file objects are omitted from attachment summaries; downloads reuse SP-BE-10 record authorization and 60-second signed URLs. No migration or frontend change. Focused integration coverage passes (2 tests), including student discovery/detail, external links, private attachment summary/download, and existing CRM material workflows. Typecheck, lint and build pass. Full suite: 68 files / 225 tests passed, one existing platform plans public catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-11-student-academic-materials.md`.
+SP-BE-12 — Student Assignments & Submissions APIs are implemented locally on `feat/sp-be-12-student-assignments`. Added student-authorized assignment discovery/details, own submission/evaluation reads, online submission and returned-only resubmission, and validated private file uploads. A forward migration adds student identity/eligibility checks to the existing transactional submission RPC while retaining denied direct table writes. Focused integration coverage verifies target-scoped access, late work, duplicate and concurrent submissions, file ownership, evaluation feedback, direct student-token RLS/grant denial, and CRM regression. Migration `20261221100002` applied locally without reset. Typecheck, lint and build pass. Full suite: 68 files / 225 tests passed, one unrelated platform plans public catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-12-student-assignments-submissions.md`.
 
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-11 read APIs, Website (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-12, Website (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-SP-BE-11 is implemented and verified on its feature branch; await review and merge direction.
+SP-BE-12 is implemented and locally verified on its feature branch. The one full-suite failure is unrelated and remains at `tests/platform-plans.integration.test.ts:317`.
 
 ## Blockers
 
