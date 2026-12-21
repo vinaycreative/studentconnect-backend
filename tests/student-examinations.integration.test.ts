@@ -30,6 +30,11 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
   const enrollmentIds: string[] = [];
   const batchAssignmentIds: string[] = [];
   const examIds: string[] = [];
+  const rankingIds: string[] = [];
+  const rankingEntryIds: string[] = [];
+  const rewardIds: string[] = [];
+  const rewardAwardIds: string[] = [];
+  const achievementIds: string[] = [];
   const questionIds: string[] = [];
   const auth = createAuthService({ sendActivation: (notice) => { notices.push(notice); } });
   const studentPortalAccessService = createStudentPortalAccessService({ sendEmail: (notice) => { studentEmails.push(notice); } });
@@ -73,6 +78,12 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
 
   afterAll(async () => {
     const db = adminDb();
+    if (achievementIds.length) await db.from('student_achievement_consents').delete().in('achievement_id', achievementIds);
+    if (achievementIds.length) await db.from('student_achievements').delete().in('id', achievementIds);
+    if (rewardAwardIds.length) await db.from('academic_exam_reward_awards').delete().in('id', rewardAwardIds);
+    if (rankingEntryIds.length) await db.from('academic_exam_ranking_entries').delete().in('id', rankingEntryIds);
+    if (rankingIds.length) await db.from('academic_exam_rankings').delete().in('id', rankingIds);
+    if (rewardIds.length) await db.from('academic_exam_rewards').delete().in('id', rewardIds);
     if (examIds.length) {
       const { data: papers } = await db.from('academic_exam_subjects').select('id').in('exam_id', examIds);
       const paperIds = (papers ?? []).map((row) => row.id);
@@ -283,6 +294,45 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     ]));
     const publishedOfflineDetail = await request(app).get(`${studentBase}/exam-results/${offlineId}`).set(studentHeaders).expect(200);
     expect(publishedOfflineDetail.body.data.results[0]).toMatchObject({ enrollment_id: enrollmentId, obtained_marks: 45, maximum_marks: 60, percentage: 75, result_status: 'passed' });
+    const { error: rankingVisibilityError } = await db.from('academic_exams').update({ rankings_enabled: true, ranking_scopes: ['institute'], ranking_visibility: 'full_leaderboard' }).eq('institute_id', owner.instituteId).eq('id', offlineId);
+    if (rankingVisibilityError) throw rankingVisibilityError;
+    const { data: ranking, error: rankingError } = await db.from('academic_exam_rankings').insert({ institute_id: owner.instituteId, exam_id: offlineId,
+      scope_type: 'institute', batch_id: null, branch_id: null, version: 1, status: 'finalized', participant_count: 1, finalized_by: owner.ownerMemberId }).select('id').single();
+    if (rankingError || !ranking) throw rankingError ?? new Error('Ranking fixture failed'); rankingIds.push(ranking.id);
+    const { data: rankingEntry, error: rankingEntryError } = await db.from('academic_exam_ranking_entries').insert({ institute_id: owner.instituteId, ranking_id: ranking.id,
+      student_id: studentId, enrollment_id: enrollmentId, batch_assignment_id: batchAssignment.id, batch_id: batchId, branch_id: owner.mainBranchId,
+      rank: 1, obtained_marks: 45, maximum_marks: 60, percentage: 75 }).select('id').single();
+    if (rankingEntryError || !rankingEntry) throw rankingEntryError ?? new Error('Ranking entry fixture failed'); rankingEntryIds.push(rankingEntry.id);
+    const { error: adultProfileError } = await db.from('students').update({ date_of_birth: '1990-01-01' }).eq('institute_id', owner.instituteId).eq('id', studentId);
+    if (adultProfileError) throw adultProfileError;
+    const { data: reward, error: rewardError } = await db.from('academic_exam_rewards').insert({ institute_id: owner.instituteId, exam_id: offlineId,
+      scope_type: 'institute', rank_from: 1, rank_through: 1, name: `Top Rank ${suffix}`, description: 'Top ranked learner', status: 'published',
+      created_by: owner.ownerMemberId, published_at: publishedAt }).select('id').single();
+    if (rewardError || !reward) throw rewardError ?? new Error('Reward fixture failed'); rewardIds.push(reward.id);
+    const { data: award, error: awardError } = await db.from('academic_exam_reward_awards').insert({ institute_id: owner.instituteId, reward_id: reward.id,
+      ranking_id: ranking.id, ranking_entry_id: rankingEntry.id, status: 'pending' }).select('id').single();
+    if (awardError || !award) throw awardError ?? new Error('Reward award fixture failed'); rewardAwardIds.push(award.id);
+    const { data: achievement, error: achievementError } = await db.from('student_achievements').insert({ institute_id: owner.instituteId, student_id: studentId,
+      ranking_entry_id: rankingEntry.id, category: 'exam_rank', status: 'verified' }).select('id').single();
+    if (achievementError || !achievement) throw achievementError ?? new Error('Achievement fixture failed'); achievementIds.push(achievement.id);
+    const studentRanking = await request(app).get(`${studentBase}/exams/${offlineId}/rankings?scope_type=institute`).set(studentHeaders).expect(200);
+    expect(studentRanking.body.data.own_rankings[0]).toMatchObject({ rank: 1, obtained_marks: 45, maximum_marks: 60,
+      ranking: { scope_type: 'institute', participant_count: 1 }, rewards: [expect.objectContaining({ status: 'pending' })] });
+    expect(studentRanking.body.data.leaderboard[0]).toMatchObject({ rank: 1, obtained_marks: 45, maximum_marks: 60, student_name: 'Portal Student' });
+    expect(JSON.stringify(studentRanking.body.data.leaderboard)).not.toMatch(/student_id|student_code|photo_url|email|phone/i);
+    await request(app).get(`${studentBase}/exams/${offlineId}/rankings?scope_type=batch&scope_id=${batchId}`).set(studentHeaders).expect(404);
+    await request(app).get(`${studentBase}/exams/${practiceId}/rankings`).set(studentHeaders).expect(404);
+    const studentRewards = await request(app).get(`${studentBase}/rewards`).set(studentHeaders).expect(200);
+    expect(studentRewards.body.data.rewards[0]).toMatchObject({ title: `Top Rank ${suffix}`, achieved_rank: 1, status: 'pending', examination: { id: offlineId } });
+    const studentAchievements = await request(app).get('/v1/student/achievements').set(studentHeaders).expect(200);
+    expect(studentAchievements.body.data.achievements).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: achievement.id, type: 'exam_rank', title: 'Examination rank 1', publication_status: 'private', consent: expect.objectContaining({ status: 'not_granted' }) }),
+    ]));
+    const studentAchievementDetail = await request(app).get(`/v1/student/achievements/${achievement.id}`).set(studentHeaders).expect(200);
+    expect(studentAchievementDetail.body.data.achievement).toMatchObject({ id: achievement.id, achieved_rank: 1, examination: { id: offlineId }, publication_status: 'private' });
+    await request(app).post(`/v1/student/achievements/${achievement.id}/consent`).set(studentHeaders).send({ fields: ['name', 'exam', 'rank'] }).expect(201);
+    expect((await userDb(studentToken).from('student_achievements').select('id').eq('id', achievement.id)).data).toHaveLength(1);
+    expect((await userDb(studentToken).from('academic_exam_ranking_entries').select('id').eq('id', rankingEntry.id)).data ?? []).toEqual([]);
     await request(app).post(`${studentBase}/exams/${attemptExamId}/attempts`).set(studentHeaders).send({}).expect(409);
     const { data: officialRows, error: officialRowsError } = await db.from('academic_student_exam_results')
       .select('marks_obtained,source_attempt_id,attendance_status').eq('institute_id', owner.instituteId).eq('source_attempt_id', attemptId);
@@ -338,5 +388,10 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
     await request(app).get(`${studentBase}/exam-results/${attemptExamId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
     await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/review`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
+    const { error: restrictStudentError } = await db.from('students').update({ status: 'inactive' }).eq('institute_id', owner.instituteId).eq('id', studentId);
+    if (restrictStudentError) throw restrictStudentError;
+    await request(app).get(`/v1/student/achievements/${achievement.id}`).set(studentHeaders).expect(403);
+    const withdrawnConsent = await request(app).delete(`/v1/student/achievements/${achievement.id}/consent`).set(studentHeaders).send({ reason: 'Student withdrew consent while restricted' }).expect(200);
+    expect(withdrawnConsent.body.data.consent).toMatchObject({ consent_status: 'withdrawn', public_access_revoked: true });
   }, 60_000);
 });

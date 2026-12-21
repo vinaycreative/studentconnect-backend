@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-16 — Student Examination Results & Answer Review is implemented on `feat/sp-be-16-student-exam-results`. Student result list/detail APIs expose only the authenticated student's own eligible records: offline results require official publication and reuse the BE-12 calculator; competitive scores follow existing attempt visibility. Competitive answer review reuses immutable SP-BE-14 snapshots and answer visibility, with a closed-exam gate. Practice review APIs are unchanged. Course and frozen batch context are returned per enrollment. No migration or frontend change. Focused student examination integration passes, including publication, score, review release, direct RLS and cross-student checks. Typecheck, lint and build pass. Full backend suite: 69 files / 226 tests passed; one established platform plans catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-16-student-exam-results.md`.
+SP-BE-17 — Student Rankings, Rewards & Achievements is implemented on `feat/sp-be-17-student-rankings-rewards`. Added student-scoped published competitive rankings with safe leaderboard fields, own reward history, and achievement list/detail projections across authorized institute memberships. Existing consent grant and restricted-access withdrawal behavior remain in place; public showcase and CRM workflows are unchanged. Direct database ranking access remains denied by RLS. No migration or frontend change. Focused student examination integration and CRM result regression tests pass; typecheck, lint and build pass. Full backend suite: 69/70 files and 226/227 tests passed; the established platform plans catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-17-student-rankings-rewards-achievements.md`.
 
 ## Pending
 
@@ -55,7 +55,7 @@ SP-BE-16 — Student Examination Results & Answer Review is implemented on `feat
 
 ## Next Action
 
-SP-BE-16 is implemented and locally verified on its feature branch. The one full-suite failure remains at `tests/platform-plans.integration.test.ts:317`.
+SP-BE-17 is implemented and locally verified on its feature branch. The one full-suite failure remains at `tests/platform-plans.integration.test.ts:317`.
 
 ## Blockers
 
