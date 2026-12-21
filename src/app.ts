@@ -9,7 +9,7 @@ import { logger } from './shared/logger.js';
 import { instituteAuthRouter } from './modules/auth/institute/index.js';
 import { platformAuthRouter, platformRbacRouter } from './modules/auth/platform/index.js';
 import { institutesRouter } from './modules/institutes/index.js';
-import { createPublicStudentAchievementsRouter, createStudentAchievementHistoryRouter } from './modules/academic/index.js';
+import { academicFilesRouter, createPublicStudentAchievementsRouter, createStudentAchievementHistoryRouter, studentAcademicFilesRouter } from './modules/academic/index.js';
 import {
   platformFeaturesRouter,
   platformPlansRouter,
@@ -77,6 +77,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/v1/auth/institute', options.instituteAuthRouter ?? instituteAuthRouter);
   app.use('/v1/auth/student', options.studentAuthRouter ?? createStudentAuthRouter());
   app.use('/v1/student', options.studentPortalRouter ?? studentPortalRouter);
+  app.use('/v1/student', studentAcademicFilesRouter);
   app.use('/v1/auth/platform', options.platformAuthRouter ?? platformAuthRouter);
   app.use('/v1/platform/rbac', options.platformRbacRouter ?? platformRbacRouter);
   app.use('/v1/platform/plans', options.platformPlansRouter ?? platformPlansRouter);
@@ -99,6 +100,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/v1/student', createStudentAchievementHistoryRouter());
   app.use('/v1/student', options.studentRankingsRouter ?? createStudentRankingsRouter());
   app.use('/v1/institutes', options.institutesRouter ?? institutesRouter);
+  app.use('/v1/institutes', academicFilesRouter);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
   app.use(errorHandler);

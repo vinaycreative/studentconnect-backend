@@ -7,10 +7,11 @@ import {env} from '../src/config/env.js';
 import {createAuthService,type ActivationNotice} from '../src/modules/auth/institute/index.js';
 import {createInstitutesRouter} from '../src/modules/institutes/index.js';
 import {getRegistrationRefs,retireTrialForFixture} from './helpers/registration.js';
+import { ACADEMIC_FILE_BUCKET } from '../src/modules/academic/files/academic-files.service.js';
 
 const live=Boolean(env.SUPABASE_URL&&env.SUPABASE_PUBLISHABLE_KEY&&(env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY)&&env.SUPABASE_JWT_SECRET);const describeLive=live?describe:describe.skip;
 describeLive('BE-10 academic assignments API (local Supabase integration)',()=>{
-  const notices:ActivationNotice[]=[];const authIds:string[]=[];const instituteIds:string[]=[];const planIds:string[]=[];const subscriptionIds:string[]=[];const courseIds:string[]=[];const assignmentIds:string[]=[];
+  const notices:ActivationNotice[]=[];const authIds:string[]=[];const instituteIds:string[]=[];const planIds:string[]=[];const subscriptionIds:string[]=[];const courseIds:string[]=[];const assignmentIds:string[]=[];const fileIds:Array<{id:string;instituteId:string;key:string}>=[];
   const auth=createAuthService({sendActivation:n=>{notices.push(n);}});const app=createApp({institutesRouter:createInstitutesRouter({auth,rateLimitEnabled:false})});
   const register=async(suffix:string)=>{
     const email=`assignments.${suffix}@example.com`;await request(app).post('/v1/institutes/register').send({first_name:'Assignment',last_name:'Owner',email,phone:`+919${randomInt(10_000_000,99_999_999)}`,institute_name:`Assignments ${suffix}`,city:'Pune',state:'MH'}).expect(201);
@@ -26,19 +27,27 @@ describeLive('BE-10 academic assignments API (local Supabase integration)',()=>{
     const {data:sub,error:se}=await db.rpc('service_activate_owner_subscription',{p_owner_auth_id:refs.authId,p_plan_version_id:version.id,p_payment_confirmed:true,p_payment_reference:`ASG-${suffix}`});if(se||!sub)throw se??new Error('Subscription fixture failed');subscriptionIds.push((sub as {id:string}).id);
     return{...refs,token};
   };
-  afterAll(async()=>{const db=adminDb();if(assignmentIds.length){await db.from('academic_student_assignment_submissions').delete().in('assignment_id',assignmentIds);await db.from('academic_assignment_targets').delete().in('assignment_id',assignmentIds);await db.from('academic_assignments').delete().in('id',assignmentIds);}if(courseIds.length)await db.from('academic_courses').delete().in('id',courseIds);if(subscriptionIds.length)await db.from('platform_subscriptions').update({status:'cancelled',cancelled_at:new Date().toISOString()}).in('id',subscriptionIds);if(instituteIds.length)await db.from('institutes').update({status:'deactivated'}).in('id',instituteIds);if(authIds.length)await db.from('institute_auth').update({status:'disabled'}).in('id',authIds);if(planIds.length)await db.from('platform_plans').update({status:'archived'}).in('id',planIds);},30_000);
+  afterAll(async()=>{const db=adminDb();if(assignmentIds.length){await db.from('academic_student_assignment_submissions').delete().in('assignment_id',assignmentIds);await db.from('academic_assignment_targets').delete().in('assignment_id',assignmentIds);await db.from('academic_assignments').delete().in('id',assignmentIds);}for(const file of fileIds){await db.storage.from(ACADEMIC_FILE_BUCKET).remove([file.key]);await db.from('shared_files').delete().eq('id',file.id).eq('institute_id',file.instituteId);}if(courseIds.length)await db.from('academic_courses').delete().in('id',courseIds);if(subscriptionIds.length)await db.from('platform_subscriptions').update({status:'cancelled',cancelled_at:new Date().toISOString()}).in('id',subscriptionIds);if(instituteIds.length)await db.from('institutes').update({status:'deactivated'}).in('id',instituteIds);if(authIds.length)await db.from('institute_auth').update({status:'disabled'}).in('id',authIds);if(planIds.length)await db.from('platform_plans').update({status:'archived'}).in('id',planIds);},30_000);
   it('publishes, records, evaluates and lists assignment work with tenant isolation',async()=>{
     const suffix=randomUUID().slice(0,8);const owner=await register(suffix);const db=adminDb();
     const {data:course,error}=await db.from('academic_courses').insert({institute_id:owner.instituteId,code:`ASG-${suffix.toUpperCase()}`,name:`Assignments ${suffix}`,base_fee:1000,branch_availability_type:'all',status:'active'}).select('id').single();if(error||!course)throw error??new Error('Course fixture failed');courseIds.push(course.id);
     const base=`/v1/institutes/${owner.instituteId}`;const headers={Authorization:`Bearer ${owner.token}`};
     const admission=await request(app).post(`${base}/admissions`).set(headers).send({course_id:course.id,branch_id:owner.mainBranchId,idempotency_key:`assignment-admit-${suffix}`,student:{first_name:'Assignment',last_name:'Student'}}).expect(201);
     const studentId=admission.body.data.student.id as string;const enrollmentId=admission.body.data.enrollment.id as string;
-    const created=await request(app).post(`${base}/academic-assignments`).set(headers).send({title:'Unit 1 homework',description:'Complete questions 1 to 5',submission_mode:'either',max_marks:20,due_at:new Date(Date.now()+86_400_000).toISOString()}).expect(201);
+    const fileBytes=Buffer.from('%PDF-1.7\nassignment attachment\n');
+    const assignmentFileResponse=await request(app).put(`${base}/academic-files`).set(headers).set('Content-Type','application/octet-stream').set('x-file-name','assignment.pdf').set('x-file-mime-type','application/pdf').send(fileBytes).expect(201);
+    const assignmentFile=assignmentFileResponse.body.data.file as {id:string};fileIds.push({id:assignmentFile.id,instituteId:owner.instituteId,key:`${owner.instituteId}/${assignmentFile.id}`});
+    const created=await request(app).post(`${base}/academic-assignments`).set(headers).send({title:'Unit 1 homework',description:'Complete questions 1 to 5',attachments:[{file_id:assignmentFile.id,name:'assignment.pdf'}],submission_mode:'either',max_marks:20,due_at:new Date(Date.now()+86_400_000).toISOString()}).expect(201);
     const assignmentId=created.body.data.assignment.id as string;assignmentIds.push(assignmentId);
     await request(app).put(`${base}/academic-assignments/${assignmentId}/targets`).set(headers).send({targets:[{enrollment_id:enrollmentId}]}).expect(200);
     await request(app).post(`${base}/academic-assignments/${assignmentId}/publish`).set(headers).send({}).expect(200);
-    const work=await request(app).post(`${base}/academic-assignments/${assignmentId}/submissions`).set(headers).send({enrollment_id:enrollmentId,submission_type:'online',submission_text:'Completed answers'}).expect(201);
+    const assignmentDownload=await request(app).get(`${base}/academic-files/${assignmentFile.id}/download?type=assignment&id=${assignmentId}`).set(headers).expect(200);
+    expect(assignmentDownload.body.data.expires_in_seconds).toBe(60);
+    const submissionFileResponse=await request(app).put(`${base}/academic-files`).set(headers).set('Content-Type','application/octet-stream').set('x-file-name','submission.pdf').set('x-file-mime-type','application/pdf').send(fileBytes).expect(201);
+    const submissionFile=submissionFileResponse.body.data.file as {id:string};fileIds.push({id:submissionFile.id,instituteId:owner.instituteId,key:`${owner.instituteId}/${submissionFile.id}`});
+    const work=await request(app).post(`${base}/academic-assignments/${assignmentId}/submissions`).set(headers).send({enrollment_id:enrollmentId,submission_type:'online',submission_text:'Completed answers',attachments:[{file_id:submissionFile.id,name:'submission.pdf'}]}).expect(201);
     const submissionId=work.body.data.submission.id as string;
+    await request(app).get(`${base}/academic-files/${submissionFile.id}/download?type=submission&id=${submissionId}`).set(headers).expect(200);
     await request(app).post(`${base}/academic-assignments/${assignmentId}/submissions`).set(headers).send({enrollment_id:enrollmentId,submission_type:'online',submission_text:'Duplicate'}).expect(409);
     const returned=await request(app).post(`${base}/academic-assignments/${assignmentId}/submissions/${submissionId}/evaluation`).set(headers).send({marks_obtained:18,feedback:'Please add one more example',return_to_student:true}).expect(200);
     expect(returned.body.data.submission.status).toBe('returned');

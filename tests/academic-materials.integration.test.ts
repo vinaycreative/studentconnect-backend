@@ -2,11 +2,12 @@ import { randomInt, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { adminDb } from '../src/config/db.js';
+import { adminDb, userDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { type ActivationNotice, createAuthService } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
+import { ACADEMIC_FILE_BUCKET, cleanupUnreferencedAcademicFiles } from '../src/modules/academic/files/academic-files.service.js';
 
 const live = Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY && (env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY) && env.SUPABASE_JWT_SECRET);
 const describeLive = live ? describe : describe.skip;
@@ -18,6 +19,7 @@ describeLive('BE-09 academic materials API (local Supabase integration)', () => 
   const createdPlanIds: string[] = [];
   const createdSubscriptionIds: string[] = [];
   const createdMaterialIds: string[] = [];
+  const createdFileIds: Array<{ id: string; instituteId: string; key: string }> = [];
   const createdCourseIds: string[] = [];
   const auth = createAuthService({ sendActivation: (notice) => { notices.push(notice); } });
   const app = createApp({ institutesRouter: createInstitutesRouter({ auth, rateLimitEnabled: false }) });
@@ -62,6 +64,10 @@ describeLive('BE-09 academic materials API (local Supabase integration)', () => 
   afterAll(async () => {
     const db = adminDb();
     if (createdMaterialIds.length) await db.from('academic_materials').delete().in('id', createdMaterialIds);
+    for (const file of createdFileIds) {
+      await db.storage.from(ACADEMIC_FILE_BUCKET).remove([file.key]);
+      await db.from('shared_files').delete().eq('id', file.id).eq('institute_id', file.instituteId);
+    }
     if (createdCourseIds.length) await db.from('academic_courses').delete().in('id', createdCourseIds);
     if (createdSubscriptionIds.length) await db.from('platform_subscriptions').update({ status: 'cancelled', cancelled_at: new Date().toISOString() }).in('id', createdSubscriptionIds);
     if (createdInstituteIds.length) await db.from('institutes').update({ status: 'deactivated' }).in('id', createdInstituteIds);
@@ -107,5 +113,57 @@ describeLive('BE-09 academic materials API (local Supabase integration)', () => 
     const other = await register(`${suffix}-other`);
     await request(app).get(`/v1/institutes/${other.instituteId}/academic-materials/${materialId}`)
       .set({ Authorization: `Bearer ${other.token}` }).expect(404);
+  }, 30_000);
+
+  it('stores academic files privately and signs only files referenced by an authorized record', async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const owner = await register(`storage-${suffix}`);
+    const bytes = Buffer.from('%PDF-1.7\nSP-BE-10 file test\n');
+    const base = `/v1/institutes/${owner.instituteId}`;
+    const authHeader = { Authorization: `Bearer ${owner.token}` };
+    const uploaded = await request(app).put(`${base}/academic-files`).set(authHeader).set('Content-Type', 'application/octet-stream')
+      .set('x-file-name', 'course-notes.pdf').set('x-file-mime-type', 'application/pdf').send(bytes).expect(201);
+    const file = uploaded.body.data.file as { id: string; size_bytes: number; status: string };
+    createdFileIds.push({ id: file.id, instituteId: owner.instituteId, key: `${owner.instituteId}/${file.id}` });
+    expect(file).toMatchObject({ size_bytes: bytes.length, status: 'available' });
+
+    const direct = await userDb(owner.token).storage.from(ACADEMIC_FILE_BUCKET).download(`${owner.instituteId}/${file.id}`);
+    expect(direct.error).not.toBeNull();
+
+    const material = await request(app).post(`${base}/academic-materials`).set(authHeader).send({
+      title: 'Private file', resource_type: 'document', file_id: file.id,
+    }).expect(201);
+    const materialId = material.body.data.material.id as string;
+    createdMaterialIds.push(materialId);
+    const signed = await request(app).get(`${base}/academic-files/${file.id}/download?type=material&id=${materialId}`).set(authHeader).expect(200);
+    expect(signed.body.data.expires_in_seconds).toBe(60);
+    const response = await fetch(signed.body.data.url as string);
+    expect(response.ok).toBe(true);
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
+
+    await request(app).get(`${base}/academic-files/${file.id}/download?type=material&id=${randomUUID()}`).set(authHeader).expect(404);
+    const other = await register(`storage-other-${suffix}`);
+    await request(app).get(`/v1/institutes/${other.instituteId}/academic-files/${file.id}/download?type=material&id=${materialId}`)
+      .set({ Authorization: `Bearer ${other.token}` }).expect(404);
+
+    await request(app).put(`${base}/academic-files`).set(authHeader).set('Content-Type', 'application/octet-stream')
+      .set('x-file-name', 'bad.pdf').set('x-file-mime-type', 'application/pdf').send(Buffer.from('not a pdf')).expect(415);
+
+    const orphanId = randomUUID(); const orphanKey = `${owner.instituteId}/${orphanId}`;
+    const orphanBytes = Buffer.from('%PDF-1.7\norphan after interrupted request\n');
+    const { error: orphanMetadataError } = await adminDb().from('shared_files').insert({
+      id: orphanId, institute_id: owner.instituteId, storage_provider: 'supabase-storage', storage_key: orphanKey,
+      original_filename: 'orphan.pdf', mime_type: 'application/pdf', size_bytes: orphanBytes.length, visibility: 'private', status: 'pending',
+      uploaded_by_member_id: owner.ownerMemberId, created_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+    });
+    if (orphanMetadataError) throw orphanMetadataError;
+    createdFileIds.push({ id: orphanId, instituteId: owner.instituteId, key: orphanKey });
+    const { error: orphanUploadError } = await adminDb().storage.from(ACADEMIC_FILE_BUCKET).upload(orphanKey, orphanBytes, { contentType: 'application/pdf' });
+    if (orphanUploadError) throw orphanUploadError;
+    expect(await cleanupUnreferencedAcademicFiles(new Date(), owner.instituteId)).toMatchObject({ inspected: 1, removed: 1 });
+    const { data: orphan, error: orphanLookupError } = await adminDb().from('shared_files').select('status,deleted_at').eq('id', orphanId).single();
+    if (orphanLookupError) throw orphanLookupError;
+    expect(orphan.status).toBe('deleted'); expect(orphan.deleted_at).not.toBeNull();
+    expect((await adminDb().storage.from(ACADEMIC_FILE_BUCKET).info(orphanKey)).error).not.toBeNull();
   }, 30_000);
 });
