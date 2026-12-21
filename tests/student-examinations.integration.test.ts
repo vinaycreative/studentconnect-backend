@@ -192,6 +192,91 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     const generalAfterPractice = await request(app).get(`${studentBase}/exams`).set(studentHeaders).expect(200);
     expect(generalAfterPractice.body.data.exams.map((row: { id: string }) => row.id)).not.toContain(practiceId);
 
+    const practiceAttemptPath = `${studentBase}/practice-tests/${practiceId}/attempts`;
+    await request(app).post(practiceAttemptPath).set(studentHeaders).send({ student_id: randomUUID() }).expect(400);
+    const practiceStart = await request(app).post(practiceAttemptPath).set(studentHeaders).send({}).expect(200);
+    const practiceAttempt1 = practiceStart.body.data.attempt;
+    const practiceQuestion = practiceStart.body.data.questions[0];
+    expect(practiceAttempt1).toMatchObject({ attempt_number: 1, status: 'in_progress' });
+    expect(practiceQuestion).toMatchObject({ id: expect.any(String), order: 0, marks: 2 });
+    expect(JSON.stringify(practiceStart.body)).not.toContain('correct_option_ids');
+    expect(JSON.stringify(practiceStart.body)).not.toContain('explanation');
+    const practiceAttemptId1 = practiceAttempt1.id as string;
+    const savedPracticeAnswer = await Promise.all([
+      request(app).put(`${practiceAttemptPath}/${practiceAttemptId1}/answers/${practiceQuestion.id}`).set(studentHeaders)
+        .send({ expected_version: 0, selected_option_ids: [questionOptionB], marked_for_review: true }),
+      request(app).put(`${practiceAttemptPath}/${practiceAttemptId1}/answers/${practiceQuestion.id}`).set(studentHeaders)
+        .send({ expected_version: 0, selected_option_ids: [questionOptionB], marked_for_review: true }),
+    ]);
+    expect(savedPracticeAnswer.map((response) => response.status).sort()).toEqual([200, 409]);
+    await request(app).put(`/v1/student/institutes/${owner.instituteId}/practice-tests/${onlineId}/attempts/${practiceAttemptId1}/answers/${practiceQuestion.id}`)
+      .set(studentHeaders).send({ expected_version: 1, selected_option_ids: [questionOptionA] }).expect(404);
+    const practiceResume = await request(app).get(`${practiceAttemptPath}/${practiceAttemptId1}`).set(studentHeaders).expect(200);
+    expect(practiceResume.body.data.attempt.id).toBe(practiceAttemptId1);
+    expect(practiceResume.body.data.questions[0].answer).toMatchObject({ selected_option_ids: [questionOptionB], version: 1, marked_for_review: true });
+    expect(JSON.stringify(practiceResume.body)).not.toContain('correct_option_ids');
+    await request(app).get(`/v1/student/institutes/${randomUUID()}/practice-tests/${practiceId}/attempts/${practiceAttemptId1}`)
+      .set(studentHeaders).expect(404);
+    const directPracticeStart = await userDb(studentToken).rpc('start_student_practice_attempt', {
+      p_institute_id: owner.instituteId, p_exam_id: practiceId, p_student_id: studentId, p_enrollment_id: enrollmentId,
+    });
+    expect(directPracticeStart.error).not.toBeNull();
+    const directPracticeAttemptUpdate = await userDb(studentToken).from('academic_exam_attempts')
+      .update({ status: 'evaluated' }).eq('institute_id', owner.instituteId).eq('id', practiceAttempt1.id).select('id');
+    expect(directPracticeAttemptUpdate.error !== null || (directPracticeAttemptUpdate.data ?? []).length === 0).toBe(true);
+    await request(app).post(`/v1/student/institutes/${owner.instituteId}/practice-tests/${onlineId}/attempts/${practiceAttemptId1}/submit`)
+      .set(studentHeaders).send({}).expect(404);
+
+    const practiceSubmit1 = await request(app).post(`${practiceAttemptPath}/${practiceAttemptId1}/submit`).set(studentHeaders).send({}).expect(200);
+    expect(practiceSubmit1.body.data.attempt).toMatchObject({ status: 'evaluated', attempt_number: 1 });
+    expect(practiceSubmit1.body.data.attempt.result).toMatchObject({ obtained_marks: 0, maximum_marks: 2, percentage: 0 });
+    expect(practiceSubmit1.body.data.questions[0]).toMatchObject({ correct_option_ids: [questionOptionA], answer: { evaluation_status: 'incorrect', awarded_marks: 0 } });
+    expect(practiceSubmit1.body.data.questions[0].explanation).toBeDefined();
+    const duplicatePracticeSubmit = await request(app).post(`${practiceAttemptPath}/${practiceAttemptId1}/submit`).set(studentHeaders).send({}).expect(200);
+    expect(duplicatePracticeSubmit.body.data.attempt.result).toEqual(practiceSubmit1.body.data.attempt.result);
+    await request(app).put(`${practiceAttemptPath}/${practiceAttemptId1}/answers/${practiceQuestion.id}`).set(studentHeaders)
+      .send({ expected_version: 1, selected_option_ids: [questionOptionA] }).expect(409);
+
+    const practiceStart2 = await request(app).post(practiceAttemptPath).set(studentHeaders).send({}).expect(200);
+    const practiceAttemptId2 = practiceStart2.body.data.attempt.id as string;
+    expect(practiceStart2.body.data.attempt.attempt_number).toBe(2);
+    expect(practiceStart2.body.data.questions[0].answer).toBeNull();
+    await request(app).put(`${practiceAttemptPath}/${practiceAttemptId2}/answers/${practiceStart2.body.data.questions[0].id}`)
+      .set(studentHeaders).send({ expected_version: 0, selected_option_ids: [questionOptionA] }).expect(200);
+    const practiceSubmit2 = await request(app).post(`${practiceAttemptPath}/${practiceAttemptId2}/submit`).set(studentHeaders).send({}).expect(200);
+    expect(practiceSubmit2.body.data.attempt.result).toMatchObject({ obtained_marks: 2, maximum_marks: 2, percentage: 100 });
+
+    const practiceReview1 = await request(app).get(`${practiceAttemptPath}/${practiceAttemptId1}/review`).set(studentHeaders).expect(200);
+    expect(practiceReview1.body.data.result.percentage).toBe(0);
+    const practiceHistory = await request(app).get(`${practiceAttemptPath}`).set(studentHeaders).expect(200);
+    expect(practiceHistory.body.data.attempts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: practiceAttemptId1, attempt_number: 1, obtained_marks: 0 }),
+      expect.objectContaining({ id: practiceAttemptId2, attempt_number: 2, obtained_marks: 2 }),
+    ]));
+    const practiceProgress = await request(app).get(`${studentBase}/practice-progress`).set(studentHeaders).expect(200);
+    expect(practiceProgress.body.data).toMatchObject({ attempt_count: expect.any(Number), completed_attempt_count: expect.any(Number) });
+    expect(practiceProgress.body.data.recent_attempts.filter((attempt: { exam_id: string }) => attempt.exam_id === practiceId).length).toBeGreaterThanOrEqual(2);
+
+    const practiceStart3 = await request(app).post(practiceAttemptPath).set(studentHeaders).send({}).expect(200);
+    expect(practiceStart3.body.data.attempt.attempt_number).toBe(3);
+    const pastDeadline = new Date(Date.now() - 60_000).toISOString();
+    const pastStart = new Date(Date.now() - 120_000).toISOString();
+    const { error: expirePracticeError } = await db.from('academic_exam_attempts')
+      .update({ started_at: pastStart, deadline_at: pastDeadline }).eq('institute_id', owner.instituteId)
+      .eq('id', practiceStart3.body.data.attempt.id);
+    if (expirePracticeError) throw expirePracticeError;
+    const expiredPracticeAttempt = await request(app).get(`${practiceAttemptPath}/${practiceStart3.body.data.attempt.id}`).set(studentHeaders).expect(200);
+    expect(expiredPracticeAttempt.body.data.attempt.status).toBe('expired');
+    await request(app).post(practiceAttemptPath).set(studentHeaders).send({}).expect(409);
+    const { data: practiceOfficialRows, error: practiceRowsError } = await db.from('academic_student_exam_results')
+      .select('source_attempt_id,attendance_status,marks_obtained').eq('institute_id', owner.instituteId).eq('exam_subject_id', practicePaperId);
+    if (practiceRowsError) throw practiceRowsError;
+    expect((practiceOfficialRows ?? []).every((row) => row.source_attempt_id === null && row.marks_obtained === null)).toBe(true);
+    const { data: practiceRankings, error: practiceRankingsError } = await db.from('academic_exam_rankings').select('id')
+      .eq('institute_id', owner.instituteId).eq('exam_id', practiceId);
+    if (practiceRankingsError) throw practiceRankingsError;
+    expect(practiceRankings ?? []).toEqual([]);
+
     const multipleOptionA = randomUUID(); const multipleOptionB = randomUUID(); const multipleOptionC = randomUUID();
     const multipleQuestion = await request(app).post(`${base}/academic-questions`).set(ownerHeaders).send({ subject_id: subjectId,
       question_type: 'multiple_choice', content: { text: 'Choose the prime numbers' },
@@ -407,6 +492,7 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     const otherActivationToken = new URL(otherLink).searchParams.get('token')!;
     await request(app).post('/v1/auth/student/activate').send({ token: otherActivationToken, password: 'StudentPassword123!' }).expect(200);
     const otherLogin = await request(app).post('/v1/auth/student/login').send({ identifier: otherAccess.body.data.login_code, password: 'StudentPassword123!' }).expect(200);
+    await request(app).get(`${practiceAttemptPath}/${practiceAttemptId1}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
     await request(app).get(`${studentBase}/exams/${offlineId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
     await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
     await request(app).get(`${studentBase}/exam-results/${attemptExamId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);

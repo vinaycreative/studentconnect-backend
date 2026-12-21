@@ -520,33 +520,39 @@ export const listPublicPlans = async (filters: {
 }): Promise<PublicPlan[]> => {
   const db = adminDb();
   const nowIso = new Date().toISOString();
-  let planQuery = db
-    .from('platform_plans')
-    .select(
-      'id, code, name, description, sort_order, created_at, platform_plan_versions!inner(id, plan_id, version_number, billing_interval, price, currency, trial_days, effective_from, status, platform_plan_entitlements(plan_version_id, feature_id, is_enabled, limit_value, platform_features(key, name, feature_type, entitlement_scope, unit, status)))',
-    )
-    .eq('status', 'active')
-    .order('sort_order', { ascending: true })
-    .order('created_at', { ascending: true })
-    .eq('platform_plan_versions.status', 'published')
-    .lte('platform_plan_versions.effective_from', nowIso)
-    .order('effective_from', { referencedTable: 'platform_plan_versions', ascending: false })
-    .order('version_number', { referencedTable: 'platform_plan_versions', ascending: false });
+  const pageSize = 500;
+  const plans: unknown[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    let planQuery = db
+      .from('platform_plans')
+      .select(
+        'id, code, name, description, sort_order, created_at, platform_plan_versions!inner(id, plan_id, version_number, billing_interval, price, currency, trial_days, effective_from, status, platform_plan_entitlements(plan_version_id, feature_id, is_enabled, limit_value, platform_features(key, name, feature_type, entitlement_scope, unit, status)))',
+      )
+      .eq('status', 'active')
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .eq('platform_plan_versions.status', 'published')
+      .lte('platform_plan_versions.effective_from', nowIso)
+      .order('effective_from', { referencedTable: 'platform_plan_versions', ascending: false })
+      .order('version_number', { referencedTable: 'platform_plan_versions', ascending: false });
 
-  if (filters.billing_interval) {
-    planQuery = planQuery.eq('platform_plan_versions.billing_interval', filters.billing_interval);
-  }
-  if (filters.currency) {
-    planQuery = planQuery.eq('platform_plan_versions.currency', filters.currency);
-  }
+    if (filters.billing_interval) {
+      planQuery = planQuery.eq('platform_plan_versions.billing_interval', filters.billing_interval);
+    }
+    if (filters.currency) {
+      planQuery = planQuery.eq('platform_plan_versions.currency', filters.currency);
+    }
+    if (filters.planCode) {
+      planQuery = planQuery.eq('code', filters.planCode.trim().toLowerCase());
+    }
 
-  if (filters.planCode) {
-    planQuery = planQuery.eq('code', filters.planCode.trim().toLowerCase());
+    const { data, error } = await planQuery.range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    plans.push(...(data ?? []));
+    if ((data ?? []).length < pageSize) break;
   }
-
-  const { data: plans, error: planErr } = await planQuery;
-  if (planErr) throw planErr;
-  if (!plans || plans.length === 0) return [];
+  if (!plans.length) return [];
 
   // Supabase relationship inference is regenerated from the local schema. Keep
   // the nested public projection explicit so catalog size never expands an IN URL.
