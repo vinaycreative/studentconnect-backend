@@ -64,7 +64,7 @@ export const createStudentCompetitiveAttemptRouter = (): Router => {
     return [...new Set((roster ?? []).map((row) => row.enrollment_id))];
   };
 
-  const loadAttempt = async (instituteId: string, examId: string, attemptId: string, studentId: string) => {
+  const loadAttempt = async (instituteId: string, examId: string, attemptId: string, studentId: string, reviewOnly = false) => {
     const db = adminDb();
     const { data: attemptData, error: attemptError } = await db.from('academic_exam_attempts')
       .select('id,institute_id,exam_id,enrollment_id,student_id,attempt_number,status,started_at,deadline_at,submitted_at,evaluated_at,question_order,option_order,total_questions,attempted_questions,correct_answers,incorrect_answers,unanswered_questions,maximum_marks,obtained_marks,percentage')
@@ -90,6 +90,8 @@ export const createStudentCompetitiveAttemptRouter = (): Router => {
     const examClosed = exam.status === 'completed' || exam.status === 'cancelled'
       || Boolean(exam.availability_ends_at && Date.parse(exam.availability_ends_at) <= now.getTime());
     const answersAllowed = examClosed && areAnswersVisible(exam, exam.answer_visibility as AnswerVisibility, completed, now);
+    if (reviewOnly && !completed) throw new AppError(409, 'STUDENT_EXAM_REVIEW_NOT_AVAILABLE', 'Answer review is available after the attempt is finalized');
+    if (reviewOnly && !answersAllowed) throw new AppError(403, 'STUDENT_EXAM_REVIEW_NOT_AVAILABLE', 'Answer review is not available yet');
     const questions = questionIds.flatMap((id, questionIndex) => {
       const snapshot = snapshotById.get(id);
       if (!snapshot) return [];
@@ -161,6 +163,13 @@ export const createStudentCompetitiveAttemptRouter = (): Router => {
       if (finalizeError) parseRpcError(finalizeError, 'ATTEMPT_LOOKUP_FAILED');
     }
     res.status(200).json({ data: await loadAttempt(instituteId, examId, attemptId, studentId) });
+  });
+
+  router.get('/institutes/:instituteId/exams/:examId/attempts/:attemptId/review', requireStudentAcademicContext, async (req, res) => {
+    const instituteId = uuid.parse(req.params.instituteId); const examId = uuid.parse(req.params.examId); const attemptId = uuid.parse(req.params.attemptId);
+    const studentId = req.studentInstituteContext!.studentId;
+    const payload = await loadAttempt(instituteId, examId, attemptId, studentId, true);
+    res.status(200).json({ data: payload });
   });
 
   router.put('/institutes/:instituteId/exams/:examId/attempts/:attemptId/answers/:questionId', requireStudentAcademicContext, async (req, res) => {
