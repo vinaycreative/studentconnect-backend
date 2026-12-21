@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-19 — Student Notifications & Event Integration is implemented locally on `feat/sp-be-19-student-notifications-events`. Notification list/count/read APIs support institute/category/read-state filtering, pagination, per-institute counts and expiry exclusion under student RLS. Forward migrations `20261222100000` and `20261222110000` add idempotent event triggers for existing academic and financial transitions and were applied locally without reset. Student-auth/examination coverage, material publication (2/2), and fee payment/receipt (1/1) tests pass. Typecheck, lint and build pass. Full suite: 69/70 files and 226/227 tests pass; the known `tests/platform-plans.integration.test.ts:317` public catalog assertion fails. No announcement entity or background worker exists; reminder timing is unresolved. Direct assertions for remaining event trigger types are still pending. See `docs/features/sp-be-19-student-notifications-events.md`.
+SP-BE-20 — Student Dashboard API Readiness is implemented locally on `feat/sp-be-20-dashboard-api-readiness`. `GET /v1/student/institutes/:instituteId/dashboard` provides bounded institute-scoped profile, enrollment, schedule, attendance, assignment, exam/result, finance and notification summaries with independent academic/fees entitlements. Announcements are explicitly unavailable because no backend announcement model/API exists. The focused Student Portal integration test passes; typecheck, lint and build pass. Full suite: 69/70 files and 226/227 tests pass, with the established `tests/platform-plans.integration.test.ts:317` public catalog assertion failure. See `docs/features/sp-be-20-student-dashboard-api-readiness.md` and `docs/api/student-portal.md`.
 
 ## Pending
 
@@ -55,7 +55,7 @@ SP-BE-19 — Student Notifications & Event Integration is implemented locally on
 
 ## Next Action
 
-Review direct assertions for the remaining notification event triggers and resolve or accept the known platform plans public catalog failure before final closure.
+Review the known platform plans public catalog assertion failure separately, then proceed to the next Student Portal milestone task.
 
 ## Blockers
 

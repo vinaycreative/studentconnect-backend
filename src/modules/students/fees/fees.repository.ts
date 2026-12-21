@@ -407,7 +407,7 @@ export async function summarizeStudentFinances(
   const db = userDb(token);
   const { data: agreements, error } = await db
     .from('student_fee_agreements')
-    .select(`${agreementFields},student_enrollments!inner(student_id)`)
+    .select(`${agreementFields},student_enrollments!inner(student_id,course_id)`)
     .eq('institute_id', instituteId)
     .eq('student_enrollments.student_id', studentId);
   if (error) throw error;
@@ -428,6 +428,8 @@ export async function summarizeStudentFinances(
       paid_amount: '0.00',
       outstanding_balance: '0.00',
       overdue_amount: '0.00',
+      upcoming_installments: [],
+      overdue_installments: [],
       unallocated_credit: '0.00',
       next_due_date: null as string | null,
     };
@@ -449,6 +451,8 @@ export async function summarizeStudentFinances(
   let overdueTotal = 0;
   let unallocatedTotal = 0;
   let nextDueDate: string | null = null;
+  const upcomingInstallments: Array<{ agreement_id: string; installment_id: string; due_date: string; amount: string; course_id: string | null }> = [];
+  const overdueInstallments: Array<{ agreement_id: string; installment_id: string; due_date: string; amount: string; course_id: string | null }> = [];
   const currencies = new Set<string>();
 
   for (const row of rows) {
@@ -479,6 +483,13 @@ export async function summarizeStudentFinances(
     ) {
       nextDueDate = detail.financial_summary.next_due_date;
     }
+    for (const installment of detail.installments) {
+      const installmentRecord = installment as unknown as Record<string, unknown>;
+      if (Number(installment.outstanding_amount) <= 0 || installmentRecord.superseded_at) continue;
+      const item = { agreement_id: id, installment_id: String(installmentRecord.id), due_date: String(installmentRecord.due_date), amount: installment.outstanding_amount, course_id: (row.student_enrollments as { course_id?: string } | undefined)?.course_id ?? null };
+      if (installment.due_status === 'overdue') overdueInstallments.push(item);
+      else upcomingInstallments.push(item);
+    }
   }
 
   return {
@@ -494,6 +505,8 @@ export async function summarizeStudentFinances(
     paid_amount: asMoney(paidTotal),
     outstanding_balance: asMoney(outstandingTotal),
     overdue_amount: asMoney(overdueTotal),
+    upcoming_installments: upcomingInstallments.sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 5),
+    overdue_installments: overdueInstallments.sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 5),
     unallocated_credit: asMoney(unallocatedTotal),
     next_due_date: nextDueDate,
   };

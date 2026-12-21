@@ -57,6 +57,16 @@ suite('student fee portal APIs (local Supabase integration)', () => {
     const token = studentLogin.body.data.access_token as string;
     const base = `/v1/student/institutes/${refs.instituteId}`;
 
+    const dashboard = await request(app).get(`${base}/dashboard`).set('authorization', `Bearer ${token}`).expect(200);
+    expect(dashboard.body.data).toMatchObject({
+      institute: { id: refs.instituteId, name: expect.any(String), timezone: expect.any(String) },
+      student: { id: studentId, student_code: expect.any(String) },
+      finances: { enabled: true, summary: { outstanding_balance: expect.any(String), overdue_amount: expect.any(String), upcoming_installments: expect.any(Array), overdue_installments: expect.any(Array) } },
+      notifications: { recent: expect.any(Array), unread_count: expect.any(Number) },
+      announcements: { available: false, items: [] },
+    });
+    expect(dashboard.body.data.student.id).toBe(studentId);
+
     const summary = await request(app).get(`${base}/fee-summary`).set('authorization', `Bearer ${token}`).expect(200);
     expect(summary.body.data).toMatchObject({ currency: 'INR', total_agreed_fees: '1375.00', effective_fee_amount: '1425.00', total_paid_amount: '175.00', outstanding_balance: '1250.00', overdue_amount: '353.57', upcoming_installment_amount: '896.43', upcoming_installment_due_date: tomorrow });
     expect(summary.body.data.course_summaries).toHaveLength(2);
@@ -132,6 +142,9 @@ suite('student fee portal APIs (local Supabase integration)', () => {
     await request(app).patch(accessUrl).set('authorization', `Bearer ${ownerToken}`).send({ restricted: true }).expect(200);
     const restricted = await request(app).get(`${base}/fee-summary`).set('authorization', `Bearer ${token}`).expect(403);
     expect(restricted.body.error.code).toBe('STUDENT_MEMBERSHIP_RESTRICTED');
+    const restrictedDashboard = await request(app).get(`${base}/dashboard`).set('authorization', `Bearer ${token}`).expect(403);
+    expect(restrictedDashboard.body.error.code).toBe('STUDENT_MEMBERSHIP_RESTRICTED');
+    await request(app).get(`/v1/student/institutes/${randomUUID()}/dashboard`).set('authorization', `Bearer ${token}`).expect(404);
     await request(app).patch(accessUrl).set('authorization', `Bearer ${ownerToken}`).send({ restricted: false }).expect(200);
   }, 45_000);
 });

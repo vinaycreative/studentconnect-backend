@@ -6,6 +6,14 @@ All routes require a Student Portal access token, an institute-specific active s
 
 - `GET /v1/student/institutes/:instituteId/context` returns the existing institute, enrollment, course, branch and batch summary. Use it for academic context rather than repeating enrollment details in the profile response.
 
+## Dashboard
+
+- `GET /v1/student/institutes/:instituteId/dashboard` returns a bounded institute-scoped summary for the authenticated student. It includes student/institute branding, active or on-hold enrollments with current batch assignments, today's and the next 14 days of non-cancelled lectures, the last 30 days of attendance, pending assignment deadlines, upcoming roster-eligible examinations, visible recent official results, reconciled fee balances and up to five upcoming and overdue installments, five recent notifications and the institute unread count.
+- Dashboard access requires `student_portal.enabled`. Academic information is independently gated by `academic.enabled`; fees are independently gated by `fees.enabled`. A disabled block is returned with `enabled: false` and its data is omitted. Notifications are filtered to the selected institute and only include categories allowed by the current module entitlements.
+- Dashboard date boundaries use the institute timezone. Lecture, assignment, exam, result and finance data are drawn from the authenticated student's institute-owned records and existing module visibility and calculation rules. Detailed module contracts remain authoritative for full histories and details.
+- `announcements.available` is `false` because no institute announcement API or publication model exists yet. The `items` array is empty as an explicit unsupported capability; it does not represent an announcement query result.
+- Frontends should request the dashboard after selecting an institute, render each enabled block independently, treat absent/empty collections as empty states, and omit announcement UI while `available` is false. Use existing module endpoints for filters, pagination and detail screens.
+
 ## Student profile
 
 - `GET /v1/student/institutes/:instituteId/profile` returns `{ data: { profile, institute, branches } }`.
