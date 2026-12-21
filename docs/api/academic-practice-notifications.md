@@ -21,13 +21,13 @@ Scores and answer keys follow the exam's configured `result_visibility` and `ans
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/v1/student/notifications` | Paginated own notifications; optional `unread_only=true|false` |
-| GET | `/v1/student/notifications/unread-count` | Own unread count |
-| PATCH | `/v1/student/notifications/:notificationId/read` | Mark one own notification read |
-| POST | `/v1/student/notifications/read` | Mark up to 100 own notification IDs read |
-| POST | `/v1/student/notifications/read-all` | Mark all own notifications read |
+| GET | `/v1/student/notifications` | Paginated own notifications; optional `institute_id`, `category`, `read_status=all|read|unread`, and legacy `unread_only=true|false` |
+| GET | `/v1/student/notifications/unread-count` | Own unread count; optional `institute_id` and `category`; returns per-institute counts |
+| PATCH | `/v1/student/notifications/:notificationId/read?institute_id=...` | Mark one own, unexpired notification read; institute selector is optional for legacy multi-institute callers |
+| POST | `/v1/student/notifications/read` | Mark up to 100 own, unexpired notification IDs read; optional `institute_id` in the body |
+| POST | `/v1/student/notifications/read-all?institute_id=...` | Mark all own, unexpired notifications read, optionally for one institute |
 
-Database RLS scopes reads and `read_at` writes to linked profiles. Notification navigation data is a resource pointer and does not grant access.
+Notification filtering is applied before pagination. Expired records are excluded from lists, unread counts and read mutations. Academic notifications require the selected institute's academic entitlement; financial notifications require its fees entitlement. All notification reads and writes use the student's RLS-bound token and are scoped to the authenticated student profile in each institute. Notification navigation data is a resource pointer and does not grant access.
 
 ## CRM analytics endpoint
 
@@ -35,6 +35,6 @@ Database RLS scopes reads and `read_at` writes to linked profiles. Notification 
 
 ## Notifications implemented
 
-Scheduling an exam creates one in-app event per active linked student in the frozen eligible roster. Practice publication uses `practice_test_available`; online competitive uses `online_exam_published`; offline uses `exam_scheduled`. Official result publication emits `results_published`. Stable per-student event keys and unique partial indexes make retries idempotent; notification insertion shares the schedule/result transaction.
+Scheduling an exam creates one in-app event per active linked student in the frozen eligible roster. Practice publication uses `practice_test_available`; online competitive uses `online_exam_published`; offline uses `exam_scheduled`. Official result publication emits `results_published`. SP-BE-19 adds transactional events for material and assignment publication, assignment deadline/evaluation updates, lecture cancellation/rescheduling, exam schedule/cancellation updates, published competitive rankings, reward status changes, fee agreement availability, installment due-date changes, recorded payments, receipts, adjustments and refunds. Student audiences use existing targets, enrollment, batch assignment, exam roster and ranking records. Messages avoid marks, payment amounts, references and private notes. Stable event keys and unique indexes make retries idempotent.
 
-Reminders, reschedule/cancel notices and practice attempt completion notices are not implemented yet. Student sign-in/token issuance and transactional attempt start/answer/submit APIs are still required for end-to-end Student Portal use.
+No institute announcement entity or student announcement publication route exists in the current schema. Reminder timing and a general background notification worker remain unavailable; institute reminder settings are configuration only. No reminder scheduler or external delivery provider is added here. Student sign-in/token issuance and transactional attempt start/answer/submit APIs remain outside this notification task.

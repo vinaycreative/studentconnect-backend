@@ -112,6 +112,17 @@ describeLive('BE-09 academic materials API (local Supabase integration)', () => 
     const studentLogin = await request(app).post('/v1/auth/student/login').send({ identifier: access.body.data.login_code, password: 'StudentPassword123!' }).expect(200);
     const studentToken = studentLogin.body.data.access_token as string;
     const studentBase = `/v1/student/institutes/${owner.instituteId}`;
+    const announcedMaterial = await request(app).post(`${base}/academic-materials`).set(authHeader).send({
+      title: 'Published portal notice', resource_type: 'external_link', external_url: 'https://example.edu/notice',
+    }).expect(201);
+    const announcedMaterialId = announcedMaterial.body.data.material.id as string;
+    createdMaterialIds.push(announcedMaterialId);
+    await request(app).put(`${base}/academic-materials/${announcedMaterialId}/targets`).set(authHeader).send({ targets: [{ course_id: course.id }] }).expect(200);
+    await request(app).post(`${base}/academic-materials/${announcedMaterialId}/publish`).set(authHeader).send({}).expect(200);
+    const materialNotice = await request(app).get('/v1/student/notifications?category=academic_material_published').set({ Authorization: `Bearer ${studentToken}` }).expect(200);
+    expect(materialNotice.body.data.notifications).toEqual(expect.arrayContaining([
+      expect.objectContaining({ notification_type: 'academic_material_published', action_data: expect.objectContaining({ resource_id: announcedMaterialId }) }),
+    ]));
     const portalMaterials = await request(app).get(`${studentBase}/academic-materials?course_id=${course.id}&search=Course&limit=1`).set({ Authorization: `Bearer ${studentToken}` }).expect(200);
     expect(portalMaterials.body.data.pagination.total).toBe(1);
     expect(portalMaterials.body.data.materials[0]).toMatchObject({ id: materialId, title: 'Course handbook', resource_url: 'https://example.edu/handbook', courses: [expect.objectContaining({ id: course.id })], branches: [expect.objectContaining({ id: owner.mainBranchId })], attachments: [] });
@@ -135,6 +146,7 @@ describeLive('BE-09 academic materials API (local Supabase integration)', () => 
     expect(studentDownload.body.data.expires_in_seconds).toBe(60);
     expect((await fetch(studentDownload.body.data.url as string)).ok).toBe(true);
 
+    await request(app).post(`${base}/academic-materials/${announcedMaterialId}/unpublish`).set(authHeader).send({}).expect(200);
     await request(app).post(`${base}/academic-materials/${materialId}/unpublish`).set(authHeader).send({}).expect(200);
     const portalAfterUnpublish = await request(app).get(`${studentBase}/academic-materials`).set({ Authorization: `Bearer ${studentToken}` }).expect(200);
     expect(portalAfterUnpublish.body.data.materials.map((row: { id: string }) => row.id)).not.toContain(materialId);

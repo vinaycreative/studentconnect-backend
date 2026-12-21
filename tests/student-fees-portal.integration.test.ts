@@ -67,7 +67,17 @@ suite('student fee portal APIs (local Supabase integration)', () => {
     expect(agreementResponse.body.data.agreement).toMatchObject({ id: firstAgreementId, base_amount: '1000.00', discount_amount: '100.00', scholarship_amount: '50.00', additional_charges: [{ name: 'Lab', amount: '25.00' }], agreed_amount: '875.00', effective_amount: '925.00', agreement_status: 'overdue', enrollment: { course: { id: courses[0]!.id } } });
     expect(agreementResponse.body.data.agreement).not.toHaveProperty('notes');
     expect(agreementResponse.body.data.agreement).not.toHaveProperty('agreed_by');
-    await request(app).post(`/v1/institutes/${refs.instituteId}/fee-agreements/${secondAgreementId}/payments`).set('authorization', `Bearer ${ownerToken}`).send({ branch_id: refs.mainBranchId, amount: 500, payment_method: 'bank_transfer', idempotency_key: `sf-complete-payment-${suffix}` }).expect(201);
+    const completedPayment = await request(app).post(`/v1/institutes/${refs.instituteId}/fee-agreements/${secondAgreementId}/payments`).set('authorization', `Bearer ${ownerToken}`).send({ branch_id: refs.mainBranchId, amount: 500, payment_method: 'bank_transfer', idempotency_key: `sf-complete-payment-${suffix}` }).expect(201);
+    const paymentNotification = await request(app).get(`/v1/student/notifications?institute_id=${refs.instituteId}&category=payment_confirmed`).set('authorization', `Bearer ${token}`).expect(200);
+    expect(paymentNotification.body.data.notifications).toEqual(expect.arrayContaining([
+      expect.objectContaining({ notification_type: 'payment_confirmed', message: 'Your payment has been recorded.', action_data: expect.objectContaining({ resource_id: secondAgreementId }) }),
+    ]));
+    expect(JSON.stringify(paymentNotification.body.data.notifications)).not.toContain('500.00');
+    const receiptNotification = await request(app).get(`/v1/student/notifications?institute_id=${refs.instituteId}&category=receipt_available`).set('authorization', `Bearer ${token}`).expect(200);
+    expect(receiptNotification.body.data.notifications).toEqual(expect.arrayContaining([
+      expect.objectContaining({ notification_type: 'receipt_available', action_data: expect.objectContaining({ resource_id: secondAgreementId }) }),
+    ]));
+    expect(completedPayment.body.data.payment.status).toBe('recorded');
     const paidAgreement = await request(app).get(`${base}/fee-agreements/${secondAgreementId}`).set('authorization', `Bearer ${token}`).expect(200);
     expect(paidAgreement.body.data.agreement).toMatchObject({ agreement_status: 'paid', financial_summary: { paid_amount: '500.00', outstanding_balance: '0.00' } });
 

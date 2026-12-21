@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-18 — Student Academic Performance & Progress is implemented on `feat/sp-be-18-student-academic-performance`. Added student-scoped overview, course and subject performance APIs with institute-local monthly trends. Summaries reuse existing attendance rules, evaluated assignment data, published/visible examination calculations and practice attempt visibility; course enrollments remain separate and no combined score is invented. All reads require student institute context and `academic.enabled`, and use the authenticated institute profile/enrollment IDs. No migration or frontend change. Student performance and CRM academic reporting integration tests pass; typecheck, lint and build pass. Full backend suite: 69/70 files and 226/227 tests passed; the established platform plans catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. See `docs/features/sp-be-18-student-academic-performance.md`.
+SP-BE-19 — Student Notifications & Event Integration is implemented locally on `feat/sp-be-19-student-notifications-events`. Notification list/count/read APIs support institute/category/read-state filtering, pagination, per-institute counts and expiry exclusion under student RLS. Forward migrations `20261222100000` and `20261222110000` add idempotent event triggers for existing academic and financial transitions and were applied locally without reset. Student-auth/examination coverage, material publication (2/2), and fee payment/receipt (1/1) tests pass. Typecheck, lint and build pass. Full suite: 69/70 files and 226/227 tests pass; the known `tests/platform-plans.integration.test.ts:317` public catalog assertion fails. No announcement entity or background worker exists; reminder timing is unresolved. Direct assertions for remaining event trigger types are still pending. See `docs/features/sp-be-19-student-notifications-events.md`.
 
 ## Pending
 
@@ -55,7 +55,7 @@ SP-BE-18 — Student Academic Performance & Progress is implemented on `feat/sp-
 
 ## Next Action
 
-SP-BE-18 is implemented and locally verified on its feature branch. The one full-suite failure remains at `tests/platform-plans.integration.test.ts:317`.
+Review direct assertions for the remaining notification event triggers and resolve or accept the known platform plans public catalog failure before final closure.
 
 ## Blockers
 

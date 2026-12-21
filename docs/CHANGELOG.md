@@ -2,6 +2,10 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+## 2026-12-22
+
+- Implemented SP-BE-19 student notification filtering and read operations across eligible institute memberships, including category/read-state filters, per-institute unread counts, pagination and expiry checks. Added forward transactional notification triggers for existing academic and financial lifecycle events and documented announcement/reminder limitations. Local migrations applied without reset. Focused student-auth/examination, material publication and fee payment/receipt tests pass; typecheck, lint and build pass. Full suite: 69/70 files and 226/227 tests pass, with the established public plan catalog assertion failing at `tests/platform-plans.integration.test.ts:317`. The less-common trigger transitions still need direct event assertions and notification delivery has no outbox worker. No remote database operations. See `features/sp-be-19-student-notifications-events.md`.
+
 ## 2026-12-21
 
 - Implemented SP-BE-18 Student Academic Performance & Progress on `feat/sp-be-18-student-academic-performance`. Added authenticated overview, course and subject performance reads with date/course filtering and institute-local attendance, assignment, examination and practice trends. Reuses existing finalized attendance calculations, assignment evaluation states, authoritative examination calculator/result visibility and SP-BE-15 practice visibility; data stays associated with the student's own enrollments and no combined performance score is calculated. Multi-enrollment student integration and BE-13 CRM academic reporting regression pass. Typecheck, lint and build pass. Full suite: 69/70 files and 226/227 tests passed; the established platform plans public catalog assertion failed at `tests/platform-plans.integration.test.ts:317`. No migration or frontend change. See `features/sp-be-18-student-academic-performance.md`.
