@@ -218,6 +218,7 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     expect(directFinalizeRpc.error).not.toBeNull();
     await request(app).get(`/v1/student/institutes/${randomUUID()}/exams/${attemptExamId}/attempts/${attemptId}`).set(studentHeaders).expect(404);
     expect(starts[0]!.body.data.questions).toHaveLength(2);
+    await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/review`).set(studentHeaders).expect(409);
     expect(JSON.stringify(starts[0]!.body.data)).not.toContain('correct_option_ids');
     expect(JSON.stringify(starts[0]!.body.data)).not.toContain('is_correct');
     await request(app).post(`${base}/academic-exams/${attemptExamId}/cancel`).set(ownerHeaders).send({ reason: 'Fixture cancellation after attempt start' }).expect(200);
@@ -256,6 +257,32 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     const repeatedSubmit = await request(app).post(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/submit`).set(studentHeaders).send({}).expect(200);
     expect(repeatedSubmit.body.data.attempt.result).toMatchObject({ obtained_marks: 2.5, maximum_marks: 5, percentage: 50 });
     expect(repeatedSubmit.body.data.questions[0]).toHaveProperty('correct_option_ids');
+    const reviewed = await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/review`).set(studentHeaders).expect(200);
+    expect(reviewed.body.data.questions[0]).toHaveProperty('correct_option_ids');
+    expect(reviewed.body.data.attempt.result).toMatchObject({ obtained_marks: 2.5, maximum_marks: 5, percentage: 50 });
+    const officialScores = await request(app).get(`${studentBase}/exam-results?course_id=${courseId}`).set(studentHeaders).expect(200);
+    expect(officialScores.body.data.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({ exam_id: attemptExamId, attempt_id: attemptId, examination_type: 'online_competitive', obtained_marks: 2.5, percentage: 50 }),
+    ]));
+    const scoreDetails = await request(app).get(`${studentBase}/exam-results/${attemptExamId}`).set(studentHeaders).expect(200);
+    expect(scoreDetails.body.data.results[0]).toMatchObject({ attempt_id: attemptId, obtained_marks: 2.5, maximum_marks: 5, percentage: 50 });
+    const directStudentResults = await userDb(studentToken).from('academic_student_exam_results').select('id').eq('institute_id', owner.instituteId);
+    expect(directStudentResults.data ?? []).toEqual([]);
+    const { data: offlinePapers, error: offlinePaperError } = await db.from('academic_exam_subjects').select('id').eq('institute_id', owner.instituteId).eq('exam_id', offlineId);
+    if (offlinePaperError || !offlinePapers?.length) throw offlinePaperError ?? new Error('Offline paper missing');
+    const { error: marksError } = await db.from('academic_student_exam_results').update({ attendance_status: 'present', marks_obtained: 45 }).eq('institute_id', owner.instituteId).eq('enrollment_id', enrollmentId).eq('exam_subject_id', offlinePapers[0]!.id);
+    if (marksError) throw marksError;
+    const publishedAt = new Date().toISOString();
+    const { error: publishedExamError } = await db.from('academic_exams').update({ status: 'completed', scheduled_at: publishedAt, scheduled_by: owner.ownerMemberId,
+      started_at: publishedAt, started_by: owner.ownerMemberId, completed_at: publishedAt, completed_by: owner.ownerMemberId,
+      results_published_at: publishedAt, results_published_by: owner.ownerMemberId }).eq('institute_id', owner.instituteId).eq('id', offlineId);
+    if (publishedExamError) throw publishedExamError;
+    const publishedOfflineResults = await request(app).get(`${studentBase}/exam-results?course_id=${courseId}&exam_type=unit_test`).set(studentHeaders).expect(200);
+    expect(publishedOfflineResults.body.data.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({ exam_id: offlineId, examination_type: 'offline', obtained_marks: 45, maximum_marks: 60, percentage: 75, result_status: 'passed', publication_status: 'published' }),
+    ]));
+    const publishedOfflineDetail = await request(app).get(`${studentBase}/exam-results/${offlineId}`).set(studentHeaders).expect(200);
+    expect(publishedOfflineDetail.body.data.results[0]).toMatchObject({ enrollment_id: enrollmentId, obtained_marks: 45, maximum_marks: 60, percentage: 75, result_status: 'passed' });
     await request(app).post(`${studentBase}/exams/${attemptExamId}/attempts`).set(studentHeaders).send({}).expect(409);
     const { data: officialRows, error: officialRowsError } = await db.from('academic_student_exam_results')
       .select('marks_obtained,source_attempt_id,attendance_status').eq('institute_id', owner.instituteId).eq('source_attempt_id', attemptId);
@@ -289,6 +316,13 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     const expiredAttempt = await request(app).get(`${studentBase}/exams/${expiryExamId}/attempts/${expiryAttemptId}`).set(studentHeaders).expect(200);
     expect(expiredAttempt.body.data.attempt.status).toBe('expired');
     expect(expiredAttempt.body.data.attempt.result).toMatchObject({ obtained_marks: 0, maximum_marks: 5, unanswered_questions: 2 });
+    await request(app).get(`${studentBase}/exams/${expiryExamId}/attempts/${expiryAttemptId}/review`).set(studentHeaders).expect(403);
+    const closedAt = new Date().toISOString();
+    const { error: closeExpiryExamError } = await db.from('academic_exams').update({ status: 'completed', started_at: closedAt, started_by: owner.ownerMemberId,
+      completed_at: closedAt, completed_by: owner.ownerMemberId }).eq('institute_id', owner.instituteId).eq('id', expiryExamId);
+    if (closeExpiryExamError) throw closeExpiryExamError;
+    const releasedReview = await request(app).get(`${studentBase}/exams/${expiryExamId}/attempts/${expiryAttemptId}/review`).set(studentHeaders).expect(200);
+    expect(releasedReview.body.data.questions[0]).toHaveProperty('correct_option_ids');
     await request(app).post(`${studentBase}/exams/${expiryExamId}/attempts`).set(studentHeaders).send({}).expect(409);
 
     const otherAdmission = await request(app).post(`${base}/admissions`).set(ownerHeaders).send({ course_id: courseId, branch_id: owner.mainBranchId,
@@ -302,5 +336,7 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     const otherLogin = await request(app).post('/v1/auth/student/login').send({ identifier: otherAccess.body.data.login_code, password: 'StudentPassword123!' }).expect(200);
     await request(app).get(`${studentBase}/exams/${offlineId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
     await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
+    await request(app).get(`${studentBase}/exam-results/${attemptExamId}`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
+    await request(app).get(`${studentBase}/exams/${attemptExamId}/attempts/${attemptId}/review`).set({ Authorization: `Bearer ${otherLogin.body.data.access_token}` }).expect(404);
   }, 60_000);
 });
