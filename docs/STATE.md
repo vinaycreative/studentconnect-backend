@@ -41,6 +41,8 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
+SP-BE-07 — Student Courses, Batches & Lecture Schedule APIs are implemented on `feat/sp-be-07-student-academic-reads`. Added own-enrollment course/detail and effective batch assignment reads, recurring timetable reads, actual lecture schedule reads, and institute/branch holiday reads. Academic routes use student context with `academic.enabled`; historical lecture access follows effective enrollment and batch date windows. Reads do not generate or alter lectures. Focused integration tests (4), typecheck, lint, and build pass. Full suite: 66 files / 220 tests pass; the same existing platform plans public catalog assertion failed. See `docs/features/sp-be-07-student-courses-batches-lecture-schedule.md`.
+
 SP-BE-06 — Student Profile & Digital ID Card APIs are implemented on `feat/sp-be-06-student-profile-id-cards`. Added institute-scoped own-profile and active-card retrieval using the SP-BE-05 student context middleware. Profile fields are allowlisted, branches derive from active/on-hold enrollments, and the active card returns its persisted CRM scanner token using Code128. Missing/revoked cards return `card: null`; no migration or frontend change was needed. Focused Student Portal tests (4), typecheck, lint, and build pass. Full suite: 66 files / 220 tests pass and one pre-existing platform plans public catalog assertion fails, matching the SP-BE-04 baseline report. CRM card/scanner regression tests pass. See `docs/features/sp-be-06-student-profile-id-cards.md`.
 
 SP-BE-04 — Student Account Management API Refactoring is implemented on `feat/sp-be-04-student-account-management-api-refactor`. CRM lifecycle routes now live under the institute student management API with institute authentication, context, subscription, and `student.profiles.manage` authorization. Existing lifecycle service behavior and contracts are retained; old `/v1/auth/student/manage` routes are removed. The local server was a stale process from an earlier backend version; restarting it with the current checkout made the canonical endpoints resolve. Lifecycle integration tests (4) pass, as do typecheck, lint, and build. Full suite: 66 files passed, 1 failed (220/221 tests); the platform plans public catalog assertion is the same issue reproduced on pre-SP-BE-02 baseline `9317d7d`. No SP-BE-04 migration or frontend code change was made; see `docs/features/sp-be-04-student-account-management-api-refactor.md`.
@@ -65,7 +67,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal self-service APIs beyond authentication, Website (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-07 read APIs, Website (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
@@ -73,7 +75,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 
 ## Next Action
 
-Review the isolated platform plan catalog test failure in a test-maintenance task. SP-BE-04 implementation and local API verification are complete; await the user's next task.
+Review the existing platform plan public catalog test failure in a test-maintenance task. SP-BE-07 implementation is complete on its feature branch; focused tests and static checks pass, with the full suite's one unrelated catalog assertion still failing.
 
 ## Blockers
 

@@ -1,6 +1,6 @@
 # Student Portal Read APIs
 
-All routes require a Student Portal access token, an institute-specific active student membership, an active institute, eligible subscription and `student_portal.enabled`. Profile and ID-card reads resolve the student from the authenticated identity and selected institute.
+All routes require a Student Portal access token, an institute-specific active student membership, an active institute, eligible subscription and `student_portal.enabled`. Profile and academic reads resolve the student from the authenticated identity and selected institute. Academic routes also require `academic.enabled`.
 
 ## Institute context
 
@@ -20,3 +20,19 @@ All routes require a Student Portal access token, an institute-specific active s
 - Revoked card identifiers are never returned by this endpoint. Replaced cards are revoked by the existing CRM operation; only the replacement's active token is returned.
 - Code 128 is the current default. The database has no persisted barcode-format configuration, so this contract does not advertise QR or “both”. A future selectable format requires a minimal institute settings field and validation contract before those formats are returned.
 - `card_token` is the exact value accepted by the existing CRM attendance scanner. Do not derive it from a student ID or code.
+
+## Courses and batches
+
+- `GET /v1/student/institutes/:instituteId/courses` returns the authenticated student's institute-specific enrollment records, course and branch details, and batch assignments. Multiple concurrent enrollments are returned independently.
+- `GET /v1/student/institutes/:instituteId/courses/:courseId` returns course details, course subjects, owned enrollment records and their effective dated batch assignment history. A course without an enrollment for this student returns `STUDENT_COURSE_NOT_FOUND`.
+- `GET /v1/student/institutes/:instituteId/batches?course_id=:courseId` lists the student's own current, past and future batch assignments. The course filter is optional.
+- `GET /v1/student/institutes/:instituteId/batches/:batchId` returns a batch only when at least one of this student's enrollment assignments references it. It includes associated course/branch, assignment date boundaries and faculty assignment history.
+- Faculty projections include name, photo, professor code, subject and assignment dates/status. Internal member contact and administrative batch fields are omitted.
+
+## Timetables, lectures and holidays
+
+- `GET /v1/student/institutes/:instituteId/timetables?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD[&course_id=:courseId][&batch_id=:batchId]` returns active recurring weekly timetable records. It does not generate lectures.
+- `GET /v1/student/institutes/:instituteId/lectures?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD[&course_id=:courseId][&batch_id=:batchId]` returns actual persisted lecture occurrences, including cancelled and rescheduled records. Both date filters are required and inclusive in the institute timezone. Invalid ranges are rejected.
+- `GET /v1/student/institutes/:instituteId/holidays[?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD][&course_id=:courseId]` returns institute-wide holidays plus holidays for the student's enrolled branches. Holiday date filters are inclusive and optional.
+- Lecture access is checked against the student's enrollment and batch assignment window at the lecture's institute-local date. Reads only select existing timetable, lecture and holiday records; no academic rows are created or changed.
+- Schedule results include the institute timezone. Lecture projections contain subject, faculty, batch, course, branch, location, start/end timestamps and status. Lecture notes and cancellation reasons are omitted.
