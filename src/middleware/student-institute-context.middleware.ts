@@ -4,12 +4,10 @@ import { adminDb } from '../config/db.js';
 import { AppError } from './error.middleware.js';
 import { subscriptionsService } from '../modules/platform/subscriptions/index.js';
 
-export const createRequireStudentInstituteContext = () => async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
-  const instituteId = z.uuid('Invalid institute ID').parse(req.params.instituteId);
-  if (!req.studentAuth) throw new AppError(401, 'UNAUTHENTICATED', 'Student authentication required');
+export async function resolveStudentInstituteContext(authId: string, instituteId: string, requiredFeature?: string) {
   const db = adminDb();
   const [{ data: student, error: studentError }, { data: institute, error: instituteError }] = await Promise.all([
-    db.from('students').select('id,student_code,status').eq('institute_id', instituteId).eq('auth_id', req.studentAuth.authId).maybeSingle(),
+    db.from('students').select('id,student_code,status').eq('institute_id', instituteId).eq('auth_id', authId).maybeSingle(),
     db.from('institutes').select('id,status').eq('id', instituteId).maybeSingle(),
   ]);
   if (studentError || instituteError) throw new AppError(500, 'STUDENT_CONTEXT_LOOKUP_FAILED', 'Unable to resolve student institute context');
@@ -22,8 +20,19 @@ export const createRequireStudentInstituteContext = () => async (req: Request, _
   if (!snapshot?.business_operations_enabled) throw new AppError(403, 'SUBSCRIPTION_REQUIRED', 'An active institute subscription is required');
   const portal = snapshot.entitlements.find((item) => item.feature_key === 'student_portal.enabled');
   if (!portal?.is_enabled) throw new AppError(403, 'STUDENT_PORTAL_DISABLED', 'Student Portal access is not included in this institute subscription');
-  req.studentInstituteContext = { instituteId, studentId: student.id, studentCode: student.student_code };
+  if (requiredFeature && !snapshot.entitlements.some((item) => item.feature_key === requiredFeature && item.is_enabled)) {
+    throw new AppError(403, 'FEATURE_NOT_ENTITLED', `${requiredFeature} is not included in this institute subscription`);
+  }
+  return { instituteId, studentId: student.id, studentCode: student.student_code };
+}
+
+export const createRequireStudentInstituteContext = (requiredFeature?: string) => async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+  const instituteId = z.uuid('Invalid institute ID').parse(req.params.instituteId);
+  if (!req.studentAuth) throw new AppError(401, 'UNAUTHENTICATED', 'Student authentication required');
+  req.studentInstituteContext = await resolveStudentInstituteContext(req.studentAuth.authId, instituteId, requiredFeature);
   next();
 };
 
 export const requireStudentInstituteContext = createRequireStudentInstituteContext();
+export const requireStudentAcademicContext = createRequireStudentInstituteContext('academic.enabled');
+export const requireStudentFeesContext = createRequireStudentInstituteContext('fees.enabled');

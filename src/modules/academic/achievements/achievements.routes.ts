@@ -7,6 +7,7 @@ import { requireInstituteContext } from '../../../middleware/institute-context.m
 import { requireInstitutePermission } from '../../../middleware/institute-rbac.middleware.js';
 import { requireActiveSubscription, requireFeatureEntitlement } from '../../../middleware/subscription.middleware.js';
 import { requireStudentAuth } from '../../../middleware/student-auth.middleware.js';
+import { resolveStudentInstituteContext } from '../../../middleware/student-institute-context.middleware.js';
 import { rateLimit } from '../../../middleware/rate-limit.middleware.js';
 import { mapAcademicPgError } from '../academic.helper.js';
 
@@ -43,13 +44,22 @@ export const createStudentAchievementsRouter=()=>{
 
 export const createStudentAchievementHistoryRouter=()=>{
   const router=Router();router.use(requireStudentAuth);
+  const contextForAchievement=async(authId:string,achievementId:string)=>{
+    const {data:row,error}=await adminDb().from('student_achievements').select('institute_id,student_id').eq('id',achievementId).maybeSingle();
+    if(error)throw new AppError(500,'ACHIEVEMENT_LOOKUP_FAILED','Unable to resolve achievement ownership');
+    if(!row)throw new AppError(404,'ACHIEVEMENT_NOT_FOUND','Student achievement not found');
+    const context=await resolveStudentInstituteContext(authId,row.institute_id,'academic.enabled');
+    if(context.studentId!==row.student_id)throw new AppError(404,'ACHIEVEMENT_NOT_FOUND','Student achievement not found');
+    return context;
+  };
   router.get('/achievements',async(req,res)=>{
     const filters=z.object({limit:z.coerce.number().int().min(1).max(100).default(30),offset:z.coerce.number().int().min(0).default(0)}).strict().parse(req.query);
-    const {data:profile,error:profileError}=await adminDb().from('students').select('id,institute_id').eq('auth_id',req.studentAuth!.authId).eq('status','active').maybeSingle();if(profileError)throw new AppError(500,'ACHIEVEMENT_HISTORY_FAILED','Unable to resolve student profile');if(!profile)throw new AppError(404,'STUDENT_PROFILE_NOT_FOUND','Student profile not found');
-    const {data,count,error}=await userDb(req.studentAuth!.accessToken).from('student_achievements').select('id,category,status,verified_at,approved_at,published_at,unpublished_at,invalidated_at,invalidation_reason,public_display,created_at,academic_exam_ranking_entries!inner(rank,obtained_marks,maximum_marks,percentage,batch_id,branch_id,academic_exam_rankings!inner(scope_type,version,status,finalized_at,academic_exams!inner(id,name))),student_achievement_consents(status,permitted_fields,granted_at,withdrawn_at)',{count:'exact'}).eq('institute_id',profile.institute_id).eq('student_id',profile.id).order('created_at',{ascending:false}).range(filters.offset,filters.offset+filters.limit-1);
-    if(error)mapAcademicPgError(error);res.status(200).json({data:{achievements:data??[]},pagination:{total:count??0,limit:filters.limit,offset:filters.offset}});
+    const {data:profiles,error:profileError}=await adminDb().from('students').select('id,institute_id').eq('auth_id',req.studentAuth!.authId);if(profileError)throw new AppError(500,'ACHIEVEMENT_HISTORY_FAILED','Unable to resolve student profiles');
+    const allowed=[];for(const profile of profiles??[]){try{const context=await resolveStudentInstituteContext(req.studentAuth!.authId,profile.institute_id,'academic.enabled');if(context.studentId===profile.id)allowed.push(profile);}catch{/* restricted memberships are excluded from institute-scoped reads */}}
+    const results=await Promise.all(allowed.map(async(profile)=>{const {data,count,error}=await userDb(req.studentAuth!.accessToken).from('student_achievements').select('id,category,status,verified_at,approved_at,published_at,unpublished_at,invalidated_at,invalidation_reason,public_display,created_at,academic_exam_ranking_entries!inner(rank,obtained_marks,maximum_marks,percentage,batch_id,branch_id,academic_exam_rankings!inner(scope_type,version,status,finalized_at,academic_exams!inner(id,name))),student_achievement_consents(status,permitted_fields,granted_at,withdrawn_at)',{count:'exact'}).eq('institute_id',profile.institute_id).eq('student_id',profile.id).order('created_at',{ascending:false});if(error)mapAcademicPgError(error);return{data:data??[],count:count??0};}));
+    const rows=results.flatMap(item=>item.data).sort((a,b)=>b.created_at.localeCompare(a.created_at));res.status(200).json({data:{achievements:rows.slice(filters.offset,filters.offset+filters.limit)},pagination:{total:results.reduce((sum,item)=>sum+item.count,0),limit:filters.limit,offset:filters.offset}});
   });
-  router.post('/achievements/:achievementId/consent',async(req,res)=>{const achievementId=uuid.parse(req.params.achievementId);const input=z.object({fields:z.array(z.enum(['name','exam','rank','marks','percentage','achievement_date','course','batch','reward','headline'])).min(1)}).strict().parse(req.body);const {data,error}=await userDb(req.studentAuth!.accessToken).rpc('record_student_achievement_consent',{p_achievement_id:achievementId,p_fields:input.fields});if(error)mapAcademicPgError(error);res.status(201).json({data:{consent:data}});});
+  router.post('/achievements/:achievementId/consent',async(req,res)=>{const achievementId=uuid.parse(req.params.achievementId);await contextForAchievement(req.studentAuth!.authId,achievementId);const input=z.object({fields:z.array(z.enum(['name','exam','rank','marks','percentage','achievement_date','course','batch','reward','headline'])).min(1)}).strict().parse(req.body);const {data,error}=await userDb(req.studentAuth!.accessToken).rpc('record_student_achievement_consent',{p_achievement_id:achievementId,p_fields:input.fields});if(error)mapAcademicPgError(error);res.status(201).json({data:{consent:data}});});
   router.delete('/achievements/:achievementId/consent',async(req,res)=>{const achievementId=uuid.parse(req.params.achievementId);const input=z.object({reason:z.string().trim().max(1000).optional()}).strict().parse(req.body??{});const {data,error}=await userDb(req.studentAuth!.accessToken).rpc('withdraw_student_achievement_consent',{p_achievement_id:achievementId,p_reason:input.reason});if(error)mapAcademicPgError(error);res.status(200).json({data:{consent:data}});});
   return router;
 };

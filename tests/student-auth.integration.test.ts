@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import argon2 from 'argon2';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { adminDb } from '../src/config/db.js';
+import { adminDb, userDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { signJwt } from '../src/utils/jwt.js';
 import { INSTITUTE_JWT_ISSUER } from '../src/middleware/institute-auth.middleware.js';
@@ -23,8 +23,9 @@ suite('student authentication API (local Supabase integration)', () => {
   const app = createApp({ institutesRouter: createInstitutesRouter({ auth: authService, sendActivation: (notice) => { activations.push(notice); }, studentPortalAccessService: createStudentPortalAccessService({ sendEmail: (notice: StudentPortalAccessEmailNotice) => { emails.push(notice); } }), rateLimitEnabled: false }), studentAuthRouter: createStudentAuthRouter({ sendEmail: (notice) => { emails.push(notice); } }) });
   const ids: string[] = []; const studentIds: string[] = []; const instituteIds: string[] = []; const staffAuthIds: string[] = []; const staffMemberIds: string[] = [];
   const enrollmentIds: string[] = []; const assignmentIds: string[] = []; const batchIds: string[] = []; const courseIds: string[] = [];
+  const notificationIds: string[] = [];
   const emailedToken = (notice: StudentEmailNotice) => new URL(notice.text.match(/https?:\/\/[^\s]+/)![0].replace(/[.,]+$/, '')).searchParams.get('token')!;
-  afterAll(async () => { if (assignmentIds.length) await adminDb().from('student_batch_assignments').delete().in('id', assignmentIds); if (enrollmentIds.length) await adminDb().from('student_enrollments').delete().in('id', enrollmentIds); if (batchIds.length) await adminDb().from('academic_batches').delete().in('id', batchIds); if (courseIds.length) await adminDb().from('academic_courses').delete().in('id', courseIds); if (studentIds.length) await adminDb().from('students').delete().in('id', studentIds); if (ids.length) await adminDb().from('student_auth').delete().in('id', ids); if (staffMemberIds.length) await adminDb().from('institute_members').delete().in('id', staffMemberIds); if (staffAuthIds.length) await adminDb().from('institute_auth').delete().in('id', staffAuthIds); for (const id of instituteIds) await adminDb().from('institutes').update({ status: 'deactivated' }).eq('id', id); });
+  afterAll(async () => { if(notificationIds.length)await adminDb().from('institute_notifications').delete().in('id',notificationIds);if (assignmentIds.length) await adminDb().from('student_batch_assignments').delete().in('id', assignmentIds); if (enrollmentIds.length) await adminDb().from('student_enrollments').delete().in('id', enrollmentIds); if (batchIds.length) await adminDb().from('academic_batches').delete().in('id', batchIds); if (courseIds.length) await adminDb().from('academic_courses').delete().in('id', courseIds); if (studentIds.length) await adminDb().from('students').delete().in('id', studentIds); if (ids.length) await adminDb().from('student_auth').delete().in('id', ids); if (staffMemberIds.length) await adminDb().from('institute_members').delete().in('id', staffMemberIds); if (staffAuthIds.length) await adminDb().from('institute_auth').delete().in('id', staffAuthIds); for (const id of instituteIds) await adminDb().from('institutes').update({ status: 'deactivated' }).eq('id', id); });
 
   const registerOwner = async (suffix: string) => {
     const email = `student-auth-owner-${suffix}@example.test`;
@@ -135,7 +136,7 @@ suite('student authentication API (local Supabase integration)', () => {
     expect(contextResponse.body.data.enrollments[0].batches).toHaveLength(1);
 
     await request(app).patch(`${accessUrl}/restriction`).set('authorization', `Bearer ${ownerA.token}`).send({ restricted: true }).expect(200);
-    await request(app).get('/v1/auth/student/me').set('authorization', `Bearer ${studentAccess}`).expect(401);
+    await request(app).get('/v1/auth/student/me').set('authorization', `Bearer ${studentAccess}`).expect(200);
     await request(app).patch(`${accessUrl}/restriction`).set('authorization', `Bearer ${ownerA.token}`).send({ restricted: false }).expect(200);
     await request(app).get('/v1/auth/student/me').set('authorization', `Bearer ${studentAccess}`).expect(200);
 
@@ -176,7 +177,28 @@ suite('student authentication API (local Supabase integration)', () => {
     expect(contextA.body.data.institute.branding).toEqual({ logo_url: 'https://example.test/logo.png', primary_color: '#123456', secondary_color: '#abcdef' });
     const contextB = await request(app).get(`/v1/student/institutes/${ownerB.instituteId}/context`).set('authorization', `Bearer ${sharedAccess}`).expect(200);
     expect(contextB.body.data.student.id).toBe(sharedProfileId);
+    const {data:notifications,error:notificationInsertError}=await adminDb().from('institute_notifications').insert([
+      {institute_id:ownerA.instituteId,student_id:noEmailId,notification_type:'security_test',title:'A notification',message:'A',event_key:`spbe05:${suffix}:a`},
+      {institute_id:ownerB.instituteId,student_id:sharedProfileId,notification_type:'security_test',title:'B notification',message:'B',event_key:`spbe05:${suffix}:b`},
+    ]).select('id');expect(notificationInsertError).toBeNull();notificationIds.push(...(notifications??[]).map(row=>row.id));expect(notificationIds).toHaveLength(2);
+    const directBeforeRestriction=await userDb(sharedAccess).from('institute_notifications').select('id,institute_id').in('id',notificationIds);expect(directBeforeRestriction.error).toBeNull();expect(directBeforeRestriction.data).toHaveLength(2);
+    const apiNotificationList=await request(app).get('/v1/student/notifications').set('authorization',`Bearer ${sharedAccess}`).expect(200);expect(apiNotificationList.body.data.notifications).toHaveLength(2);
+    expect((await request(app).get('/v1/student/notifications/unread-count').set('authorization',`Bearer ${sharedAccess}`).expect(200)).body.data.unread_count).toBe(2);
+    await request(app).patch(`/v1/student/notifications/${notificationIds[0]}/read`).set('authorization',`Bearer ${sharedAccess}`).expect(200);
+    expect((await request(app).post('/v1/student/notifications/read').set('authorization',`Bearer ${sharedAccess}`).send({notification_ids:notificationIds}).expect(200)).body.data.updated_count).toBe(1);
+    expect((await request(app).get('/v1/student/notifications/unread-count').set('authorization',`Bearer ${sharedAccess}`).expect(200)).body.data.unread_count).toBe(0);
+    await adminDb().from('institute_notifications').update({read_at:null}).in('id',notificationIds);
+    expect((await request(app).post('/v1/student/notifications/read-all').set('authorization',`Bearer ${sharedAccess}`).expect(200)).body.data.updated_count).toBe(2);
+    await adminDb().from('institute_notifications').update({read_at:null}).in('id',notificationIds);
+    await adminDb().from('students').update({status:'inactive'}).eq('id',sharedProfileId);
+    const directWhileRestricted=await userDb(sharedAccess).from('institute_notifications').select('id').in('id',notificationIds);expect(directWhileRestricted.error).toBeNull();expect(directWhileRestricted.data?.map(row=>row.id)).toEqual([notificationIds[0]]);
+    const apiWhileRestricted=await request(app).get('/v1/student/notifications').set('authorization',`Bearer ${sharedAccess}`).expect(200);expect(apiWhileRestricted.body.data.notifications.map((row:{id:string})=>row.id)).toEqual([notificationIds[0]]);
+    await request(app).patch(`/v1/student/notifications/${notificationIds[1]}/read`).set('authorization',`Bearer ${sharedAccess}`).expect(404);
+    expect((await request(app).post('/v1/student/notifications/read').set('authorization',`Bearer ${sharedAccess}`).send({notification_ids:[notificationIds[1]]}).expect(200)).body.data.updated_count).toBe(0);
+    await adminDb().from('students').update({status:'active'}).eq('id',sharedProfileId);
+    const restored=await userDb(sharedAccess).from('institute_notifications').select('id').in('id',notificationIds);expect(restored.data).toHaveLength(2);
     await adminDb().from('institutes').update({ status: 'suspended' }).eq('id', ownerB.instituteId);
+    const directInactiveInstitute=await userDb(sharedAccess).from('institute_notifications').select('id').in('id',notificationIds);expect(directInactiveInstitute.data?.map(row=>row.id)).toEqual([notificationIds[0]]);
     await request(app).get(`/v1/student/institutes/${ownerB.instituteId}/context`).set('authorization', `Bearer ${sharedAccess}`).expect(403);
     await adminDb().from('institutes').update({ status: 'active' }).eq('id', ownerB.instituteId);
     await request(app).get(`/v1/student/institutes/${ownerB.instituteId}/context`).set('authorization', `Bearer ${sharedAccess}`).expect(200);

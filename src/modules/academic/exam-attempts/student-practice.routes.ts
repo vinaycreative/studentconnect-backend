@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { adminDb } from '../../../config/db.js';
 import { requireStudentAuth } from '../../../middleware/student-auth.middleware.js';
+import { requireStudentAcademicContext } from '../../../middleware/student-institute-context.middleware.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import { areAnswersVisible, isResultVisible, type AnswerVisibility, type ResultVisibility } from './visibility.js';
 
@@ -11,20 +12,13 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20), offset: z.coerce.number().int().min(0).default(0),
 }).strict();
 
-async function resolveStudent(authId: string, instituteId: string) {
-  const { data, error } = await adminDb().from('students').select('id,institute_id,status').eq('auth_id',authId).eq('institute_id',instituteId).eq('status','active').maybeSingle();
-  if (error) throw new AppError(500,'STUDENT_LOOKUP_FAILED','Unable to resolve student profile');
-  if (!data) throw new AppError(404,'STUDENT_PROFILE_NOT_FOUND','No active student profile exists in this institute');
-  return data;
-}
-
 export const createStudentPracticeRouter = () => {
   const router = Router({ mergeParams: true });
   router.use(requireStudentAuth);
 
-  router.get('/institutes/:instituteId/practice-tests', async (req,res) => {
+  router.get('/institutes/:instituteId/practice-tests', requireStudentAcademicContext, async (req,res) => {
     const instituteId = uuid.parse(req.params.instituteId); const filters = querySchema.parse(req.query);
-    const profile = await resolveStudent(req.studentAuth!.authId,instituteId);
+    const profile = { id: req.studentInstituteContext!.studentId };
     const db = adminDb();
     const { data: enrollments, error: enrollmentError } = await db.from('student_enrollments').select('id').eq('institute_id',instituteId).eq('student_id',profile.id).in('status',['active','on_hold']);
     if (enrollmentError) throw new AppError(500,'PRACTICE_DISCOVERY_FAILED','Unable to load eligible enrollments');
@@ -80,8 +74,8 @@ export const createStudentPracticeRouter = () => {
     return res.status(200).json({ data: { practice_tests: page }, pagination: { total, limit: filters.limit, offset: filters.offset } });
   });
 
-  router.get('/institutes/:instituteId/practice-progress', async (req,res) => {
-    const instituteId = uuid.parse(req.params.instituteId); const profile = await resolveStudent(req.studentAuth!.authId,instituteId);
+  router.get('/institutes/:instituteId/practice-progress', requireStudentAcademicContext, async (req,res) => {
+    const instituteId = uuid.parse(req.params.instituteId); const profile = { id: req.studentInstituteContext!.studentId };
     const attempts: Array<{exam_id:string;status:string;obtained_marks:number|null;maximum_marks:number|null;correct_answers:number|null;incorrect_answers:number|null;unanswered_questions:number|null;percentage:number|null;submitted_at:string|null;created_at:string;academic_exams:{name:string;purpose:string;result_visibility:string;availability_ends_at:string|null;results_published_at:string|null;status:string}}> = [];
     for(let offset=0;;offset+=1000){
       const {data,error}=await adminDb().from('academic_exam_attempts').select('exam_id,status,obtained_marks,maximum_marks,correct_answers,incorrect_answers,unanswered_questions,percentage,submitted_at,created_at,academic_exams!inner(name,purpose,result_visibility,availability_ends_at,results_published_at,status)').eq('institute_id',instituteId).eq('student_id',profile.id).eq('academic_exams.purpose','practice').order('created_at',{ascending:false}).range(offset,offset+999);
@@ -104,8 +98,8 @@ export const createStudentPracticeRouter = () => {
     } });
   });
 
-  router.get('/institutes/:instituteId/practice-tests/:examId/attempts', async (req,res)=>{
-    const instituteId=uuid.parse(req.params.instituteId); const examId=uuid.parse(req.params.examId); const profile=await resolveStudent(req.studentAuth!.authId,instituteId);
+  router.get('/institutes/:instituteId/practice-tests/:examId/attempts', requireStudentAcademicContext, async (req,res)=>{
+    const instituteId=uuid.parse(req.params.instituteId); const examId=uuid.parse(req.params.examId); const profile={id:req.studentInstituteContext!.studentId};
     const {data:exam,error:examError}=await adminDb().from('academic_exams').select('id,name,purpose,delivery_mode,result_visibility,availability_ends_at,results_published_at,status').eq('institute_id',instituteId).eq('id',examId).maybeSingle();
     if(examError)throw new AppError(500,'PRACTICE_HISTORY_FAILED','Unable to load practice test');
     if(!exam || exam.purpose!=='practice' || exam.delivery_mode!=='online')throw new AppError(404,'PRACTICE_TEST_NOT_FOUND','Practice test not found');
@@ -115,8 +109,8 @@ export const createStudentPracticeRouter = () => {
     return res.status(200).json({data:{exam:{id:exam.id,name:exam.name},attempts:(attempts??[]).map((attempt)=>visible?attempt:{...attempt,attempted_questions:null,correct_answers:null,incorrect_answers:null,unanswered_questions:null,maximum_marks:null,positive_marks:null,negative_marks:null,obtained_marks:null,percentage:null})}});
   });
 
-  router.get('/institutes/:instituteId/practice-tests/:examId/attempts/:attemptId/review',async(req,res)=>{
-    const instituteId=uuid.parse(req.params.instituteId); const examId=uuid.parse(req.params.examId); const attemptId=uuid.parse(req.params.attemptId); const profile=await resolveStudent(req.studentAuth!.authId,instituteId); const db=adminDb();
+  router.get('/institutes/:instituteId/practice-tests/:examId/attempts/:attemptId/review',requireStudentAcademicContext,async(req,res)=>{
+    const instituteId=uuid.parse(req.params.instituteId); const examId=uuid.parse(req.params.examId); const attemptId=uuid.parse(req.params.attemptId); const profile={id:req.studentInstituteContext!.studentId}; const db=adminDb();
     const {data:attempt,error:attemptError}=await db.from('academic_exam_attempts').select('id,status,total_questions,attempted_questions,correct_answers,incorrect_answers,unanswered_questions,maximum_marks,obtained_marks,percentage,started_at,submitted_at').eq('institute_id',instituteId).eq('exam_id',examId).eq('student_id',profile.id).eq('id',attemptId).maybeSingle();
     if(attemptError)throw new AppError(500,'PRACTICE_REVIEW_FAILED','Unable to load practice attempt');
     if(!attempt || !['evaluated','expired'].includes(attempt.status))throw new AppError(404,'PRACTICE_ATTEMPT_NOT_FOUND','Completed practice attempt not found');

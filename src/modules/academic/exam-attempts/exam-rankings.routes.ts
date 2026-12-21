@@ -7,6 +7,7 @@ import { requireInstituteContext } from '../../../middleware/institute-context.m
 import { requireInstitutePermission } from '../../../middleware/institute-rbac.middleware.js';
 import { requireActiveSubscription, requireFeatureEntitlement } from '../../../middleware/subscription.middleware.js';
 import { requireStudentAuth } from '../../../middleware/student-auth.middleware.js';
+import { requireStudentAcademicContext } from '../../../middleware/student-institute-context.middleware.js';
 import { mapAcademicPgError } from '../academic.helper.js';
 
 const uuid=z.uuid();
@@ -47,12 +48,12 @@ export const createExamRankingsRouter=()=>{
 
 export const createStudentRankingsRouter=()=>{
  const router=Router({mergeParams:true});router.use(requireStudentAuth);
- router.get('/institutes/:instituteId/exams/:examId/rankings',async(req,res)=>{
-  const instituteId=uuid.parse(req.params.instituteId);const examId=uuid.parse(req.params.examId);const profileId=await adminDb().from('students').select('id').eq('auth_id',req.studentAuth!.authId).eq('institute_id',instituteId).eq('status','active').maybeSingle();if(profileId.error)throw new AppError(500,'STUDENT_LOOKUP_FAILED','Unable to resolve student profile');if(!profileId.data)throw new AppError(404,'STUDENT_PROFILE_NOT_FOUND','Student profile not found');
+ router.get('/institutes/:instituteId/exams/:examId/rankings',requireStudentAcademicContext,async(req,res)=>{
+  const instituteId=uuid.parse(req.params.instituteId);const examId=uuid.parse(req.params.examId);const profileId=req.studentInstituteContext!.studentId;
   const {data:exam,error:examError}=await adminDb().from('academic_exams').select('id,name,ranking_visibility,results_published_at').eq('institute_id',instituteId).eq('id',examId).maybeSingle();if(examError)mapAcademicPgError(examError);if(!exam||!exam.results_published_at||exam.ranking_visibility==='private')throw new AppError(404,'RANKING_NOT_FOUND','Ranking is not available');
-  const {data:eligible,error:eligibilityError}=await adminDb().from('academic_student_exam_results').select('id,student_enrollments!inner(student_id),academic_exam_subjects!inner(exam_id)').eq('institute_id',instituteId).eq('student_enrollments.student_id',profileId.data.id).eq('academic_exam_subjects.exam_id',examId).limit(1);
+  const {data:eligible,error:eligibilityError}=await adminDb().from('academic_student_exam_results').select('id,student_enrollments!inner(student_id),academic_exam_subjects!inner(exam_id)').eq('institute_id',instituteId).eq('student_enrollments.student_id',profileId).eq('academic_exam_subjects.exam_id',examId).limit(1);
   if(eligibilityError)mapAcademicPgError(eligibilityError);if(!eligible?.length)throw new AppError(404,'RANKING_NOT_FOUND','Student is not eligible for this examination');
-  const {data:entries,error:entryError}=await adminDb().from('academic_exam_ranking_entries').select('id,rank,obtained_marks,maximum_marks,percentage,batch_id,branch_id,academic_exam_rankings!inner(id,scope_type,batch_id,branch_id,participant_count,version,finalized_at,status)').eq('institute_id',instituteId).eq('student_id',profileId.data.id).eq('academic_exam_rankings.exam_id',examId).eq('academic_exam_rankings.status','finalized');
+  const {data:entries,error:entryError}=await adminDb().from('academic_exam_ranking_entries').select('id,rank,obtained_marks,maximum_marks,percentage,batch_id,branch_id,academic_exam_rankings!inner(id,scope_type,batch_id,branch_id,participant_count,version,finalized_at,status)').eq('institute_id',instituteId).eq('student_id',profileId).eq('academic_exam_rankings.exam_id',examId).eq('academic_exam_rankings.status','finalized');
   if(entryError)mapAcademicPgError(entryError);
   const {data:awards,error:awardError}=((entries??[]).length)?await adminDb().from('academic_exam_reward_awards').select('ranking_entry_id,status,academic_exam_rewards!inner(name,description,value_amount,currency,scope_type)').eq('institute_id',instituteId).in('ranking_entry_id',(entries??[]).map((entry)=>entry.id)).neq('status','cancelled'):{data:[],error:null};if(awardError)mapAcademicPgError(awardError);
   const response=(entries??[]).map((entry)=>({rank:entry.rank,obtained_marks:entry.obtained_marks,maximum_marks:entry.maximum_marks,percentage:entry.percentage,batch_id:entry.batch_id,branch_id:entry.branch_id,ranking:entry.academic_exam_rankings,rewards:(awards??[]).filter((award)=>award.ranking_entry_id===entry.id)}));
