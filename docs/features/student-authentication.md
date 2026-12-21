@@ -1,6 +1,6 @@
 # Student Authentication & Account Lifecycle
 
-Student-facing APIs are mounted under `/v1/auth/student`. CRM lifecycle APIs are mounted under `/v1/auth/student/manage/:instituteId/students` and require institute authentication, active institute context, and `student.profiles.manage`.
+Student-facing APIs are mounted under `/v1/auth/student`. CRM account lifecycle APIs are part of institute student management under `/v1/institutes/:instituteId/students`; they require institute authentication, active institute context and subscription, and `student.profiles.manage`.
 
 ## Student APIs
 
@@ -21,6 +21,8 @@ Student JWTs use issuer `studentconnect:student-auth`, audience `authenticated`,
 
 ## CRM account APIs
 
+The paths below are relative to `/v1/institutes/:instituteId/students`.
+
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | `/:studentId/access/activate` | Create a pending account for an active profile, link it, generate a global login code, and send a one-day activation link to the profile email when present. Without email, the authorized CRM response includes the one-time activation credential. |
@@ -35,4 +37,4 @@ Activation/reset credentials are stored as SHA-256 hashes and consumed with cond
 
 Validation errors use the API validation response. Login uses `INVALID_CREDENTIALS` for unknown, inactive, or incorrect credentials. Credential flows use `ACTIVATION_INVALID`, `RESET_INVALID`, and `SHARED_IDENTITY_RECOVERY_BLOCKED`. Mail uses the existing SMTP configuration in `src/config/env.ts`. Optional `STUDENT_ACTIVATION_URL` and `STUDENT_PASSWORD_RESET_URL` control link destinations; defaults point at localhost development routes.
 
-Refresh tokens may be sent in the JSON body or in the `sc_student_refresh` HttpOnly, SameSite=Lax cookie scoped to `/v1/auth/student`. Production cookies are Secure. Override the cookie name with `STUDENT_REFRESH_COOKIE_NAME`.
+Refresh tokens may be sent in the JSON body or in the `sc_student_refresh` HttpOnly, SameSite=Lax cookie scoped to `/v1/auth/student`. Production cookies are Secure. Cookie-backed refresh requires an `Origin` exactly listed in `CORS_ORIGINS`; JSON-body token clients do not rely on ambient cookies. Override the cookie name with `STUDENT_REFRESH_COOKIE_NAME`.

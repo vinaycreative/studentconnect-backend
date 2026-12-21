@@ -3673,8 +3673,17 @@ isOneToOne: false
 "service_activate_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
                            },
+"service_activate_student_profile":
+{ Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_actor_member_id": string,"p_institute_id": string,"p_login_code": string,"p_student_id": string }; Returns: string
+                           },
+"service_change_student_password":
+{ Args: { "p_auth_id": string,"p_keep_session_id": string,"p_password_hash": string }; Returns: boolean
+                           },
 "service_claim_owner_trial":
 { Args: { "p_owner_auth_id": string }; Returns: Json
+                           },
+"service_consume_student_password_reset":
+{ Args: { "p_password_hash": string,"p_token_hash": string }; Returns: string
                            },
 "service_renew_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_payment_confirmed"?: boolean,"p_payment_reference"?: string,"p_plan_version_id"?: string,"p_subscription_id": string }; Returns: Json

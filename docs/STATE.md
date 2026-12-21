@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-02 — Student Institute Membership & Context is implemented on `feat/sp-be-02-student-institute-context`. Added `/v1/student/institutes` and `/v1/student/institutes/:instituteId/context`, plus reusable `requireStudentInstituteContext` validation for identity membership, institute status, subscription, and `student_portal.enabled`. Context responses include allow-listed branding, student profile, active/on-hold course enrollments, current batch assignments, and relevant entitlements. Migration `20261220130000_sp_be_02_student_membership_uniqueness.sql` enforces one profile per institute per global identity; applied locally without reset after confirming no conflicting rows. Focused membership/context tests and existing institute/platform/student auth regression suites pass. Typecheck, lint, and build pass. Full suite result: 66 files passed / 1 failed (218/219 tests); the isolated failure is `tests/platform-plans.integration.test.ts`, whose public-list test cannot find its newly created plan in the current local catalog. This is outside SP-BE-02 and was not changed.
+SP-BE-04 — Student Account Management API Refactoring is implemented on `feat/sp-be-04-student-account-management-api-refactor`. CRM lifecycle routes now live under the institute student management API with institute authentication, context, subscription, and `student.profiles.manage` authorization. Existing lifecycle service behavior and contracts are retained; old `/v1/auth/student/manage` routes are removed. The local server was a stale process from an earlier backend version; restarting it with the current checkout made the canonical endpoints resolve. Lifecycle integration tests (4) pass, as do typecheck, lint, and build. Full suite: 66 files passed, 1 failed (220/221 tests); the platform plans public catalog assertion is the same issue reproduced on pre-SP-BE-02 baseline `9317d7d`. No SP-BE-04 migration or frontend code change was made; see `docs/features/sp-be-04-student-account-management-api-refactor.md`.
 
 SP-BE-01 — Student Authentication & Account Lifecycle is complete on `dev` (`9317d7d`). The student auth APIs and CRM account lifecycle APIs are documented and verified locally. The final suite at completion passed 67 files / 219 tests; typecheck, lint, and build passed. No remote database operation was performed.
 
@@ -71,7 +71,7 @@ BE-11 Examinations & Exam Scheduling (`20261216200029`–`20261216200030`, `DEC-
 
 ## Next Action
 
-Review the isolated platform plan catalog test failure in the next test-maintenance task. SP-BE-02 implementation and API verification are complete; await the user's next task.
+Review the isolated platform plan catalog test failure in a test-maintenance task. SP-BE-04 implementation and local API verification are complete; await the user's next task.
 
 ## Blockers
 
