@@ -7,6 +7,7 @@ import { requireStudentInstituteContext } from '../../../middleware/student-inst
 import { subscriptionsService } from '../../platform/subscriptions/index.js';
 import { studentAcademicRouter } from './student-academic.routes.js';
 import { studentAttendanceRouter } from './student-attendance.routes.js';
+import { studentFeesRouter } from './student-fees.routes.js';
 
 const portalFeatureKeys = new Set(['student_portal.enabled', 'academic.enabled', 'fees.enabled', 'website.enabled']);
 const fail = (code: string, message: string) => new AppError(500, code, message);
@@ -26,6 +27,7 @@ export const createStudentPortalRouter = (): Router => {
   router.use(requireStudentAuth);
   router.use(studentAcademicRouter);
   router.use(studentAttendanceRouter);
+  router.use(studentFeesRouter);
 
   router.get('/institutes', async (req, res) => {
     const db = adminDb();

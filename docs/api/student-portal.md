@@ -45,3 +45,15 @@ All routes require a Student Portal access token, an institute-specific active s
 - Attendance reads require the institute-scoped Student Portal context and `academic.enabled`. Student identity comes from that authorized context; query filters cannot select another student's records.
 - Cancelled lectures are excluded. Present and late count as attended; absent counts as missed; excused is reported but excluded from the percentage denominator. Upcoming lectures and unmarked records do not become absences. Percentage is `null` when no eligible marks exist.
 - Date filters are inclusive institute-local attendance dates. Empty history returns an empty list and zero counts. Attendance reads do not create or modify attendance sessions, marks or visits.
+
+## Fees and receipts
+
+- `GET /v1/student/institutes/:instituteId/fee-summary` returns agreed and effective fee totals, paid amount, outstanding and overdue balances, the next non-overdue installment amount and date, currency, and course-level summaries.
+- `GET /v1/student/institutes/:instituteId/fee-agreements[?limit=50&offset=0]` returns the student's agreements and installment schedules. `GET /v1/student/institutes/:instituteId/fee-agreements/:agreementId` returns one agreement only if it belongs to the authenticated student.
+- `GET /v1/student/institutes/:instituteId/installments` supports `course_id`, `fee_agreement_id`, inclusive `from_date`/`to_date`, status filtering, and `limit`/`offset`. Superseded schedule rows remain visible with `schedule_status: "superseded"`.
+- `GET /v1/student/institutes/:instituteId/payments` supports course, agreement, status, inclusive payment-date, and pagination filters. It includes safe allocation details and the linked receipt status.
+- `GET /v1/student/institutes/:instituteId/receipts[?limit=50&offset=0]` and `GET /v1/student/institutes/:instituteId/receipts/:receiptId` return issued and voided status plus an allowlisted immutable receipt snapshot.
+- `GET /v1/student/institutes/:instituteId/adjustments` and `/refunds` support course, agreement, date and pagination filters.
+- Financial reads require the institute-scoped Student Portal context and `fees.enabled`. Student ownership comes from the authenticated context; no client-supplied student ID is accepted.
+- Financial totals reuse the existing agreement reconciliation calculation, including recorded payments, refunds, adjustments, installment allocations and reversal history. Staff notes, approval reasons, actor/audit fields, transaction references and payment-detail credentials are omitted.
+- Receipt files have no existing authenticated download/signing endpoint. These APIs return an allowlisted receipt snapshot and do not return storage IDs or public file URLs.

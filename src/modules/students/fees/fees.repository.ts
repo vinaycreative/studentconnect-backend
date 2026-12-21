@@ -1,4 +1,4 @@
-import { userDb } from '../../../config/db.js';
+import { adminDb, userDb, type DbClient } from '../../../config/db.js';
 import { formatMoney } from '../../academic/academic.helper.js';
 import type { FeeAgreementQuery } from './fees.schema.js';
 
@@ -65,7 +65,7 @@ interface InstallmentRecord {
 }
 
 async function batchFinancialState(
-  token: string,
+  db: DbClient,
   instituteId: string,
   agreementIds: string[],
 ): Promise<{
@@ -86,7 +86,6 @@ async function batchFinancialState(
     installmentsByAgreement.set(id, []);
   }
 
-  const db = userDb(token);
   const [adjustments, payments, refunds, allocations, installments] = await Promise.all([
     db
       .from('student_fee_adjustments')
@@ -208,7 +207,7 @@ export async function getAgreement(token: string, instituteId: string, enrollmen
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const { states, installmentsByAgreement } = await batchFinancialState(token, instituteId, [data.id]);
+  const { states, installmentsByAgreement } = await batchFinancialState(userDb(token), instituteId, [data.id]);
   return buildAgreementPayload(
     data as Record<string, unknown>,
     states.get(data.id)!,
@@ -226,7 +225,7 @@ export async function getAgreementById(token: string, instituteId: string, agree
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const { states, installmentsByAgreement } = await batchFinancialState(token, instituteId, [agreementId]);
+  const { states, installmentsByAgreement } = await batchFinancialState(userDb(token), instituteId, [agreementId]);
   return buildAgreementPayload(
     data as Record<string, unknown>,
     states.get(agreementId)!,
@@ -302,7 +301,7 @@ export async function listAgreements(token: string, instituteId: string, query: 
   const branchIds = [...new Set(enrollments.map((e) => e.branch_id))];
 
   const [{ states, installmentsByAgreement }, coursesRes, branchesRes] = await Promise.all([
-    batchFinancialState(token, instituteId, agreementIds),
+    batchFinancialState(db, instituteId, agreementIds),
     courseIds.length
       ? db.from('academic_courses').select('id,code,name').eq('institute_id', instituteId).in('id', courseIds)
       : Promise.resolve({ data: [], error: null }),
@@ -356,6 +355,50 @@ export async function listAgreements(token: string, instituteId: string, query: 
   return { agreements, total: count ?? 0 };
 }
 
+/** Uses the shared fee reconciliation calculation after student institute authorization. */
+export async function listAgreementsForStudent(instituteId: string, studentId: string) {
+  const db = adminDb();
+  const { data, error } = await db
+    .from('student_fee_agreements')
+    .select(`${agreementFields},student_enrollments!inner(id,student_id,course_id,branch_id,enrollment_code,status)`)
+    .eq('institute_id', instituteId)
+    .eq('student_enrollments.student_id', studentId)
+    .order('agreed_at', { ascending: false })
+    .order('id', { ascending: true });
+  if (error) throw error;
+
+  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  if (rows.length === 0) return [];
+  const agreementIds = rows.map((row) => String(row.id));
+  const enrollments = rows.map((row) => row.student_enrollments as { id: string; enrollment_code: string; course_id: string; branch_id: string; status: string });
+  const [financial, coursesResult, branchesResult] = await Promise.all([
+    batchFinancialState(db, instituteId, agreementIds),
+    db.from('academic_courses').select('id,code,name').eq('institute_id', instituteId).in('id', [...new Set(enrollments.map((row) => row.course_id))]),
+    db.from('institute_branches').select('id,code,name').eq('institute_id', instituteId).in('id', [...new Set(enrollments.map((row) => row.branch_id))]),
+  ]);
+  if (coursesResult.error || branchesResult.error) throw coursesResult.error ?? branchesResult.error;
+  const courses = new Map((coursesResult.data ?? []).map((row) => [row.id, row]));
+  const branches = new Map((branchesResult.data ?? []).map((row) => [row.id, row]));
+
+  return rows.map((row, index) => {
+    const id = String(row.id);
+    const enrollment = enrollments[index]!;
+    const record = { ...row };
+    delete record.student_enrollments;
+    const payload = buildAgreementPayload(record, financial.states.get(id)!, financial.installmentsByAgreement.get(id) ?? []);
+    return {
+      ...payload,
+      enrollment: {
+        id: enrollment.id,
+        enrollment_code: enrollment.enrollment_code,
+        status: enrollment.status,
+        course: courses.get(enrollment.course_id) ?? null,
+        branch: branches.get(enrollment.branch_id) ?? null,
+      },
+    };
+  });
+}
+
 export async function summarizeStudentFinances(
   token: string,
   instituteId: string,
@@ -392,7 +435,7 @@ export async function summarizeStudentFinances(
 
   const now = today();
   const agreementIds = rows.map((r) => String(r.id));
-  const { states, installmentsByAgreement } = await batchFinancialState(token, instituteId, agreementIds);
+  const { states, installmentsByAgreement } = await batchFinancialState(db, instituteId, agreementIds);
 
   let baseTotal = 0;
   let discountTotal = 0;
