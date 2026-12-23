@@ -432,7 +432,7 @@ Website files reuse `shared_files` with `storage_provider='supabase-storage'`, p
 | registrable_domain | TEXT | Public-suffix-aware connection-pair grouping key |
 | status | TEXT | `pending_verification` by default |
 | is_primary | BOOLEAN | Default false |
-| verification_token | TEXT | Server generated; cleared on disconnect |
+| verification_token | TEXT | Server generated; globally unique while present; cleared on disconnect |
 | ownership_verified_at | TIMESTAMPTZ | Server controlled |
 | routing_verified_at | TIMESTAMPTZ | Server controlled |
 | ssl_ready_at | TIMESTAMPTZ | Server controlled |

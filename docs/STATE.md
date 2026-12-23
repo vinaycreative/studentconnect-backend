@@ -41,7 +41,7 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-07 — Domain Registry & Tenant Resolution is implemented on `feat/web-be-07-domain-registry`, based on `feat/websites`. Migrations `20261223120015` and `20261223120016` apply locally without reset. Full suite passes (80 files / 268 tests); lint, typecheck, build and focused domain integration tests pass. No live DNS/SSL provider verification exists. Keep `dev` untouched.
+WEB-BE-07 — Domain Registry & Tenant Resolution is implemented on `feat/web-be-07-domain-registry`, based on `feat/websites`. Migrations `20261223120015`–`20261223120017` apply locally without reset. Full suite passes (80 files / 268 tests); lint, typecheck, build and focused domain tests pass. No live DNS/SSL provider verification exists. Keep `dev` untouched.
 
 ## Pending
 

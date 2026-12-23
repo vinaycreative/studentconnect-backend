@@ -25,6 +25,7 @@ create table public.website_domains (
 );
 
 create unique index website_domains_live_hostname_uq on public.website_domains(hostname) where status <> 'disconnected';
+create unique index website_domains_verification_token_uq on public.website_domains(verification_token) where verification_token is not null;
 create unique index website_domains_one_primary_uq on public.website_domains(website_id) where is_primary and status = 'active';
 create index website_domains_website_created_idx on public.website_domains(website_id, created_at);
 alter table public.website_domains enable row level security;
