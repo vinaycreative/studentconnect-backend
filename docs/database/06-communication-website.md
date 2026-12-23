@@ -420,71 +420,34 @@ Course cover, faculty photo and branch cover references use composite foreign ke
 
 Website files reuse `shared_files` with `storage_provider='supabase-storage'`, private visibility and server-generated `{institute}/{website}/{file}` keys. Bytes use the private `website-media-private` bucket (10 MiB limit; JPEG/PNG/WebP). A restrictive Storage policy blocks direct anon/authenticated access. Only backend service-role uploads and short-lived authenticated preview URLs are used. Public media delivery remains disabled; `private.website_asset_publicly_eligible` is service-role-only and checks published references, current asset/file status, operational eligibility and faculty consent.
 
-## 8. institute_website_domains
+## 8. website_domains (WEB-BE-07)
 
-Verified hostname mappings for institute websites.
+`website_domains` stores custom hostname connection requests only. The default `{slug}.{WEBSITE_BASE_DOMAIN}` hostname is derived from `institute_websites.slug` and never has a row. The earlier proposal in this document named `institute_website_domains` and mixed default/custom records; it was not implemented and is superseded by this approved table.
 
-| Column              | Type        | Constraint / Default       |
-| ------------------- | ----------- | -------------------------- |
-| id                  | UUID        | PK                         |
-| institute_id        | UUID        | FK → institutes.id         |
-| website_id          | UUID        | FK → institute_websites.id |
-| hostname            | TEXT        | UQ                         |
-| domain_type         | TEXT        |                            |
-| is_primary          | BOOLEAN     | Default: false             |
-| verification_status | TEXT        | Default: pending           |
-| verification_token  | TEXT        | Nullable                   |
-| verified_at         | TIMESTAMPTZ | Nullable                   |
-| ssl_status          | TEXT        | Default: pending           |
-| status              | TEXT        | Default: pending           |
-| created_at          | TIMESTAMPTZ |                            |
-| updated_at          | TIMESTAMPTZ |                            |
+| Column | Type | Constraint / Default |
+| --- | --- | --- |
+| id | UUID | PK |
+| website_id | UUID | FK → institute_websites.id, RESTRICT |
+| hostname | TEXT | Lowercase ASCII normalized hostname |
+| registrable_domain | TEXT | Public-suffix-aware connection-pair grouping key |
+| status | TEXT | `pending_verification` by default |
+| is_primary | BOOLEAN | Default false |
+| verification_token | TEXT | Server generated; cleared on disconnect |
+| ownership_verified_at | TIMESTAMPTZ | Server controlled |
+| routing_verified_at | TIMESTAMPTZ | Server controlled |
+| ssl_ready_at | TIMESTAMPTZ | Server controlled |
+| provider_domain_id | TEXT | Future provider reference; not exposed publicly |
+| last_checked_at | TIMESTAMPTZ | Nullable |
+| error_code | TEXT | Sanitized provider error key |
+| created_at / updated_at | TIMESTAMPTZ | Defaults now() |
 
-**Domain types:** `default`, `custom`.
+Lifecycle values are `pending_verification`, `pending_dns`, `provisioning_ssl`, `active`, `error`, and `disconnected`. An active row requires ownership, routing, and SSL timestamps. The API currently creates only pending rows; WEB-BE-11 owns trusted provider lifecycle updates. The service role is the only database role with table access.
 
-**Proposed verification statuses:** `pending`, `verified`, `failed`.
+Live hostnames are globally unique via a partial unique index excluding disconnected rows. At most one active row may be primary. Website rows are locked in transaction RPCs while registering, selecting a primary or disconnecting. A website accepts one custom hostname or an exact registrable root + `www` pair. Pending claims expire after 30 days when a new request for that exact hostname arrives; the stale row is disconnected and a fresh token is generated. There is no automatic transfer or serving of disconnected domains. Disconnect clears verification state but retains any provider reference for future cleanup reconciliation.
 
-**Proposed SSL statuses:** `pending`, `provisioning`, `active`, `failed`, `expired`.
+Hostnames are lowercase ASCII after IDNA conversion, with one trailing DNS dot removed. URLs, ports, paths, IPs, local/special-use names, malformed labels and configured StudentConnect namespace suffixes are rejected. The PSL parser handles multi-label suffixes. `WEBSITE_BASE_DOMAIN` reserves the public website namespace; `WEBSITE_RESERVED_DOMAINS` is a comma-separated list for CRM, Student Portal, API and other owned platform domains.
 
-**Proposed operational statuses:** `pending`, `active`, `inactive`.
-
-**Constraints:**
-
-- UQ `(institute_id, id)`.
-- Website must belong to the specified institute.
-- Hostnames must be normalized and globally unique.
-- Hostname values must not contain schemes, paths or ports.
-- Custom domains require successful ownership verification before activation.
-- Active domains require valid HTTPS provisioning.
-- Verified custom domains require `verified_at`.
-- Only an active, verified, HTTPS-ready domain may become primary.
-- Allow at most one primary domain per website.
-- Maintain exactly one eligible primary domain for an active published website.
-- Domain activation and primary domain changes must respect subscription entitlements.
-- Verification tokens must not be unnecessarily exposed.
-
-**Uniqueness:**
-
-- UQ `(hostname)`.
-- Partial UQ `(website_id)` WHERE `is_primary = true`.
-- At most one default domain per website through an applicable partial unique constraint.
-
-### Domain resolution
-
-- Resolve websites from trusted normalized hostname mappings.
-- Public requests may resolve only eligible active domains.
-- Secondary domains may redirect to the active primary hostname.
-- Canonical URLs derive from the active primary domain.
-- Domain reassignment must require fresh verification and appropriate cache invalidation.
-
-**Indexes:**
-
-- `(institute_id, website_id)`
-- `(website_id, status)`
-- `(status, verification_status)`
-- `(ssl_status, status)`
-
-Exact domain provisioning and verification mechanisms depend on the approved infrastructure provider.
+Public resolution uses an explicit `hostname` query parameter and exact indexed lookups; it does not use the request Host or forwarded headers. Default hosts require exactly one valid slug label before the configured base. Custom hosts require an active record with all three readiness timestamps, custom-domain entitlement and WEB-BE-06 availability. Canonical redirect information targets only the server-computed effective primary host. Domain preference is independent of publication snapshots. Provider DNS/SSL work is deferred to WEB-BE-11.
 
 ## 9. institute_website_pages
 
@@ -743,7 +706,7 @@ Public enquiry submission must not automatically create student profiles, authen
 | institute_members       | institute_notifications           | 1:N, conditional |
 | institute_notifications | institute_notification_deliveries | 1:N              |
 | institutes              | institute_websites                | 1:0..1           |
-| institute_websites      | institute_website_domains         | 1:N              |
+| institute_websites      | website_domains                   | 1:N              |
 | institute_websites      | institute_website_pages           | 1:N              |
 | institute_websites      | institute_website_posts           | 1:N              |
 | institute_websites      | website_assets                    | 1:N              |
@@ -754,7 +717,7 @@ Announcement audience relationships use explicitly typed foreign keys rather tha
 
 ## 14. Tenant Isolation and Public Access
 
-All eight tables are tenant-owned.
+Website and communication tables are tenant-owned. `website_domains` is isolated through its `website_id` foreign key and service-role-only access.
 
 ### Communication
 
@@ -773,7 +736,7 @@ All eight tables are tenant-owned.
 
 ### Public website access
 
-- Resolve tenant context through verified hostname mappings.
+- Resolve tenant context through verified hostname mappings; WEB-BE-07 pending custom claims are never public mappings.
 - Expose only approved published snapshots and eligible public assets.
 - Do not grant anonymous access to raw tenant business tables.
 - Never expose private student, financial, employee or academic records.
@@ -798,7 +761,7 @@ Within this specification:
 5. `institute_websites`
 6. `website_courses`, `website_faculty`, `website_branches`
 7. `website_assets`
-8. `institute_website_domains`
+8. `website_domains` (WEB-BE-07)
 9. `institute_website_pages`
 10. `institute_website_posts`
 
@@ -826,9 +789,8 @@ Apply applicable constraints, indexes and RLS policies according to the approved
 
 ### Website
 
-- Final website, page, post and domain status values.
-- Default website hostname format.
-- Custom domain verification and HTTPS provisioning.
+- Future page/post lifecycle details.
+- WEB-BE-11 custom domain provider integration, DNS verification and HTTPS provisioning.
 - Initial template catalog and JSONB content contracts.
 - Public academic content approval and withdrawal policies.
 - Published route uniqueness implementation.

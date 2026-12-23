@@ -119,7 +119,7 @@ Milestone closure migrations `20261204140000` and `20261204150000` preserve the 
 **Website**
 
 - `institute_websites`
-- `institute_website_domains`
+- `website_domains` (custom hostname claims; WEB-BE-07)
 - `institute_website_pages`
 - `institute_website_posts`
 

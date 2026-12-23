@@ -57,6 +57,7 @@ const schema = z.object({
     .default("info"),
   CORS_ORIGINS: z.string().default(""),
   WEBSITE_BASE_DOMAIN: z.string().min(1).default("web.studentconnect.com"),
+  WEBSITE_RESERVED_DOMAINS: z.string().default(""),
   SUPABASE_URL: optionalHttpUrl,
   SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
   SUPABASE_SECRET_KEY: z.string().optional(),

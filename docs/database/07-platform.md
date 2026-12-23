@@ -1178,7 +1178,7 @@ Derive usage from the applicable authoritative entities, distinguishing owner-le
 | Storage usage       | Institute | Eligible `shared_files.size_bytes`                                        |
 | Communication usage | Institute | Applicable delivery records                                               |
 | Website usage       | Institute | `institute_websites`                                                      |
-| Domain usage        | Institute | `institute_website_domains`                                               |
+| Domain usage        | Institute | `website_domains` (custom domain claims only)                             |
 
 Exact inclusion rules and communication/storage measurement periods require commercial approval as those modules are implemented.
 

@@ -24,6 +24,7 @@ import { publicEnquiriesRouter } from './modules/students/index.js';
 import { createStudentPracticeRouter, createStudentNotificationsRouter, createStudentRankingsRouter } from './modules/academic/index.js';
 import { createStudentAuthRouter } from './modules/auth/student/student-auth.routes.js';
 import { studentPortalRouter } from './modules/auth/student/student-portal.routes.js';
+import { publicWebsiteResolutionRouter } from './modules/websites/website-domains.routes.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
@@ -88,6 +89,7 @@ export function createApp(options: CreateAppOptions = {}) {
   );
   app.use('/v1/platform/owners', options.platformOwnersRouter ?? platformOwnersRouter);
   app.use('/v1/plans', options.publicPlansRouter ?? publicPlansRouter);
+  app.use('/v1/public/websites', origins.length ? cors({ origin: origins, credentials: false }) : (_req, _res, next) => next(), publicWebsiteResolutionRouter);
   app.use(
     '/v1/public/institutes',
     origins.length ? cors({ origin: origins, credentials: false }) : (_req, _res, next) => next(),

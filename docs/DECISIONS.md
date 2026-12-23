@@ -512,3 +512,12 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Preserve separation of draft and published content, prevent stale or revoked content from being published or served, maintain concurrency safety without publication history or duplicate website state, and keep public delivery out of WEB-BE-06.
 - **Affected files:** `docs/DECISIONS.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/api/websites.md`, `docs/features/web-be-06-website-publication.md`, `supabase/migrations/20261223120012_web_be_06_publication_safety.sql`, `supabase/migrations/20261223120013_web_be_06_snapshot_eligibility.sql`, `supabase/migrations/20261223120014_web_be_06_publication_lint_cleanup.sql`, `src/modules/websites/`
 - **Supersedes:** None.
+
+### DEC-2026-054 — Website Domain Registry and Tenant Resolution
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-07
+- **Decision:** Derive default website hosts from the immutable-after-publication website slug and configured base domain. Store custom claims only in `website_domains`; allow one standalone host or the matching root and `www` pair. Normalize with Node IDNA plus `tldts` public-suffix parsing. Keep provider verification fields server controlled and fail closed until WEB-BE-11. Use exact hostname lookups and a query parameter for public resolution, never request host headers. Expire stale pending claims after 30 days on a subsequent request, release disconnected claims through a partial unique index, and require fresh challenges on reconnection.
+- **Reason:** Prevent tenant takeover, duplicate hostname records and domain-limit races while keeping public lookup independent of untrusted proxy headers and preserving the WEB-BE-06 availability boundary.
+- **Affected files:** `supabase/migrations/20261223120015_web_be_07_website_domains.sql`, `supabase/migrations/20261223120016_web_be_07_domain_pair_and_reclaim_safety.sql`, `src/modules/websites/website-domains.{service,routes}.ts`, `src/config/env.ts`, `src/app.ts`, `tests/web-be-07-domain-{validation.unit,resolution.integration}.test.ts`, `docs/database/06-communication-website.md`, `docs/api/websites.md`, `docs/features/web-be-07-domain-registry.md`
+- **Supersedes:** The unimplemented `institute_website_domains` proposal in `docs/database/06-communication-website.md` §8.

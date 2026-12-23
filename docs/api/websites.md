@@ -20,6 +20,19 @@ All endpoints require an authenticated institute member and use the institute co
 
 Common errors include `VALIDATION_ERROR` (400), `WEBSITE_NOT_CONFIGURED` (404), `WEBSITE_SLUG_TAKEN` (409), `WEBSITE_SLUG_LOCKED` (409), `SUBSCRIPTION_REQUIRED` (403) and `ENTITLEMENT_DISABLED` (403).
 
+## WEB-BE-07 domains and hostname resolution
+
+Default hostname is derived as `{website.slug}.{WEBSITE_BASE_DOMAIN}`. Default hostnames have no domain rows. `WEBSITE_RESERVED_DOMAINS` accepts a comma-separated list of additional StudentConnect-owned domains; each hostname equal to or below a configured namespace is reserved.
+
+- `GET /v1/institutes/:instituteId/website/domains` requires `website.read` and returns the derived default, configured and effective primary hostnames, custom domain records, entitlement state and website availability.
+- `POST /v1/institutes/:instituteId/website/domains` requires `website.manage`, active institute and both `website.enabled` and `website.custom_domain`. Body: `{ "hostname": "example.org" }`. It creates a pending request and returns the random ownership challenge only to the authenticated manager. Registration does not verify or activate a domain.
+- `GET /v1/institutes/:instituteId/website/domains/:domainId` requires `website.read` and is scoped to the current website.
+- `PUT /v1/institutes/:instituteId/website/domains/primary` requires `website.manage`; body `{ "domain_id": "uuid" }` selects an eligible active custom domain, and `{ "domain_id": null }` restores the default preference.
+- `DELETE /v1/institutes/:instituteId/website/domains/:domainId` requires `website.manage`, disconnects the domain and clears its challenge/readiness metadata.
+- `GET /v1/public/websites/resolve?hostname=northside-academy.web.studentconnect.com` resolves an exact default or custom hostname and returns `{ "data": { "slug": "northside-academy", "requested_hostname": "...", "primary_hostname": "...", "redirect_required": false } }`. It uses the query value, never `Host` or forwarded host headers. Unavailable and unknown hosts receive the same generic 404.
+
+At most one standalone custom hostname or its exact registrable root plus `www` pair may be connected. PSL validation handles suffixes such as `.co.uk`; hostnames are normalized to lowercase ASCII, IDNs are converted with Node IDNA support, and a final DNS dot is removed. Pending claims are released after 30 days only when that hostname is requested again; reclaim creates a fresh challenge. Provider DNS, ownership and SSL verification are WEB-BE-11 work. Effective custom primary falls back to the derived default when entitlement/readiness is missing, while overall website availability remains governed by WEB-BE-06.
+
 ## WEB-BE-02 templates and configuration
 
 `GET /v1/institutes/:instituteId/website/templates` requires `website.read`. It returns the code-managed `modern` registry: supported pages, section types per page, layout options, fonts and appearance options.

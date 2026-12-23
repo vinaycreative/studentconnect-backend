@@ -41,7 +41,7 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-06 — Draft Preview, Publication & Availability is complete. Commit `f06a693` on `feat/web-be-06-website-publication` was fast-forwarded into and pushed to `feat/websites`. Migrations `20261223120012`–`20261223120014` apply locally without reset. Full suite passes (78 files / 254 tests); lint, typecheck and build pass. `dev` remains untouched.
+WEB-BE-07 — Domain Registry & Tenant Resolution is implemented on `feat/web-be-07-domain-registry`, based on `feat/websites`. Migrations `20261223120015` and `20261223120016` apply locally without reset. Full suite passes (80 files / 268 tests); lint, typecheck, build and focused domain integration tests pass. No live DNS/SSL provider verification exists. Keep `dev` untouched.
 
 ## Pending
 
@@ -55,7 +55,7 @@ WEB-BE-06 — Draft Preview, Publication & Availability is complete. Commit `f06
 
 ## Next Action
 
-Proceed with WEB-BE-07 when requested. Keep `dev` untouched until all website tasks are finished.
+Proceed with WEB-BE-08 when requested. Keep `dev` untouched until all website tasks are finished.
 
 ## Blockers
 
