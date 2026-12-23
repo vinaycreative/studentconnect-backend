@@ -11,9 +11,9 @@ const sectionBase = { enabled: z.boolean(), layout, heading: shortText.optional(
 const stat = z.object({ label: shortText, value: shortText }).strict();
 const benefit = z.object({ title: shortText, description }).strict();
 const sectionSchemas = [
-  z.object({ type:z.literal('hero'),...sectionBase,image_asset_id:z.null(),cta_label:shortText.optional(),cta_action:z.enum(['contact','courses','enquiry']).optional() }).strict(),
+  z.object({ type:z.literal('hero'),...sectionBase,image_asset_id:z.uuid().nullable(),cta_label:shortText.optional(),cta_action:z.enum(['contact','courses','enquiry']).optional() }).strict(),
   z.object({ type:z.literal('institute_highlights'),...sectionBase,items:z.array(stat).max(8) }).strict(),
-  z.object({ type:z.literal('about'),...sectionBase,image_asset_id:z.null() }).strict(),
+  z.object({ type:z.literal('about'),...sectionBase,image_asset_id:z.uuid().nullable() }).strict(),
   z.object({ type:z.literal('featured_courses'),...sectionBase,course_ids:profileReferences }).strict(),
   z.object({ type:z.literal('why_choose_us'),...sectionBase,items:z.array(benefit).max(12) }).strict(),
   z.object({ type:z.literal('faculty_showcase'),...sectionBase,faculty_ids:profileReferences }).strict(),
@@ -30,7 +30,7 @@ export const websitePageSchema = z.object({ type:z.enum(['home','about','courses
 const navItem=z.object({page:z.enum(['home','about','courses','faculty','achievements','contact']),label:shortText,visible:z.boolean()}).strict();
 export const websiteConfigurationSchema=z.object({
  schema_version:z.literal(2),template:z.literal('modern'),
- branding:z.object({display_name:shortText,logo_asset_id:z.null(),favicon_asset_id:z.null()}).strict(),
+ branding:z.object({display_name:shortText,logo_asset_id:z.uuid().nullable(),favicon_asset_id:z.uuid().nullable()}).strict(),
  appearance:z.object({primary_color:color,secondary_color:color,font:z.enum(['modern-sans','classic-serif','geometric-sans']),option:z.enum(['clean','warm','bold'])}).strict(),
  header:z.object({layout:z.enum(['standard','centered','compact']),show_branding:z.boolean(),show_enquiry_cta:z.boolean(),enquiry_cta_label:shortText,show_public_contact:z.boolean(),show_student_portal_link:z.boolean()}).strict(),
  navigation:z.array(navItem).max(6).superRefine((items,ctx)=>{const seen=new Set<string>();items.forEach((item,i)=>{if(seen.has(item.page))ctx.addIssue({code:'custom',path:[i,'page'],message:'Duplicate navigation page'});seen.add(item.page);});}),

@@ -410,7 +410,15 @@ Stores website/professor relationship, approved public display fields, JSONB spe
 
 Stores website/operational branch relationship, public description/contact/WhatsApp, structured JSONB hours, optional map URL, deferred nullable cover asset, hidden-by-default visibility, order and timestamps. Unique `(website_id, branch_id)`.
 
-All three enforce composite same-institute FKs to `institute_websites` and the corresponding operational table. Website assets are not present yet; the nullable UUID asset columns intentionally have no FK until WEB-BE-04 adds an ownership-aware integration. Profile deletion checks section references while locking the website and increments `draft_revision`; selected profiles must first be removed from draft configuration.
+All three enforce composite same-institute FKs to `institute_websites` and the corresponding operational table. WEB-BE-04 adds same-website composite asset FKs for the nullable course cover, faculty photo and branch cover IDs. Profile deletion checks section references while locking the website and increments `draft_revision`; selected profiles must first be removed from draft configuration.
+
+### WEB-BE-04 website media
+
+`website_assets` belongs to one institute website and references one same-institute `shared_files` row plus its creator member. Unique `(website_id,file_id)` prevents duplicate registration. Asset classifications are `logo`, `favicon`, `hero`, `section_image`, `course_cover`, `faculty_photo`, `branch_cover`, `social_share` and `marketing`. Lifecycle states are `available` and `revoked`; `revoked_at` must match the revoked state. Composite `(institute_id,website_id,id)` uniqueness supports same-website profile FKs.
+
+Course cover, faculty photo and branch cover references use composite foreign keys to the asset's same website. Database triggers reject unavailable or incompatible assets. JSONB configuration references are validated on the API before revision-checked writes. `remove_website_asset` locks the website and profile asset record, prevents ordinary removal of referenced content, permits explicit revocation, and advances the draft revision. Revocation keeps the asset and private file metadata for history and does not delete shared storage bytes.
+
+Website files reuse `shared_files` with `storage_provider='supabase-storage'`, private visibility and server-generated `{institute}/{website}/{file}` keys. Bytes use the private `website-media-private` bucket (10 MiB limit; JPEG/PNG/WebP). A restrictive Storage policy blocks direct anon/authenticated access. Only backend service-role uploads and short-lived authenticated preview URLs are used. Public media delivery remains disabled; `private.website_asset_publicly_eligible` is service-role-only and checks published references, current asset/file status, operational eligibility and faculty consent.
 
 ## 8. institute_website_domains
 
@@ -738,6 +746,8 @@ Public enquiry submission must not automatically create student profiles, authen
 | institute_websites      | institute_website_domains         | 1:N              |
 | institute_websites      | institute_website_pages           | 1:N              |
 | institute_websites      | institute_website_posts           | 1:N              |
+| institute_websites      | website_assets                    | 1:N              |
+| shared_files            | website_assets                    | 1:0..1 per website|
 | shared_files            | institute_website_posts           | 1:N, optional    |
 
 Announcement audience relationships use explicitly typed foreign keys rather than unrestricted polymorphic identifiers.
@@ -787,9 +797,10 @@ Within this specification:
 4. `institute_notification_deliveries`
 5. `institute_websites`
 6. `website_courses`, `website_faculty`, `website_branches`
-7. `institute_website_domains`
-8. `institute_website_pages`
-9. `institute_website_posts`
+7. `website_assets`
+8. `institute_website_domains`
+9. `institute_website_pages`
+10. `institute_website_posts`
 
 Finance and academic operations are required for their corresponding automated notification workflows.
 

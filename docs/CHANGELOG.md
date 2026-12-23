@@ -4,6 +4,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 
 ## 2026-12-23
 
+- Implemented WEB-BE-04 Website Media Management on `feat/web-be-04-website-media-management`, based on `feat/websites`. Added the private `website-media-private` bucket and `website_assets` boundary over `shared_files`, approved `sharp` image decoding/normalization and metadata stripping, tenant-scoped uploads, asset listing and metadata updates, short-lived private previews, configuration/profile references, safe removal/revocation and stale-upload cleanup. Migrations `20261223120006`–`20261223120008` applied to local Supabase without reset. Full suite: 76 files / 250 tests passed; typecheck, lint and build pass. Public media delivery remains for WEB-BE-06/08. See `docs/features/web-be-04-website-media-management.md` and `DEC-2026-051`.
 - Implemented WEB-BE-03 website-specific course, faculty and branch profiles using existing operational records. Added same-institute profile relationships, website-local course slugs, independent marketing pricing, explicit faculty approval/withdrawal with retained consent history, and safe draft-selection removal with revision checks. Applied migrations `20261223120003`–`20261223120005` locally without reset. Focused WEB-BE-01/02/03 website tests pass (4 files / 18 tests); full backend suite passes (74 files / 245 tests); typecheck, lint and build pass. See `docs/features/web-be-03-public-content-profiles.md` and `DEC-2026-050`.
 
 ## 2026-12-22

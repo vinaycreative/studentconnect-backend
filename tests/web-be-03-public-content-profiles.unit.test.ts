@@ -14,7 +14,7 @@ describe('WEB-BE-03 website content profile validation',()=>{
  });
  it('accepts safe faculty profile data and rejects unsupported photos and negative experience',()=>{
   expect(websiteFacultyProfileSchema.safeParse(faculty).success).toBe(true);
-  expect(websiteFacultyProfileSchema.safeParse({...faculty,photo_asset_id:'4c6a8b2e-5322-44f8-bb11-77dd4176bb23'}).success).toBe(false);
+  expect(websiteFacultyProfileSchema.safeParse({...faculty,photo_asset_id:'4c6a8b2e-5322-44f8-bb11-77dd4176bb23'}).success).toBe(true);
   expect(websiteFacultyProfileSchema.safeParse({...faculty,experience_years:-1}).success).toBe(false);
  });
  it('validates branch hours and safe map links',()=>{

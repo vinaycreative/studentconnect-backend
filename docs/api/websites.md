@@ -64,3 +64,7 @@ Schema v2 contains `branding`, `appearance`, `header`, `navigation`, `pages`, `t
 ## WEB-BE-03 profile selections
 
 WEB-BE-03 profile selections reference `website_courses.id`, `website_faculty.id` and `website_branches.id`. Each reference must belong to the current website and be visible; faculty references also require current consent. See [`website-content-profiles.md`](website-content-profiles.md) for profile management APIs.
+
+## WEB-BE-04 media references
+
+WEB-BE-04 enables owned website asset IDs in branding, hero/about sections and course/faculty/branch profiles. Asset management and authenticated previews are documented in [`website-media.md`](website-media.md). Anonymous media delivery remains disabled until publication and public rendering provide context.

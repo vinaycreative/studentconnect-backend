@@ -8,6 +8,7 @@ import { requireInstituteContext } from '../../middleware/institute-context.midd
 import { requireInstitutePermission } from '../../middleware/institute-rbac.middleware.js';
 import { requireActiveSubscription, requireFeatureEntitlement } from '../../middleware/subscription.middleware.js';
 import { modernTemplate, normalizeWebsiteConfiguration, websiteConfigurationSchema } from './website-configuration.schema.js';
+import { assertWebsiteAssetsEligible, type WebsiteAssetReference } from './website-assets.service.js';
 
 type Db=SupabaseClient;
 const dbFor=(token:string):Db=>userDb(token) as unknown as Db;
@@ -57,6 +58,11 @@ router.put('/configuration',...auth,requireActiveSubscription,requireFeatureEnti
   if(error)throw error;return (data?.length??0)===new Set(ids).size;
  }));
  if(checks.some((valid)=>!valid))throw new AppError(400,'INVALID_WEBSITE_PROFILE_REFERENCE','Configuration references an unavailable or ineligible website profile');
+ const assetReferences:WebsiteAssetReference[]=[];
+ if(parsed.data.configuration.branding.logo_asset_id)assetReferences.push({id:parsed.data.configuration.branding.logo_asset_id,usage:'logo'});
+ if(parsed.data.configuration.branding.favicon_asset_id)assetReferences.push({id:parsed.data.configuration.branding.favicon_asset_id,usage:'favicon'});
+ for(const page of parsed.data.configuration.pages)for(const section of page.sections){if(section.type==='hero'&&section.image_asset_id)assetReferences.push({id:section.image_asset_id,usage:'hero'});if(section.type==='about'&&section.image_asset_id)assetReferences.push({id:section.image_asset_id,usage:'section_image'});}
+ await assertWebsiteAssetsEligible({instituteId,websiteId:current.id,references:assetReferences});
  const {data:updated,error}=await websiteTable(db).update({draft_config:parsed.data.configuration,draft_revision:current.draft_revision+1,updated_by:req.instituteContext!.memberId}).eq('id',current.id).eq('draft_revision',parsed.data.expected_revision).select('id,slug,draft_config,draft_revision').maybeSingle();
  if(error)throw error;
  if(!updated)throw new AppError(409,'WEBSITE_DRAFT_REVISION_CONFLICT','Website draft changed; reload the latest configuration before saving');

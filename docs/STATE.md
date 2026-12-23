@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 03 — Academic Operations.
+Milestone 05 — Institute Landing Page & Public Website.
 
 ## Completed
 
@@ -41,21 +41,21 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-WEB-BE-03 — Public Course, Faculty & Branch Profiles is complete on `feat/web-be-03-public-content-profiles` and consolidated into `feat/websites` at `655c3e7`. Migrations `20261223120003`–`20261223120005` are applied locally without reset. Website profiles reuse existing academic courses, professors and branches; configuration stores website profile IDs; faculty consent is server-managed and retained through withdrawal/removal. Focused website tests pass (4 files / 18 tests); the full suite passes (74 files / 245 tests). Typecheck, lint and build pass. Both branches are pushed and clean; `dev` remains untouched. See `docs/features/web-be-03-public-content-profiles.md` and `docs/api/website-content-profiles.md`.
+WEB-BE-04 — Website Media Management is complete on `feat/web-be-04-website-media-management`, based on `feat/websites`. Migrations `20261223120006`–`20261223120008` are applied locally without reset. It reuses `shared_files`, adds a dedicated private media bucket and `website_assets` eligibility boundary, and implements optimized image uploads, asset metadata/listing, authenticated previews, safe reference validation, removal/revocation and stale-upload cleanup. The full suite passes (76 files / 250 tests); typecheck, lint and build pass. Public media delivery remains for WEB-BE-06/08. `dev` remains untouched. See `docs/features/web-be-04-website-media-management.md` and `docs/api/website-media.md`.
 
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, Website (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, remaining Website tasks (`06-website.md`), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Begin WEB-BE-04 Website Media Management as a separate task from `feat/websites`. Do not merge `feat/websites` into `dev` until website tasks are finished.
+Begin WEB-BE-05 Achievements, Testimonials & Marketing Content as a separate task from `feat/websites`. Keep `dev` untouched until all website tasks are finished.
 
 ## Blockers
 
