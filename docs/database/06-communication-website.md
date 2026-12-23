@@ -356,63 +356,36 @@ Institute-specific website configuration and publication state.
 
 | Column                  | Type        | Constraint / Default      |
 | ----------------------- | ----------- | ------------------------- |
-| id                      | UUID        | PK                        |
-| institute_id            | UUID        | FK → institutes.id, UQ    |
-| template_key            | TEXT        |                           |
-| name                    | TEXT        |                           |
-| branding                | JSONB       | Default: {}               |
-| navigation              | JSONB       | Default: []               |
-| footer                  | JSONB       | Default: {}               |
-| seo_settings            | JSONB       | Default: {}               |
-| settings                | JSONB       | Default: {}               |
-| published_configuration | JSONB       | Nullable                  |
-| status                  | TEXT        | Default: draft            |
-| published_at            | TIMESTAMPTZ | Nullable                  |
-| created_by              | UUID        | FK → institute_members.id |
-| created_at              | TIMESTAMPTZ |                           |
-| updated_at              | TIMESTAMPTZ |                           |
+| id                 | UUID        | PK                           |
+| institute_id       | UUID        | FK → institutes.id, UQ       |
+| slug               | TEXT        | Globally unique, normalized  |
+| status             | TEXT        | draft / published / unpublished |
+| draft_config       | JSONB       | Required                      |
+| published_config   | JSONB       | Nullable                      |
+| draft_revision     | INTEGER     | Positive, default 1           |
+| published_revision| INTEGER     | Nullable, positive            |
+| first_published_at | TIMESTAMPTZ | Nullable, immutable once set  |
+| published_at       | TIMESTAMPTZ | Nullable                      |
+| unpublished_at     | TIMESTAMPTZ | Nullable                      |
+| created_by         | UUID        | Nullable institute member     |
+| updated_by         | UUID        | Nullable institute member     |
+| created_at         | TIMESTAMPTZ | Default now()                 |
+| updated_at         | TIMESTAMPTZ | Default now(), maintained     |
 
-**Proposed statuses:** `draft`, `published`, `unpublished`, `archived`.
+Implemented by migration `20261223120001_web_be_01_website_foundation.sql` (WEB-BE-01). The table is RLS protected by `website.read` and `website.manage` permissions. Website configuration is versioned JSONB; initial configuration uses schema version 1 and template `modern`.
 
 **Constraints:**
 
 - UQ `(institute_id, id)`.
 - Exactly one logical website per institute.
-- Responsible member must belong to the same institute.
-- Template key must reference an application-supported template.
-- Branding overrides must not duplicate unrelated institute configuration.
-- Published websites require valid `published_configuration` and `published_at`.
+- Website slug is 3–63 lowercase alphanumeric/hyphen characters, begins and ends alphanumeric, and is globally unique.
+- A website slug cannot change after `first_published_at` is set; publication history cannot be cleared.
+- Published websites require `published_config`, `published_revision`, `first_published_at` and `published_at`.
 - Publication requires an eligible active primary domain.
 - Draft configuration changes must not modify the live website.
 - Subscription restrictions must not delete website content.
 
-### Draft configuration
-
-The following fields represent editable website configuration:
-
-- `template_key`
-- `name`
-- `branding`
-- `navigation`
-- `footer`
-- `seo_settings`
-- `settings`
-
-### Published configuration
-
-`published_configuration` contains the complete approved public configuration snapshot.
-
-Include:
-
-- Published template selection.
-- Effective public branding.
-- Website name.
-- Published navigation and footer.
-- SEO defaults.
-- Applicable public presentation settings.
-- Approved institute information required by the template.
-
-Public website rendering must use the published snapshot rather than mutable draft configuration.
+`draft_config` is initialized with safe institute identity/contact and branding defaults. Full configuration shape and editing belongs to WEB-BE-02. `published_config` remains null on initialization.
 
 **Indexes:**
 

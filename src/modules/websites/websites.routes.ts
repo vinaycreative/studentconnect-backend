@@ -1,0 +1,76 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { userDb } from '../../config/db.js';
+import { env } from '../../config/env.js';
+import { AppError } from '../../middleware/error.middleware.js';
+import { requireInstituteAuth } from '../../middleware/institute-auth.middleware.js';
+import { requireInstituteContext } from '../../middleware/institute-context.middleware.js';
+import { requireInstitutePermission } from '../../middleware/institute-rbac.middleware.js';
+import { requireActiveSubscription, requireFeatureEntitlement } from '../../middleware/subscription.middleware.js';
+import { subscriptionsService } from '../platform/subscriptions/index.js';
+
+const slugPattern = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
+const reserved = new Set(['admin','api','crm','student','www','mail','support','web','app','preview']);
+export const websiteSlugSchema = z.string().trim().toLowerCase().min(3).max(63).regex(slugPattern).refine((s) => !reserved.has(s), 'Reserved website slug');
+const slugInput = websiteSlugSchema;
+const bodySchema = z.object({ slug: slugInput.optional() }).strict();
+type WebsiteRow = { id:string; institute_id:string; slug:string; status:string; draft_revision:number; published_revision:number|null; first_published_at:string|null; published_at:string|null; unpublished_at:string|null; };
+type WebsiteDb = SupabaseClient;
+const dbFor = (token:string): WebsiteDb => userDb(token) as unknown as WebsiteDb;
+const table = (db:WebsiteDb) => db.from('institute_websites');
+const host = (slug:string) => `${slug}.${env.WEBSITE_BASE_DOMAIN}`;
+const overview = (row:WebsiteRow) => ({ id:row.id, slug:row.slug, status:row.status, default_hostname:host(row.slug), draft_revision:row.draft_revision, published_revision:row.published_revision, first_published_at:row.first_published_at, published_at:row.published_at, unpublished_at:row.unpublished_at });
+
+export const websitesRouter = Router({ mergeParams:true });
+const auth = [requireInstituteAuth, requireInstituteContext];
+websitesRouter.get('/', ...auth, requireInstitutePermission('website.read'), async (req,res) => {
+  const token=req.instituteAuth!.accessToken; const instituteId=req.instituteContext!.instituteId;
+  const [{data,error},snapshot]=await Promise.all([
+    table(dbFor(token)).select('*').eq('institute_id',instituteId).maybeSingle(),
+    subscriptionsService.resolveEffectiveForInstitute(instituteId),
+  ]);
+  if(error) throw error;
+  const entitlementEnabled=Boolean(snapshot?.entitlements.some((item)=>item.feature_key==='website.enabled' && item.is_enabled));
+  const available=req.instituteContext!.instituteStatus==='active' && Boolean(snapshot?.business_operations_enabled) && entitlementEnabled;
+  res.json({data:{configured:Boolean(data),website:data ? overview(data as WebsiteRow) : null,entitlement:{enabled:entitlementEnabled,subscription_status:snapshot?.subscription_status ?? 'unsubscribed'},effective_availability:{available,reason:available ? null : req.instituteContext!.instituteStatus!=='active' ? 'institute_unavailable' : !snapshot?.business_operations_enabled ? 'subscription_unavailable' : 'website_entitlement_disabled'},permitted_actions:{initialize:!data && available,manage_identity:Boolean(data) && available}}});
+});
+websitesRouter.post('/initialize', ...auth, requireActiveSubscription, requireFeatureEntitlement('website.enabled'), requireInstitutePermission('website.manage'), async (req,res) => {
+  const parsed=bodySchema.safeParse(req.body); if(!parsed.success) throw new AppError(400,'VALIDATION_ERROR','Invalid website slug');
+  const token=req.instituteAuth!.accessToken; const instituteId=req.instituteContext!.instituteId; const db=dbFor(token);
+  const {data:existing,error:readError}=await table(db).select('*').eq('institute_id',instituteId).maybeSingle();
+  if(readError) throw readError;
+  if(existing) { res.json({data:{configured:true,website:overview(existing as WebsiteRow)}}); return; }
+  const {data:institute,error:instituteError}=await db.from('institutes').select('name,description,branding,email,phone,address,city,state,postal_code,country_code,status').eq('id',instituteId).single();
+  if(instituteError) throw instituteError;
+  if(institute.status !== 'active') throw new AppError(403,'INSTITUTE_UNAVAILABLE','Only active institutes can manage a website');
+  let slug=parsed.data.slug ?? String(institute.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').replace(/-+$/g,'').slice(0,63);
+  if(!slug) slug='institute';
+  if(!parsed.data.slug) { const base=slug.slice(0,55); let n=1; while(reserved.has(slug) || (await table(db).select('id').eq('slug',slug).maybeSingle()).data) { slug=`${base}-${n++}`; } }
+  const draft_config={schema_version:1,template:'modern',name:institute.name,branding:institute.branding ?? {},contact:{email:institute.email,phone:institute.phone,address:institute.address,city:institute.city,state:institute.state,postal_code:institute.postal_code,country_code:institute.country_code}};
+  const {data,error}=await table(db).insert({institute_id:instituteId,slug,status:'draft',draft_config,draft_revision:1,created_by:req.instituteContext!.memberId,updated_by:req.instituteContext!.memberId}).select('*').single();
+  if(error && error.code==='23505') { const {data:prior}=await table(db).select('*').eq('institute_id',instituteId).maybeSingle(); if(prior){res.json({data:{configured:true,website:overview(prior as WebsiteRow)}});return;} throw new AppError(409,'WEBSITE_SLUG_TAKEN','Website slug is unavailable'); }
+  if(error) throw error; res.status(201).json({data:{configured:true,website:overview(data as WebsiteRow)}});
+});
+websitesRouter.get('/slug-availability', ...auth, requireInstitutePermission('website.read'), async (req,res) => {
+  const parsed=slugInput.safeParse(req.query.slug); if(!parsed.success){res.json({data:{valid:false,available:false}});return;}
+  const db=dbFor(req.instituteAuth!.accessToken); const instituteId=req.instituteContext!.instituteId;
+  const {data:institute,error:instituteError}=await db.from('institutes').select('status').eq('id',instituteId).single();
+  if(instituteError) throw instituteError;
+  if(institute.status !== 'active') throw new AppError(403,'INSTITUTE_UNAVAILABLE','Only active institutes can manage a website');
+  const {data:own}=await table(db).select('slug').eq('institute_id',instituteId).maybeSingle();
+  const {data:match,error}=await table(db).select('id').eq('slug',parsed.data).maybeSingle(); if(error) throw error;
+  res.json({data:{valid:true,available:!match || own?.slug===parsed.data}});
+});
+websitesRouter.patch('/slug', ...auth, requireActiveSubscription, requireFeatureEntitlement('website.enabled'), requireInstitutePermission('website.manage'), async (req,res) => {
+  const parsed=bodySchema.safeParse(req.body); if(!parsed.success || !parsed.data.slug) throw new AppError(400,'VALIDATION_ERROR','A valid slug is required');
+  const db=dbFor(req.instituteAuth!.accessToken); const instituteId=req.instituteContext!.instituteId;
+  const {data:institute,error:instituteError}=await db.from('institutes').select('status').eq('id',instituteId).single();
+  if(instituteError) throw instituteError;
+  if(institute.status !== 'active') throw new AppError(403,'INSTITUTE_UNAVAILABLE','Only active institutes can manage a website');
+  const {data:website,error}=await table(db).select('*').eq('institute_id',instituteId).single(); if(error || !website) throw new AppError(404,'WEBSITE_NOT_CONFIGURED','Initialize the website first');
+  if(website.first_published_at) throw new AppError(409,'WEBSITE_SLUG_LOCKED','Website slug is locked after first publication');
+  const {data,error:updateError}=await table(db).update({slug:parsed.data.slug,updated_by:req.instituteContext!.memberId}).eq('id',website.id).is('first_published_at',null).select('*').single();
+  if(updateError?.code==='23505') throw new AppError(409,'WEBSITE_SLUG_TAKEN','Website slug is unavailable');
+  if(updateError) throw updateError; res.json({data:{configured:true,website:overview(data as WebsiteRow)}});
+});

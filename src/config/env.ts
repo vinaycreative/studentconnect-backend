@@ -56,6 +56,7 @@ const schema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
   CORS_ORIGINS: z.string().default(""),
+  WEBSITE_BASE_DOMAIN: z.string().min(1).default("web.studentconnect.com"),
   SUPABASE_URL: optionalHttpUrl,
   SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
   SUPABASE_SECRET_KEY: z.string().optional(),
