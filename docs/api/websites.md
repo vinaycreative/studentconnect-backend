@@ -18,7 +18,7 @@ All endpoints require an authenticated institute member and use the institute co
 
 `PATCH /v1/institutes/:instituteId/website/slug` requires `website.manage`, an eligible active subscription and `website.enabled`. Body: `{ "slug": "northside-academy" }`. A published website cannot change slug, including after unpublishing.
 
-Common errors include `VALIDATION_ERROR` (400), `WEBSITE_NOT_CONFIGURED` (404), `WEBSITE_SLUG_TAKEN` (409), `WEBSITE_SLUG_LOCKED` (409), `SUBSCRIPTION_REQUIRED` (403) and `ENTITLEMENT_DISABLED` (403). Publish, content editing, preview, domains, media and SEO are deferred.
+Common errors include `VALIDATION_ERROR` (400), `WEBSITE_NOT_CONFIGURED` (404), `WEBSITE_SLUG_TAKEN` (409), `WEBSITE_SLUG_LOCKED` (409), `SUBSCRIPTION_REQUIRED` (403) and `ENTITLEMENT_DISABLED` (403).
 
 ## WEB-BE-02 templates and configuration
 
@@ -68,3 +68,69 @@ WEB-BE-03 profile selections reference `website_courses.id`, `website_faculty.id
 ## WEB-BE-04 media references
 
 WEB-BE-04 enables owned website asset IDs in branding, hero/about sections and course/faculty/branch profiles. Asset management and authenticated previews are documented in [`website-media.md`](website-media.md). Anonymous media delivery remains disabled until publication and public rendering provide context.
+
+## WEB-BE-06 preview and lifecycle
+
+All lifecycle routes require institute authentication and resolved institute context. `expected_revision` is the website draft revision and must be positive. Preview responses are `private, no-store` and `X-Robots-Tag: noindex, nofollow, noarchive`; signed media previews are short-lived and remain authenticated.
+
+### Preview
+
+`GET /v1/institutes/:instituteId/website/preview` requires `website.read`, `website.preview`, `website.content.read`, an active subscription and `website.enabled`. It returns normalized draft configuration, eligible composed content, effective navigation, readiness errors/warnings, suppressed content, effective availability and short-lived URLs for eligible media. It does not change publication state.
+
+### Publish or republish
+
+`POST /v1/institutes/:instituteId/website/publish` requires `website.read`, `website.publish`, `website.content.read`, an active subscription, `website.enabled`, and an active institute. Body:
+
+```json
+{ "expected_revision": 7 }
+```
+
+Publication validates the draft and its current relational content, then sends one versioned snapshot to the `publish_website` transaction. The transaction locks the website, checks the expected revision and current entitlement, rechecks profile and revocation state, stores `published_config`, advances `published_revision`, and updates timestamps atomically. The first successful publication sets `first_published_at`; this locks the slug. Republish replaces the snapshot and preserves the first timestamp. A stale request returns `WEBSITE_DRAFT_REVISION_CONFLICT` (409). Blocking issues return `WEBSITE_PUBLICATION_BLOCKED` (409) with `details` entries containing `code`, `path`, and `message`.
+
+### Unpublish
+
+`POST /v1/institutes/:instituteId/website/unpublish` requires `website.read` and `website.unpublish`; it deliberately does not require subscription or website entitlement. Body is `{ "expected_revision": 7 }`. It sets status to `unpublished` while preserving draft configuration, the published snapshot, revision and first-publication history. Repeating an unpublish is safe. A draft that has never been published returns `WEBSITE_NOT_PUBLISHED` (409). Republish is an explicit separate action.
+
+### Emergency revocation
+
+`POST /v1/institutes/:instituteId/website/revocations` requires `website.read` and `website.content.revoke`, without subscription or website entitlement. Body example:
+
+```json
+{ "target_type": "faculty_profile", "target_id": "20000000-0000-4000-8000-000000000006", "reason": "Consent concern reported" }
+```
+
+Supported targets are `course_profile`, `faculty_profile`, `branch_profile`, `achievement`, `testimonial`, and `asset`. Profile/achievement/testimonial suppressions are durable, tenant-scoped, audited and permanent. They do not alter underlying consent. Asset revocation delegates to WEB-BE-04's existing asset lifecycle. Normal draft edits cannot clear a suppression; use the established profile/achievement/testimonial workflow to create a new eligible record. Unknown or cross-tenant targets fail without disclosing another tenant's data.
+
+### Snapshot contract
+
+The preview `snapshot` and stored `published_config` share one strict, versioned rendering shape. Example (shortened values, complete top-level contract):
+
+```json
+{
+  "schema_version": 2,
+  "template": "modern",
+  "branding": { "display_name": "Northside Academy", "logo_asset_id": null, "favicon_asset_id": null },
+  "appearance": { "primary_color": "#1f4b99", "secondary_color": "#f0a23b", "font": "modern-sans", "option": "clean" },
+  "header": { "layout": "standard", "show_branding": true, "show_enquiry_cta": true, "enquiry_cta_label": "Enquire now", "show_public_contact": false, "show_student_portal_link": false },
+  "navigation": [{ "page": "home", "label": "Home", "visible": true }],
+  "pages": [{ "type": "home", "enabled": true, "sections": [] }],
+  "seo": { "title": "Northside Academy", "description": "" },
+  "testimonials": [],
+  "snapshot_schema_version": 1,
+  "draft_revision": 7,
+  "website_identity": { "id": "10000000-0000-4000-8000-000000000001", "slug": "northside-academy", "display_name": "Northside Academy" },
+  "effective_navigation": [{ "page": "home", "label": "Home", "visible": true }],
+  "content": { "courses": [], "faculty": [], "branches": [], "achievements": [], "testimonials": [] },
+  "asset_references": []
+}
+```
+
+Composed course, faculty, branch, achievement and testimonial rows use explicit allowlists. Operational course fees, student identity/contact data, private file paths, faculty consent evidence and testimonial consent evidence are never included. Faculty/student photos are not introduced by this contract. Current operational status, consent, asset lifecycle, institute status, entitlement and emergency suppression must be checked again by future public delivery; a stored snapshot alone is not authorization.
+
+### Availability and public delivery boundary
+
+Management overview reports `effective_availability` based on published status, active institute, current business operations, current `website.enabled` entitlement and valid snapshot marker. Renewal may make a still-published website available again, but does not publish a changed draft or reverse manual unpublication. This reports backend eligibility only; it does not assert a working hostname or hosting.
+
+WEB-BE-08 must use tenant-aware cache keys, snapshot revision and effective availability, and apply live safety checks or verified invalidation before serving content. It must account for immediate profile/consent/achievement/asset revocation and must not place authenticated preview content in public caches. There is no anonymous website or media delivery in WEB-BE-06. Existing public enquiry routes are unchanged and remain governed by their existing subscription/entitlement checks.
+
+Lifecycle errors also include `INSTITUTE_UNAVAILABLE` (403), `WEBSITE_ENTITLEMENT_UNAVAILABLE` (403), `WEBSITE_CONTENT_BECAME_INELIGIBLE` (409), `WEBSITE_PROFILE_BECAME_INELIGIBLE` (409), `WEBSITE_SNAPSHOT_INVALID` (400), and `WEBSITE_REVOCATION_INVALID` (400).

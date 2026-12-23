@@ -77,7 +77,8 @@ live('WEB-BE-05 achievements, testimonials and marketing (local Supabase)',()=>{
   current=await request(testApp).get(`${websitePath}/configuration`).set(headers).expect(200);
   const oldTestimonial=reenabled.body.data.testimonial;
   const serviceDb=adminDb() as unknown as SupabaseClient;
-  await serviceDb.from('institute_websites' as never).update({status:'published',published_config:current.body.data.configuration,published_revision:current.body.data.revision,first_published_at:new Date().toISOString(),published_at:new Date().toISOString()} as never).eq('id' as never,websiteId);
+  const websitePublication=await request(testApp).post(`${websitePath}/publish`).set(headers).send({expected_revision:current.body.data.revision});
+  expect(websitePublication.status,JSON.stringify(websitePublication.body)).toBe(200);
   const removed=await request(testApp).delete(`${websitePath}/testimonials/${testimonialId}?expected_revision=${current.body.data.revision}`).set(headers).expect(200);
   expect(removed.body.data.configuration.testimonials).toHaveLength(0);
   const withdrawn=await request(testApp).delete(`${websitePath}/testimonials/${testimonialId}/consent`).set(headers).send({expected_revision:removed.body.data.revision,reason:'Author withdrew permission'}).expect(200);

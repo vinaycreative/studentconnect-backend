@@ -15,6 +15,7 @@ import { websiteProfilesRouter } from './website-profiles.routes.js';
 import { websiteAssetsRouter } from './website-assets.routes.js';
 import { websiteAchievementsRouter } from './website-achievements.routes.js';
 import { websiteTestimonialsRouter } from './website-testimonials.routes.js';
+import { websitePublicationRouter } from './website-publication.routes.js';
 
 const slugPattern = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
 const reserved = new Set(['admin','api','crm','student','www','mail','support','web','app','preview']);
@@ -26,7 +27,7 @@ type WebsiteDb = SupabaseClient;
 const dbFor = (token:string): WebsiteDb => userDb(token) as unknown as WebsiteDb;
 const table = (db:WebsiteDb) => db.from('institute_websites');
 const host = (slug:string) => `${slug}.${env.WEBSITE_BASE_DOMAIN}`;
-const overview = (row:WebsiteRow) => ({ id:row.id, slug:row.slug, status:row.status, default_hostname:host(row.slug), draft_revision:row.draft_revision, published_revision:row.published_revision, first_published_at:row.first_published_at, published_at:row.published_at, unpublished_at:row.unpublished_at });
+const overview = (row:WebsiteRow) => ({ id:row.id, slug:row.slug, status:row.status, default_hostname:host(row.slug), draft_revision:row.draft_revision, published_revision:row.published_revision, first_published_at:row.first_published_at, published_at:row.published_at, unpublished_at:row.unpublished_at, has_unpublished_changes:row.published_revision!==null&&row.draft_revision>row.published_revision });
 
 export const websitesRouter = Router({ mergeParams:true });
 websitesRouter.use(websiteConfigurationRouter);
@@ -34,17 +35,25 @@ websitesRouter.use(websiteProfilesRouter);
 websitesRouter.use(websiteAssetsRouter);
 websitesRouter.use(websiteAchievementsRouter);
 websitesRouter.use(websiteTestimonialsRouter);
+websitesRouter.use(websitePublicationRouter);
 const auth = [requireInstituteAuth, requireInstituteContext];
 websitesRouter.get('/', ...auth, requireInstitutePermission('website.read'), async (req,res) => {
   const token=req.instituteAuth!.accessToken; const instituteId=req.instituteContext!.instituteId;
   const [{data,error},snapshot]=await Promise.all([
-    table(dbFor(token)).select('*').eq('institute_id',instituteId).maybeSingle(),
+    table(dbFor(token)).select('id,institute_id,slug,status,draft_revision,published_revision,first_published_at,published_at,unpublished_at,published_config').eq('institute_id',instituteId).maybeSingle(),
     subscriptionsService.resolveEffectiveForInstitute(instituteId),
   ]);
   if(error) throw error;
   const entitlementEnabled=Boolean(snapshot?.entitlements.some((item)=>item.feature_key==='website.enabled' && item.is_enabled));
-  const available=req.instituteContext!.instituteStatus==='active' && Boolean(snapshot?.business_operations_enabled) && entitlementEnabled;
-  res.json({data:{configured:Boolean(data),website:data ? overview(data as WebsiteRow) : null,entitlement:{enabled:entitlementEnabled,subscription_status:snapshot?.subscription_status ?? 'unsubscribed'},effective_availability:{available,reason:available ? null : req.instituteContext!.instituteStatus!=='active' ? 'institute_unavailable' : !snapshot?.business_operations_enabled ? 'subscription_unavailable' : 'website_entitlement_disabled'},permitted_actions:{initialize:!data && available,manage_identity:Boolean(data) && available}}});
+  const managementAvailable=req.instituteContext!.instituteStatus==='active' && Boolean(snapshot?.business_operations_enabled) && entitlementEnabled;
+  let availabilityReason:string|null=null;
+  if(data?.status!=='published')availabilityReason=data?.status==='unpublished'?'manually_unpublished':'not_published';
+  else if(req.instituteContext!.instituteStatus!=='active')availabilityReason='institute_unavailable';
+  else if(!snapshot?.business_operations_enabled)availabilityReason='subscription_unavailable';
+  else if(!entitlementEnabled)availabilityReason='website_entitlement_disabled';
+  else if(!data.published_config||typeof data.published_config!=='object'||(data.published_config as {snapshot_schema_version?:unknown}).snapshot_schema_version!==1)availabilityReason='published_snapshot_invalid';
+  const hasPermission=(permission:string)=>req.instituteRbac?.isOwner===true||Boolean(req.instituteRbac?.permissions.includes(permission));
+  res.json({data:{configured:Boolean(data),website:data ? overview(data as WebsiteRow) : null,entitlement:{enabled:entitlementEnabled,subscription_status:snapshot?.subscription_status ?? 'unsubscribed'},effective_availability:{available:availabilityReason===null,reason:availabilityReason},permitted_actions:{initialize:!data&&managementAvailable&&hasPermission('website.manage'),manage_identity:Boolean(data)&&managementAvailable&&hasPermission('website.manage'),preview:Boolean(data)&&managementAvailable&&hasPermission('website.preview')&&hasPermission('website.content.read'),publish:Boolean(data)&&managementAvailable&&hasPermission('website.publish')&&hasPermission('website.content.read'),unpublish:Boolean(data)&&data?.status==='published'&&hasPermission('website.unpublish'),revoke_content:Boolean(data)&&hasPermission('website.content.revoke')}}});
 });
 websitesRouter.post('/initialize', ...auth, requireActiveSubscription, requireFeatureEntitlement('website.enabled'), requireInstitutePermission('website.manage'), async (req,res) => {
   const parsed=bodySchema.safeParse(req.body); if(!parsed.success) throw new AppError(400,'VALIDATION_ERROR','Invalid website slug');
