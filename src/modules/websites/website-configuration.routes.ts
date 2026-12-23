@@ -62,6 +62,8 @@ router.put('/configuration',...auth,requireActiveSubscription,requireFeatureEnti
  if(parsed.data.configuration.branding.logo_asset_id)assetReferences.push({id:parsed.data.configuration.branding.logo_asset_id,usage:'logo'});
  if(parsed.data.configuration.branding.favicon_asset_id)assetReferences.push({id:parsed.data.configuration.branding.favicon_asset_id,usage:'favicon'});
  for(const page of parsed.data.configuration.pages)for(const section of page.sections){if(section.type==='hero'&&section.image_asset_id)assetReferences.push({id:section.image_asset_id,usage:'hero'});if(section.type==='about'&&section.image_asset_id)assetReferences.push({id:section.image_asset_id,usage:'section_image'});}
+ if(parsed.data.configuration.seo.social_image_asset_id)assetReferences.push({id:parsed.data.configuration.seo.social_image_asset_id,usage:'social_share'});
+ for(const pageSeo of Object.values(parsed.data.configuration.seo.pages))if(pageSeo?.social_image_asset_id)assetReferences.push({id:pageSeo.social_image_asset_id,usage:'social_share'});
  for(const testimonial of parsed.data.configuration.testimonials)if(testimonial.photo_asset_id)assetReferences.push({id:testimonial.photo_asset_id,usage:'marketing'});
  await assertWebsiteAssetsEligible({instituteId,websiteId:current.id,references:assetReferences});
  const {data:saved,error}=await db.rpc('save_website_draft_configuration',{p_website_id:current.id,p_expected_revision:parsed.data.expected_revision,p_configuration:parsed.data.configuration});

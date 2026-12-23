@@ -69,7 +69,7 @@ const publicOpeningHours=(hours:Record<string,unknown>)=>Object.fromEntries((['m
 export function projectPublicCourse(context:PublicWebsiteContext,item:WebsiteSnapshot['content']['courses'][number]){
   const byId=branchesByProfileId(context);const branchCodes=item.available_branch_ids.map((id)=>byId.get(id)?.code).filter((code):code is string=>Boolean(code));
   const amount=item.price_display_mode==='hidden'?null:item.display_price;
-  return{slug:item.slug,name:item.name,short_description:item.short_description,duration:{value:item.duration_value,unit:item.duration_unit},description:item.description,eligibility:item.eligibility,highlights:publicHighlights(item.highlights),cover_image_url:safeAssetUrl(context,item.cover_asset_id),cover_image_alt_text:safeAssetAlt(context,item.cover_asset_id),price:{mode:item.price_display_mode,amount},available_branch_codes:branchCodes,enquiry_reference:{course_slug:item.slug,branch_codes:branchCodes},seo:{title:typeof item.seo.title==='string'?item.seo.title:null,description:typeof item.seo.description==='string'?item.seo.description:null}};
+  return{slug:item.slug,name:item.name,short_description:item.short_description,duration:{value:item.duration_value,unit:item.duration_unit},description:item.description,eligibility:item.eligibility,highlights:publicHighlights(item.highlights),cover_image_url:safeAssetUrl(context,item.cover_asset_id),cover_image_alt_text:safeAssetAlt(context,item.cover_asset_id),price:{mode:item.price_display_mode,amount},available_branch_codes:branchCodes,enquiry_reference:{course_slug:item.slug,branch_codes:branchCodes},seo:resolvePublicCourseSeo(context,item)};
 }
 export function projectPublicFaculty(context:PublicWebsiteContext,item:WebsiteSnapshot['content']['faculty'][number]){
   return{display_name:item.display_name,designation:item.designation,qualification:item.qualification,experience_years:item.experience_years,specializations:item.specializations,biography:item.biography,photo_url:safeAssetUrl(context,item.photo_asset_id),photo_alt_text:safeAssetAlt(context,item.photo_asset_id)};
@@ -103,11 +103,71 @@ export function projectPublicSection(context:PublicWebsiteContext,section:Websit
 export function projectPublicPage(context:PublicWebsiteContext,pageType:string){
   const page=enabledPage(context,pageType);if(!page)throw new AppError(404,'PUBLIC_PAGE_NOT_FOUND','Page not found');
   const label=context.snapshot.effective_navigation.find((item)=>item.page===pageType)?.label??null;
-  return{page:pageType,title:label,sections:page.sections.filter((section)=>section.enabled).map((section)=>projectPublicSection(context,section))};
+  return{page:pageType,title:label,seo:resolvePublicPageSeo(context,pageType),sections:page.sections.filter((section)=>section.enabled).map((section)=>projectPublicSection(context,section))};
+}
+const pageLabels:Record<string,string>={home:'Home',about:'About',courses:'Courses',faculty:'Faculty',achievements:'Achievements',contact:'Contact'};
+const routeForPage=(pageType:string)=>pageType==='home'?'/':`/${pageType}`;
+const absoluteCanonical=(context:PublicWebsiteContext,path:string)=>`https://${context.primaryHostname}${path}`;
+const seoPlain=(value:unknown)=>typeof value==='string'&&value.trim()&&!/<\s*\/?\s*[a-z][^>]*>/i.test(value)?value.trim():null;
+const seoDirective=(context:PublicWebsiteContext)=>context.snapshot.seo.indexing_enabled===false?'noindex,follow':'index,follow';
+const configuredPageSeo=(context:PublicWebsiteContext,pageType:string)=>{
+ const pages=context.snapshot.seo.pages as Record<string,unknown>;
+ const value=pages[pageType];return value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
+};
+const eligibleSeoImage=(context:PublicWebsiteContext,id:unknown)=>typeof id==='string'&&publicAssetIsEligible(context,id)?publicAssetUrl(context.slug,id):null;
+function publishedGlobalDescription(context:PublicWebsiteContext):string|null{
+ const configured=seoPlain(context.snapshot.seo.default_description);if(configured)return configured;
+ const marketing=seoPlain(context.snapshot.footer.institute_description);if(marketing)return marketing;
+ for(const type of ['about','home']){
+  const page=enabledPage(context,type);if(!page)continue;
+  for(const section of page.sections){if(section.type==='about'){const intro=seoPlain(section.introduction);if(intro)return intro;}const description=seoPlain(section.description);if(description)return description;}
+ }
+ return null;
+}
+export function resolveGlobalWebsiteSeo(context:PublicWebsiteContext){
+ const title=seoPlain(context.snapshot.seo.default_title)??context.snapshot.branding.display_name;
+ const socialImage=eligibleSeoImage(context,context.snapshot.seo.social_image_asset_id)??eligibleSeoImage(context,context.snapshot.branding.logo_asset_id);
+ return{title,description:publishedGlobalDescription(context),social_image_url:socialImage,indexing_enabled:context.snapshot.seo.indexing_enabled!==false,robots:seoDirective(context),google_verification:context.snapshot.seo.google_verification??null};
+}
+function publishedPageDescription(context:PublicWebsiteContext,pageType:string):string|null{
+ const page=enabledPage(context,pageType);if(!page)return null;
+ for(const section of page.sections){
+  if(section.type==='about'){const intro=seoPlain(section.introduction);if(intro)return intro;}
+  const description=seoPlain(section.description);if(description)return description;
+ }
+ if(pageType==='courses')return eligibleCourses(context).map((course)=>seoPlain(course.short_description)).find((value):value is string=>Boolean(value))??publishedGlobalDescription(context);
+ if(pageType==='achievements')return eligibleAchievements(context).map((item)=>seoPlain(item.marketing_description)).find((value):value is string=>Boolean(value))??publishedGlobalDescription(context);
+ return publishedGlobalDescription(context);
+}
+export function resolvePublicPageSeo(context:PublicWebsiteContext,pageType:string){
+ const global=resolveGlobalWebsiteSeo(context),override=configuredPageSeo(context,pageType),navigationLabel=context.snapshot.effective_navigation.find((item)=>item.page===pageType)?.label??pageLabels[pageType]??context.snapshot.branding.display_name;
+ const title=seoPlain(override.title)??(pageType==='home'?global.title:`${navigationLabel} | ${context.snapshot.branding.display_name}`);
+ const description=seoPlain(override.description)??publishedPageDescription(context,pageType)??global.description;
+ const socialImage=eligibleSeoImage(context,override.social_image_asset_id)??global.social_image_url;
+ return{title,description,canonical_url:absoluteCanonical(context,routeForPage(pageType)),social_image_url:socialImage,indexing_enabled:global.indexing_enabled,robots:global.robots};
+}
+export function resolvePublicCourseSeo(context:PublicWebsiteContext,item:WebsiteSnapshot['content']['courses'][number]){
+ const global=resolveGlobalWebsiteSeo(context),override=item.seo&&typeof item.seo==='object'?item.seo as Record<string,unknown>:{};
+ const title=seoPlain(override.title)??`${item.name} | ${context.snapshot.branding.display_name}`;
+ const description=seoPlain(override.description)??seoPlain(item.short_description)??seoPlain(item.description)??global.description;
+ const socialImage=eligibleSeoImage(context,override.social_image_asset_id)??eligibleSeoImage(context,item.cover_asset_id)??global.social_image_url;
+ return{title,description,canonical_url:absoluteCanonical(context,`/courses/${encodeURIComponent(item.slug)}`),social_image_url:socialImage,indexing_enabled:global.indexing_enabled,robots:global.robots};
+}
+export function buildPublicWebsiteSitemap(context:PublicWebsiteContext){
+ const global=resolveGlobalWebsiteSeo(context),urls:string[]=[],seen=new Set<string>();
+ const add=(path:string)=>{const loc=absoluteCanonical(context,path);if(!seen.has(loc)){seen.add(loc);urls.push(loc);}};
+ if(global.indexing_enabled){
+  for(const type of ['home','about','courses','faculty','achievements','contact'])if(enabledPage(context,type))add(routeForPage(type));
+  if(enabledPage(context,'courses')&&enabledPage(context,'course_details')){
+   const courses=eligibleCourses(context).map((item,index)=>({item,index})).sort((a,b)=>(a.item.display_order??a.index)-(b.item.display_order??b.index)||a.index-b.index);
+   for(const {item} of courses)add(`/courses/${encodeURIComponent(item.slug)}`);
+  }
+ }
+ return{hostname:context.primaryHostname,indexing_enabled:global.indexing_enabled,urls:urls.map((loc)=>({loc}))};
 }
 export function projectGlobalWebsite(context:PublicWebsiteContext){
   const snapshot=context.snapshot;const pageTypes=new Set(snapshot.pages.filter((page)=>page.enabled).map((page)=>page.type));
-  return{slug:context.slug,content_revision:context.publishedRevision,template:snapshot.template,branding:{display_name:snapshot.branding.display_name,logo_url:safeAssetUrl(context,snapshot.branding.logo_asset_id),logo_alt_text:safeAssetAlt(context,snapshot.branding.logo_asset_id),favicon_url:safeAssetUrl(context,snapshot.branding.favicon_asset_id),favicon_alt_text:safeAssetAlt(context,snapshot.branding.favicon_asset_id)},appearance:snapshot.appearance,header:snapshot.header,navigation:snapshot.effective_navigation.filter((item)=>pageTypes.has(item.page)),footer:snapshot.footer,contact:snapshot.contact,lead_generation:snapshot.lead_generation,privacy:snapshot.privacy,effective_primary_hostname:context.primaryHostname};
+ return{slug:context.slug,content_revision:context.publishedRevision,template:snapshot.template,branding:{display_name:snapshot.branding.display_name,logo_url:safeAssetUrl(context,snapshot.branding.logo_asset_id),logo_alt_text:safeAssetAlt(context,snapshot.branding.logo_asset_id),favicon_url:safeAssetUrl(context,snapshot.branding.favicon_asset_id),favicon_alt_text:safeAssetAlt(context,snapshot.branding.favicon_asset_id)},appearance:snapshot.appearance,header:snapshot.header,navigation:snapshot.effective_navigation.filter((item)=>pageTypes.has(item.page)),footer:snapshot.footer,contact:snapshot.contact,lead_generation:snapshot.lead_generation,privacy:snapshot.privacy,seo:resolveGlobalWebsiteSeo(context),effective_primary_hostname:context.primaryHostname};
 }
 export function listPublicCourses(context:PublicWebsiteContext,query:{limit:number;offset:number;search?:string;branchCode?:string}){
   if(!enabledPage(context,'courses'))throw new AppError(404,'PUBLIC_PAGE_NOT_FOUND','Page not found');

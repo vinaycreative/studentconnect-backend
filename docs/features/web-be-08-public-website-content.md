@@ -28,4 +28,4 @@ Public data and media use `Cache-Control: no-store`; request limits are 120/min 
 
 ## Out of scope and current schema limits
 
-No new table is added. A service-only SQL function batches current eligibility IDs. The existing configuration schema has no explicit page title or website SEO defaults beyond deferred mode; no invented title/description fields are returned. Course SEO title/description are available through existing profile metadata. WEB-BE-09 owns public enquiry submission, WEB-BE-10 owns full SEO/page inventory, and existing provider/hosting work remains out of scope.
+No new table is added. A service-only SQL function batches current eligibility IDs. WEB-BE-10 extends these published content APIs with resolved global/page/course SEO metadata and a JSON sitemap inventory, using the existing snapshot, asset safety and domain services. WEB-BE-09 owns public enquiry submission and provider/hosting work remains out of scope.

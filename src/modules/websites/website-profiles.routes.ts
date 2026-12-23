@@ -68,6 +68,7 @@ router.put('/courses/:courseId',...editable,async(req,res)=>{
  const db=dbFor(req.instituteAuth!.accessToken),instituteId=req.instituteContext!.instituteId,websiteId=await websiteFor(db,instituteId),id=resourceId(req.params.courseId);
  const {data:course,error:courseError}=await db.from('academic_courses').select('id,name,status').eq('institute_id',instituteId).eq('id',id).maybeSingle();if(courseError)throw courseError;if(!course)throw new AppError(404,'COURSE_NOT_FOUND','Course not found');if(parsed.data.is_visible&&course.status!=='active')throw new AppError(409,'COURSE_NOT_ELIGIBLE','Inactive or archived courses cannot be visible');
  if(parsed.data.cover_asset_id)await assertWebsiteAssetsEligible({instituteId,websiteId,references:[{id:parsed.data.cover_asset_id,usage:'course_cover'}]});
+ if(parsed.data.seo.social_image_asset_id)await assertWebsiteAssetsEligible({instituteId,websiteId,references:[{id:parsed.data.seo.social_image_asset_id,usage:'social_share'}]});
  let slug=parsed.data.slug??String(course.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').replace(/-+$/g,'').slice(0,100);if(!slug)slug='course';if(['about','courses','faculty','achievements','contact','admin','api','assets'].includes(slug))slug=`${slug}-course`;
  const {data,error}=await db.from('website_courses').upsert({institute_id:instituteId,website_id:websiteId,course_id:id,...parsed.data,slug},{onConflict:'website_id,course_id'}).select('*').single();if(error)mapError(error,'website_course');res.json({data});
 });

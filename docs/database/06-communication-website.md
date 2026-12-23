@@ -385,7 +385,7 @@ Implemented by migration `20261223120001_web_be_01_website_foundation.sql` (WEB-
 - Draft configuration changes must not modify the live website.
 - Subscription restrictions must not delete website content.
 
-`draft_config` is initialized with safe institute identity/contact and branding defaults. Full configuration shape and editing belongs to WEB-BE-02. `published_config` remains null on initialization.
+`draft_config` is initialized with safe institute identity/contact and branding defaults. Full configuration shape and editing belongs to WEB-BE-02; WEB-BE-10 completes the SEO keys inside this existing JSONB rather than adding SEO tables. `published_config` remains null on initialization. Global and page SEO configuration is part of the published snapshot and becomes public only after the existing revision-checked publish operation. New/default normalized configuration uses `indexing_enabled: true`; fields are bounded plain text, and image references resolve through same-website `website_assets` classified `social_share` or `marketing`. Canonicals are derived dynamically from the effective primary domain and fixed routes, not persisted.
 
 **Indexes:**
 
@@ -400,7 +400,7 @@ The following website-specific draft profile entities reuse existing operational
 
 #### `website_courses`
 
-Stores website/academic course relationship, website-local slug, short and long marketing descriptions, eligibility, JSONB highlights, nullable deferred `cover_asset_id`, independent `price_display_mode` (`hidden`, `starting_from`, `fixed`) and `display_price`, JSONB SEO, hidden-by-default `is_visible`, ordering and timestamps. Unique `(website_id, course_id)` and `(website_id, slug)`. Marketing pricing is never sourced from `academic_courses.base_fee`.
+Stores website/academic course relationship, website-local slug, short and long marketing descriptions, eligibility, JSONB highlights, nullable deferred `cover_asset_id`, independent `price_display_mode` (`hidden`, `starting_from`, `fixed`) and `display_price`, JSONB SEO (`title`, `description`, optional `social_image_asset_id`), hidden-by-default `is_visible`, ordering and timestamps. Unique `(website_id, course_id)` and `(website_id, slug)`. Marketing pricing is never sourced from `academic_courses.base_fee`.
 
 #### `website_faculty`
 

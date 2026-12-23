@@ -26,12 +26,13 @@ The slug must be the exact initialized website slug. The public context loader v
     "contact": { "phone": "+15551234567", "email": "hello@example.edu", "address": "10 Main Street", "city": "Boston", "state": "MA", "postal_code": "02110", "country_code": "US", "whatsapp_number": null, "whatsapp_message": "Hello, I would like to know more.", "social_links": [] },
     "lead_generation": { "enabled": true, "success_message": "Thank you for your enquiry. Our team will contact you shortly.", "floating_whatsapp_enabled": true, "mobile_call_enabled": true, "email_enabled": true },
     "privacy": { "policy_mode": "institute_managed", "sections": [] },
+    "seo": { "title": "Northside Academy", "description": "Local classes with personal support", "social_image_url": null, "indexing_enabled": true, "robots": "index,follow", "google_verification": null },
     "effective_primary_hostname": "northside-academy.web.studentconnect.com"
   }
 }
 ```
 
-Only fields supported by the existing configuration are returned. Website SEO configuration is still `mode: deferred`, so the endpoint does not invent default title/description fields. Course SEO title/description are returned by course detail. WEB-BE-10 owns the broader SEO contract.
+The SEO object is resolved only from the published snapshot. Its title falls back to published branding display name. Its description falls back to published footer institute description, then the first suitable enabled About/Home marketing text, or `null`. Social image falls back from the eligible global social image to the eligible logo, otherwise `null`. The normal configuration default is `indexing_enabled: true`; legacy `{ "mode": "deferred" }` settings are read compatibly with that default. `robots` is `index,follow` or `noindex,follow`. A stored Google verification token is returned only after publication and does not mean Google verified ownership.
 
 ## Published pages
 
@@ -80,7 +81,7 @@ Content ids, hidden section data, unselected content, and currently ineligible r
 }
 ```
 
-`GET /v1/public/websites/:slug/courses/:courseSlug` requires both the published Courses and course details pages to be enabled. It performs exact lookup in the published snapshot. A draft slug change has no public effect until republishing. Hidden marketing price is returned as `{ "mode": "hidden", "amount": null }`; operational fees are never used.
+`GET /v1/public/websites/:slug/courses/:courseSlug` requires both the published Courses and course details pages to be enabled. It performs exact lookup in the published snapshot. A draft slug change has no public effect until republishing. Hidden marketing price is returned as `{ "mode": "hidden", "amount": null }`; operational fees are never used. Its resolved `seo` object contains title, description, canonical URL, social image URL, indexing preference and robots value. Course title falls back to `<published course name> | <website display name>`; description falls back to published short description, long description and then global description.
 
 Both catalogue and detail projections exclude internal profile and operational IDs. Branch selections for WEB-BE-09 use the public `branch_ref` value (the branch code) and course slug. WEB-BE-09 must resolve these references against the current published and eligible website context before creating an enquiry.
 
@@ -173,3 +174,55 @@ The response message is the published `lead_generation.success_message`. The con
 Authorized CRM enquiry list and detail responses expose nullable `website_attribution`; consent timestamps and policy reference are not included. Existing follow-up and admission conversion routes continue to operate. The legacy `POST /v1/public/institutes/:instituteSlug/enquiries` contract is retained. If an institute has an initialized website, database guards enforce current website availability, published lead-form enablement and public branch/course eligibility for public website-originated records. Institutes without an initialized website retain previous legacy behavior.
 
 Public intake errors use the standard envelope: `400 VALIDATION_ERROR`, `400 INVALID_COURSE_SELECTION`, `400 INVALID_BRANCH_SELECTION`, `400 COURSE_BRANCH_INCOMPATIBLE`, `409 IDEMPOTENCY_KEY_REUSE`, `404 PUBLIC_ENQUIRY_UNAVAILABLE`, `404 WEBSITE_NOT_FOUND`, `413 PAYLOAD_TOO_LARGE`, `429 RATE_LIMIT_EXCEEDED`, or generic `503 PUBLIC_ENQUIRY_UNAVAILABLE` when published privacy content cannot be used. Internal subscription and suspension reasons are not returned.
+
+## WEB-BE-10 — resolved SEO metadata and sitemap data
+
+`GET /v1/public/websites/:slug/pages/:page` extends its existing response with `seo`:
+
+```json
+{
+  "data": {
+    "page": "about",
+    "title": "About",
+    "seo": {
+      "title": "About | Northside Academy",
+      "description": "Published About page summary",
+      "canonical_url": "https://northside-academy.web.studentconnect.com/about",
+      "social_image_url": null,
+      "indexing_enabled": true,
+      "robots": "index,follow"
+    },
+    "sections": []
+  }
+}
+```
+
+Page title precedence is page override, then published page label plus website display name (home uses the resolved global title). Description precedence is page override, then About introduction or enabled section description, then eligible course short description for Courses or published achievement marketing description for Achievements, then global description. Page image precedence is eligible page image, resolved global image, then logo. A disabled or unknown page still returns 404 and has no metadata response.
+
+Course detail metadata uses course title override, then `<course name> | <website display name>`; description uses course override, published short description, published long description, then global description. Image precedence is eligible course social image, eligible published course cover, resolved global image, then logo. Canonicals use `https://<effective-primary-hostname>/courses/<published-course-slug>`.
+
+Canonical paths are fixed: home `/`, then `/about`, `/courses`, `/faculty`, `/achievements`, `/contact`; course detail is `/courses/<published-course-slug>`. They are computed per request using WEB-BE-07's current effective primary hostname. Query strings, fragments and custom canonical destinations are never accepted. A primary domain change affects future metadata and sitemap responses without republication; content metadata stays from the published snapshot.
+
+`GET /v1/public/websites/:slug/sitemap` returns JSON for the future frontend sitemap generator, not XML:
+
+```json
+{
+  "data": {
+    "hostname": "northside-academy.web.studentconnect.com",
+    "indexing_enabled": true,
+    "urls": [
+      { "loc": "https://northside-academy.web.studentconnect.com/" },
+      { "loc": "https://northside-academy.web.studentconnect.com/about" },
+      { "loc": "https://northside-academy.web.studentconnect.com/courses/advanced-math" }
+    ]
+  }
+}
+```
+
+Ordering is deterministic: enabled fixed pages in home/about/courses/faculty/achievements/contact order, then eligible course details by published display order and snapshot order. Course detail URLs require both Courses and course-details pages enabled. URLs are unique, use only the current primary hostname, and have no `lastmod`: no reliable per-route modification timestamp exists. The current published selection bounds the inventory; no pagination or sitemap storage is used. When indexing is disabled the website remains accessible with `noindex,follow`, while `urls` is empty. An unavailable website returns the standard generic 404. The route and all public SEO responses are `no-store` and use the existing per-IP public route rate limit.
+
+Google verification returns only the configured token needed for `<meta name="google-site-verification" content="…">` after publication. It does not prove verification succeeded. Search Console Domain properties require DNS verification, which is separate from this HTML token.
+
+### Future Next.js integration
+
+The frontend must HTML-escape metadata values and generate the `<title>`, description, canonical `<link>`, Open Graph fields and `og:image` from these resolved responses. It should render `noindex,follow` for indexing-disabled published sites, the Google verification meta tag when present, and generate `/sitemap.xml` from the JSON sitemap inventory. The frontend may generate structured data from approved public organization/contact, branch and course projections; it must not fabricate ratings, awards, rankings, accreditation, fee offers or outcomes. Authenticated previews must remain private, no-store and noindex. Resolve hostnames before rendering, redirect secondary hosts to the effective primary host, and avoid shared page caching across website slugs or domains. Robots.txt generation remains a frontend responsibility and must not be used as access control.

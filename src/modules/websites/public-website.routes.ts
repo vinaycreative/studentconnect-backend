@@ -11,7 +11,7 @@ import { websitePublicEnquirySchema } from './website-enquiries.schema.js';
 import { defaultWebsiteHostname, normalizeHostname } from './website-domains.service.js';
 import { courseSlugSchema } from './website-profiles.schema.js';
 import { WEBSITE_MEDIA_BUCKET, WEBSITE_MEDIA_MAX_BYTES } from './website-assets.service.js';
-import { loadPublicWebsiteContext, getPublicCourse, listPublicCourses, projectGlobalWebsite, projectPublicPage, publicAssetIsEligible } from './public-website.service.js';
+import { buildPublicWebsiteSitemap, loadPublicWebsiteContext, getPublicCourse, listPublicCourses, projectGlobalWebsite, projectPublicPage, publicAssetIsEligible } from './public-website.service.js';
 
 type Db=SupabaseClient;
 const db=()=>adminDb() as unknown as Db;
@@ -53,6 +53,9 @@ async function validateAttributionHostname(hostname:string|undefined,context:Awa
 export const publicWebsiteContentRouter=Router();
 publicWebsiteContentRouter.get('/:slug',requestLimit,async(req,res)=>{
   setNoStore(res);const context=await loadPublicWebsiteContext(req.params.slug);res.json({data:projectGlobalWebsite(context)});
+});
+publicWebsiteContentRouter.get('/:slug/sitemap',requestLimit,async(req,res)=>{
+  setNoStore(res);const context=await loadPublicWebsiteContext(req.params.slug);res.json({data:buildPublicWebsiteSitemap(context)});
 });
 publicWebsiteContentRouter.get('/:slug/pages/:page',requestLimit,async(req,res)=>{
   setNoStore(res);const parsed=pageSchema.safeParse(req.params.page);if(!parsed.success)throw new AppError(404,'PUBLIC_PAGE_NOT_FOUND','Page not found');

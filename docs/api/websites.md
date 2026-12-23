@@ -69,7 +69,7 @@ Public global configuration, page sections, course catalogue/details, and contro
     "contact": { "phone": null, "email": "info@example.test", "address": null, "city": null, "state": null, "postal_code": null, "country_code": "US", "whatsapp_number": null, "whatsapp_message": "Hello, I would like to know more.", "social_links": [] },
     "lead_generation": { "enabled": true },
     "privacy": { "policy_mode": "institute_managed" },
-    "seo": { "mode": "deferred" }
+    "seo": { "indexing_enabled": true, "default_title": null, "default_description": null, "social_image_asset_id": null, "google_verification": null, "pages": {} }
   }
 }
 ```
@@ -77,6 +77,10 @@ Public global configuration, page sections, course catalogue/details, and contro
 The Home page default created by the server contains all ten supported sections; the abbreviated section arrays above are valid because sections can be removed from a draft. A valid save conditionally updates the row where `draft_revision` equals `expected_revision`, increments the revision once (including identical submissions) and returns the stored configuration. Stale writes return `409 WEBSITE_DRAFT_REVISION_CONFLICT`. Requests are limited to 64 KB. Published configuration and lifecycle fields are never written by this endpoint.
 
 Schema v2 contains `branding`, `appearance`, `header`, `navigation`, `pages`, `testimonials`, `footer`, `contact`, `lead_generation`, `privacy` and `seo`. Colors are six digit hex; fonts are `modern-sans`, `classic-serif` or `geometric-sans`; appearance options are `clean`, `warm` or `bold`. Page and section types are code managed. Arbitrary external navigation, assets, HTML/CSS/JS and non-empty cross-module profile references are rejected/deferred until their owning tasks provide validation.
+
+WEB-BE-10 expands `seo` to `indexing_enabled`, nullable plain-text `default_title`/`default_description`, nullable `social_image_asset_id`, nullable Google HTML verification token, and fixed page overrides under `pages` (`home`, `about`, `courses`, `faculty`, `achievements`, `contact`). The new configuration default is indexing enabled; the former `mode: deferred` shape remains readable and normalizes to these defaults. Titles and descriptions are bounded plain text, not guaranteed search-engine display lengths. Canonical destinations are always derived by the server from the current effective primary hostname and a fixed route.
+
+Course SEO remains part of `PUT /v1/institutes/:instituteId/website/courses/:courseId` in the profile `seo` object: `title`, `description`, and optional nullable `social_image_asset_id`. Social image IDs must refer to available assets classified `social_share` or `marketing` on the same website. All edits increment the existing draft revision and require normal publication before public use.
 
 ## WEB-BE-03 profile selections
 

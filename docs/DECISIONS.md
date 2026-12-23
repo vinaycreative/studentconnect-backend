@@ -538,3 +538,12 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Integrate website submissions into the existing CRM lifecycle while retaining tenant boundaries, published-content trust, consent evidence and retry safety without a second lead system.
 - **Affected files:** `supabase/migrations/20261223120019_web_be_09_website_enquiry_intake.sql`–`20261223120021_web_be_09_published_course_branch_guard.sql`, `src/modules/websites/`, `src/modules/students/enquiries/`, `docs/api/public-websites.md`, `docs/features/web-be-09-public-enquiry-integration.md`, `docs/features/student-enquiry-management.md`
 - **Supersedes:** None.
+
+### DEC-2026-057 — Website SEO Snapshot and Sitemap Contracts
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-10
+- **Decision:** Store global and fixed-page SEO values in existing website configuration and course overrides in `website_courses.seo`; publish them only through the existing website snapshot transaction. Retain compatibility with the prior `mode: deferred` schema and use indexing enabled as the normalized default because no persisted indexing preference existed. Resolve canonicals dynamically from the current effective primary hostname and fixed published routes. Resolve metadata with documented published-content fallbacks and current eligible asset references. Return JSON sitemap data (not XML), omit `lastmod` without reliable route-level timestamps, and produce an empty inventory when indexing is disabled. Reuse existing public availability, asset safety and no-store behavior; add no tables or migration.
+- **Reason:** Complete SEO metadata and sitemap support without separate persistence, draft leakage, arbitrary canonical injection or stale domain and revocation behavior.
+- **Affected files:** `src/modules/websites/website-configuration.schema.ts`, `src/modules/websites/website-profiles.schema.ts`, `src/modules/websites/website-configuration.routes.ts`, `src/modules/websites/website-profiles.routes.ts`, `src/modules/websites/website-composition.service.ts`, `src/modules/websites/public-website.service.ts`, `src/modules/websites/public-website.routes.ts`, `tests/web-be-10-website-seo.unit.test.ts`, `tests/web-be-08-public-content.integration.test.ts`, `docs/api/`, `docs/features/web-be-10-website-seo.md`
+- **Supersedes:** None.

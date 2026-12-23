@@ -168,6 +168,12 @@ export async function composeWebsiteSnapshot(input:{token:string;website:Website
  const addAsset=(id:unknown,usage:AssetUse['usage'])=>{if(typeof id==='string'&&!assetUses.some((item)=>item.id===id&&item.usage===usage))assetUses.push({id,usage});};
  const branding=safeConfiguration.branding as Record<string,unknown>;
  addAsset(branding.logo_asset_id,'logo');addAsset(branding.favicon_asset_id,'favicon');
+ const seo=safeConfiguration.seo as Record<string,unknown>;
+ addAsset(seo.social_image_asset_id,'social_share');
+ const seoPages=seo.pages&&typeof seo.pages==='object'?seo.pages as Record<string,unknown>:{};
+ const enabledPublicPages=new Set(pages.filter((page)=>page&&typeof page==='object'&&(page as Record<string,unknown>).enabled===true).map((page)=>String((page as Record<string,unknown>).type)));
+ for(const [pageType,value] of Object.entries(seoPages))if(enabledPublicPages.has(pageType)&&value&&typeof value==='object')addAsset((value as Record<string,unknown>).social_image_asset_id,'social_share');
+ for(const item of courses){const itemSeo=item.seo&&typeof item.seo==='object'?item.seo as Record<string,unknown>:{};addAsset(itemSeo.social_image_asset_id,'social_share');}
  for(const page of pages)if(page&&typeof page==='object'&&Array.isArray((page as Record<string,unknown>).sections))for(const section of (page as Record<string,unknown>).sections as unknown[]){if(section&&typeof section==='object'&&(section as Record<string,unknown>).image_asset_id){addAsset((section as Record<string,unknown>).image_asset_id,(section as Record<string,unknown>).type==='hero'?'hero':'section_image');}}
  for(const item of courses)addAsset(item.cover_asset_id,'course_cover');for(const item of faculty)addAsset(item.photo_asset_id,'faculty_photo');for(const item of branches)addAsset(item.cover_asset_id,'branch_cover');
  const safeAssetUses:AssetUse[]=[];
@@ -175,6 +181,9 @@ export async function composeWebsiteSnapshot(input:{token:string;website:Website
  const safeAssetIds=new Set(safeAssetUses.map((item)=>item.id));
  if(typeof branding.logo_asset_id==='string'&&!safeAssetIds.has(branding.logo_asset_id))branding.logo_asset_id=null;
  if(typeof branding.favicon_asset_id==='string'&&!safeAssetIds.has(branding.favicon_asset_id))branding.favicon_asset_id=null;
+ if(typeof seo.social_image_asset_id==='string'&&!safeAssetIds.has(seo.social_image_asset_id))seo.social_image_asset_id=null;
+ for(const value of Object.values(seoPages))if(value&&typeof value==='object'){const pageSeo=value as Record<string,unknown>;if(typeof pageSeo.social_image_asset_id==='string'&&!safeAssetIds.has(pageSeo.social_image_asset_id))pageSeo.social_image_asset_id=null;}
+ for(const item of courses){const itemSeo=item.seo&&typeof item.seo==='object'?item.seo as Record<string,unknown>:{};if(typeof itemSeo.social_image_asset_id==='string'&&!safeAssetIds.has(itemSeo.social_image_asset_id))itemSeo.social_image_asset_id=null;item.seo=itemSeo;}
  for(const page of pages)if(page&&typeof page==='object'&&Array.isArray((page as Record<string,unknown>).sections))for(const section of (page as Record<string,unknown>).sections as unknown[]){if(section&&typeof section==='object'){const value=section as Record<string,unknown>;if(typeof value.image_asset_id==='string'&&!safeAssetIds.has(value.image_asset_id))value.image_asset_id=null;}}
  for(const item of courses)if(item.cover_asset_id&&!safeAssetIds.has(item.cover_asset_id))item.cover_asset_id=null;
  for(const item of faculty)if(item.photo_asset_id&&!safeAssetIds.has(item.photo_asset_id))item.photo_asset_id=null;

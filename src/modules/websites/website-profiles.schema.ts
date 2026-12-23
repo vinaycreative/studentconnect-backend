@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
 const text=(max:number)=>z.string().trim().max(max);
+const seoText=(max:number)=>z.string().trim().max(max).refine((value)=>!/<\s*\/?\s*[a-z][^>]*>/i.test(value),'HTML markup is not supported').transform((value)=>value||null).nullable().optional();
 export const courseSlugSchema=z.string().trim().toLowerCase().min(3).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).refine((slug)=>!['about','courses','faculty','achievements','contact','admin','api','assets'].includes(slug),'Reserved course slug');
 const marketingPrice=z.number().finite().nonnegative().multipleOf(0.01);
-export const websiteCourseProfileSchema=z.object({slug:courseSlugSchema.optional(),short_description:text(280),description:text(5000),eligibility:text(2000),highlights:z.array(z.object({title:z.string().trim().min(1).max(120),description:text(500)}).strict()).max(20),cover_asset_id:z.uuid().nullable(),price_display_mode:z.enum(['hidden','starting_from','fixed']),display_price:marketingPrice.nullable(),seo:z.object({title:text(180).optional(),description:text(320).optional()}).strict(),is_visible:z.boolean(),display_order:z.number().int().nonnegative().max(100000)}).strict().superRefine((profile,ctx)=>{
+export const websiteCourseProfileSchema=z.object({slug:courseSlugSchema.optional(),short_description:text(280),description:text(5000),eligibility:text(2000),highlights:z.array(z.object({title:z.string().trim().min(1).max(120),description:text(500)}).strict()).max(20),cover_asset_id:z.uuid().nullable(),price_display_mode:z.enum(['hidden','starting_from','fixed']),display_price:marketingPrice.nullable(),seo:z.object({title:seoText(180),description:seoText(320),social_image_asset_id:z.uuid().nullable().optional()}).strict(),is_visible:z.boolean(),display_order:z.number().int().nonnegative().max(100000)}).strict().superRefine((profile,ctx)=>{
  if(profile.price_display_mode==='hidden'&&profile.display_price!==null)ctx.addIssue({code:'custom',path:['display_price'],message:'Hidden price must be null'});
  if(profile.price_display_mode!=='hidden'&&profile.display_price===null)ctx.addIssue({code:'custom',path:['display_price'],message:'Visible marketing price is required'});
 });

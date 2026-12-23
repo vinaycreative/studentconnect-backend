@@ -41,21 +41,21 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-09 — Public Enquiry Integration & Attribution is implemented on `feat/web-be-09-public-enquiry-integration`, based on the website task aggregator `feat/websites`. Migrations `20261223120019`–`20261223120021` apply locally without a reset. Website intake reuses the existing enquiry service/RPC, validates current published website/course/branch eligibility, stores server consent evidence and bounded attribution, and exposes attribution through existing authorized CRM enquiry APIs. The legacy public endpoint retains its contract while a database guard prevents bypass of an initialized website's publication and form state. Focused local Supabase integration passes; full suite passes (82 files / 270 tests); typecheck, lint, build and local migration inventory pass. Database lint exits successfully with existing warnings in unrelated functions and no WEB-BE-09 warnings. No remote database operation was performed. Keep `dev` untouched.
+WEB-BE-10 — Website SEO Configuration is implemented on `feat/web-be-10-website-seo`, based on `feat/websites`. Reused existing website and course JSONB fields; no migration or new table was needed. Added validated global/page/course SEO settings, published metadata resolution, current effective-host canonical URLs and a no-store JSON sitemap endpoint with publication and asset safety. Full suite passes (83 files / 275 tests); typecheck, lint and production build pass. API, feature, database responsibility and decision documentation are updated. No remote database operation was performed. Keep `dev` untouched.
 
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, remaining Website tasks (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, remaining Website tasks (`06-website.md`, starting with WEB-BE-11), and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Proceed with WEB-BE-10 — Website SEO Configuration when requested. Keep `dev` untouched until all website tasks are finished.
+Proceed with WEB-BE-11 when requested. Keep `dev` untouched until all website tasks are finished.
 
 ## Blockers
 
