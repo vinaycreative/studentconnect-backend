@@ -8,16 +8,25 @@ const publicPhone=z.string().trim().regex(/^\+?[0-9][0-9 ()-]{5,39}$/);
 const profileReferences = z.array(z.uuid()).max(20).superRefine((items,ctx)=>{if(new Set(items).size!==items.length)ctx.addIssue({code:'custom',message:'Profile references must be unique'});});
 const layout = z.enum(['standard', 'split', 'centered', 'cards', 'minimal']);
 const sectionBase = { enabled: z.boolean(), layout, heading: shortText.optional(), description: description.optional() };
-const stat = z.object({ label: shortText, value: shortText }).strict();
+const stat = z.object({ label: shortText, value: shortText, icon:z.enum(['experience','students','awards','faculty','branches','custom']).optional() }).strict();
 const benefit = z.object({ title: shortText, description }).strict();
+const plainMarketingText=z.string().trim().max(3000).refine((value)=>!/<\s*\/?\s*[a-z][^>]*>/i.test(value),'HTML markup is not supported');
+export const websiteTestimonialSchema=z.object({
+ id:z.uuid(),author_name:shortText,author_type:z.enum(['student','parent']),text:z.string().trim().min(1).max(2000).refine((value)=>!/<\s*\/?\s*[a-z][^>]*>/i.test(value),'HTML markup is not supported'),
+ course_or_designation:z.string().trim().max(160).nullable(),rating:z.number().int().min(1).max(5).nullable(),photo_asset_id:z.uuid().nullable(),
+ is_visible:z.boolean().default(false),display_order:z.number().int().min(0).max(100000).default(0),
+ consent_confirmed_at:z.iso.datetime({offset:true}).nullable(),consent_confirmed_by:z.uuid().nullable(),consent_withdrawn_at:z.iso.datetime({offset:true}).nullable(),consent_withdrawn_by:z.uuid().nullable(),consent_withdrawal_reason:z.string().trim().max(1000).nullable(),
+}).strict();
+export const websiteTestimonialsSchema=z.array(websiteTestimonialSchema).max(40).superRefine((items,ctx)=>{const ids=new Set<string>();items.forEach((item,index)=>{if(ids.has(item.id))ctx.addIssue({code:'custom',path:[index,'id'],message:'Testimonial identifiers must be unique'});ids.add(item.id);});});
+const privacySection=z.object({heading:shortText,body:plainMarketingText.min(1)}).strict();
 const sectionSchemas = [
   z.object({ type:z.literal('hero'),...sectionBase,image_asset_id:z.uuid().nullable(),cta_label:shortText.optional(),cta_action:z.enum(['contact','courses','enquiry']).optional() }).strict(),
   z.object({ type:z.literal('institute_highlights'),...sectionBase,items:z.array(stat).max(8) }).strict(),
-  z.object({ type:z.literal('about'),...sectionBase,image_asset_id:z.uuid().nullable() }).strict(),
+  z.object({ type:z.literal('about'),...sectionBase,image_asset_id:z.uuid().nullable(),introduction:plainMarketingText.optional(),vision:plainMarketingText.optional(),mission:plainMarketingText.optional(),teaching_approach:plainMarketingText.optional(),facilities:z.array(benefit).max(12).optional() }).strict(),
   z.object({ type:z.literal('featured_courses'),...sectionBase,course_ids:profileReferences }).strict(),
   z.object({ type:z.literal('why_choose_us'),...sectionBase,items:z.array(benefit).max(12) }).strict(),
   z.object({ type:z.literal('faculty_showcase'),...sectionBase,faculty_ids:profileReferences }).strict(),
-  z.object({ type:z.literal('achievements'),...sectionBase,achievement_ids:z.array(z.uuid()).max(20).refine((items)=>items.length===0,'Achievement profile selections are added in WEB-BE-05') }).strict(),
+  z.object({ type:z.literal('achievements'),...sectionBase,achievement_ids:profileReferences }).strict(),
   z.object({ type:z.literal('testimonials'),...sectionBase,presentation:z.enum(['cards','quotes','carousel']) }).strict(),
   z.object({ type:z.literal('branches'),...sectionBase,branch_ids:profileReferences }).strict(),
   z.object({ type:z.literal('admission_enquiry'),...sectionBase,cta_label:shortText,presentation:z.enum(['button','compact','full']) }).strict(),
@@ -35,9 +44,9 @@ export const websiteConfigurationSchema=z.object({
  header:z.object({layout:z.enum(['standard','centered','compact']),show_branding:z.boolean(),show_enquiry_cta:z.boolean(),enquiry_cta_label:shortText,show_public_contact:z.boolean(),show_student_portal_link:z.boolean()}).strict(),
  navigation:z.array(navItem).max(6).superRefine((items,ctx)=>{const seen=new Set<string>();items.forEach((item,i)=>{if(seen.has(item.page))ctx.addIssue({code:'custom',path:[i,'page'],message:'Duplicate navigation page'});seen.add(item.page);});}),
  pages:z.array(websitePageSchema).length(7).superRefine((pages,ctx)=>{const seen=new Set<string>();pages.forEach((page,i)=>{if(seen.has(page.type))ctx.addIssue({code:'custom',path:[i,'type'],message:'Duplicate page type'});seen.add(page.type);});if(!seen.has('home'))ctx.addIssue({code:'custom',path:[],message:'Home page is required'});}),
- testimonials:z.array(z.never()).max(0),footer:z.object({layout:z.enum(['standard','columns','minimal']),institute_description:description,show_quick_links:z.boolean(),show_contact:z.boolean(),show_social_links:z.boolean(),copyright_text:shortText,privacy_link_enabled:z.boolean()}).strict(),
+ testimonials:websiteTestimonialsSchema,footer:z.object({layout:z.enum(['standard','columns','minimal']),institute_description:description,show_quick_links:z.boolean(),show_contact:z.boolean(),show_social_links:z.boolean(),copyright_text:shortText,privacy_link_enabled:z.boolean()}).strict(),
  contact:z.object({phone:publicPhone.nullable(),email:z.string().email().nullable(),address:z.string().trim().max(500).nullable(),city:z.string().trim().max(120).nullable(),state:z.string().trim().max(120).nullable(),postal_code:z.string().trim().max(30).nullable(),country_code:z.string().regex(/^[A-Z]{2}$/),whatsapp_number:publicPhone.nullable(),whatsapp_message:z.string().trim().max(500),social_links:z.array(z.object({platform:z.enum(['facebook','instagram','youtube','linkedin']),url:safeUrl}).strict()).max(8)}).strict(),
- lead_generation:z.object({enabled:z.literal(true)}).strict(),privacy:z.object({policy_mode:z.literal('institute_managed')}).strict(),seo:z.object({mode:z.literal('deferred')}).strict(),
+ lead_generation:z.object({enabled:z.literal(true)}).strict(),privacy:z.object({policy_mode:z.literal('institute_managed'),sections:z.array(privacySection).max(20).default([])}).strict(),seo:z.object({mode:z.literal('deferred')}).strict(),
 }).strict().superRefine((configuration,ctx)=>{
  const enabled=new Set(configuration.pages.filter((page)=>page.enabled).map((page)=>page.type));
  configuration.navigation.forEach((item,index)=>{if(item.visible&&!enabled.has(item.page))ctx.addIssue({code:'custom',path:['navigation',index,'visible'],message:'Disabled pages cannot appear in navigation'});});

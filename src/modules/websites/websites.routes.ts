@@ -13,6 +13,8 @@ import { buildDefaultWebsiteConfiguration } from './website-configuration.schema
 import { websiteConfigurationRouter } from './website-configuration.routes.js';
 import { websiteProfilesRouter } from './website-profiles.routes.js';
 import { websiteAssetsRouter } from './website-assets.routes.js';
+import { websiteAchievementsRouter } from './website-achievements.routes.js';
+import { websiteTestimonialsRouter } from './website-testimonials.routes.js';
 
 const slugPattern = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
 const reserved = new Set(['admin','api','crm','student','www','mail','support','web','app','preview']);
@@ -30,6 +32,8 @@ export const websitesRouter = Router({ mergeParams:true });
 websitesRouter.use(websiteConfigurationRouter);
 websitesRouter.use(websiteProfilesRouter);
 websitesRouter.use(websiteAssetsRouter);
+websitesRouter.use(websiteAchievementsRouter);
+websitesRouter.use(websiteTestimonialsRouter);
 const auth = [requireInstituteAuth, requireInstituteContext];
 websitesRouter.get('/', ...auth, requireInstitutePermission('website.read'), async (req,res) => {
   const token=req.instituteAuth!.accessToken; const instituteId=req.instituteContext!.instituteId;

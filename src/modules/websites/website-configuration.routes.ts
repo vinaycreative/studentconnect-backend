@@ -42,7 +42,7 @@ router.put('/configuration',...auth,requireActiveSubscription,requireFeatureEnti
  const parsed=updateSchema.safeParse(req.body);
  if(!parsed.success)throw new AppError(400,'WEBSITE_CONFIGURATION_INVALID','Website configuration is invalid');
  const db=dbFor(req.instituteAuth!.accessToken),instituteId=req.instituteContext!.instituteId;
- const {data:current,error:readError}=await websiteTable(db).select('id,draft_revision').eq('institute_id',instituteId).maybeSingle();
+ const {data:current,error:readError}=await websiteTable(db).select('id,slug,draft_revision').eq('institute_id',instituteId).maybeSingle();
  if(readError)throw readError;if(!current)throw new AppError(404,'WEBSITE_NOT_CONFIGURED','Initialize the website before editing configuration');
  const refs={course:[] as string[],faculty:[] as string[],branch:[] as string[]};
  for(const page of parsed.data.configuration.pages)for(const section of page.sections){
@@ -62,11 +62,12 @@ router.put('/configuration',...auth,requireActiveSubscription,requireFeatureEnti
  if(parsed.data.configuration.branding.logo_asset_id)assetReferences.push({id:parsed.data.configuration.branding.logo_asset_id,usage:'logo'});
  if(parsed.data.configuration.branding.favicon_asset_id)assetReferences.push({id:parsed.data.configuration.branding.favicon_asset_id,usage:'favicon'});
  for(const page of parsed.data.configuration.pages)for(const section of page.sections){if(section.type==='hero'&&section.image_asset_id)assetReferences.push({id:section.image_asset_id,usage:'hero'});if(section.type==='about'&&section.image_asset_id)assetReferences.push({id:section.image_asset_id,usage:'section_image'});}
+ for(const testimonial of parsed.data.configuration.testimonials)if(testimonial.photo_asset_id)assetReferences.push({id:testimonial.photo_asset_id,usage:'marketing'});
  await assertWebsiteAssetsEligible({instituteId,websiteId:current.id,references:assetReferences});
- const {data:updated,error}=await websiteTable(db).update({draft_config:parsed.data.configuration,draft_revision:current.draft_revision+1,updated_by:req.instituteContext!.memberId}).eq('id',current.id).eq('draft_revision',parsed.data.expected_revision).select('id,slug,draft_config,draft_revision').maybeSingle();
- if(error)throw error;
- if(!updated)throw new AppError(409,'WEBSITE_DRAFT_REVISION_CONFLICT','Website draft changed; reload the latest configuration before saving');
- res.json({data:{website:{id:updated.id,slug:updated.slug},revision:updated.draft_revision,schema_version:2,configuration:updated.draft_config}});
+ const {data:saved,error}=await db.rpc('save_website_draft_configuration',{p_website_id:current.id,p_expected_revision:parsed.data.expected_revision,p_configuration:parsed.data.configuration});
+ if(error){if(error.code==='40001')throw new AppError(409,'WEBSITE_DRAFT_REVISION_CONFLICT','Website draft changed; reload the latest configuration before saving');if(error.code==='23503')throw new AppError(400,error.message.includes('ACHIEVEMENT')?'INVALID_WEBSITE_ACHIEVEMENT_REFERENCE':'INVALID_WEBSITE_TESTIMONIAL_REFERENCE','A referenced website item is unavailable or ineligible');if(error.code==='42501')throw new AppError(409,'WEBSITE_TESTIMONIAL_CONSENT_REQUIRED','Visible testimonials require current explicit consent');if(error.code==='22023')throw new AppError(400,'WEBSITE_CONFIGURATION_INVALID','Website configuration or testimonial content is invalid');throw error;}
+ const result=saved as {draft_revision:number;configuration:unknown};
+ res.json({data:{website:{id:current.id,slug:current.slug},revision:result.draft_revision,schema_version:2,configuration:result.configuration}});
 });
 
 export const websiteConfigurationRouter=router;

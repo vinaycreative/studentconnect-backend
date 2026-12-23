@@ -390,6 +390,9 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
       ['EXAM_RESULTS_NOT_PUBLISHED', 409, 'EXAM_RESULTS_NOT_PUBLISHED', 'Corrections require published examination results'],
       ['EXAM_RESULT_IDENTITY_IMMUTABLE', 409, 'EXAM_RESULT_IDENTITY_IMMUTABLE', 'Examination result identity fields cannot be changed'],
       ['EXAM_RESULT_EVENT_IMMUTABLE', 409, 'EXAM_RESULT_EVENT_IMMUTABLE', 'Examination result audit events are immutable'],
+      ['PUBLIC_PHOTO_STORAGE_UNAVAILABLE', 409, 'PUBLIC_PHOTO_STORAGE_UNAVAILABLE', 'Public student photo delivery is unavailable'],
+      ['EXTERNAL_ACHIEVEMENT_NOT_VERIFIABLE', 409, 'EXTERNAL_ACHIEVEMENT_NOT_VERIFIABLE', 'Only pending external achievements can be verified'],
+      ['EXTERNAL_ACHIEVEMENT_NOT_APPROVED', 409, 'EXTERNAL_ACHIEVEMENT_NOT_APPROVED', 'A verified and approved external achievement is required'],
     ]);
     throw new AppError(409, 'INVALID_EXAM_STATE', 'Examination cannot be changed in its current state');
   }

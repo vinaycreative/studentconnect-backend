@@ -2331,14 +2331,14 @@ isOneToOne: false
                   ]
                 },"student_achievements": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"category": string,"created_at": string,"display_order": number,"id": string,"institute_id": string,"invalidated_at": string | null,"invalidation_reason": string | null,"is_featured": boolean,"public_display": NonNullable<Json>,"publish_ends_at": string | null,"publish_starts_at": string | null,"published_at": string | null,"ranking_entry_id": string,"reward_award_id": string | null,"status": string,"student_id": string,"unpublished_at": string | null,"updated_at": string,"verified_at": string
+                    "approved_at": string | null,"approved_by": string | null,"category": string,"created_at": string,"display_order": number,"external_description": string | null,"external_marketing_description": string | null,"external_source_name": string | null,"external_title": string | null,"external_year": number | null,"externally_verified_by": string | null,"id": string,"institute_id": string,"invalidated_at": string | null,"invalidation_reason": string | null,"is_featured": boolean,"public_display": NonNullable<Json>,"publish_ends_at": string | null,"publish_starts_at": string | null,"published_at": string | null,"ranking_entry_id": string | null,"reward_award_id": string | null,"source_type": string,"status": string,"student_id": string | null,"unpublished_at": string | null,"updated_at": string,"verified_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"category": string,"created_at"?: string,"display_order"?: number,"id"?: string,"institute_id": string,"invalidated_at"?: string | null,"invalidation_reason"?: string | null,"is_featured"?: boolean,"public_display"?: NonNullable<Json>,"publish_ends_at"?: string | null,"publish_starts_at"?: string | null,"published_at"?: string | null,"ranking_entry_id": string,"reward_award_id"?: string | null,"status"?: string,"student_id": string,"unpublished_at"?: string | null,"updated_at"?: string,"verified_at"?: string
+                    "approved_at"?: string | null,"approved_by"?: string | null,"category": string,"created_at"?: string,"display_order"?: number,"external_description"?: string | null,"external_marketing_description"?: string | null,"external_source_name"?: string | null,"external_title"?: string | null,"external_year"?: number | null,"externally_verified_by"?: string | null,"id"?: string,"institute_id": string,"invalidated_at"?: string | null,"invalidation_reason"?: string | null,"is_featured"?: boolean,"public_display"?: NonNullable<Json>,"publish_ends_at"?: string | null,"publish_starts_at"?: string | null,"published_at"?: string | null,"ranking_entry_id"?: string | null,"reward_award_id"?: string | null,"source_type"?: string,"status"?: string,"student_id"?: string | null,"unpublished_at"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"category"?: string,"created_at"?: string,"display_order"?: number,"id"?: string,"institute_id"?: string,"invalidated_at"?: string | null,"invalidation_reason"?: string | null,"is_featured"?: boolean,"public_display"?: NonNullable<Json>,"publish_ends_at"?: string | null,"publish_starts_at"?: string | null,"published_at"?: string | null,"ranking_entry_id"?: string,"reward_award_id"?: string | null,"status"?: string,"student_id"?: string,"unpublished_at"?: string | null,"updated_at"?: string,"verified_at"?: string
+                    "approved_at"?: string | null,"approved_by"?: string | null,"category"?: string,"created_at"?: string,"display_order"?: number,"external_description"?: string | null,"external_marketing_description"?: string | null,"external_source_name"?: string | null,"external_title"?: string | null,"external_year"?: number | null,"externally_verified_by"?: string | null,"id"?: string,"institute_id"?: string,"invalidated_at"?: string | null,"invalidation_reason"?: string | null,"is_featured"?: boolean,"public_display"?: NonNullable<Json>,"publish_ends_at"?: string | null,"publish_starts_at"?: string | null,"published_at"?: string | null,"ranking_entry_id"?: string | null,"reward_award_id"?: string | null,"source_type"?: string,"status"?: string,"student_id"?: string | null,"unpublished_at"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -3363,6 +3363,9 @@ isOneToOne: false
 "generate_student_achievements":
 { Args: { "p_exam_id": string,"p_institute_id": string }; Returns: Json
                            },
+"create_external_student_achievement":
+{ Args: { "p_category": string,"p_description": string | null,"p_institute_id": string,"p_marketing_description": string | null,"p_source_name": string,"p_student_id": string | null,"p_title": string,"p_year": number }; Returns: Json
+                           },
 "get_academic_attendance_summary":
 { Args: { "p_batch_id"?: string,"p_from_date"?: string,"p_institute_id": string,"p_subject_id"?: string,"p_to_date"?: string }; Returns: Json
                            },
@@ -3389,6 +3392,9 @@ isOneToOne: false
                            },
 "get_public_student_achievements":
 { Args: { "p_exam_id"?: string,"p_featured_only"?: boolean,"p_institute_identifier": string,"p_limit"?: number,"p_offset"?: number }; Returns: Json
+                           },
+"list_website_eligible_achievements":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_website_id": string }; Returns: Json
                            },
 "get_student_academic_attendance_history":
 { Args: { "p_attendance_type"?: string,"p_from_date"?: string,"p_institute_id": string,"p_limit"?: number,"p_offset"?: number,"p_student_id": string,"p_to_date"?: string }; Returns: Json
@@ -3636,6 +3642,15 @@ isOneToOne: false
       } },
 "record_student_achievement_consent":
 { Args: { "p_achievement_id": string,"p_fields": (string)[] }; Returns: Json
+                           },
+"mutate_website_testimonial":
+{ Args: { "p_action": string,"p_expected_revision": number,"p_payload"?: Json,"p_testimonial_id": string | null,"p_website_id": string }; Returns: Json
+                           },
+"publish_external_student_achievement":
+{ Args: { "p_achievement_id": string,"p_institute_id": string,"p_payload": Json }; Returns: Json
+                           },
+"save_website_draft_configuration":
+{ Args: { "p_configuration": Json,"p_expected_revision": number,"p_website_id": string }; Returns: Json
                            },
 "record_student_fee_adjustment":
 { Args: { "p_adjustment_type": string,"p_amount": number,"p_direction": string,"p_effective_date"?: string,"p_fee_agreement_id": string,"p_idempotency_key"?: string,"p_installments"?: Json,"p_institute_id": string,"p_reason": string,"p_reverses_adjustment_id"?: string }; Returns: Json
@@ -4006,6 +4021,9 @@ isOneToOne: false
                            },
 "withdraw_student_achievement_consent":
 { Args: { "p_achievement_id": string,"p_reason"?: string }; Returns: Json
+                           },
+"verify_external_student_achievement":
+{ Args: { "p_achievement_id": string,"p_institute_id": string }; Returns: Json
                            }
           }
           Enums: {

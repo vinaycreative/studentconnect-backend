@@ -41,7 +41,7 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-04 — Website Media Management is complete on `feat/web-be-04-website-media-management`, based on `feat/websites`. Migrations `20261223120006`–`20261223120008` are applied locally without reset. It reuses `shared_files`, adds a dedicated private media bucket and `website_assets` eligibility boundary, and implements optimized image uploads, asset metadata/listing, authenticated previews, safe reference validation, removal/revocation and stale-upload cleanup. The full suite passes (76 files / 250 tests); typecheck, lint and build pass. Public media delivery remains for WEB-BE-06/08. `dev` remains untouched. See `docs/features/web-be-04-website-media-management.md` and `docs/api/website-media.md`.
+WEB-BE-05 — Achievements, Testimonials & Marketing Content is implemented on `feat/web-be-05-achievements-testimonials`, based on `feat/websites`. Migrations `20261223120009`–`20261223120011` apply locally without reset. It extends BE-19 for manually verified external achievements, adds consent-safe website selection and testimonial workflows, and validates marketing/about/privacy configuration. Testimonial consent history is append-only and direct draft JSON writes are guarded. Achievement and testimonial photo delivery remains disabled. Focused WEB-BE-05/02 tests pass (2 files / 9 tests); typecheck, lint and build pass. Full-suite verification and integration into `feat/websites` remain pending. `dev` remains untouched. See `docs/features/web-be-05-achievements-testimonials-marketing.md` and `docs/api/website-achievements-testimonials.md`.
 
 ## Pending
 
@@ -55,7 +55,7 @@ WEB-BE-04 — Website Media Management is complete on `feat/web-be-04-website-me
 
 ## Next Action
 
-Begin WEB-BE-05 Achievements, Testimonials & Marketing Content as a separate task from `feat/websites`. Keep `dev` untouched until all website tasks are finished.
+Complete full-suite verification for WEB-BE-05, then commit/push its task branch and fast-forward `feat/websites`. Begin WEB-BE-06 only after this handoff. Keep `dev` untouched until all website tasks are finished.
 
 ## Blockers
 
