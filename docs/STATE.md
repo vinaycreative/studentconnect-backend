@@ -41,7 +41,7 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-06 — Draft Preview, Publication & Availability is in implementation verification on `feat/web-be-06-website-publication`, based on `feat/websites`. The complete supplied scope is available and in use. Migrations `20261223120012`–`20261223120014` apply locally without reset. Focused WEB-BE-05/06 integration passes, as do lint, typecheck and build; full-suite rerun is in progress. `dev` remains untouched.
+WEB-BE-06 — Draft Preview, Publication & Availability is complete. Commit `f06a693` on `feat/web-be-06-website-publication` was fast-forwarded into and pushed to `feat/websites`. Migrations `20261223120012`–`20261223120014` apply locally without reset. Full suite passes (78 files / 254 tests); lint, typecheck and build pass. `dev` remains untouched.
 
 ## Pending
 
@@ -55,7 +55,7 @@ WEB-BE-06 — Draft Preview, Publication & Availability is in implementation ver
 
 ## Next Action
 
-Complete WEB-BE-06 preview, publication, unpublication, safety and availability verification, then commit/push its task branch and fast-forward `feat/websites`. Keep `dev` untouched until all website tasks are finished.
+Proceed with WEB-BE-07 when requested. Keep `dev` untouched until all website tasks are finished.
 
 ## Blockers
 

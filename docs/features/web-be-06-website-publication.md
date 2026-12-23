@@ -1,6 +1,6 @@
 # WEB-BE-06 — Draft Preview, Publication & Availability
 
-**Status:** Implementation and local verification in progress on `feat/web-be-06-website-publication`, based on `feat/websites`.
+**Status:** Complete. Commit `f06a693` was pushed on `feat/web-be-06-website-publication` and fast-forwarded into `feat/websites`.
 
 ## Architecture
 
