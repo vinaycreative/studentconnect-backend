@@ -422,7 +422,7 @@ Website files reuse `shared_files` with `storage_provider='supabase-storage'`, p
 
 ## 8. website_domains (WEB-BE-07)
 
-`website_domains` stores custom hostname connection requests only. The default `{slug}.{WEBSITE_BASE_DOMAIN}` hostname is derived from `institute_websites.slug` and never has a row. The earlier proposal in this document named `institute_website_domains` and mixed default/custom records; it was not implemented and is superseded by this approved table.
+`website_domains` stores custom hostname connection requests only. The production default `{slug}.studentconnect.com` hostname is derived from `institute_websites.slug` and never has a row. The earlier nested `{slug}.web.studentconnect.com` architecture is superseded for newly generated hosts. The earlier proposal in this document named `institute_website_domains` and mixed default/custom records; it was not implemented and is superseded by this approved table.
 
 | Column | Type | Constraint / Default |
 | --- | --- | --- |
@@ -436,18 +436,32 @@ Website files reuse `shared_files` with `storage_provider='supabase-storage'`, p
 | ownership_verified_at | TIMESTAMPTZ | Server controlled |
 | routing_verified_at | TIMESTAMPTZ | Server controlled |
 | ssl_ready_at | TIMESTAMPTZ | Server controlled |
-| provider_domain_id | TEXT | Future provider reference; not exposed publicly |
+| provider_domain_id | TEXT | Vercel project-domain `name`; not exposed publicly |
+| provider_verification | JSONB | Provider TXT challenge array; default `[]` |
+| provider_dns_instructions | JSONB | Normalized provider DNS instructions; default `[]` |
+| provider_verified_at | TIMESTAMPTZ | Server controlled |
+| provider_operation_id | UUID | Connection generation for stale-result protection |
+| provider_operation_pending | BOOLEAN | Default false; provider mutation may be uncertain/in flight |
+| provider_cleanup_pending | BOOLEAN | Default false; keeps hostname reserved until provider removal completes |
 | last_checked_at | TIMESTAMPTZ | Nullable |
 | error_code | TEXT | Sanitized provider error key |
 | created_at / updated_at | TIMESTAMPTZ | Defaults now() |
 
-Lifecycle values are `pending_verification`, `pending_dns`, `provisioning_ssl`, `active`, `error`, and `disconnected`. An active row requires ownership, routing, and SSL timestamps. The API currently creates only pending rows; WEB-BE-11 owns trusted provider lifecycle updates. The service role is the only database role with table access.
+Lifecycle values are `pending_verification`, `pending_dns`, `provisioning_ssl`, `active`, `error`, and `disconnected`. An active row requires ownership, routing, and SSL timestamps. Provider and lifecycle fields are server controlled. The service role is the only database role with table access.
 
-Live hostnames are globally unique via a partial unique index excluding disconnected rows. At most one active row may be primary. Website rows are locked in transaction RPCs while registering, selecting a primary or disconnecting. A website accepts one custom hostname or an exact registrable root + `www` pair. Pending claims expire after 30 days when a new request for that exact hostname arrives; the stale row is disconnected and a fresh token is generated. There is no automatic transfer or serving of disconnected domains. Disconnect clears verification state but retains any provider reference for future cleanup reconciliation.
+Live hostnames are globally unique via a partial unique index that also reserves disconnected rows when provider cleanup is pending. At most one active row may be primary. Website rows are locked in transaction RPCs while registering, selecting a primary or disconnecting. A website accepts one custom hostname or an exact registrable root + `www` pair. Pending claims expire after 30 days when a new request for that exact hostname arrives only if no provider operation/resource exists. Disconnect clears verification state but retains any provider reference for cleanup reconciliation.
 
-Hostnames are lowercase ASCII after IDNA conversion, with one trailing DNS dot removed. URLs, ports, paths, IPs, local/special-use names, malformed labels and configured StudentConnect namespace suffixes are rejected. The PSL parser handles multi-label suffixes. `WEBSITE_BASE_DOMAIN` reserves the public website namespace; `WEBSITE_RESERVED_DOMAINS` is a comma-separated list for CRM, Student Portal, API and other owned platform domains.
+Hostnames are lowercase ASCII after IDNA conversion, with one trailing DNS dot removed. URLs, ports, paths, IPs, local/special-use names, malformed labels and configured StudentConnect namespace suffixes are rejected. The PSL parser handles multi-label suffixes. `WEBSITE_BASE_DOMAIN` reserves the public website namespace; `WEBSITE_RESERVED_DOMAINS` is a comma-separated list for CRM, Student Portal, API and other owned platform domains. Website slug validation also reserves `www`, `api`, `crm`, `student`, `admin`, `app`, `auth`, `mail`, `support`, `web`, `status`, `staging`, `dev`, `assets`, `cdn`, and `preview`.
 
-Public resolution uses an explicit `hostname` query parameter and exact indexed lookups; it does not use the request Host or forwarded headers. Default hosts require exactly one valid slug label before the configured base. Custom hosts require an active record with all three readiness timestamps, custom-domain entitlement and WEB-BE-06 availability. Canonical redirect information targets only the server-computed effective primary host. Domain preference is independent of publication snapshots. Provider DNS/SSL work is deferred to WEB-BE-11.
+Public resolution uses an explicit `hostname` query parameter and exact indexed lookups; it does not use the request Host or forwarded headers. Default hosts require exactly one valid, non-reserved slug label before the configured base. Custom hosts require an active record with all three readiness timestamps, custom-domain entitlement and WEB-BE-06 availability. Canonical redirect information targets only the server-computed effective primary host. Domain preference is independent of publication snapshots.
+
+### WEB-BE-11 provider reconciliation fields
+
+Migration `20261223120022_web_be_11_vercel_domain_integration.sql` adds narrowly scoped reconciliation data to this existing table: provider challenge JSON array, DNS instruction JSON array, provider verification time, per-claim operation UUID, pending provider operation flag and provider cleanup flag. `provider_domain_id` stores Vercel’s project-domain `name` value; it is not a provider-issued numeric ID. No domain-provider, challenge-history or DNS-record tables are added.
+
+StudentConnect ownership proof is a fresh TXT challenge for each claim at `_studentconnect-verification.<hostname>`. The provider call follows successful exact-value DNS proof. A disconnected row with provider cleanup pending remains protected by the hostname uniqueness index. The existing registration RPC refuses reclaim until cleanup is finished. Disconnect clears serving/readiness immediately and preserves enough provider state to retry project-domain removal. Each new claim rotates its operation UUID; provider results update only the matching connection generation.
+
+Vercel configuration and verification are external evidence and are not auto-refreshed by public resolution or management listing. Explicit verify reads current provider state. `active` requires provider project match, ownership verification, route evidence, and a successful bounded HTTPS/TLS probe. No periodic job or automatic stale-evidence expiry is implemented.
 
 ## 9. institute_website_pages
 

@@ -1,12 +1,16 @@
 import { isIP } from 'node:net';
 import { domainToASCII } from 'node:url';
 import { parse } from 'tldts';
+import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminDb } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { subscriptionsService } from '../platform/subscriptions/index.js';
 
 export class HostnameValidationError extends Error {}
+
+export const reservedWebsiteSlugs = new Set(['www','api','crm','student','admin','app','auth','mail','support','web','status','staging','dev','assets','cdn','preview']);
+export const websiteSlugSchema = z.string().trim().toLowerCase().min(3).max(63).regex(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/).refine((slug) => !reservedWebsiteSlugs.has(slug), 'Reserved website slug');
 
 export interface NormalizedHostname {
   hostname: string;

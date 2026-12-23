@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { userDb } from '../../config/db.js';
-import { env } from '../../config/env.js';
 import { AppError } from '../../middleware/error.middleware.js';
 import { requireInstituteAuth } from '../../middleware/institute-auth.middleware.js';
 import { requireInstituteContext } from '../../middleware/institute-context.middleware.js';
@@ -17,17 +16,16 @@ import { websiteAchievementsRouter } from './website-achievements.routes.js';
 import { websiteTestimonialsRouter } from './website-testimonials.routes.js';
 import { websitePublicationRouter } from './website-publication.routes.js';
 import { websiteDomainsRouter } from './website-domains.routes.js';
+import { defaultWebsiteHostname, reservedWebsiteSlugs, websiteSlugSchema } from './website-domains.service.js';
+export { websiteSlugSchema };
 
-const slugPattern = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
-const reserved = new Set(['admin','api','crm','student','www','mail','support','web','app','preview']);
-export const websiteSlugSchema = z.string().trim().toLowerCase().min(3).max(63).regex(slugPattern).refine((s) => !reserved.has(s), 'Reserved website slug');
 const slugInput = websiteSlugSchema;
 const bodySchema = z.object({ slug: slugInput.optional() }).strict();
 type WebsiteRow = { id:string; institute_id:string; slug:string; status:string; draft_revision:number; published_revision:number|null; first_published_at:string|null; published_at:string|null; unpublished_at:string|null; };
 type WebsiteDb = SupabaseClient;
 const dbFor = (token:string): WebsiteDb => userDb(token) as unknown as WebsiteDb;
 const table = (db:WebsiteDb) => db.from('institute_websites');
-const host = (slug:string) => `${slug}.${env.WEBSITE_BASE_DOMAIN}`;
+const host = (slug:string) => defaultWebsiteHostname(slug);
 const overview = (row:WebsiteRow) => ({ id:row.id, slug:row.slug, status:row.status, default_hostname:host(row.slug), draft_revision:row.draft_revision, published_revision:row.published_revision, first_published_at:row.first_published_at, published_at:row.published_at, unpublished_at:row.unpublished_at, has_unpublished_changes:row.published_revision!==null&&row.draft_revision>row.published_revision });
 
 export const websitesRouter = Router({ mergeParams:true });
@@ -68,7 +66,7 @@ websitesRouter.post('/initialize', ...auth, requireActiveSubscription, requireFe
   if(institute.status !== 'active') throw new AppError(403,'INSTITUTE_UNAVAILABLE','Only active institutes can manage a website');
   let slug=parsed.data.slug ?? String(institute.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').replace(/-+$/g,'').slice(0,63);
   if(!slug) slug='institute';
-  if(!parsed.data.slug) { const base=slug.slice(0,55); let n=1; while(reserved.has(slug) || (await table(db).select('id').eq('slug',slug).maybeSingle()).data) { slug=`${base}-${n++}`; } }
+  if(!parsed.data.slug) { const base=slug.slice(0,55); let n=1; while(reservedWebsiteSlugs.has(slug) || (await table(db).select('id').eq('slug',slug).maybeSingle()).data) { slug=`${base}-${n++}`; } }
   const draft_config=buildDefaultWebsiteConfiguration(institute);
   const {data,error}=await table(db).insert({institute_id:instituteId,slug,status:'draft',draft_config,draft_revision:1,created_by:req.instituteContext!.memberId,updated_by:req.instituteContext!.memberId}).select('*').single();
   if(error && error.code==='23505') { const {data:prior}=await table(db).select('*').eq('institute_id',instituteId).maybeSingle(); if(prior){res.json({data:{configured:true,website:overview(prior as WebsiteRow)}});return;} throw new AppError(409,'WEBSITE_SLUG_TAKEN','Website slug is unavailable'); }

@@ -16,8 +16,8 @@ The configured primary preference is one active custom domain or the derived def
 
 `GET /v1/public/websites/resolve?hostname=...` performs exact default-slug or active custom-host lookup. It uses no request host headers, returns no tenant ID, provider data or challenge, and sends one generic 404 for unknown/unavailable hosts. The only redirect target is the server-computed effective primary hostname; the rendering frontend will perform the redirect. Public lookups are rate-limited and uncached so disconnection, publication and entitlement changes take effect immediately.
 
-Additional owned hostnames are configured with comma-separated `WEBSITE_RESERVED_DOMAINS`. `WEBSITE_BASE_DOMAIN` is always reserved. No CRM/Student Portal hostnames are guessed or hardcoded; operators must configure actual values.
+Production default hosts use `{slug}.studentconnect.com`; local deployments may override `WEBSITE_BASE_DOMAIN`. The root namespace is reserved for institute custom-domain registration. Reserved first-level institute slugs are `www`, `api`, `crm`, `student`, `admin`, `app`, `auth`, `mail`, `support`, `web`, `status`, `staging`, `dev`, `assets`, `cdn`, and `preview`. `WEBSITE_RESERVED_DOMAINS` adds confirmed platform-owned namespaces. Matching is normalized and uses DNS label boundaries.
 
-## WEB-BE-11 dependencies
+## WEB-BE-11 provider integration
 
-The future provider integration must authenticate callbacks, verify DNS ownership/routing and HTTPS, control transitions and timestamps, reconcile provider resources on disconnect/reclaim, and expose only sanitized connection errors. WEB-BE-07 does not claim any real domain has been verified or provisioned.
+WEB-BE-11 adds Vercel project-domain registration, independent StudentConnect TXT ownership proof, Vercel ownership verification, provider-recommended DNS instructions, routing evidence, bounded TLS readiness checks and safe provider cleanup. The shared project handles default institute hostnames through the root wildcard; default hosts never have registry rows. See [WEB-BE-11](web-be-11-vercel-domain-integration.md) for lifecycle, migration and live deployment prerequisites. Provider implementation and mocks do not establish that production domains or SSL are live.

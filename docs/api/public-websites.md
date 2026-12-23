@@ -27,7 +27,7 @@ The slug must be the exact initialized website slug. The public context loader v
     "lead_generation": { "enabled": true, "success_message": "Thank you for your enquiry. Our team will contact you shortly.", "floating_whatsapp_enabled": true, "mobile_call_enabled": true, "email_enabled": true },
     "privacy": { "policy_mode": "institute_managed", "sections": [] },
     "seo": { "title": "Northside Academy", "description": "Local classes with personal support", "social_image_url": null, "indexing_enabled": true, "robots": "index,follow", "google_verification": null },
-    "effective_primary_hostname": "northside-academy.web.studentconnect.com"
+    "effective_primary_hostname": "northside-academy.studentconnect.com"
   }
 }
 ```
@@ -148,7 +148,7 @@ Example request:
   "message": "Please share the next start date.",
   "consent": { "contact_allowed": true, "privacy_acknowledged": true },
   "attribution": {
-    "hostname": "northside-academy.web.studentconnect.com",
+    "hostname": "northside-academy.studentconnect.com",
     "landing_path": "/courses/advanced-math",
     "referrer": "https://search.example/results",
     "utm_source": "search",
@@ -187,7 +187,7 @@ Public intake errors use the standard envelope: `400 VALIDATION_ERROR`, `400 INV
     "seo": {
       "title": "About | Northside Academy",
       "description": "Published About page summary",
-      "canonical_url": "https://northside-academy.web.studentconnect.com/about",
+      "canonical_url": "https://northside-academy.studentconnect.com/about",
       "social_image_url": null,
       "indexing_enabled": true,
       "robots": "index,follow"
@@ -208,12 +208,12 @@ Canonical paths are fixed: home `/`, then `/about`, `/courses`, `/faculty`, `/ac
 ```json
 {
   "data": {
-    "hostname": "northside-academy.web.studentconnect.com",
+    "hostname": "northside-academy.studentconnect.com",
     "indexing_enabled": true,
     "urls": [
-      { "loc": "https://northside-academy.web.studentconnect.com/" },
-      { "loc": "https://northside-academy.web.studentconnect.com/about" },
-      { "loc": "https://northside-academy.web.studentconnect.com/courses/advanced-math" }
+      { "loc": "https://northside-academy.studentconnect.com/" },
+      { "loc": "https://northside-academy.studentconnect.com/about" },
+      { "loc": "https://northside-academy.studentconnect.com/courses/advanced-math" }
     ]
   }
 }

@@ -56,8 +56,11 @@ const schema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
   CORS_ORIGINS: z.string().default(""),
-  WEBSITE_BASE_DOMAIN: z.string().min(1).default("web.studentconnect.com"),
-  WEBSITE_RESERVED_DOMAINS: z.string().default(""),
+  WEBSITE_BASE_DOMAIN: z.string().min(1).default("studentconnect.com"),
+  WEBSITE_RESERVED_DOMAINS: z.string().default("crm.studentconnect.com,student.studentconnect.com,api.studentconnect.com"),
+  VERCEL_API_TOKEN: optionalTrimmedString,
+  VERCEL_TEAM_ID: optionalTrimmedString,
+  VERCEL_WEBSITE_PROJECT_ID: optionalTrimmedString,
   SUPABASE_URL: optionalHttpUrl,
   SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
   SUPABASE_SECRET_KEY: z.string().optional(),

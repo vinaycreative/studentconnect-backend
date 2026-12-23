@@ -35,6 +35,8 @@ live('WEB-BE-07 public hostname resolution (local Supabase)',()=>{
     expect(resolved.body.data).toEqual({slug,requested_hostname:hostname,primary_hostname:hostname,redirect_required:false});
     expect(JSON.stringify(resolved.body)).not.toContain(refs.instituteId);
     await request(testApp).get('/v1/public/websites/resolve').query({hostname:`nested.${hostname}`}).expect(404);
+    await request(testApp).get('/v1/public/websites/resolve').query({hostname:`api.${env.WEBSITE_BASE_DOMAIN}`}).expect(404);
+    await request(testApp).get('/v1/public/websites/resolve').query({hostname:env.WEBSITE_BASE_DOMAIN}).expect(404);
 
     const admin=adminDb() as unknown as SupabaseClient,root=`webbe07-${suffix}.com`,tokenOne=randomUUID().replaceAll('-','');
     const first=await admin.rpc('register_website_domain' as never,{p_website_id:website.body.data.website.id,p_actor_member_id:refs.ownerMemberId,p_hostname:root,p_registrable_domain:root,p_token:tokenOne} as never);
@@ -43,9 +45,12 @@ live('WEB-BE-07 public hostname resolution (local Supabase)',()=>{
     expect(pair.error).toBeNull();
     const unrelated=await admin.rpc('register_website_domain' as never,{p_website_id:website.body.data.website.id,p_actor_member_id:refs.ownerMemberId,p_hostname:`other-${suffix}.example.net`,p_registrable_domain:'example.net',p_token:randomUUID().replaceAll('-','')} as never);
     expect(unrelated.error?.message).toContain('WEBSITE_DOMAIN_LIMIT_REACHED');
-    const domainId=(first.data as {id:string}).id;
+    const domainId=(first.data as {id:string;provider_operation_id:string}).id,firstOperationId=(first.data as {provider_operation_id:string}).provider_operation_id;
+    await admin.from('website_domains').update({provider_domain_id:root}).eq('id',domainId);
     const disconnected=await admin.rpc('disconnect_website_domain' as never,{p_website_id:website.body.data.website.id,p_actor_member_id:refs.ownerMemberId,p_domain_id:domainId} as never);
-    expect(disconnected.error).toBeNull();expect((disconnected.data as {status:string;verification_token:string|null}).status).toBe('disconnected');expect((disconnected.data as {verification_token:string|null}).verification_token).toBeNull();
+    expect(disconnected.error).toBeNull();expect((disconnected.data as {status:string;verification_token:string|null;provider_cleanup_pending:boolean;provider_operation_id:string}).status).toBe('disconnected');expect((disconnected.data as {verification_token:string|null}).verification_token).toBeNull();expect((disconnected.data as {provider_cleanup_pending:boolean}).provider_cleanup_pending).toBe(true);expect((disconnected.data as {provider_operation_id:string}).provider_operation_id).not.toBe(firstOperationId);
+    const blockedReclaim=await admin.rpc('register_website_domain' as never,{p_website_id:website.body.data.website.id,p_actor_member_id:refs.ownerMemberId,p_hostname:root,p_registrable_domain:root,p_token:randomUUID().replaceAll('-','')} as never);expect(blockedReclaim.error?.message).toContain('WEBSITE_DOMAIN_CLEANUP_PENDING');
+    await admin.from('website_domains').update({provider_domain_id:null,provider_cleanup_pending:false}).eq('id',domainId);
     const freshToken=randomUUID().replaceAll('-','');const reconnected=await admin.rpc('register_website_domain' as never,{p_website_id:website.body.data.website.id,p_actor_member_id:refs.ownerMemberId,p_hostname:root,p_registrable_domain:root,p_token:freshToken} as never);
     expect(reconnected.error).toBeNull();expect((reconnected.data as {status:string;verification_token:string}).status).toBe('pending_verification');expect((reconnected.data as {verification_token:string}).verification_token).toBe(freshToken);
   });
