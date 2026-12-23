@@ -2511,14 +2511,14 @@ isOneToOne: false
                   ]
                 },"student_enquiries": {
                   Row: {
-                    "assigned_member_id": string | null,"branch_id": string | null,"converted_at": string | null,"created_at": string,"created_by": string | null,"email": string | null,"enquiry_code": string,"guardian_name": string | null,"guardian_phone": string | null,"id": string,"idempotency_key": string | null,"institute_id": string,"lost_reason": string | null,"message": string | null,"phone": string | null,"source": string,"source_details": NonNullable<Json>,"status": string,"student_id": string | null,"student_name": string,"updated_at": string
+                    "assigned_member_id": string | null,"branch_id": string | null,"contact_consent_at": string | null,"converted_at": string | null,"created_at": string,"created_by": string | null,"email": string | null,"enquiry_code": string,"guardian_name": string | null,"guardian_phone": string | null,"id": string,"idempotency_key": string | null,"institute_id": string,"lost_reason": string | null,"message": string | null,"phone": string | null,"privacy_acknowledged_at": string | null,"privacy_policy_reference": string | null,"source": string,"source_details": NonNullable<Json>,"status": string,"student_id": string | null,"student_name": string,"updated_at": string,"website_attribution": Json | null,"website_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "assigned_member_id"?: string | null,"branch_id"?: string | null,"converted_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"enquiry_code": string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"idempotency_key"?: string | null,"institute_id": string,"lost_reason"?: string | null,"message"?: string | null,"phone"?: string | null,"source": string,"source_details"?: NonNullable<Json>,"status"?: string,"student_id"?: string | null,"student_name": string,"updated_at"?: string
+                    "assigned_member_id"?: string | null,"branch_id"?: string | null,"contact_consent_at"?: string | null,"converted_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"enquiry_code": string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"idempotency_key"?: string | null,"institute_id": string,"lost_reason"?: string | null,"message"?: string | null,"phone"?: string | null,"privacy_acknowledged_at"?: string | null,"privacy_policy_reference"?: string | null,"source": string,"source_details"?: NonNullable<Json>,"status"?: string,"student_id"?: string | null,"student_name": string,"updated_at"?: string,"website_attribution"?: Json | null,"website_id"?: string | null
                   }
                   Update: {
-                    "assigned_member_id"?: string | null,"branch_id"?: string | null,"converted_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"enquiry_code"?: string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"idempotency_key"?: string | null,"institute_id"?: string,"lost_reason"?: string | null,"message"?: string | null,"phone"?: string | null,"source"?: string,"source_details"?: NonNullable<Json>,"status"?: string,"student_id"?: string | null,"student_name"?: string,"updated_at"?: string
+                    "assigned_member_id"?: string | null,"branch_id"?: string | null,"contact_consent_at"?: string | null,"converted_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"enquiry_code"?: string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"idempotency_key"?: string | null,"institute_id"?: string,"lost_reason"?: string | null,"message"?: string | null,"phone"?: string | null,"privacy_acknowledged_at"?: string | null,"privacy_policy_reference"?: string | null,"source"?: string,"source_details"?: NonNullable<Json>,"status"?: string,"student_id"?: string | null,"student_name"?: string,"updated_at"?: string,"website_attribution"?: Json | null,"website_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -3726,6 +3726,12 @@ isOneToOne: false
                            },
 "service_submit_public_student_enquiry":
 { Args: { "p_branch_id"?: string,"p_course_ids"?: (string)[],"p_email"?: string,"p_guardian_name"?: string,"p_guardian_phone"?: string,"p_idempotency_key"?: string,"p_institute_identifier": string,"p_message"?: string,"p_phone"?: string,"p_student_name": string }; Returns: Json
+                           },
+"service_submit_public_website_enquiry":
+{ Args: { "p_attribution"?: Json,"p_branch_ref"?: string,"p_contact_consent": boolean,"p_course_slug"?: string,"p_email"?: string,"p_idempotency_key"?: string,"p_message"?: string,"p_phone": string,"p_privacy_acknowledged": boolean,"p_privacy_policy_reference": string,"p_student_name": string,"p_website_slug": string }; Returns: Json
+                           },
+"service_submit_public_website_enquiry_at_revision":
+{ Args: { "p_attribution"?: Json,"p_branch_ref"?: string,"p_contact_consent": boolean,"p_course_slug"?: string,"p_email"?: string,"p_idempotency_key"?: string,"p_message"?: string,"p_phone": string,"p_privacy_acknowledged": boolean,"p_privacy_policy_reference": string,"p_published_revision": number,"p_student_name": string,"p_website_slug": string }; Returns: Json
                            },
 "set_academic_course_branch_pricing":
 { Args: { "p_branch_id": string,"p_course_id": string,"p_fee_override"?: number,"p_institute_id": string }; Returns: Json

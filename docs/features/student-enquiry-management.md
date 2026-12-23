@@ -44,3 +44,9 @@ The `student_id` column is nullable now but has no foreign key in this migration
 ## Verification
 
 Local migration replay, generated database types, typecheck, lint, and focused database catalog/RLS checks are required before closure. No remote migration is applied.
+
+### WEB-BE-09 Website enquiry extension
+
+`POST /v1/public/websites/:slug/enquiries` routes into the same enquiry service and atomic public intake RPC as the legacy contract. The website wrapper resolves public course slugs and branch codes only from the published snapshot, checks current website availability and form enablement, and stores website attribution, server consent timestamps and a hash reference to the published privacy configuration on the existing `student_enquiries` row. Consent and attribution are not required for historical or CRM-created records.
+
+An initialized website governs website-originated public intake: the legacy route remains contract-compatible but cannot bypass the current website publication, lead-form, branch and course eligibility checks. An institute without an initialized website retains legacy behavior. Website attribution is visible through existing authorized CRM list/detail responses; consent metadata is excluded. Existing follow-ups and admission conversion continue to use the same enquiry records. See [WEB-BE-09 feature details](web-be-09-public-enquiry-integration.md) and [public website API](../api/public-websites.md).

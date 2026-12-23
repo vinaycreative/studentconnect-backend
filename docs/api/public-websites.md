@@ -24,7 +24,7 @@ The slug must be the exact initialized website slug. The public context loader v
     "navigation": [{ "page": "home", "label": "Home", "visible": true }],
     "footer": { "layout": "standard", "institute_description": "Local classes with personal support", "show_quick_links": true, "show_contact": true, "show_social_links": true, "copyright_text": "© 2026 Northside Academy", "privacy_link_enabled": true },
     "contact": { "phone": "+15551234567", "email": "hello@example.edu", "address": "10 Main Street", "city": "Boston", "state": "MA", "postal_code": "02110", "country_code": "US", "whatsapp_number": null, "whatsapp_message": "Hello, I would like to know more.", "social_links": [] },
-    "lead_generation": { "enabled": true },
+    "lead_generation": { "enabled": true, "success_message": "Thank you for your enquiry. Our team will contact you shortly.", "floating_whatsapp_enabled": true, "mobile_call_enabled": true, "email_enabled": true },
     "privacy": { "policy_mode": "institute_managed", "sections": [] },
     "effective_primary_hostname": "northside-academy.web.studentconnect.com"
   }
@@ -128,3 +128,48 @@ Faculty photo assets are usable only while current faculty eligibility and conse
 Unknown or unavailable websites return `{ "error": { "code": "WEBSITE_NOT_FOUND", "message": "Website not found" } }` with status 404. Unknown or disabled pages and unavailable courses also return 404 without exposing private reasons. Invalid bounded catalogue filters return 400. Missing, revoked, unreferenced, cross-tenant or unsupported media returns the same `404 PUBLIC_ASSET_NOT_FOUND`.
 
 Public content routes are limited to 120 requests per minute per IP; image delivery is limited to 60 per minute per IP using the existing in-process rate limiter. Public content and images are `no-store`; no shared cache or CDN is introduced. The Next.js frontend must not cache route data or rendered pages across websites and must revalidate before serving content after publication, consent, revocation, unpublication, entitlement or domain changes. The existing `/v1/public/websites/resolve` endpoint remains mounted before the dynamic content routes and continues to own hostname-to-slug resolution.
+
+## WEB-BE-09 — public enquiry intake
+
+`POST /v1/public/websites/:slug/enquiries` creates an enquiry through the existing `student_enquiries` domain. The frontend resolves its hostname with `GET /v1/public/websites/resolve?hostname=...`; intake then checks the current published snapshot, effective availability and published `lead_generation.enabled` flag. Draft form or privacy changes have no public effect before publication. A nonempty published privacy section is required.
+
+The form accepts public course slugs and branch codes (`branch_ref`) from published, currently eligible content. The database resolves those references to operational IDs under the website row lock, then verifies the live course/branch relationship and published availability. Both selections are optional. Contact consent and privacy acknowledgement must each be explicitly `true`; the server records timestamps and a SHA-256 reference to the published privacy configuration.
+
+Example request:
+
+```json
+{
+  "student_name": "Avery Student",
+  "phone": "+14155550123",
+  "email": "avery@example.test",
+  "course_slug": "advanced-math",
+  "branch_ref": "BR-0001",
+  "message": "Please share the next start date.",
+  "consent": { "contact_allowed": true, "privacy_acknowledged": true },
+  "attribution": {
+    "hostname": "northside-academy.web.studentconnect.com",
+    "landing_path": "/courses/advanced-math",
+    "referrer": "https://search.example/results",
+    "utm_source": "search",
+    "utm_medium": "cpc",
+    "utm_campaign": "spring-intake"
+  },
+  "idempotency_key": "visitor-session-2026-04"
+}
+```
+
+Example response (`201` new submission, `200` replay):
+
+```json
+{ "data": { "accepted": true, "message": "Thank you for your enquiry. Our team will contact you shortly.", "replayed": false } }
+```
+
+No enquiry, student, institute or assignment IDs are returned. `Idempotency-Key` may replace the body key. Existing 5-minute duplicate detection and tenant-scoped idempotency are reused; a replay does not replace original attribution or consent. The request is limited to 32 KiB and existing honeypot handling applies. Rate limits are 15 requests per minute per website/IP and 30 per minute per IP. Responses are `no-store`.
+
+Attribution accepts only `hostname`, `landing_path`, `referrer`, and `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`. Hostnames must match the effective default hostname or an active verified custom hostname owned by this website. Landing paths must be relative paths without query/hash components. Referrers must be HTTP(S), contain no credentials, and are persisted without query/hash. UTM fields are bounded plain text; no click analytics or third-party tracking is performed.
+
+The response message is the published `lead_generation.success_message`. The configuration also exposes `floating_whatsapp_enabled`, `mobile_call_enabled`, and `email_enabled`; public contact details and WhatsApp message remain in published `contact`. CTA actions are restricted by the website configuration schema to supported actions such as `contact`, `courses` and `enquiry`. These settings provide display behavior only; clicks do not create enquiries.
+
+Authorized CRM enquiry list and detail responses expose nullable `website_attribution`; consent timestamps and policy reference are not included. Existing follow-up and admission conversion routes continue to operate. The legacy `POST /v1/public/institutes/:instituteSlug/enquiries` contract is retained. If an institute has an initialized website, database guards enforce current website availability, published lead-form enablement and public branch/course eligibility for public website-originated records. Institutes without an initialized website retain previous legacy behavior.
+
+Public intake errors use the standard envelope: `400 VALIDATION_ERROR`, `400 INVALID_COURSE_SELECTION`, `400 INVALID_BRANCH_SELECTION`, `400 COURSE_BRANCH_INCOMPATIBLE`, `409 IDEMPOTENCY_KEY_REUSE`, `404 PUBLIC_ENQUIRY_UNAVAILABLE`, `404 WEBSITE_NOT_FOUND`, `413 PAYLOAD_TOO_LARGE`, `429 RATE_LIMIT_EXCEEDED`, or generic `503 PUBLIC_ENQUIRY_UNAVAILABLE` when published privacy content cannot be used. Internal subscription and suspension reasons are not returned.

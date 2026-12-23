@@ -96,3 +96,5 @@ export const submitPublicEnquirySchema = z
 
 export type PublicEnquiryParams = z.infer<typeof publicEnquiryParamsSchema>;
 export type SubmitPublicEnquiryInput = z.infer<typeof submitPublicEnquirySchema>;
+export type WebsiteEnquiryAttribution = { hostname:string|null; landing_path:string|null; referrer:string|null; utm_source:string|null; utm_medium:string|null; utm_campaign:string|null; utm_content:string|null; utm_term:string|null };
+export type SubmitWebsiteEnquiryInput = { website_slug:string; published_revision:number; student_name:string; email?:string; phone:string; course_slug?:string; branch_ref?:string; message?:string; attribution:WebsiteEnquiryAttribution; privacy_policy_reference:string; idempotency_key?:string };

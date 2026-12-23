@@ -41,7 +41,7 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-08 — Public Website Content APIs is implemented on `feat/web-be-08-public-website-content`, based on `feat/websites`. Migration `20261223120018` applies locally without reset. Public endpoints serve only published snapshots, apply current safety eligibility, and deliver eligible media from private storage. Full suite passes (81 files / 269 tests); focused local Supabase/Storage integration, lint, typecheck and build pass. Local database lint exits successfully with existing warnings in unrelated functions. No remote database operation was performed. Keep `dev` untouched.
+WEB-BE-09 — Public Enquiry Integration & Attribution is implemented on `feat/web-be-09-public-enquiry-integration`, based on the website task aggregator `feat/websites`. Migrations `20261223120019`–`20261223120021` apply locally without a reset. Website intake reuses the existing enquiry service/RPC, validates current published website/course/branch eligibility, stores server consent evidence and bounded attribution, and exposes attribution through existing authorized CRM enquiry APIs. The legacy public endpoint retains its contract while a database guard prevents bypass of an initialized website's publication and form state. Focused local Supabase integration passes; full suite passes (82 files / 270 tests); typecheck, lint, build and local migration inventory pass. Database lint exits successfully with existing warnings in unrelated functions and no WEB-BE-09 warnings. No remote database operation was performed. Keep `dev` untouched.
 
 ## Pending
 
@@ -55,7 +55,7 @@ WEB-BE-08 — Public Website Content APIs is implemented on `feat/web-be-08-publ
 
 ## Next Action
 
-Proceed with WEB-BE-09 — Public Enquiry Submission when requested. Keep `dev` untouched until all website tasks are finished.
+Proceed with WEB-BE-10 — Website SEO Configuration when requested. Keep `dev` untouched until all website tasks are finished.
 
 ## Blockers
 

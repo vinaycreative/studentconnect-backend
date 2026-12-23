@@ -2,12 +2,12 @@ import { adminDb, userDb } from '../../../config/db.js';
 import type { Database } from '../../../types/supabase.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import type { CreateEnquiryInput, CreateFollowupInput, ListEnquiriesQuery, UpdateEnquiryInput, UpdateFollowupInput } from './enquiries.schema.js';
-import type { SubmitPublicEnquiryInput } from './public-enquiries.schema.js';
+import type { SubmitPublicEnquiryInput, SubmitWebsiteEnquiryInput } from './public-enquiries.schema.js';
 import type { PublicEnquirySubmissionResult, StudentEnquiry, StudentEnquiryFollowup } from './enquiries.types.js';
 
 type EnquiryRow = Database['public']['Tables']['student_enquiries']['Row'];
 type FollowupRow = Database['public']['Tables']['student_enquiry_followups']['Row'];
-const enquiryFields = 'id, institute_id, branch_id, student_id, enquiry_code, student_name, email, phone, guardian_name, guardian_phone, source, source_details, assigned_member_id, message, status, lost_reason, converted_at, created_by, created_at, updated_at';
+const enquiryFields = 'id, institute_id, branch_id, student_id, enquiry_code, student_name, email, phone, guardian_name, guardian_phone, source, source_details, assigned_member_id, message, status, lost_reason, converted_at, created_by, created_at, updated_at, website_attribution';
 const followupFields = 'id, institute_id, enquiry_id, member_id, interaction_type, notes, outcome, followup_at, completed_at, status, created_at, updated_at';
 
 const mapError = (error: { code?: string; message?: string }): never => {
@@ -24,7 +24,7 @@ const mapError = (error: { code?: string; message?: string }): never => {
   throw new AppError(400, 'ENQUIRY_OPERATION_FAILED', 'Unable to complete the enquiry operation');
 };
 
-const toEnquiry = (row: EnquiryRow, courseIds: string[]): StudentEnquiry => ({ ...row, source: row.source as StudentEnquiry['source'], status: row.status as StudentEnquiry['status'], source_details: (row.source_details ?? {}) as Record<string, unknown>, course_ids: courseIds });
+const toEnquiry = (row: EnquiryRow, courseIds: string[]): StudentEnquiry => ({ ...row, source: row.source as StudentEnquiry['source'], status: row.status as StudentEnquiry['status'], source_details: (row.source_details ?? {}) as Record<string, unknown>, website_attribution:(row as EnquiryRow&{website_attribution?:unknown}).website_attribution&&typeof (row as EnquiryRow&{website_attribution?:unknown}).website_attribution==='object'?(row as EnquiryRow&{website_attribution:Record<string,unknown>}).website_attribution:null, course_ids: courseIds });
 const toFollowup = (row: FollowupRow): StudentEnquiryFollowup => ({ ...row, interaction_type: row.interaction_type as StudentEnquiryFollowup['interaction_type'], status: row.status as StudentEnquiryFollowup['status'] });
 
 const courseMap = async (accessToken: string, instituteId: string, enquiryIds: string[]) => {
@@ -93,6 +93,9 @@ export async function submitPublicEnquiry(
     if (message.includes('INSTITUTE_NOT_AVAILABLE')) {
       throw new AppError(403, 'INSTITUTE_UNAVAILABLE', 'Institute is not currently accepting public enquiries');
     }
+    if (message.includes('WEBSITE_NOT_AVAILABLE')) {
+      throw new AppError(404, 'WEBSITE_NOT_FOUND', 'Website not found');
+    }
     if (message.includes('INVALID_BRANCH_SELECTION')) {
       throw new AppError(400, 'INVALID_BRANCH_SELECTION', 'Selected branch is not available for this institute');
     }
@@ -109,4 +112,26 @@ export async function submitPublicEnquiry(
   }
 
   return data as unknown as PublicEnquirySubmissionResult;
+}
+
+export async function submitWebsitePublicEnquiry(input:SubmitWebsiteEnquiryInput):Promise<{accepted:true;message:string;replayed:boolean}> {
+  const {data,error}=await adminDb().rpc('service_submit_public_website_enquiry_at_revision' as never,{
+    p_website_slug:input.website_slug,p_published_revision:input.published_revision,p_student_name:input.student_name,p_phone:input.phone,p_contact_consent:true,p_privacy_acknowledged:true,
+    p_privacy_policy_reference:input.privacy_policy_reference,p_email:input.email??null,
+    p_course_slug:input.course_slug??null,p_branch_ref:input.branch_ref??null,p_message:input.message??null,
+    p_attribution:input.attribution as never,p_idempotency_key:input.idempotency_key??null,
+  } as never);
+  if(error){
+    const message=error.message??'';
+    if(message.includes('WEBSITE_NOT_FOUND')||message.includes('WEBSITE_UNAVAILABLE'))throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
+    if(message.includes('WEBSITE_ENQUIRY_DISABLED'))throw new AppError(404,'PUBLIC_ENQUIRY_UNAVAILABLE','Enquiry form is unavailable');
+    if(message.includes('PRIVACY_POLICY_UNAVAILABLE'))throw new AppError(503,'PUBLIC_ENQUIRY_UNAVAILABLE','Enquiry form is temporarily unavailable');
+    if(message.includes('INVALID_COURSE_SELECTION'))throw new AppError(400,'INVALID_COURSE_SELECTION','Selected course is not available');
+    if(message.includes('INVALID_BRANCH_SELECTION'))throw new AppError(400,'INVALID_BRANCH_SELECTION','Selected branch is not available');
+    if(message.includes('COURSE_BRANCH_INCOMPATIBLE'))throw new AppError(400,'COURSE_BRANCH_INCOMPATIBLE','Selected course is not available at this branch');
+    if(message.includes('IDEMPOTENCY_KEY_REUSE'))throw new AppError(409,'IDEMPOTENCY_KEY_REUSE','Idempotency key was already used with different enquiry details');
+    throw new AppError(503,'PUBLIC_ENQUIRY_FAILED','Unable to submit enquiry');
+  }
+  const result=data as unknown as {accepted:true;message:string;replayed:boolean};
+  return{accepted:true,message:result.message,replayed:result.replayed};
 }
