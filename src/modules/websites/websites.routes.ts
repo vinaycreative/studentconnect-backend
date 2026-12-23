@@ -9,6 +9,8 @@ import { requireInstituteContext } from '../../middleware/institute-context.midd
 import { requireInstitutePermission } from '../../middleware/institute-rbac.middleware.js';
 import { requireActiveSubscription, requireFeatureEntitlement } from '../../middleware/subscription.middleware.js';
 import { subscriptionsService } from '../platform/subscriptions/index.js';
+import { buildDefaultWebsiteConfiguration } from './website-configuration.schema.js';
+import { websiteConfigurationRouter } from './website-configuration.routes.js';
 
 const slugPattern = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
 const reserved = new Set(['admin','api','crm','student','www','mail','support','web','app','preview']);
@@ -23,6 +25,7 @@ const host = (slug:string) => `${slug}.${env.WEBSITE_BASE_DOMAIN}`;
 const overview = (row:WebsiteRow) => ({ id:row.id, slug:row.slug, status:row.status, default_hostname:host(row.slug), draft_revision:row.draft_revision, published_revision:row.published_revision, first_published_at:row.first_published_at, published_at:row.published_at, unpublished_at:row.unpublished_at });
 
 export const websitesRouter = Router({ mergeParams:true });
+websitesRouter.use(websiteConfigurationRouter);
 const auth = [requireInstituteAuth, requireInstituteContext];
 websitesRouter.get('/', ...auth, requireInstitutePermission('website.read'), async (req,res) => {
   const token=req.instituteAuth!.accessToken; const instituteId=req.instituteContext!.instituteId;
@@ -47,7 +50,7 @@ websitesRouter.post('/initialize', ...auth, requireActiveSubscription, requireFe
   let slug=parsed.data.slug ?? String(institute.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').replace(/-+$/g,'').slice(0,63);
   if(!slug) slug='institute';
   if(!parsed.data.slug) { const base=slug.slice(0,55); let n=1; while(reserved.has(slug) || (await table(db).select('id').eq('slug',slug).maybeSingle()).data) { slug=`${base}-${n++}`; } }
-  const draft_config={schema_version:1,template:'modern',name:institute.name,branding:institute.branding ?? {},contact:{email:institute.email,phone:institute.phone,address:institute.address,city:institute.city,state:institute.state,postal_code:institute.postal_code,country_code:institute.country_code}};
+  const draft_config=buildDefaultWebsiteConfiguration(institute);
   const {data,error}=await table(db).insert({institute_id:instituteId,slug,status:'draft',draft_config,draft_revision:1,created_by:req.instituteContext!.memberId,updated_by:req.instituteContext!.memberId}).select('*').single();
   if(error && error.code==='23505') { const {data:prior}=await table(db).select('*').eq('institute_id',instituteId).maybeSingle(); if(prior){res.json({data:{configured:true,website:overview(prior as WebsiteRow)}});return;} throw new AppError(409,'WEBSITE_SLUG_TAKEN','Website slug is unavailable'); }
   if(error) throw error; res.status(201).json({data:{configured:true,website:overview(data as WebsiteRow)}});
