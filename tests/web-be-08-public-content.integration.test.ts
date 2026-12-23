@@ -48,6 +48,16 @@ live('WEB-BE-08 public website content (local Supabase and Storage)',()=>{
     const image=await sharp({create:{width:48,height:32,channels:3,background:'#527799'}}).png().toBuffer();
     const upload=await request(testApp).post(`${base}/website/assets`).set(headers).set('Content-Type','application/octet-stream').set('x-file-name','hero.png').set('x-file-mime-type','image/png').set('x-website-asset-type','marketing').set('x-website-alt-text','Public hero image').send(image).expect(201);
     const assetId=upload.body.data.asset.id as string;
+    const otherEmail=`webbe08-other-${suffix}@example.test`,otherPhone=`+1555${randomInt(1000000,9999999)}`;
+    await request(testApp).post('/v1/institutes/register').send({first_name:'Other',last_name:'Tenant',email:otherEmail,phone:otherPhone,institute_name:`Other ${suffix}`,city:'Boston',state:'MA'}).expect(201);
+    const otherRefs=await getRegistrationRefs(otherEmail);authIds.push(otherRefs.authId);instituteIds.push(otherRefs.instituteId);
+    const otherActivation=notices.find((notice)=>notice.authId===otherRefs.authId)!.token;
+    const otherActivated=await request(testApp).post('/v1/institutes/activate').send({token:otherActivation,password:'OwnerPassword123!'}).expect(200);
+    const otherHeaders={Authorization:`Bearer ${otherActivated.body.data.access_token as string}`},otherBase=`/v1/institutes/${otherRefs.instituteId}`;
+    await request(testApp).post(`${otherBase}/setup`).set(otherHeaders).send({}).expect(200);
+    await request(testApp).post(`${otherBase}/website/initialize`).set(otherHeaders).send({}).expect(201);
+    const otherAsset=await request(testApp).post(`${otherBase}/website/assets`).set(otherHeaders).set('Content-Type','application/octet-stream').set('x-file-name','other.png').set('x-file-mime-type','image/png').set('x-website-asset-type','marketing').set('x-website-alt-text','Other tenant image').send(image).expect(201);
+    await request(testApp).get(`/v1/public/websites/${slug}/assets/${otherAsset.body.data.asset.id as string}`).expect(404);
     const facultyProfile=await request(testApp).put(`${base}/website/faculty/${professorId}`).set(headers).send({display_name:'Public Faculty',designation:'Professor',qualification:'MSc',experience_years:2,specializations:['Math'],biography:'Published biography',photo_asset_id:assetId,is_visible:true,display_order:0,consent_action:'confirm'}).expect(200);
     const facultyProfileId=facultyProfile.body.data.id as string;
     const configuration=await request(testApp).get(`${base}/website/configuration`).set(headers).expect(200);
