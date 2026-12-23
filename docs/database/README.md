@@ -107,7 +107,7 @@ Milestone closure migrations `20261204140000` and `20261204150000` preserve the 
 - `academic_exam_batches`
 - `academic_student_exam_results`
 
-### Communication & Website — 8 tables
+### Communication & Website — 12 tables
 
 **Communication**
 
@@ -119,9 +119,13 @@ Milestone closure migrations `20261204140000` and `20261204150000` preserve the 
 **Website**
 
 - `institute_websites`
+- `website_courses`
+- `website_faculty`
+- `website_branches`
+- `website_assets`
 - `website_domains` (custom hostname claims; WEB-BE-07)
-- `institute_website_pages`
-- `institute_website_posts`
+- `website_content_revocations` (durable emergency suppression; WEB-BE-06)
+- `website_testimonial_consent_events` (consent history; WEB-BE-05)
 
 ### Platform & Shared Infrastructure — 25 tables
 

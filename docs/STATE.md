@@ -41,21 +41,21 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-11 — Vercel Custom Domain Integration is implemented on `feat/web-be-11-vercel-domain-integration`, based on `feat/websites`. Reused `website_domains`; migration `20261223120022` adds provider snapshots and operation/cleanup guards. Updated default hosts to `{slug}.studentconnect.com`, protected reserved platform slugs, and added scoped Vercel integration, StudentConnect TXT ownership proof, DNS/routing reconciliation, bounded HTTPS/TLS readiness, lifecycle cleanup and docs. Local migration, full suite (84 files / 281 tests), typecheck, lint and production build pass. No remote database, Vercel project or production DNS operation was performed; live provider/DNS/HTTPS verification is pending. Keep `dev` untouched.
+WEB-BE-12 — Final Backend Integration & Security Verification is complete on `feat/web-be-12-final-backend-verification`, based on `feat/websites`. Fixed stale concurrent Vercel verification writes using per-operation UUID rotation; added regression coverage and extended the local website enquiry integration through follow-up, admission, enrollment and fee agreement. Corrected the database guide’s live table inventory and added consolidated CRM/public Next.js API handoff documentation. Full suite (84 files / 281 tests), focused regressions (5 files / 10 tests), typecheck, lint, build and local database lint pass. Live Vercel/DNS/HTTPS and isolated clean migration replay remain unverified. Keep `dev` untouched.
 
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, remaining Website tasks (WEB-BE-12 final backend integration/security verification), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Proceed with WEB-BE-12 when requested. Keep `dev` untouched until all website tasks are finished.
+Begin the CRM Website Management Frontend phase against the completed WEB-BE-01–WEB-BE-12 backend contracts. Keep `dev` untouched until website work is finished.
 
 ## Blockers
 

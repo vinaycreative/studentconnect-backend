@@ -53,6 +53,12 @@ live('WEB-BE-07 public hostname resolution (local Supabase)',()=>{
     await admin.from('website_domains').update({provider_domain_id:null,provider_cleanup_pending:false}).eq('id',domainId);
     const freshToken=randomUUID().replaceAll('-','');const reconnected=await admin.rpc('register_website_domain' as never,{p_website_id:website.body.data.website.id,p_actor_member_id:refs.ownerMemberId,p_hostname:root,p_registrable_domain:root,p_token:freshToken} as never);
     expect(reconnected.error).toBeNull();expect((reconnected.data as {status:string;verification_token:string}).status).toBe('pending_verification');expect((reconnected.data as {verification_token:string}).verification_token).toBe(freshToken);
+    const claimOperation=(reconnected.data as {provider_operation_id:string}).provider_operation_id,newVerificationOperation=randomUUID();
+    await admin.from('website_domains').update({provider_operation_id:newVerificationOperation,provider_operation_pending:true}).eq('id',domainId).eq('provider_operation_id',claimOperation);
+    const staleProviderResult=await admin.from('website_domains').update({status:'active',ownership_verified_at:new Date().toISOString(),routing_verified_at:new Date().toISOString(),ssl_ready_at:new Date().toISOString(),provider_operation_pending:false}).eq('id',domainId).eq('provider_operation_id',claimOperation).select('id').maybeSingle();
+    expect(staleProviderResult.error).toBeNull();expect(staleProviderResult.data).toBeNull();
+    const preserved=await admin.from('website_domains').select('status,provider_operation_id,provider_operation_pending').eq('id',domainId).single();
+    expect(preserved.data).toMatchObject({status:'pending_verification',provider_operation_id:newVerificationOperation,provider_operation_pending:true});
   });
   it('fails closed for malformed hostname input',async()=>{
     await request(testApp).get('/v1/public/websites/resolve').query({hostname:'https://victim.example/path'}).expect(404);

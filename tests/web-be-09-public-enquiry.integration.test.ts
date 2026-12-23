@@ -69,6 +69,10 @@ live('WEB-BE-09 website public enquiries (local Supabase)',()=>{
     const stored=await (adminDb() as unknown as SupabaseClient).from('student_enquiries').select('website_id,website_attribution,contact_consent_at,privacy_acknowledged_at,privacy_policy_reference').eq('institute_id',refs.instituteId).eq('id',crmEnquiry.id).single();
     expect(stored.error).toBeNull();expect(stored.data?.website_id).toBe(website.body.data.website.id);expect(stored.data?.contact_consent_at).toBeTruthy();expect(stored.data?.privacy_acknowledged_at).toBeTruthy();expect(stored.data?.privacy_policy_reference).toMatch(/^sha256:[a-f0-9]{64}$/);
     await request(testApp).post(`${base}/enquiries/${crmEnquiry.id}/followups`).set(headers).send({member_id:refs.ownerMemberId,interaction_type:'call',notes:'Website enquiry response',status:'completed',completed_at:new Date().toISOString()}).expect(201);
+    const admission=await request(testApp).post(`${base}/admissions`).set(headers).send({course_id:operationalCourseId,branch_id:refs.mainBranchId,enquiry_id:crmEnquiry.id,idempotency_key:`website-admission-${suffix}`}).expect(201);
+    expect(admission.body.data).toMatchObject({student_id:expect.any(String),fee_agreement_id:expect.any(String),enrollment:{course_id:operationalCourseId,branch_id:refs.mainBranchId}});
+    const admittedEnrollment=await request(testApp).get(`${base}/enrollments/${admission.body.data.enrollment.id as string}`).set(headers).expect(200);
+    expect(admittedEnrollment.body.data.enrollment).toMatchObject({student_id:admission.body.data.student_id,course_id:operationalCourseId,branch_id:refs.mainBranchId,fee_agreement_id:admission.body.data.fee_agreement_id});
 
     const latest=await request(testApp).get(`${base}/website/configuration`).set(headers).expect(200);
     const disabled={...latest.body.data.configuration,lead_generation:{...latest.body.data.configuration.lead_generation,enabled:false}};

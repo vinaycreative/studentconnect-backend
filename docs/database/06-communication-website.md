@@ -465,6 +465,8 @@ Vercel configuration and verification are external evidence and are not auto-ref
 
 ## 9. institute_website_pages
 
+> **Not implemented; historical proposal only.** The shipped website stores fixed pages and sections in validated `institute_websites.draft_config` and its published snapshot. This proposed table is not present in migrations or the database catalog and is superseded by WEB-BE-02/06. Do not use this section as the live schema.
+
 Structured website pages with independent draft and published content.
 
 | Column            | Type        | Constraint / Default                |
@@ -562,6 +564,8 @@ Canonical URLs derive from the primary hostname and published route.
 - Unique published-route expression index for applicable published pages.
 
 ## 10. institute_website_posts
+
+> **Not implemented; historical proposal only.** Blog/article management is out of scope for Milestone 05. This proposed table is not present in migrations or the database catalog and is not part of the approved website API. Do not use this section as the live schema.
 
 Website blog articles and associated publication information.
 
@@ -721,11 +725,13 @@ Public enquiry submission must not automatically create student profiles, authen
 | institute_notifications | institute_notification_deliveries | 1:N              |
 | institutes              | institute_websites                | 1:0..1           |
 | institute_websites      | website_domains                   | 1:N              |
-| institute_websites      | institute_website_pages           | 1:N              |
-| institute_websites      | institute_website_posts           | 1:N              |
+| institute_websites      | website_courses                   | 1:N              |
+| institute_websites      | website_faculty                   | 1:N              |
+| institute_websites      | website_branches                  | 1:N              |
 | institute_websites      | website_assets                    | 1:N              |
+| institute_websites      | website_content_revocations       | 1:N              |
+| institute_websites      | website_testimonial_consent_events| 1:N              |
 | shared_files            | website_assets                    | 1:0..1 per website|
-| shared_files            | institute_website_posts           | 1:N, optional    |
 
 Announcement audience relationships use explicitly typed foreign keys rather than unrestricted polymorphic identifiers.
 
@@ -776,8 +782,9 @@ Within this specification:
 6. `website_courses`, `website_faculty`, `website_branches`
 7. `website_assets`
 8. `website_domains` (WEB-BE-07)
-9. `institute_website_pages`
-10. `institute_website_posts`
+9. `website_content_revocations` and `website_testimonial_consent_events` (introduced by WEB-BE-05/06; see their migrations)
+
+`institute_website_pages` and `institute_website_posts` above are unimplemented proposals, not migration targets. Fixed pages are configuration and snapshot structures; blog management is out of scope.
 
 Finance and academic operations are required for their corresponding automated notification workflows.
 

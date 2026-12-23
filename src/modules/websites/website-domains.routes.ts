@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
@@ -124,6 +124,7 @@ websiteDomainsRouter.post('/domains/:domainId/verify', ...manageAuth, verificati
   let row=loaded as DomainRow;
   if(row.status==='disconnected')throw new AppError(409,'WEBSITE_DOMAIN_DISCONNECTED','Reconnect the hostname to create a fresh ownership challenge');
   if(!row.verification_token)throw new AppError(409,'WEBSITE_DOMAIN_VERIFICATION_UNAVAILABLE','A fresh ownership challenge is required');
+  const verificationOperationId=randomUUID();
 
   if(!row.ownership_verified_at){
     if(!await ownershipTxtCheck(row.hostname,row.verification_token)){
@@ -131,10 +132,10 @@ websiteDomainsRouter.post('/domains/:domainId/verify', ...manageAuth, verificati
       const current=await db().from('website_domains').select('*').eq('id',row.id).single();if(current.error)throw current.error;row=current.data as DomainRow;
       res.json({data:{domain:{id:row.id,hostname:row.hostname,provider:safeProviderDetails(row)}}});return;
     }
-    const verified=await db().from('website_domains').update({ownership_verified_at:new Date().toISOString(),status:'pending_dns',provider_operation_pending:true,error_code:null}).eq('id',row.id).eq('verification_token',row.verification_token).eq('provider_operation_id',row.provider_operation_id).eq('status','pending_verification').select('*').maybeSingle();
+    const verified=await db().from('website_domains').update({ownership_verified_at:new Date().toISOString(),status:'pending_dns',provider_operation_id:verificationOperationId,provider_operation_pending:true,error_code:null}).eq('id',row.id).eq('verification_token',row.verification_token).eq('provider_operation_id',row.provider_operation_id).eq('status','pending_verification').select('*').maybeSingle();
     if(verified.error)throw verified.error;if(!verified.data)throw new AppError(409,'WEBSITE_DOMAIN_CHANGED','The domain claim changed during verification; reload and retry');row=verified.data as DomainRow;
   }else{
-    const marked=await db().from('website_domains').update({provider_operation_pending:true,last_checked_at:new Date().toISOString()}).eq('id',row.id).eq('provider_operation_id',row.provider_operation_id).neq('status','disconnected').select('*').maybeSingle();
+    const marked=await db().from('website_domains').update({provider_operation_id:verificationOperationId,provider_operation_pending:true,last_checked_at:new Date().toISOString()}).eq('id',row.id).eq('provider_operation_id',row.provider_operation_id).neq('status','disconnected').select('*').maybeSingle();
     if(marked.error)throw marked.error;if(!marked.data)throw new AppError(409,'WEBSITE_DOMAIN_CHANGED','The domain claim changed during verification; reload and retry');row=marked.data as DomainRow;
   }
 
