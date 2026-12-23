@@ -5,7 +5,7 @@ const description = z.string().trim().max(2000);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const safeUrl = z.string().url().refine((value) => ['https:', 'http:'].includes(new URL(value).protocol), 'Only HTTP(S) URLs are supported');
 const publicPhone=z.string().trim().regex(/^\+?[0-9][0-9 ()-]{5,39}$/);
-const emptyReferences = z.array(z.uuid()).max(20).refine((items) => items.length === 0, 'References are not editable until the related website profile task is available');
+const profileReferences = z.array(z.uuid()).max(20).superRefine((items,ctx)=>{if(new Set(items).size!==items.length)ctx.addIssue({code:'custom',message:'Profile references must be unique'});});
 const layout = z.enum(['standard', 'split', 'centered', 'cards', 'minimal']);
 const sectionBase = { enabled: z.boolean(), layout, heading: shortText.optional(), description: description.optional() };
 const stat = z.object({ label: shortText, value: shortText }).strict();
@@ -14,12 +14,12 @@ const sectionSchemas = [
   z.object({ type:z.literal('hero'),...sectionBase,image_asset_id:z.null(),cta_label:shortText.optional(),cta_action:z.enum(['contact','courses','enquiry']).optional() }).strict(),
   z.object({ type:z.literal('institute_highlights'),...sectionBase,items:z.array(stat).max(8) }).strict(),
   z.object({ type:z.literal('about'),...sectionBase,image_asset_id:z.null() }).strict(),
-  z.object({ type:z.literal('featured_courses'),...sectionBase,course_ids:emptyReferences }).strict(),
+  z.object({ type:z.literal('featured_courses'),...sectionBase,course_ids:profileReferences }).strict(),
   z.object({ type:z.literal('why_choose_us'),...sectionBase,items:z.array(benefit).max(12) }).strict(),
-  z.object({ type:z.literal('faculty_showcase'),...sectionBase,faculty_ids:emptyReferences }).strict(),
-  z.object({ type:z.literal('achievements'),...sectionBase,achievement_ids:emptyReferences }).strict(),
+  z.object({ type:z.literal('faculty_showcase'),...sectionBase,faculty_ids:profileReferences }).strict(),
+  z.object({ type:z.literal('achievements'),...sectionBase,achievement_ids:z.array(z.uuid()).max(20).refine((items)=>items.length===0,'Achievement profile selections are added in WEB-BE-05') }).strict(),
   z.object({ type:z.literal('testimonials'),...sectionBase,presentation:z.enum(['cards','quotes','carousel']) }).strict(),
-  z.object({ type:z.literal('branches'),...sectionBase,branch_ids:emptyReferences }).strict(),
+  z.object({ type:z.literal('branches'),...sectionBase,branch_ids:profileReferences }).strict(),
   z.object({ type:z.literal('admission_enquiry'),...sectionBase,cta_label:shortText,presentation:z.enum(['button','compact','full']) }).strict(),
 ] as const;
 export const websiteSectionSchema = z.discriminatedUnion('type', sectionSchemas);

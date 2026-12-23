@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-21 — Student Portal Final Verification and SP-BE-15 — Practice Test Lifecycle Completion are implemented locally on `feat/sp-be-21-student-portal-final-verification`. SP-BE-21 fixed public catalog pagination, corrected the SP-BE-19 ranking notification migration, and pinned three service-only student-auth functions to an empty `search_path`. SP-BE-15 added practice start/resume/question delivery/answer-save/submit/retry flows and fixed the confirmed PostgreSQL `min(uuid)` RPC failure with a forward migration. Migrations through `20261223120000` are applied locally without resetting data and replayed on an isolated clean Supabase project. The full backend suite passes (70/70 files, 227/227 tests); the focused practice integration, database security assertions, typecheck, lint and build pass. Reports: `docs/features/sp-be-21-student-portal-final-verification.md` and `docs/features/sp-be-15-practice-test-lifecycle.md`.
+WEB-BE-03 — Public Course, Faculty & Branch Profiles is implemented on `feat/web-be-03-public-content-profiles`, based on the website integration branch `feat/websites`. Migrations `20261223120003`–`20261223120005` are applied locally without reset. Website profiles reuse existing academic courses, professors and branches; configuration stores website profile IDs; faculty consent is server-managed and retained through withdrawal/removal. Focused website tests pass (4 files / 18 tests); the full suite passes (74 files / 245 tests). Typecheck, lint and build pass. Task-branch commit and consolidation into `feat/websites` remain. See `docs/features/web-be-03-public-content-profiles.md` and `docs/api/website-content-profiles.md`.
 
 ## Pending
 
@@ -55,7 +55,7 @@ SP-BE-21 — Student Portal Final Verification and SP-BE-15 — Practice Test Li
 
 ## Next Action
 
-Integrate the verified practice attempt and current dashboard/profile/notification contracts in the Student Portal frontend as a separate task. Practice lifecycle backend readiness is complete; announcements remain unsupported without a backend feature.
+Begin WEB-BE-04 Website Media Management as a separate task after WEB-BE-03 is committed and consolidated into `feat/websites`. Do not merge `feat/websites` into `dev` until website tasks are finished.
 
 ## Blockers
 

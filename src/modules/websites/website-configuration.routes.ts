@@ -43,6 +43,20 @@ router.put('/configuration',...auth,requireActiveSubscription,requireFeatureEnti
  const db=dbFor(req.instituteAuth!.accessToken),instituteId=req.instituteContext!.instituteId;
  const {data:current,error:readError}=await websiteTable(db).select('id,draft_revision').eq('institute_id',instituteId).maybeSingle();
  if(readError)throw readError;if(!current)throw new AppError(404,'WEBSITE_NOT_CONFIGURED','Initialize the website before editing configuration');
+ const refs={course:[] as string[],faculty:[] as string[],branch:[] as string[]};
+ for(const page of parsed.data.configuration.pages)for(const section of page.sections){
+  if(section.type==='featured_courses')refs.course.push(...section.course_ids);
+  if(section.type==='faculty_showcase')refs.faculty.push(...section.faculty_ids);
+  if(section.type==='branches')refs.branch.push(...section.branch_ids);
+ }
+ const checks=await Promise.all(([['website_courses',refs.course],['website_faculty',refs.faculty],['website_branches',refs.branch]] as const).map(async([tableName,ids])=>{
+  if(!ids.length)return true;
+  let query=db.from(tableName).select('id').eq('website_id',current.id).eq('is_visible',true).in('id',ids);
+  if(tableName==='website_faculty')query=query.not('consent_confirmed_at','is',null).is('consent_withdrawn_at',null).is('removed_at',null);
+  const {data,error}=await query;
+  if(error)throw error;return (data?.length??0)===new Set(ids).size;
+ }));
+ if(checks.some((valid)=>!valid))throw new AppError(400,'INVALID_WEBSITE_PROFILE_REFERENCE','Configuration references an unavailable or ineligible website profile');
  const {data:updated,error}=await websiteTable(db).update({draft_config:parsed.data.configuration,draft_revision:current.draft_revision+1,updated_by:req.instituteContext!.memberId}).eq('id',current.id).eq('draft_revision',parsed.data.expected_revision).select('id,slug,draft_config,draft_revision').maybeSingle();
  if(error)throw error;
  if(!updated)throw new AppError(409,'WEBSITE_DRAFT_REVISION_CONFLICT','Website draft changed; reload the latest configuration before saving');

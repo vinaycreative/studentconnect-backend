@@ -11,6 +11,7 @@ import { requireActiveSubscription, requireFeatureEntitlement } from '../../midd
 import { subscriptionsService } from '../platform/subscriptions/index.js';
 import { buildDefaultWebsiteConfiguration } from './website-configuration.schema.js';
 import { websiteConfigurationRouter } from './website-configuration.routes.js';
+import { websiteProfilesRouter } from './website-profiles.routes.js';
 
 const slugPattern = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
 const reserved = new Set(['admin','api','crm','student','www','mail','support','web','app','preview']);
@@ -26,6 +27,7 @@ const overview = (row:WebsiteRow) => ({ id:row.id, slug:row.slug, status:row.sta
 
 export const websitesRouter = Router({ mergeParams:true });
 websitesRouter.use(websiteConfigurationRouter);
+websitesRouter.use(websiteProfilesRouter);
 const auth = [requireInstituteAuth, requireInstituteContext];
 websitesRouter.get('/', ...auth, requireInstitutePermission('website.read'), async (req,res) => {
   const token=req.instituteAuth!.accessToken; const instituteId=req.instituteContext!.instituteId;

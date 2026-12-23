@@ -60,3 +60,7 @@ Common errors include `VALIDATION_ERROR` (400), `WEBSITE_NOT_CONFIGURED` (404), 
 The Home page default created by the server contains all ten supported sections; the abbreviated section arrays above are valid because sections can be removed from a draft. A valid save conditionally updates the row where `draft_revision` equals `expected_revision`, increments the revision once (including identical submissions) and returns the stored configuration. Stale writes return `409 WEBSITE_DRAFT_REVISION_CONFLICT`. Requests are limited to 64 KB. Published configuration and lifecycle fields are never written by this endpoint.
 
 Schema v2 contains `branding`, `appearance`, `header`, `navigation`, `pages`, `testimonials`, `footer`, `contact`, `lead_generation`, `privacy` and `seo`. Colors are six digit hex; fonts are `modern-sans`, `classic-serif` or `geometric-sans`; appearance options are `clean`, `warm` or `bold`. Page and section types are code managed. Arbitrary external navigation, assets, HTML/CSS/JS and non-empty cross-module profile references are rejected/deferred until their owning tasks provide validation.
+
+## WEB-BE-03 profile selections
+
+WEB-BE-03 profile selections reference `website_courses.id`, `website_faculty.id` and `website_branches.id`. Each reference must belong to the current website and be visible; faculty references also require current consent. See [`website-content-profiles.md`](website-content-profiles.md) for profile management APIs.

@@ -394,6 +394,24 @@ Implemented by migration `20261223120001_web_be_01_website_foundation.sql` (WEB-
 
 Templates remain application-managed. Do not introduce an independent template table without approval.
 
+### WEB-BE-03 relational public profiles
+
+The following website-specific draft profile entities reuse existing operational records. They are RLS-protected and include `institute_id` for composite tenant-aware foreign keys.
+
+#### `website_courses`
+
+Stores website/academic course relationship, website-local slug, short and long marketing descriptions, eligibility, JSONB highlights, nullable deferred `cover_asset_id`, independent `price_display_mode` (`hidden`, `starting_from`, `fixed`) and `display_price`, JSONB SEO, hidden-by-default `is_visible`, ordering and timestamps. Unique `(website_id, course_id)` and `(website_id, slug)`. Marketing pricing is never sourced from `academic_courses.base_fee`.
+
+#### `website_faculty`
+
+Stores website/professor relationship, approved public display fields, JSONB specializations, nullable experience, biography, deferred nullable photo asset, server-managed consent confirmation/actor/withdrawal, hidden-by-default visibility, order, `removed_at` and timestamps. Unique `(website_id, professor_id)`. Visible profiles require current confirmation and no withdrawal. Removal is soft so consent evidence remains.
+
+#### `website_branches`
+
+Stores website/operational branch relationship, public description/contact/WhatsApp, structured JSONB hours, optional map URL, deferred nullable cover asset, hidden-by-default visibility, order and timestamps. Unique `(website_id, branch_id)`.
+
+All three enforce composite same-institute FKs to `institute_websites` and the corresponding operational table. Website assets are not present yet; the nullable UUID asset columns intentionally have no FK until WEB-BE-04 adds an ownership-aware integration. Profile deletion checks section references while locking the website and increments `draft_revision`; selected profiles must first be removed from draft configuration.
+
 ## 8. institute_website_domains
 
 Verified hostname mappings for institute websites.
@@ -768,9 +786,10 @@ Within this specification:
 3. `institute_notifications`
 4. `institute_notification_deliveries`
 5. `institute_websites`
-6. `institute_website_domains`
-7. `institute_website_pages`
-8. `institute_website_posts`
+6. `website_courses`, `website_faculty`, `website_branches`
+7. `institute_website_domains`
+8. `institute_website_pages`
+9. `institute_website_posts`
 
 Finance and academic operations are required for their corresponding automated notification workflows.
 

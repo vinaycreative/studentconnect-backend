@@ -29,4 +29,11 @@ describe('WEB-BE-02 website configuration contract',()=>{
   const upgraded=normalizeWebsiteConfiguration({schema_version:1,template:'modern',name:'My Website',branding:{primary_color:'#abcdef'},contact:{email:'custom@example.test'}},institute);
   expect(upgraded.branding.display_name).toBe('My Website');expect(upgraded.appearance.primary_color).toBe('#abcdef');expect(upgraded.contact.email).toBe('custom@example.test');
  });
+ it('supports website profile selections in the correct sections and rejects duplicate references',()=>{
+  const config=defaults(),id='d6c88476-675c-4d70-90c3-3f2f8e71cdda';
+  const pages=config.pages.map((page)=>page.type==='home'?{...page,sections:page.sections.map((section)=>section.type==='featured_courses'?{...section,course_ids:[id]}:section)}:page);
+  expect(websiteConfigurationSchema.safeParse({...config,pages}).success).toBe(true);
+  const duplicate=pages.map((page)=>page.type==='home'?{...page,sections:page.sections.map((section)=>section.type==='featured_courses'?{...section,course_ids:[id,id]}:section)}:page);
+  expect(websiteConfigurationSchema.safeParse({...config,pages:duplicate}).success).toBe(false);
+ });
 });

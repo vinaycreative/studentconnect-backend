@@ -2,6 +2,10 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+## 2026-12-23
+
+- Implemented WEB-BE-03 website-specific course, faculty and branch profiles using existing operational records. Added same-institute profile relationships, website-local course slugs, independent marketing pricing, explicit faculty approval/withdrawal with retained consent history, and safe draft-selection removal with revision checks. Applied migrations `20261223120003`–`20261223120005` locally without reset. Focused WEB-BE-01/02/03 website tests pass (4 files / 18 tests); full backend suite passes (74 files / 245 tests); typecheck, lint and build pass. See `docs/features/web-be-03-public-content-profiles.md` and `DEC-2026-050`.
+
 ## 2026-12-22
 
 - Implemented SP-BE-19 student notification filtering and read operations across eligible institute memberships, including category/read-state filters, per-institute unread counts, pagination and expiry checks. Added forward transactional notification triggers for existing academic and financial lifecycle events and documented announcement/reminder limitations. Local migrations applied without reset. Focused student-auth/examination, material publication and fee payment/receipt tests pass; typecheck, lint and build pass. Full suite: 69/70 files and 226/227 tests pass, with the established public plan catalog assertion failing at `tests/platform-plans.integration.test.ts:317`. The less-common trigger transitions still need direct event assertions and notification delivery has no outbox worker. No remote database operations. See `features/sp-be-19-student-notifications-events.md`.
