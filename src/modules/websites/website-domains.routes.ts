@@ -9,7 +9,7 @@ import { requireInstituteContext } from '../../middleware/institute-context.midd
 import { requireInstitutePermission } from '../../middleware/institute-rbac.middleware.js';
 import { rateLimit } from '../../middleware/rate-limit.middleware.js';
 import { subscriptionsService } from '../platform/subscriptions/index.js';
-import { defaultWebsiteHostname, HostnameValidationError, normalizeHostname } from './website-domains.service.js';
+import { defaultWebsiteHostname, HostnameValidationError, normalizeHostname, resolveEffectivePrimaryHostname } from './website-domains.service.js';
 
 type Db = SupabaseClient;
 const db = () => adminDb() as unknown as Db;
@@ -93,8 +93,7 @@ publicWebsiteResolutionRouter.get('/resolve',resolverLimit,async(req,res)=>{
   if(!found)throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
   const availability=await db().rpc('website_public_availability',{p_website_id:found.id});if(availability.error)throw availability.error;if(!(availability.data as {available?:boolean})?.available)throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
   const snapshot=await subscriptionsService.resolveEffectiveForInstitute(found.institute_id);const customEntitled=Boolean(snapshot?.entitlements.some((e)=>e.feature_key==='website.custom_domain'&&e.is_enabled));
-  const {data:domainRows,error}=await db().from('website_domains').select('hostname,status,is_primary,ownership_verified_at,routing_verified_at,ssl_ready_at').eq('website_id',found.id).eq('status','active').not('ownership_verified_at','is',null).not('routing_verified_at','is',null).not('ssl_ready_at','is',null);if(error)throw error;
-  const primary=(customEntitled?(domainRows??[]).find((d)=>d.is_primary)?.hostname:null)??defaultWebsiteHostname(found.slug);
+  const primary=await resolveEffectivePrimaryHostname({websiteId:found.id,instituteId:found.institute_id,slug:found.slug});
   if(isCustom&&!customEntitled)throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
   res.json({data:{slug:found.slug,requested_hostname:requested,primary_hostname:primary,redirect_required:requested!==primary}});
 });

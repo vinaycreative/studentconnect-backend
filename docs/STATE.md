@@ -41,7 +41,7 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-07 — Domain Registry & Tenant Resolution is implemented on `feat/web-be-07-domain-registry`, based on `feat/websites`. Migrations `20261223120015`–`20261223120017` apply locally without reset. Full suite passes (80 files / 268 tests); lint, typecheck, build and focused domain tests pass. No live DNS/SSL provider verification exists. Keep `dev` untouched.
+WEB-BE-08 — Public Website Content APIs is implemented on `feat/web-be-08-public-website-content`, based on `feat/websites`. Migration `20261223120018` applies locally without reset. Public endpoints serve only published snapshots, apply current safety eligibility, and deliver eligible media from private storage. Full suite passes (81 files / 269 tests); focused local Supabase/Storage integration, lint, typecheck and build pass. Local database lint exits successfully with existing warnings in unrelated functions. No remote database operation was performed. Keep `dev` untouched.
 
 ## Pending
 
@@ -55,7 +55,7 @@ WEB-BE-07 — Domain Registry & Tenant Resolution is implemented on `feat/web-be
 
 ## Next Action
 
-Proceed with WEB-BE-08 when requested. Keep `dev` untouched until all website tasks are finished.
+Proceed with WEB-BE-09 — Public Enquiry Submission when requested. Keep `dev` untouched until all website tasks are finished.
 
 ## Blockers
 

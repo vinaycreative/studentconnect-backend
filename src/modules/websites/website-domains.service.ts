@@ -1,7 +1,10 @@
 import { isIP } from 'node:net';
 import { domainToASCII } from 'node:url';
 import { parse } from 'tldts';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { adminDb } from '../../config/db.js';
 import { env } from '../../config/env.js';
+import { subscriptionsService } from '../platform/subscriptions/index.js';
 
 export class HostnameValidationError extends Error {}
 
@@ -42,6 +45,18 @@ export const normalizeHostname = (input: unknown, options: { allowReserved?: boo
 };
 
 export const defaultWebsiteHostname = (slug: string): string => `${slug}.${normalizeConfigured(env.WEBSITE_BASE_DOMAIN)}`;
+
+export async function resolveEffectivePrimaryHostname(input:{websiteId:string;instituteId:string;slug:string}):Promise<string>{
+  const db=adminDb() as unknown as SupabaseClient;
+  const [{data:domain,error},subscription]=await Promise.all([
+    db.from('website_domains').select('hostname,status,ownership_verified_at,routing_verified_at,ssl_ready_at').eq('website_id',input.websiteId).eq('is_primary',true).maybeSingle(),
+    subscriptionsService.resolveEffectiveForInstitute(input.instituteId),
+  ]);
+  if(error)throw error;
+  const entitled=Boolean(subscription?.business_operations_enabled&&subscription.entitlements.some((item)=>item.feature_key==='website.enabled'&&item.is_enabled)&&subscription.entitlements.some((item)=>item.feature_key==='website.custom_domain'&&item.is_enabled));
+  if(entitled&&domain?.status==='active'&&domain.ownership_verified_at&&domain.routing_verified_at&&domain.ssl_ready_at)return domain.hostname;
+  return defaultWebsiteHostname(input.slug);
+}
 
 export const isRootWwwPair = (left: string, right: string): boolean =>
   left === `www.${right}` || right === `www.${left}`;

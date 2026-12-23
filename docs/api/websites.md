@@ -33,6 +33,10 @@ Default hostname is derived as `{website.slug}.{WEBSITE_BASE_DOMAIN}`. Default h
 
 At most one standalone custom hostname or its exact registrable root plus `www` pair may be connected. PSL validation handles suffixes such as `.co.uk`; hostnames are normalized to lowercase ASCII, IDNs are converted with Node IDNA support, and a final DNS dot is removed. Pending claims are released after 30 days only when that hostname is requested again; reclaim creates a fresh challenge. Provider DNS, ownership and SSL verification are WEB-BE-11 work. Effective custom primary falls back to the derived default when entitlement/readiness is missing, while overall website availability remains governed by WEB-BE-06.
 
+## WEB-BE-08 public content
+
+Public global configuration, page sections, course catalogue/details, and controlled media are documented in [`public-websites.md`](public-websites.md). Public endpoints consume only `published_config`, check current availability and safety restrictions, and return no-store allowlisted projections. The existing hostname resolver remains `/v1/public/websites/resolve`.
+
 ## WEB-BE-02 templates and configuration
 
 `GET /v1/institutes/:instituteId/website/templates` requires `website.read`. It returns the code-managed `modern` registry: supported pages, section types per page, layout options, fonts and appearance options.
