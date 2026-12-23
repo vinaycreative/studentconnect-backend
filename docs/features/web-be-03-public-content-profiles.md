@@ -1,6 +1,6 @@
 # WEB-BE-03 — Public Course, Faculty & Branch Profiles
 
-**Status:** Implemented locally on `feat/web-be-03-public-content-profiles`, based on and consolidated into `feat/websites`.
+**Status:** Complete. Committed on `feat/web-be-03-public-content-profiles` and fast-forwarded into `feat/websites` at `655c3e7`.
 
 Migration `20261223120003_web_be_03_public_content_profiles.sql` adds exactly `website_courses`, `website_faculty` and `website_branches`; `20261223120004` retains faculty consent evidence on removal; `20261223120005` scopes consent withdrawal through a permission-checked RPC. Same-institute composite FKs tie each website profile to `institute_websites` and its existing operational record. Existing academic, professor, employee and branch records remain unchanged. Nullable asset UUIDs intentionally await WEB-BE-04 and reject non-null values in APIs.
 
@@ -19,3 +19,4 @@ APIs and examples are in [`docs/api/website-content-profiles.md`](../api/website
 - Typecheck, lint and production build passed.
 - Full backend suite: 74 files / 245 tests passed.
 - No migration reset, production database operation or `dev` merge was performed.
+- Both `feat/web-be-03-public-content-profiles` and `feat/websites` are pushed and clean.

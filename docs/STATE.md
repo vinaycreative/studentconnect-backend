@@ -41,7 +41,7 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-WEB-BE-03 — Public Course, Faculty & Branch Profiles is implemented on `feat/web-be-03-public-content-profiles`, based on the website integration branch `feat/websites`. Migrations `20261223120003`–`20261223120005` are applied locally without reset. Website profiles reuse existing academic courses, professors and branches; configuration stores website profile IDs; faculty consent is server-managed and retained through withdrawal/removal. Focused website tests pass (4 files / 18 tests); the full suite passes (74 files / 245 tests). Typecheck, lint and build pass. Task-branch commit and consolidation into `feat/websites` remain. See `docs/features/web-be-03-public-content-profiles.md` and `docs/api/website-content-profiles.md`.
+WEB-BE-03 — Public Course, Faculty & Branch Profiles is complete on `feat/web-be-03-public-content-profiles` and consolidated into `feat/websites` at `655c3e7`. Migrations `20261223120003`–`20261223120005` are applied locally without reset. Website profiles reuse existing academic courses, professors and branches; configuration stores website profile IDs; faculty consent is server-managed and retained through withdrawal/removal. Focused website tests pass (4 files / 18 tests); the full suite passes (74 files / 245 tests). Typecheck, lint and build pass. Both branches are pushed and clean; `dev` remains untouched. See `docs/features/web-be-03-public-content-profiles.md` and `docs/api/website-content-profiles.md`.
 
 ## Pending
 
@@ -55,7 +55,7 @@ WEB-BE-03 — Public Course, Faculty & Branch Profiles is implemented on `feat/w
 
 ## Next Action
 
-Begin WEB-BE-04 Website Media Management as a separate task after WEB-BE-03 is committed and consolidated into `feat/websites`. Do not merge `feat/websites` into `dev` until website tasks are finished.
+Begin WEB-BE-04 Website Media Management as a separate task from `feat/websites`. Do not merge `feat/websites` into `dev` until website tasks are finished.
 
 ## Blockers
 
