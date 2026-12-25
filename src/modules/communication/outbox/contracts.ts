@@ -1,0 +1,78 @@
+import { z } from 'zod';
+
+export const OUTBOX_EVENT_TYPES = [
+  'auth.activation_requested',
+  'auth.password_reset_requested',
+  'auth.member_invitation_issued',
+  'auth.student_activation_issued',
+  'enquiry.created',
+  'enquiry.follow_up_due',
+  'student.admission_confirmed',
+  'student.enrollment_created',
+  'student.batch_assignment_changed',
+  'fees.installment_reminder_due',
+  'fees.payment_confirmed',
+  'fees.receipt_available',
+  'fees.adjustment_applied',
+  'fees.refund_processed',
+  'attendance.absence_finalized',
+  'academic.lecture_published',
+  'academic.lecture_rescheduled',
+  'academic.lecture_cancelled',
+  'academic.holiday_changed',
+  'academic.material_published',
+  'academic.assignment_published',
+  'academic.assignment_deadline_changed',
+  'academic.assignment_evaluated',
+  'exam.scheduled',
+  'exam.schedule_changed',
+  'exam.cancelled',
+  'exam.results_published',
+  'ranking.published',
+  'reward.status_changed',
+  'website.publication_changed',
+  'communication.delivery_terminal_failure',
+  'communication.credits_low',
+  'communication.credits_depleted',
+  'communication.purchase_confirmed',
+  'communication.manual_credit_adjusted',
+  'communication.provider_config_status_changed',
+  'platform.subscription.trial_started',
+  'platform.subscription.expiring',
+  'platform.subscription.expired',
+  'platform.subscription.payment_confirmed',
+] as const;
+
+const payloadSchema = z.object({
+  revision: z.number().int().nonnegative().max(2_147_483_647).optional(),
+  reason_code: z.string().regex(/^[A-Z][A-Z0-9_]{0,79}$/).optional(),
+  source: z.enum(['api', 'website', 'system', 'platform']).optional(),
+}).strict();
+
+export const outboxEventSchema = z.object({
+  institute_id: z.uuid().nullable(),
+  event_type: z.enum(OUTBOX_EVENT_TYPES),
+  aggregate_type: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  aggregate_id: z.uuid(),
+  event_version: z.number().int().positive().max(32767).default(1),
+  payload: payloadSchema.default({}),
+  idempotency_key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/),
+  available_at: z.iso.datetime({ offset: true }).optional(),
+}).strict().superRefine((event, context) => {
+  const isPlatformEvent = event.event_type.startsWith('platform.');
+  if (isPlatformEvent && event.institute_id !== null) {
+    context.addIssue({ code: 'custom', path: ['institute_id'], message: 'Platform events must not have institute ownership' });
+  } else if (!isPlatformEvent && event.institute_id === null) {
+    context.addIssue({ code: 'custom', path: ['institute_id'], message: 'Institute events require institute ownership' });
+  }
+});
+
+export type OutboxEvent = z.infer<typeof outboxEventSchema>;
+
+export const outboxPublishResultSchema = z.object({
+  event_id: z.uuid(),
+  inserted: z.boolean(),
+  event_status: z.enum(['pending', 'processing', 'processed', 'failed']),
+}).strict();
+
+export type OutboxPublishResult = z.infer<typeof outboxPublishResultSchema>;

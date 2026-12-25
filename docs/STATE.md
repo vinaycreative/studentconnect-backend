@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — Communication architecture finalized for product-owner confirmation; implementation not started.
+Milestone 06 — Communication foundation started; COM-BE-01 outbox implemented locally on `feat/com-be-01-communication-outbox`.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 06 — Communication architecture finalized for product-owner confirma
 
 ## Current Task
 
-M06 communication architecture documentation synchronized under proposed DEC-2026-060. No physical schema, worker, provider credentials, or communication APIs are implemented. Next: resolve final product defaults and implementation/production gates, then start BE-01 with an approved local PostgreSQL outbox and delivery-worker foundation.
+COM-BE-01 implemented the local `shared_outbox_events` schema, validated event contracts, service-role publishing RPC and private transaction-aware enqueue helper. Local migration, rollback/security SQL checks, focused outbox tests, full suite (87 files / 287 tests), typecheck, lint and build pass. Existing notification paths remain unchanged. No worker, domain event producers, provider credentials, or other Milestone 06 communication tables/APIs are implemented. See `features/com-be-01-communication-foundation-outbox.md`.
 
 ## Pending
 
@@ -49,13 +49,13 @@ M06 communication architecture documentation synchronized under proposed DEC-202
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- M06 physical implementation has not started. External provider approvals, credential-key operations, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
+- Remaining M06 physical implementation has not started beyond COM-BE-01. External provider approvals, credential-key operations, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-After final product-owner confirmation of M06 defaults and foundation implementation authorization, begin BE-01 for local PostgreSQL outbox and delivery-worker foundations. Keep real provider credentials and live delivery disabled until security/provider gates are met.
+Proceed to BE-02 — Communication Worker & Background Processing, using the implemented outbox. Keep real provider credentials and live delivery disabled until security/provider gates are met.
 
 ## Blockers
 

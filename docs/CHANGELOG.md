@@ -4,6 +4,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 
 ## 2026-12-25
 
+- Implemented COM-BE-01 on `feat/com-be-01-communication-outbox`: added the shared transactional outbox schema, service-role-only publishing RPC, transaction-aware private enqueue helper, validated event envelope contracts, and local integration/rollback/security tests. Applied the forward migration to local Supabase without reset. Full suite: 87 files / 287 tests pass; typecheck, lint and build pass. Existing notification triggers and APIs remain unchanged; workers and domain producers are future work. See `features/com-be-01-communication-foundation-outbox.md`.
 - Implemented WEB-BE-13 secure draft preview authorization on `feat/web-be-13-secure-preview-authorization`. Added hashed, single-use launch tickets, atomic exchange, 10-minute restricted credentials, revalidated latest saved-draft snapshots, private session-authorized asset streaming and revocation. Added migration `20261223120023`, API and frontend cookie contract documentation. Local migration applied without reset or remote changes. Full suite: 85 files / 282 tests pass; typecheck, lint, build and local DB lint pass. DB lint reports only unrelated existing warnings. See `features/web-be-13-secure-website-preview-authorization.md` and `DEC-2026-059`.
 
 ## 2026-12-23

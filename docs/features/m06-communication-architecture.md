@@ -1,6 +1,6 @@
 # M06 — Communication Architecture Contract
 
-**Status:** Proposed logical architecture; product defaults pending final owner confirmation; not implemented.
+**Status:** Architecture accepted in principle. COM-BE-01 outbox foundation implemented locally; remaining Milestone 06 schema, producers, worker and product defaults are pending.
 **Decision:** `DEC-2026-060`
 **Business requirements:** `../domains/communication.md`
 **Logical schema:** `../database/06-communication-website.md` Part A and finalization addendum.
@@ -19,6 +19,10 @@
 - Reuse existing students, members, guardian contact details, branches, enrollments, academic/finance/enquiry/website records, institute timezone, subscription and entitlement structures. No generic recipient or guardian account domain.
 - PostgreSQL workers use short `SKIP LOCKED` claims, lease owner, expiry and fencing. Provider calls occur outside transactions. pg_cron may enqueue/recover scheduled database work, not send provider messages.
 - No exact-once external delivery guarantee and no automatic provider failover. Uncertain outcomes require reconciliation.
+
+## Implemented slice: COM-BE-01
+
+Branch `feat/com-be-01-communication-outbox` adds the initial `shared_outbox_events` table, a restricted internal publishing RPC, the private transaction-aware enqueue helper and Zod event envelope contracts. The table has tenant/platform ownership checks, a bounded safe payload contract, global idempotency, processing defaults, lease/fencing fields, RLS and service-role restrictions. Business database functions can call the private helper in the originating transaction. The service-role RPC only publishes an event and cannot make a separate business operation atomic. Existing notification triggers and APIs remain unchanged. No event producers, worker, or other Milestone 06 tables are implemented. See [`com-be-01-communication-foundation-outbox.md`](com-be-01-communication-foundation-outbox.md).
 
 ## Proposed APIs (not implemented)
 

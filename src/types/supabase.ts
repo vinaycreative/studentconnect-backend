@@ -2203,6 +2203,26 @@ isOneToOne: false
       referencedColumns: ["owner_auth_id","id"]
     }
                   ]
+                },"shared_outbox_events": {
+                  Row: {
+                    "aggregate_id": string,"aggregate_type": string,"attempt_count": number,"available_at": string,"created_at": string,"event_type": string,"event_version": number,"fencing_token": number,"id": string,"idempotency_key": string,"institute_id": string | null,"last_error": string | null,"locked_by": string | null,"locked_until": string | null,"payload": Json,"processed_at": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aggregate_id": string,"aggregate_type": string,"attempt_count"?: number,"available_at"?: string,"created_at"?: string,"event_type": string,"event_version"?: number,"fencing_token"?: number,"id"?: string,"idempotency_key": string,"institute_id"?: string | null,"last_error"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"payload"?: Json,"processed_at"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "aggregate_id"?: string,"aggregate_type"?: string,"attempt_count"?: number,"available_at"?: string,"created_at"?: string,"event_type"?: string,"event_version"?: number,"fencing_token"?: number,"id"?: string,"idempotency_key"?: string,"institute_id"?: string | null,"last_error"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"payload"?: Json,"processed_at"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shared_outbox_events_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"shared_files": {
                   Row: {
                     "checksum": string | null,"created_at": string,"deleted_at": string | null,"id": string,"institute_id": string | null,"mime_type": string,"original_filename": string,"size_bytes": number,"status": string,"storage_key": string,"storage_provider": string,"uploaded_by_member_id": string | null,"uploaded_by_platform_auth_id": string | null,"uploaded_by_student_id": string | null,"visibility": string
@@ -3714,6 +3734,11 @@ isOneToOne: false
                            },
 "service_change_student_password":
 { Args: { "p_auth_id": string,"p_keep_session_id": string,"p_password_hash": string }; Returns: boolean
+                           },
+"service_publish_outbox_event":
+{ Args: { "p_aggregate_id": string,"p_aggregate_type": string,"p_available_at"?: string | null,"p_event_type": string,"p_event_version": number,"p_idempotency_key": string,"p_institute_id": string | null,"p_payload": Json }; Returns: {
+              "event_id": string,"event_status": string,"inserted": boolean
+            }[]
                            },
 "service_claim_owner_trial":
 { Args: { "p_owner_auth_id": string }; Returns: Json

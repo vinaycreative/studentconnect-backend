@@ -1,7 +1,7 @@
 # Communication & Website Schema
 
 **Version:** 1.1
-**Status:** Approved logical schema; Milestone 06 physical schema not implemented
+**Status:** Approved logical schema; COM-BE-01 shared outbox implemented, remaining Milestone 06 physical schema not implemented
 **Tables:** Website logical tables plus Milestone 06 communication structures (see finalization addendum)
 **Business requirements:** [Communication](../domains/communication.md), [Website](../domains/website.md)
 **Standards:** [Database Standards](./STANDARDS.md)
@@ -802,7 +802,7 @@ Apply applicable constraints, indexes and RLS policies according to the approved
 
 ### Communication
 
-The Milestone 06 architecture direction is recorded in DEC-2026-060 and `docs/features/m06-communication-architecture.md`. The following implementation and production-activation dependencies remain pending; this schema remains logical and no physical communication migrations have been created:
+The Milestone 06 architecture direction is recorded in DEC-2026-060 and `docs/features/m06-communication-architecture.md`. The communication structures remain logical except for `shared_outbox_events`, implemented by COM-BE-01 and documented in `07-platform.md` §24. The following implementation and production-activation dependencies remain pending:
 
 - Provider account approval, supported sender/template/callback capabilities, regional restrictions, and verified provider pricing/billable units.
 - Dedicated credential encryption key provisioning, rotation, recovery and access operations.
@@ -832,14 +832,14 @@ Proposed enumerations, JSONB contracts, uniqueness mechanisms and unresolved pub
 
 ## Milestone 06 architecture finalization addendum
 
-This addendum supersedes Part A's earlier logical communication table sketches where they conflict. It is a **proposed logical design**, not implemented schema. Existing `institute_notifications` remains the Student Portal record and read-state contract; current event keys and APIs are preserved.
+This addendum supersedes Part A's earlier logical communication table sketches where they conflict. The communication tables below remain a **proposed logical design**, except `shared_outbox_events`, whose BE-01 foundation is physically implemented as documented in `07-platform.md` §24. Existing `institute_notifications` remains the Student Portal record and read-state contract; current event keys and APIs are preserved.
 
 ### Reused and extended structures
 
 - Reuse existing institutes, branches, students, members, enrollments, guardian contact JSON, academic/finance/enquiry/website records, subscription plans and entitlements.
 - Reuse `institute_notifications`; add only nullable tenant-safe `announcement_id` linkage if needed. Do not put delivery status on it.
 - Extend student/member preference JSON using a validated versioned contract. Consent is never inferred from contact presence or existing arbitrary preference JSON.
-- `shared_outbox_events` remains specified in `07-platform.md`; business updates and outbox insertion share a transaction. It is not a manual-send parent record.
+- `shared_outbox_events` is implemented for BE-01 as specified in `07-platform.md`; future business database functions must insert events in the same transaction as their business updates. It is not a manual-send parent record. No existing notification trigger or producer has been migrated.
 
 ### Proposed Milestone 06 tables
 

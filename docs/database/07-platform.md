@@ -1070,6 +1070,12 @@ Durable business events for reliable post-transaction processing.
 
 The outbox is a reliable business-event mechanism, not a universal worker queue.
 
+### COM-BE-01 physical implementation
+
+The initial physical table is implemented by `20261225100000_com_be_01_transactional_outbox.sql`. It adds `event_version`, checks for tenant/platform ownership, event and aggregate names, safe payload shape, status, counters, lease consistency and processed timestamps, and the indexes listed above. `platform.*` events must have a null `institute_id`; other events require a valid institute FK. Idempotency keys are globally unique. Payload fields are currently limited to `revision`, `reason_code` and `source` to prevent accidental storage of contact details or credentials.
+
+`private.enqueue_shared_outbox_event(...)` is the transaction-aware primitive for future database business functions: call it inside the same PostgreSQL function/transaction as the business mutation. `public.service_publish_outbox_event(...)` is a service-role-only RPC for publishing an event by itself; separate Supabase requests do not share a transaction with a business operation. Same-key/same-content calls return the existing event, while same-key/different-content calls raise `OUTBOX_IDEMPOTENCY_CONFLICT`. RLS is enabled and client roles have no table privileges. This is foundation only; worker claiming and event producers are not implemented.
+
 ## 25. shared_background_jobs
 
 Durable user-visible tracking for imports, exports and applicable long-running operations.
