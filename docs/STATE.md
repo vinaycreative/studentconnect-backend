@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — Communication outbox and worker foundation implemented locally on `feat/com-be-02-communication-worker`; one unrelated existing integration test fails.
+Milestone 06 — Communication outbox, worker, CRM notifications and settings/preferences/consent implemented locally on `feat/com-be-04-communication-settings-consent`; one unrelated existing integration test fails.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 06 — Communication outbox and worker foundation implemented locally 
 
 ## Current Task
 
-COM-BE-03 implements CRM member notification APIs on `feat/com-be-03-crm-in-app-notifications`, reusing `institute_notifications`, adding additive member-self RLS policies and member indexes, validated service-role creation, and a fenced invitation notification handler. Local migrations `20261225120000` and `20261225120001` apply without reset. Notification integration tests cover all five APIs, worker atomic persistence/completion, idempotent creation and cross-institute recipient rejection; typecheck, lint and build pass. Full suite: 90 files / 306 of 307 tests pass; the one unrelated pre-existing failure remains `tests/institute-attendance.integration.test.ts:357` (manual attendance receives 409 instead of expected 201). CRM API contracts are documented in `docs/api/crm-notifications.md`; Student Portal notification paths remain unchanged. Worker remains disabled by default. See `features/com-be-03-crm-in-app-notifications.md`.
+COM-BE-04 implements institute communication settings, event/reminder policies, versioned student/member preference JSON protection, append-only contact-specific consent events, DST-aware quiet-hours calculation and the internal eligibility evaluation service on `feat/com-be-04-communication-settings-consent`. Local migration `20261225120002_com_be_04_communication_settings_consent.sql` applies without reset; `src/types/supabase.ts`, `COMMUNICATION_CONSENT_KEY` env config and `docs/api/communication-settings-consent.md` are updated. Typecheck, lint and build pass. Full suite: 92/93 files and 334/335 tests pass; the only failure remains the unrelated pre-existing `tests/institute-attendance.integration.test.ts:357` (manual attendance receives 409 instead of expected 201). External channels fail closed with `EXTERNAL_POLICY_PENDING` pending regulatory/legal-basis approval. Existing Student Portal and CRM notification behavior remains unchanged. See `features/com-be-04-communication-settings-consent.md`.
 
 ## Pending
 
@@ -49,13 +49,13 @@ COM-BE-03 implements CRM member notification APIs on `feat/com-be-03-crm-in-app-
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 physical implementation beyond COM-BE-03 is pending. External provider approvals, credential-key operations, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
+- Remaining M06 physical implementation beyond COM-BE-04 is pending. External provider approvals, credential-key operations, `COMMUNICATION_CONSENT_KEY` production provisioning, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Proceed to COM-BE-04 — Communication Settings, Preferences & Consent. Keep the worker disabled until event producers and their handler coverage are reviewed for the enabled deployment.
+Proceed to COM-BE-05 — Announcements & Audience Targeting. Keep the worker disabled until event producers and their handler coverage are reviewed for the enabled deployment.
 
 ## Blockers
 
