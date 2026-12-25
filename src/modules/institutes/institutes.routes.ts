@@ -57,6 +57,7 @@ import { createAdmissionDraftsRouter, createAdmissionsRouter, createAdjustmentsR
 import { createExpensesRouter } from '../finance/index.js';
 import { createLecturesRouter, createTimetablesRouter } from '../academic/timetables/index.js';
 import { websitesRouter } from '../websites/websites.routes.js';
+import { createMemberNotificationsRouter } from '../communication/notifications/member-notifications.routes.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
@@ -232,6 +233,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   router.use('/:instituteId/branches', branchesRouter);
 
   // Member Management & Invitations (Task 10)
+  router.use('/:instituteId', createMemberNotificationsRouter({ authMiddleware: auth, contextMiddleware: instituteContext }));
   const membersRouter =
     options.membersRouter ??
     createInstituteMembersRouter({
