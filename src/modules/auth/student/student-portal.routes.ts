@@ -15,6 +15,7 @@ import { studentCompetitiveAttemptRouter } from './student-exam-attempts.routes.
 import { studentExamResultsRouter } from './student-exam-results.routes.js';
 import { studentPerformanceRouter } from './student-performance.routes.js';
 import { studentDashboardRouter } from './student-dashboard.routes.js';
+import { studentPreferencesRouter } from '../../communication/settings/settings.routes.js';
 
 const portalFeatureKeys = new Set(['student_portal.enabled', 'academic.enabled', 'fees.enabled', 'website.enabled']);
 const fail = (code: string, message: string) => new AppError(500, code, message);
@@ -32,6 +33,7 @@ const localDate = (timezone: string) => {
 export const createStudentPortalRouter = (): Router => {
   const router = Router();
   router.use(requireStudentAuth);
+  router.use(studentPreferencesRouter);
   router.use(studentAcademicRouter);
   router.use(studentAttendanceRouter);
   router.use(studentFeesRouter);

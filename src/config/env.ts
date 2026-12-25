@@ -108,6 +108,7 @@ const schema = z.object({
   SUPABASE_JWKS_URL: optionalHttpUrl,
   DATABASE_URL: z.string().optional(),
   SUPABASE_JWT_SECRET: z.string().optional(),
+  COMMUNICATION_CONSENT_KEY: optionalTrimmedString,
   INSTITUTE_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   INSTITUTE_REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()
