@@ -3,8 +3,11 @@ import { communicationWorkerConfig } from './config.js';
 import { CommunicationHandlerRegistry } from './handler-registry.js';
 import { workerRepository } from './worker.repository.js';
 import { CommunicationWorker } from './worker.js';
+import { registerMemberNotificationHandlers } from '../notifications/member-invitation.handler.js';
 
-const worker = new CommunicationWorker(communicationWorkerConfig, workerRepository, new CommunicationHandlerRegistry());
+const registry = new CommunicationHandlerRegistry();
+registerMemberNotificationHandlers(registry);
+const worker = new CommunicationWorker(communicationWorkerConfig, workerRepository, registry);
 
 let shutdownStarted = false;
 function stop(signal: string): void {

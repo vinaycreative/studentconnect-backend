@@ -41,7 +41,7 @@ Milestone 06 — Communication outbox and worker foundation implemented locally 
 
 ## Current Task
 
-COM-BE-02 adds a separately runnable, disabled-by-default PostgreSQL worker over the COM-BE-01 outbox, including atomic claims, lease recovery/renewal, fencing-guarded transitions, typed handler registration, retry handling and graceful shutdown. Local migration, worker integration and unit tests, SQL privilege checks, typecheck, lint and build pass. Full suite: 89 files, 301/302 tests pass; the one reproducible unrelated failure is `tests/institute-attendance.integration.test.ts:357` (manual attendance receives 409 instead of expected 201) and was not changed as part of COM-BE-02. No business handlers, notification trigger migration, delivery provider or other Milestone 06 communication tables/APIs are implemented. See `features/com-be-02-communication-worker.md`.
+COM-BE-03 implements CRM member notification APIs on `feat/com-be-03-crm-in-app-notifications`, reusing `institute_notifications`, adding additive member-self RLS policies and member indexes, validated service-role creation, and a fenced invitation notification handler. Local migrations `20261225120000` and `20261225120001` apply without reset. Notification integration tests cover all five APIs, worker atomic persistence/completion, idempotent creation and cross-institute recipient rejection; typecheck, lint and build pass. Full suite: 90 files / 306 of 307 tests pass; the one unrelated pre-existing failure remains `tests/institute-attendance.integration.test.ts:357` (manual attendance receives 409 instead of expected 201). CRM API contracts are documented in `docs/api/crm-notifications.md`; Student Portal notification paths remain unchanged. Worker remains disabled by default. See `features/com-be-03-crm-in-app-notifications.md`.
 
 ## Pending
 
@@ -49,13 +49,13 @@ COM-BE-02 adds a separately runnable, disabled-by-default PostgreSQL worker over
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 physical implementation has not started beyond COM-BE-02. External provider approvals, credential-key operations, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
+- Remaining M06 physical implementation beyond COM-BE-03 is pending. External provider approvals, credential-key operations, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Triage the existing local BE-04 attendance integration failure, then proceed to COM-BE-03 — CRM In-App Notifications. Keep worker processing disabled until handlers are registered and verified.
+Proceed to COM-BE-04 — Communication Settings, Preferences & Consent. Keep the worker disabled until event producers and their handler coverage are reviewed for the enabled deployment.
 
 ## Blockers
 

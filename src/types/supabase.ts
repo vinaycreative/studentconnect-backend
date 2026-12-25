@@ -3735,6 +3735,12 @@ isOneToOne: false
 "service_change_student_password":
 { Args: { "p_auth_id": string,"p_keep_session_id": string,"p_password_hash": string }; Returns: boolean
                            },
+"service_create_member_notifications":
+{ Args: { "p_action_data"?: Json,"p_event_key": string,"p_expires_at"?: string | null,"p_institute_id": string,"p_member_ids": string[],"p_message": string,"p_notification_type": string,"p_title": string }; Returns: Json
+                           },
+"service_handle_member_invitation_notification":
+{ Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
+                           },
 "service_publish_outbox_event":
 { Args: { "p_aggregate_id": string,"p_aggregate_type": string,"p_available_at"?: string | null,"p_event_type": string,"p_event_version": number,"p_idempotency_key": string,"p_institute_id": string | null,"p_payload": Json }; Returns: {
               "event_id": string,"event_status": string,"inserted": boolean

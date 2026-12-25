@@ -1,6 +1,6 @@
 # M06 — Communication Architecture Contract
 
-**Status:** Architecture accepted in principle. COM-BE-01 outbox foundation implemented locally; remaining Milestone 06 schema, producers, worker and product defaults are pending.
+**Status:** Architecture accepted in principle. COM-BE-01 outbox, COM-BE-02 worker and COM-BE-03 CRM member notifications are implemented locally; remaining Milestone 06 schema, producers and product defaults are pending.
 **Decision:** `DEC-2026-060`
 **Business requirements:** `../domains/communication.md`
 **Logical schema:** `../database/06-communication-website.md` Part A and finalization addendum.
@@ -24,15 +24,15 @@
 
 Branch `feat/com-be-01-communication-outbox` adds the initial `shared_outbox_events` table, a restricted internal publishing RPC, the private transaction-aware enqueue helper and Zod event envelope contracts. The table has tenant/platform ownership checks, a bounded safe payload contract, global idempotency, processing defaults, lease/fencing fields, RLS and service-role restrictions. Business database functions can call the private helper in the originating transaction. The service-role RPC only publishes an event and cannot make a separate business operation atomic. Existing notification triggers and APIs remain unchanged. No event producers, worker, or other Milestone 06 tables are implemented. See [`com-be-01-communication-foundation-outbox.md`](com-be-01-communication-foundation-outbox.md).
 
-COM-BE-02 adds a separately runnable worker with atomic database claims, `SKIP LOCKED`, lease recovery/renewal, fencing-guarded transitions, retry handling, and typed handler registration. Its entry point remains disabled by default and registers no production handlers. It does not change existing notification triggers or APIs. See [`com-be-02-communication-worker.md`](com-be-02-communication-worker.md).
+COM-BE-02 adds a separately runnable worker with atomic database claims, `SKIP LOCKED`, lease recovery/renewal, fencing-guarded transitions, retry handling, and typed handler registration. COM-BE-03 registers the approved member invitation notification handler; the worker remains disabled by default. Existing student notification triggers and APIs are unchanged. See [`com-be-02-communication-worker.md`](com-be-02-communication-worker.md) and [`com-be-03-crm-in-app-notifications.md`](com-be-03-crm-in-app-notifications.md).
 
-## Proposed APIs (not implemented)
+## APIs by implementation status
 
-All tenant routes use institute authentication, tenant context, existing RBAC/branch authorization, and proposed communication permissions. Payloads and destinations are redacted according to role. Mutating send/publish/purchase/recovery operations require idempotency keys where noted.
+Tenant routes use institute authentication, tenant context and operation-specific RBAC/branch authorization. CRM self-notification routes are restricted to the authenticated member and do not require a separate permission. Payloads and destinations are redacted according to role. Mutating send/publish/purchase/recovery operations require idempotency keys where noted.
 
 | Group | Proposed routes and capabilities |
 |---|---|
-| CRM notifications | `GET /v1/institutes/:instituteId/notifications`; `GET .../notifications/unread-count`; `PATCH .../notifications/:id/read`; `POST .../notifications/read`; `POST .../notifications/read-all`. Member-only tenant and branch visibility. |
+| CRM notifications | **Implemented in COM-BE-03:** `GET /v1/institutes/:instituteId/notifications`; `GET .../notifications/unread-count`; `PATCH .../notifications/:id/read`; `POST .../notifications/read`; `POST .../notifications/read-all`. Active institute member self-access, tenant isolation and expiration filtering. See [`docs/api/crm-notifications.md`](../api/crm-notifications.md). |
 | Requests | `GET/POST /v1/institutes/:instituteId/communication/requests`; `GET/PATCH .../requests/:id`; `POST .../requests/:id/cancel`; `GET .../requests/:id/reconciliation`; authorized `POST .../requests/:id/recover` for definite failures only. Supports individual, bulk, scheduled, editing/rescheduling before publication, cancellation and progress. |
 | Preview/estimate | `POST .../communication/audience-preview`; `POST .../communication/cost-estimate`. Return deduped counts, eligible channel summary and price-version estimate without unnecessary contact data or reservation. |
 | Announcements | `GET/POST /v1/institutes/:instituteId/announcements`; `GET/PATCH/DELETE .../announcements/:id` (draft only); `POST .../:id/publish`; `POST .../:id/withdraw`; `POST .../:id/correct`; `POST .../:id/archive`. Published content is immutable; correction creates a linked publication. Student visibility uses resolved publication audience. |
