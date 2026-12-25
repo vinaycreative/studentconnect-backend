@@ -2,6 +2,10 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+## 2026-12-25
+
+- Implemented WEB-BE-13 secure draft preview authorization on `feat/web-be-13-secure-preview-authorization`. Added hashed, single-use launch tickets, atomic exchange, 10-minute restricted credentials, revalidated latest saved-draft snapshots, private session-authorized asset streaming and revocation. Added migration `20261223120023`, API and frontend cookie contract documentation. Local migration applied without reset or remote changes. Full suite: 85 files / 282 tests pass; typecheck, lint, build and local DB lint pass. DB lint reports only unrelated existing warnings. See `features/web-be-13-secure-website-preview-authorization.md` and `DEC-2026-059`.
+
 ## 2026-12-23
 
 - Implemented WEB-BE-05 Achievements, Testimonials & Marketing Content on `feat/web-be-05-achievements-testimonials`, based on `feat/websites`. Reused and extended BE-19 for manually verified external achievements, added a scoped eligible-achievement selector, versioned testimonial and marketing configuration, append-only consent events and guarded revision writes. Achievement and testimonial photo delivery remains disabled. Migrations `20261223120009`–`20261223120011` applied locally without reset. Full suite: 77 files / 253 tests passed; typecheck, lint and build pass. No remote database operations; `dev` remains untouched. See `docs/features/web-be-05-achievements-testimonials-marketing.md` and `DEC-2026-052`.

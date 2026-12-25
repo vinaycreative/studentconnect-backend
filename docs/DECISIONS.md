@@ -556,3 +556,11 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Reason:** Keep tenants isolated across hostnames, prevent claiming a platform route or another tenant’s domain, and avoid stale provider operations restoring a disconnected/newer claim. Keep domain preference independent of website publication and leave production DNS under operator control.
 - **Affected files:** `supabase/migrations/20261223120022_web_be_11_vercel_domain_integration.sql`, `src/config/env.ts`, `src/modules/websites/website-domains.{service,routes}.ts`, `src/modules/websites/vercel-client.ts`, `src/modules/websites/domain-verification.service.ts`, `src/modules/websites/websites.routes.ts`, `docs/api/websites.md`, `docs/features/web-be-07-domain-registry.md`, `docs/features/web-be-11-vercel-domain-integration.md`, `docs/database/06-communication-website.md`
 - **Supersedes:** The previous nested default hostname in WEB-BE-07 and the hosting-provider-deferred assumption from WEB-BE-07. Historical records are retained.
+
+### DEC-2026-059 — Restricted Website Draft Preview Sessions
+
+- Website draft previews use 120-second single-use opaque launch tickets and fixed 10-minute opaque preview credentials. SHA-256 hashes only are persisted in the dedicated `website_preview_sessions` table; ticket consumption and credential hash insertion are atomic.
+- Preview credentials authorize only current saved-draft snapshot and referenced private website asset routes. They never act as CRM credentials. The existing CRM preview response and published public APIs remain unchanged.
+- Recheck the originating CRM login session, membership, permissions, institute status and website subscription/entitlement for each protected request. The website application owns a host-only HttpOnly cookie and configures iframe-compatible attributes when supported, with a first-party fallback.
+- Cleanup is opportunistic at ticket issuance; expiration enforcement is immediate and requires no background worker.
+- **Implemented by:** WEB-BE-13, migration `20261223120023_web_be_13_secure_website_preview_authorization.sql`.

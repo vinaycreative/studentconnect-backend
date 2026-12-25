@@ -16,6 +16,7 @@ import { websiteAchievementsRouter } from './website-achievements.routes.js';
 import { websiteTestimonialsRouter } from './website-testimonials.routes.js';
 import { websitePublicationRouter } from './website-publication.routes.js';
 import { websiteDomainsRouter } from './website-domains.routes.js';
+import { websitePreviewManagementRouter } from './website-preview-sessions.routes.js';
 import { defaultWebsiteHostname, reservedWebsiteSlugs, websiteSlugSchema } from './website-domains.service.js';
 export { websiteSlugSchema };
 
@@ -36,6 +37,7 @@ websitesRouter.use(websiteAchievementsRouter);
 websitesRouter.use(websiteTestimonialsRouter);
 websitesRouter.use(websitePublicationRouter);
 websitesRouter.use(websiteDomainsRouter);
+websitesRouter.use(websitePreviewManagementRouter);
 const auth = [requireInstituteAuth, requireInstituteContext];
 websitesRouter.get('/', ...auth, requireInstitutePermission('website.read'), async (req,res) => {
   const token=req.instituteAuth!.accessToken; const instituteId=req.instituteContext!.instituteId;

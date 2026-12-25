@@ -57,6 +57,10 @@ const schema = z.object({
     .default("info"),
   CORS_ORIGINS: z.string().default(""),
   WEBSITE_BASE_DOMAIN: z.string().min(1).default("studentconnect.com"),
+  WEBSITE_PREVIEW_ORIGIN: z.string().url().refine((value) => {
+    const url = new URL(value)
+    return !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash
+  }, "must be an origin without credentials, path, query or fragment").default("http://localhost:3002"),
   WEBSITE_RESERVED_DOMAINS: z.string().default("crm.studentconnect.com,student.studentconnect.com,api.studentconnect.com"),
   VERCEL_API_TOKEN: optionalTrimmedString,
   VERCEL_TEAM_ID: optionalTrimmedString,
@@ -119,3 +123,7 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data
+
+if (env.NODE_ENV === "production" && new URL(env.WEBSITE_PREVIEW_ORIGIN).protocol !== "https:") {
+  throw new Error("WEBSITE_PREVIEW_ORIGIN must use HTTPS in production")
+}

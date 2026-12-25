@@ -1,5 +1,19 @@
 # WEB-BE-01 — Website Foundation API
 
+## WEB-BE-13 secure draft preview
+
+- `POST /v1/institutes/:instituteId/website/preview-sessions` requires an institute access token, `website.read`, `website.preview`, `website.content.read`, active subscription and `website.enabled`. Body: `{ "expected_revision": 12 }`. A stale saved draft returns `409 WEBSITE_DRAFT_REVISION_CONFLICT`. Success returns a cryptographically random one-use `ticket`, `expires_in_seconds: 120`, and the server-configured `preview_origin`. Ticket values are never stored or logged; only their SHA-256 hashes are stored.
+- `POST /v1/public/website-previews/exchange` accepts `{ "ticket": "..." }` and returns a 256-bit `preview_credential` plus `expires_in_seconds: 600`. Tickets are consumed atomically; expired and replayed tickets return the same generic `401 WEBSITE_PREVIEW_TICKET_INVALID` response. Exchange rechecks the originating CRM login session, current member, permission, institute and website eligibility.
+- `GET /v1/public/website-previews/current` requires `Authorization: Bearer <preview_credential>`. It returns the latest saved draft snapshot, the actual `draft_revision`, validation messages, and `asset_url_template`. Unsaved CRM editor values are never included. The endpoint does not return signed storage URLs.
+- `GET /v1/public/website-previews/assets/:assetId` uses the same bearer credential and streams only an asset currently referenced by the authorized composed snapshot. It rechecks the website asset row, private shared-file metadata and storage object on each request. Unreferenced, revoked, cross-tenant or incompatible/private academic files return `404 WEBSITE_PREVIEW_ASSET_NOT_FOUND`.
+- `DELETE /v1/institutes/:instituteId/website/preview-sessions/:sessionId` revokes the calling member's session. Subsequent snapshot and asset requests fail. Original CRM session revocation, membership/permission loss, institute status change, subscription loss, website entitlement loss, preview expiry and explicit revocation are checked on every protected request.
+
+Preview responses are private/no-store and noindex. Preview credentials are accepted only on these preview routes and never as CRM authentication. `WEBSITE_PREVIEW_ORIGIN` is a server setting containing an origin only; production requires HTTPS. No origin or redirect target is accepted from a request.
+
+The website frontend owns its HttpOnly cookie and should set `Secure` in production, `SameSite=None; Partitioned` for cross-site iframe preview where supported, host-only scope (`Domain` omitted), `Path=/preview`, and a 600-second max age. The exchange must occur server-to-server so the credential is not exposed to browser JavaScript. Browsers without partitioned-cookie support need a top-level first-party preview fallback; backend authorization does not depend on iframe cookie support.
+
+This contract is additive. Existing authenticated CRM `GET /website/preview` still returns its existing `asset_previews` contract; public published website APIs are unchanged.
+
 All endpoints require an authenticated institute member and use the institute context in the route. Website identity is independent of `institutes.slug`.
 
 ## Overview
