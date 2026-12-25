@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "node scripts/local.mjs dev",
+    "worker": "node scripts/local.mjs worker",
+    "worker:start": "node dist/modules/communication/worker/main.js",
     "supabase:start": "node scripts/local.mjs start",
     "supabase:stop": "node scripts/local.mjs stop",
     "supabase:reset": "node scripts/local.mjs reset",

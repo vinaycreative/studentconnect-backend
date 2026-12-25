@@ -24,6 +24,8 @@
 
 Branch `feat/com-be-01-communication-outbox` adds the initial `shared_outbox_events` table, a restricted internal publishing RPC, the private transaction-aware enqueue helper and Zod event envelope contracts. The table has tenant/platform ownership checks, a bounded safe payload contract, global idempotency, processing defaults, lease/fencing fields, RLS and service-role restrictions. Business database functions can call the private helper in the originating transaction. The service-role RPC only publishes an event and cannot make a separate business operation atomic. Existing notification triggers and APIs remain unchanged. No event producers, worker, or other Milestone 06 tables are implemented. See [`com-be-01-communication-foundation-outbox.md`](com-be-01-communication-foundation-outbox.md).
 
+COM-BE-02 adds a separately runnable worker with atomic database claims, `SKIP LOCKED`, lease recovery/renewal, fencing-guarded transitions, retry handling, and typed handler registration. Its entry point remains disabled by default and registers no production handlers. It does not change existing notification triggers or APIs. See [`com-be-02-communication-worker.md`](com-be-02-communication-worker.md).
+
 ## Proposed APIs (not implemented)
 
 All tenant routes use institute authentication, tenant context, existing RBAC/branch authorization, and proposed communication permissions. Payloads and destinations are redacted according to role. Mutating send/publish/purchase/recovery operations require idempotency keys where noted.

@@ -297,7 +297,7 @@ Store file metadata in the approved shared file entity and actual content in obj
 - Track user-visible imports, exports and long-running operations through shared background jobs.
 - Scheduled operations must revalidate relevant business state before execution.
 
-Milestone 06 planning accepts PostgreSQL-backed outbox and communication workers. COM-BE-01 implements the physical shared outbox and transaction-aware enqueue helper; no worker or domain event producers are implemented. Future outbox records belong in the originating business transaction; delivery records are the durable send queue. Provider I/O occurs after commit. Use PostgreSQL claims with leases, fencing and idempotent handlers; evaluate pg_cron for scheduling/recovery, not external provider calls. Do not add a broker or microservice without demonstrated need and explicit approval.
+Milestone 06 uses PostgreSQL-backed outbox and communication workers. COM-BE-01 implements the physical shared outbox and transaction-aware enqueue helper. COM-BE-02 adds a separately runnable backend worker with atomic claims, leases, fencing and retries; business event handlers remain for later tasks. Future outbox records belong in the originating business transaction; delivery records are the durable send queue. Provider I/O occurs after commit. pg_cron may schedule database work, not external provider calls. Do not add a broker or microservice without demonstrated need and explicit approval.
 
 ### Audit
 

@@ -151,6 +151,17 @@ const schema = z.object({
   SMTP_USER: optionalTrimmedString,
   SMTP_PASS: optionalTrimmedString,
   SMTP_FROM: smtpFromSchema,
+  // Worker-only values remain raw here so invalid worker settings cannot stop
+  // the existing API process; the separate worker entrypoint validates them.
+  COMMUNICATION_WORKER_ENABLED: z.string().optional(),
+  COMMUNICATION_WORKER_POLL_INTERVAL_MS: z.string().optional(),
+  COMMUNICATION_WORKER_BATCH_SIZE: z.string().optional(),
+  COMMUNICATION_WORKER_CONCURRENCY: z.string().optional(),
+  COMMUNICATION_WORKER_LEASE_SECONDS: z.string().optional(),
+  COMMUNICATION_WORKER_MAX_ATTEMPTS: z.string().optional(),
+  COMMUNICATION_WORKER_RETRY_BASE_DELAY_MS: z.string().optional(),
+  COMMUNICATION_WORKER_RETRY_MAX_DELAY_MS: z.string().optional(),
+  COMMUNICATION_WORKER_SHUTDOWN_TIMEOUT_MS: z.string().optional(),
 })
 
 const parsed = schema.safeParse(process.env)
