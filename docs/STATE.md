@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 03 — Academic Operations.
+Milestone 05 — Institute Landing Page & Public Website.
 
 ## Completed
 
@@ -41,21 +41,21 @@ Milestone 03 — Academic Operations.
 
 ## Current Task
 
-SP-BE-21 — Student Portal Final Verification and SP-BE-15 — Practice Test Lifecycle Completion are implemented locally on `feat/sp-be-21-student-portal-final-verification`. SP-BE-21 fixed public catalog pagination, corrected the SP-BE-19 ranking notification migration, and pinned three service-only student-auth functions to an empty `search_path`. SP-BE-15 added practice start/resume/question delivery/answer-save/submit/retry flows and fixed the confirmed PostgreSQL `min(uuid)` RPC failure with a forward migration. Migrations through `20261223120000` are applied locally without resetting data and replayed on an isolated clean Supabase project. The full backend suite passes (70/70 files, 227/227 tests); the focused practice integration, database security assertions, typecheck, lint and build pass. Reports: `docs/features/sp-be-21-student-portal-final-verification.md` and `docs/features/sp-be-15-practice-test-lifecycle.md`.
+WEB-BE-13 — Secure Website Preview Authorization & Asset Access is implemented on `feat/web-be-13-secure-preview-authorization`, based on and targeting `feat/websites`. Added a 120-second one-use ticket and atomic exchange, fixed 10-minute preview credentials, current authorization/eligibility rechecks, latest saved-draft snapshots, protected private asset streaming, explicit revocation, `WEBSITE_PREVIEW_ORIGIN`, migration `20261223120023`, and frontend/API/database handoff documentation. Applied the migration locally without reset or remote operations. Full suite: 85 files / 282 tests passed; the final focused preview integration rerun also passed with successful private asset streaming and expiry/eligibility assertions. Typecheck, lint, build and local database lint pass. Database lint reports existing warnings in unrelated functions and none in WEB-BE-13. The feature branch is not committed or merged.
 
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
-- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, Website (`06-website.md`), and shared institute audit-log implementation.
+- Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
 - External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Integrate the verified practice attempt and current dashboard/profile/notification contracts in the Student Portal frontend as a separate task. Practice lifecycle backend readiness is complete; announcements remain unsupported without a backend feature.
+Continue CRM Website Management Frontend integration against WEB-BE-01–WEB-BE-13, including the restricted preview cookie and asset-stream contract. Keep `dev` untouched until website work is finished.
 
 ## Blockers
 
@@ -67,3 +67,7 @@ Integrate the verified practice attempt and current dashboard/profile/notificati
 Update this document after each completed task.
 
 Keep only current progress, active blockers and the next actionable task. Historical changes belong in `CHANGELOG.md`.
+
+## M05-ENV-01 update
+
+Environment-aware website URL configuration is implemented on `feat/websites`: local `.localhost` defaults, production HTTPS validation, and backend-authoritative default/effective URL response fields. Backend typecheck, lint, and build pass. Local Supabase was not reset. See `docs/features/m05-env-01-environment-aware-website-configuration.md`.

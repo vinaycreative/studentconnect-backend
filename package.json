@@ -33,6 +33,8 @@
     "helmet": "^8.0.0",
     "nodemailer": "^10.6.4",
     "pino": "^9.0.0",
+    "sharp": "^0.35.6",
+    "tldts": "^7.6.10",
     "zod": "^4.0.0"
   },
   "devDependencies": {

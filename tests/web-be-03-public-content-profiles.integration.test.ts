@@ -1,0 +1,67 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { adminDb } from '../src/config/db.js';
+import { env } from '../src/config/env.js';
+import { type ActivationNotice, createAuthService } from '../src/modules/auth/institute/index.js';
+import { createInstitutesRouter } from '../src/modules/institutes/index.js';
+import { getRegistrationRefs } from './helpers/registration.js';
+
+const enabled=Boolean(env.SUPABASE_URL&&env.SUPABASE_PUBLISHABLE_KEY&&(env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY)&&env.SUPABASE_JWT_SECRET);
+const live=enabled?describe:describe.skip;
+
+live('WEB-BE-03 public content profiles (local Supabase)',()=>{
+ const notices:ActivationNotice[]=[];const authIds:string[]=[];const instituteIds:string[]=[];
+ const sendActivation=(notice:ActivationNotice)=>{notices.push(notice);};
+ const authService=createAuthService({sendActivation});
+ const testApp=createApp({institutesRouter:createInstitutesRouter({auth:authService,rateLimitEnabled:false})});
+ afterAll(async()=>{
+  if(instituteIds.length)await adminDb().from('institutes').update({status:'deactivated'}).in('id',instituteIds);
+  if(authIds.length)await adminDb().from('institute_auth').update({status:'disabled'}).in('id',authIds);
+ });
+ it('manages course/branch/faculty draft profiles and protects consent and revisions',async()=>{
+  const suffix=randomUUID().slice(0,8),email=`webbe03-${suffix}@example.test`,phone=`+1555${randomInt(1000000,9999999)}`;
+  await request(testApp).post('/v1/institutes/register').send({first_name:'Website',last_name:'Owner',email,phone,institute_name:`Website ${suffix}`,city:'Boston',state:'MA'}).expect(201);
+  const refs=await getRegistrationRefs(email);authIds.push(refs.authId);instituteIds.push(refs.instituteId);
+  const token=[...notices].reverse().find((notice)=>notice.authId===refs.authId)!.token;
+  const activated=await request(testApp).post('/v1/institutes/activate').send({token,password:'OwnerPassword123!'}).expect(200);
+  const access=activated.body.data.access_token as string;
+  await request(testApp).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization',`Bearer ${access}`).send({}).expect(200);
+  const headers={Authorization:`Bearer ${access}`};
+  const website=await request(testApp).post(`/v1/institutes/${refs.instituteId}/website/initialize`).set(headers).send({}).expect(201);
+  const websiteId=website.body.data.website.id as string;
+  const courseResponse=await request(testApp).post(`/v1/institutes/${refs.instituteId}/courses`).set(headers).send({name:`Course ${suffix}`,base_fee:99,branch_availability_type:'all'}).expect(201);
+  const courseId=courseResponse.body.data.course.id as string;
+  const courseProfile={short_description:'Public summary',description:'Marketing copy',eligibility:'Open',highlights:[],cover_asset_id:null,price_display_mode:'hidden',display_price:null,seo:{},is_visible:true,display_order:0};
+  const coursePath=`/v1/institutes/${refs.instituteId}/website/courses/${courseId}`;
+  const [upsertA,upsertB]=await Promise.all([request(testApp).put(coursePath).set(headers).send(courseProfile),request(testApp).put(coursePath).set(headers).send(courseProfile)]);
+  expect([upsertA.status,upsertB.status].every((status)=>status===200)).toBe(true);
+  expect(upsertA.body.data.id).toBe(upsertB.body.data.id);
+  const courseList=await request(testApp).get(`/v1/institutes/${refs.instituteId}/website/courses`).set(headers).expect(200);
+  expect(courseList.body.data.courses[0].course).not.toHaveProperty('base_fee');
+  const branchPath=`/v1/institutes/${refs.instituteId}/website/branches/${refs.mainBranchId}`;
+  await request(testApp).put(branchPath).set(headers).send({description:'Public branch',public_phone:null,public_email:null,whatsapp_number:null,opening_hours:{monday:{closed:false,open:'09:00',close:'17:00'}},maps_url:null,cover_asset_id:null,is_visible:true,display_order:0}).expect(200);
+  await request(testApp).post(`/v1/institutes/${refs.instituteId}/professors`).set(headers).send({member_id:refs.ownerMemberId,qualifications:'MSc',teaching_experience_months:24}).expect(201);
+  const profList=await request(testApp).get(`/v1/institutes/${refs.instituteId}/professors`).set(headers).expect(200);
+  const professorId=profList.body.data.professors[0].id as string;
+  const facultyPath=`/v1/institutes/${refs.instituteId}/website/faculty/${professorId}`;
+  const facultyBody={display_name:'Public Faculty',designation:'Professor',qualification:'MSc',experience_years:2,specializations:['Math'],biography:'',photo_asset_id:null,is_visible:true,display_order:0,consent_action:'confirm'};
+  await request(testApp).put(facultyPath).set(headers).send(facultyBody).expect(200);
+  await request(testApp).delete(`${facultyPath}/consent`).set(headers).expect(200);
+  const withdrawn=await request(testApp).get(facultyPath).set(headers).expect(200);
+  expect(withdrawn.body.data.profile.is_visible).toBe(false);
+  expect(withdrawn.body.data.profile.consent_withdrawn_at).toBeTruthy();
+  const config=await request(testApp).get(`/v1/institutes/${refs.instituteId}/website/configuration`).set(headers).expect(200);
+  const updated={...config.body.data.configuration,pages:config.body.data.configuration.pages.map((page:{type:string;sections:unknown[]})=>page.type==='home'?{...page,sections:page.sections.map((section:unknown)=>{const item=section as {type:string;course_ids?:string[]};return item.type==='featured_courses'?{...item,course_ids:[upsertA.body.data.id]}:section;})}:page)};
+  await request(testApp).put(`/v1/institutes/${refs.instituteId}/website/configuration`).set(headers).send({expected_revision:config.body.data.revision,configuration:updated}).expect(200);
+  await request(testApp).delete(`${coursePath}?expected_revision=${config.body.data.revision+1}`).set(headers).expect(409);
+  const current=await request(testApp).get(`/v1/institutes/${refs.instituteId}/website/configuration`).set(headers).expect(200);
+  const withoutCourse={...current.body.data.configuration,pages:current.body.data.configuration.pages.map((page:{type:string;sections:unknown[]})=>page.type==='home'?{...page,sections:page.sections.map((section:unknown)=>{const item=section as {type:string;course_ids?:string[]};return item.type==='featured_courses'?{...item,course_ids:[]}:section;})}:page)};
+  const saved=await request(testApp).put(`/v1/institutes/${refs.instituteId}/website/configuration`).set(headers).send({expected_revision:current.body.data.revision,configuration:withoutCourse}).expect(200);
+  await request(testApp).delete(`${coursePath}?expected_revision=${saved.body.data.revision}`).set(headers).expect(200);
+  const opCourse=await adminDb().from('academic_courses').select('id').eq('institute_id',refs.instituteId).eq('id',courseId).single();expect(opCourse.error).toBeNull();
+  const removedFaculty=await request(testApp).delete(`${facultyPath}?expected_revision=${saved.body.data.revision+1}`).set(headers).expect(200);expect(removedFaculty.body.data.consent_history_preserved).toBe(true);
+  const retained=await adminDb().from('website_faculty' as never).select('removed_at,consent_withdrawn_at').eq('website_id',websiteId).eq('professor_id',professorId).single();expect((retained.data as {removed_at:string|null;consent_withdrawn_at:string|null}|null)?.removed_at).toBeTruthy();expect((retained.data as {removed_at:string|null;consent_withdrawn_at:string|null}|null)?.consent_withdrawn_at).toBeTruthy();
+ });
+});

@@ -203,6 +203,11 @@ Student acquisition and admission enquiries.
 | guardian_phone     | TEXT        | Nullable                             |
 | source             | TEXT        |                                      |
 | source_details     | JSONB       | Default: {}                          |
+| website_id         | UUID        | Nullable, institute-aware FK → institute_websites.id |
+| website_attribution | JSONB      | Nullable, public website attribution allowlist |
+| contact_consent_at | TIMESTAMPTZ | Nullable, server generated |
+| privacy_acknowledged_at | TIMESTAMPTZ | Nullable, server generated |
+| privacy_policy_reference | TEXT  | Nullable, SHA-256 reference to published website privacy configuration |
 | assigned_member_id | UUID        | Nullable, FK → institute_members.id  |
 | message            | TEXT        | Nullable                             |
 | status             | TEXT        | Default: new                         |
@@ -236,10 +241,13 @@ Student acquisition and admission enquiries.
 - `(institute_id, student_id)`
 - `(institute_id, phone)`
 - `(institute_id, source, created_at)`
+- `(institute_id, website_id, created_at)` for website-linked enquiries
 
 Enquiries may exist without student profiles or confirmed course interests.
 
 Public website enquiries use this entity directly.
+
+WEB-BE-09 requires all website metadata fields to be present together for a website-linked enquiry; non-website and historical records retain null values. The composite `(institute_id, website_id)` FK prevents cross-tenant website attribution.
 
 ## 5. student_enquiry_courses
 

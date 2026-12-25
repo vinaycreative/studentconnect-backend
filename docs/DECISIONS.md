@@ -463,3 +463,104 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Decision:** Keep in-app delivery in the existing `institute_notifications` table. Emit relevant existing academic and financial lifecycle notifications from database triggers in the same transaction, using stable event keys and the existing per-student unique indexes. Resolve recipients from existing material/assignment targets, effective batch assignments, exam rosters, ranking entries, enrollments and fee agreements. Use generic messages that omit grades, amounts, payment references and private notes. Do not add announcement storage or reminder scheduling; no student-targeted announcement flow, background notification worker or approved reminder timing exists.
 - **Reason:** Reuse existing transactional and tenant-scoped infrastructure without adding another delivery system, while documenting the reliability limit that a database notification insert failure aborts its business transaction until an outbox/worker is approved.
 - **Affected files:** `supabase/migrations/20261222100000_sp_be_19_student_notification_events.sql`, `supabase/migrations/20261222110000_sp_be_19_notification_event_order_fix.sql`, `src/modules/academic/exam-attempts/student-notifications.routes.ts`, `tests/student-auth.integration.test.ts`, `tests/academic-materials.integration.test.ts`, `docs/api/academic-practice-notifications.md`, `docs/features/sp-be-19-student-notifications-events.md`, `docs/STATE.md`, `docs/CHANGELOG.md`
+
+### DEC-2026-048 — Website Foundation Identity and Lifecycle
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-01
+- **Decision:** Create one on-demand `institute_websites` row per institute, with a globally unique independent slug, JSONB draft and published configurations, explicit draft/published/unpublished intent, revision counters and immutable first-publication slug history. Initialize only a draft using the `modern` template and safe institute identity defaults. Reuse institute RBAC and `website.enabled` entitlement; preserve website data when entitlement is lost. Keep the configured default hostname derived from `WEBSITE_BASE_DOMAIN` without adding domain mappings or provider integration in this task.
+- **Reason:** Establish independent website identity and lifecycle state while preserving institute identity, tenant authorization and subscription boundaries for subsequent website tasks.
+- **Affected files:** `supabase/migrations/20261223120001_web_be_01_website_foundation.sql`, `supabase/migrations/20261223120002_web_be_01_website_integrity.sql`, `src/modules/websites/websites.routes.ts`, `src/config/env.ts`, `docs/database/06-communication-website.md`, `docs/api/websites.md`, `docs/features/web-be-01-website-foundation.md`
+
+### DEC-2026-049 — Website Draft Configuration Contract
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-02
+- **Decision:** Keep website configuration in the existing draft JSONB column and define schema version 2 through strict Zod contracts and a code-managed `modern` template registry. Normalize legacy version 1 drafts in memory, preserving valid identity, institute branding colors and contact values; persist the upgrade only on an accepted revision-checked full-document save. Use a conditional draft revision update for compare-and-swap. The general editor cannot write unverified profile references, non-null website assets, testimonial content, or deferred privacy/SEO controls.
+- **Reason:** Give CRM and public rendering clients one validated configuration contract without new tables, silent draft loss, cross-module reference exposure or overwriting concurrent edits.
+- **Affected files:** `src/modules/websites/website-configuration.schema.ts`, `src/modules/websites/website-configuration.routes.ts`, `src/modules/websites/websites.routes.ts`, `tests/web-be-02-website-configuration.unit.test.ts`, `docs/api/websites.md`, `docs/features/web-be-02-website-configuration.md`
+
+### DEC-2026-050 — Website Public Content Profiles
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-03
+- **Decision:** Add website-specific relational course, professor/faculty and branch profiles with same-institute composite foreign keys, unique website-to-operational relationships, hidden-by-default visibility and no operational writes. Store independent marketing pricing; never expose course base fees. Require explicit server-recorded faculty approval, allow permission-scoped consent withdrawal without subscription gating, and retain faculty consent history through soft removal. Keep profile selections in website draft JSONB and reject profile removal while selected, using a website-locked revision-incrementing RPC. Defer asset ownership FKs to WEB-BE-04.
+- **Reason:** Keep public marketing and consent configuration separate from operational records while protecting tenant integrity, concurrent draft edits and revocation evidence.
+- **Affected files:** `supabase/migrations/20261223120003_web_be_03_public_content_profiles.sql`, `supabase/migrations/20261223120004_web_be_03_faculty_profile_retention.sql`, `supabase/migrations/20261223120005_web_be_03_consent_withdrawal_rpc.sql`, `src/modules/websites/website-profiles.schema.ts`, `src/modules/websites/website-profiles.routes.ts`, `src/modules/websites/website-configuration.routes.ts`, `src/modules/websites/website-configuration.schema.ts`, `tests/web-be-03-public-content-profiles.unit.test.ts`, `docs/api/website-content-profiles.md`, `docs/features/web-be-03-public-content-profiles.md`
+
+### DEC-2026-051 — Website Media Storage and Delivery Boundary
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-04
+- **Decision:** Reuse `shared_files` and add a private `website-media-private` Supabase Storage bucket plus relational `website_assets` rows. Decode and re-encode JPEG/PNG/WebP uploads with `sharp`, normalize orientation, remove embedded metadata, cap inputs at 10 MiB/40 megapixels/8192 pixels per axis and output at 10 MiB/4096 pixels per axis. Keep storage objects private; authenticated preview URLs expire after 60 seconds. Preserve bytes on asset remove/revoke because `shared_files` is shared and no safe lifecycle deletes available file objects. Reject normal removal while referenced; explicit revocation suppresses access and survives entitlement loss. Serialize metadata updates and revocation with website draft writes. No anonymous media route is enabled; a service-role-only eligibility function requires exact published references and live profile/file/consent checks.
+- **Reason:** Reuse existing file metadata and storage credentials without exposing private academic files, avoid unsafe shared-file deletion, and keep public delivery fail-closed until publication/rendering tasks provide context.
+- **Affected files:** `supabase/migrations/20261223120006_web_be_04_website_media_management.sql`–`20261223120008_web_be_04_asset_metadata_atomicity.sql`, `src/modules/websites/website-assets.{schema,service,routes}.ts`, `src/modules/websites/website-configuration.{schema,routes}.ts`, `src/modules/websites/website-profiles.{schema,routes}.ts`, `tests/web-be-04-website-media.{unit,integration}.test.ts`, `docs/api/website-media.md`, `docs/features/web-be-04-website-media-management.md`
+
+### DEC-2026-052 — Website Achievement Eligibility and Testimonial Consent History
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-05
+- **Decision:** Extend BE-19 `student_achievements` with an explicit internal/external source distinction, nullable student and ranking references for external awards, manual verification metadata, and external achievement fields. Keep internal ranking behavior unchanged. Student-linked external achievements require BE-19 field-scoped consent; unknown date of birth follows guardian consent. Keep anonymous and student photo delivery disabled. Store testimonials and marketing copy in versioned website draft configuration; persist testimonial confirmation, invalidation, removal and withdrawal as append-only events because JSONB draft restoration could otherwise reinstate stale consent or visibility. Protect `draft_config` writes behind the RPC that canonicalizes consent metadata and revalidates achievement references.
+- **Reason:** Add genuine externally verified recognition and reversible testimonial editing while reusing the existing achievement model and website configuration. Consent remains effective across content revisions, draft replacement, removal and subscription loss.
+- **Affected files:** `supabase/migrations/20261223120009_web_be_05_achievements_testimonials_marketing.sql`–`20261223120011_web_be_05_configuration_write_guard.sql`, `src/modules/academic/achievements/`, `src/modules/websites/website-{achievements,testimonials,configuration}.*`, `tests/web-be-05-content.integration.test.ts`, `docs/api/website-achievements-testimonials.md`, `docs/features/web-be-05-achievements-testimonials-marketing.md`
+
+### DEC-2026-053 — Website Publication Snapshot and Live Safety Eligibility
+
+- **Date:** 2026-12-23
+- **Status:** Approved implementation of WEB-BE-06 scope
+- **Decision:** Reuse `institute_websites.published_config` for a versioned sanitized rendering snapshot and the existing website module for composition. Publish and unpublish through service-only transactions that lock the website, compare the draft revision, validate current institute/member/subscription/entitlement and selected relational content, and update lifecycle metadata atomically. Increment website draft revision on course/faculty/branch profile writes. Preserve first publication identity and slug lock across republishing and unpublishing. Resolve website availability from current publication status, institute status, subscription business-operation state, website entitlement and snapshot validity. Reuse current domain consent/asset lifecycle state and provide a tenant-scoped permanent emergency suppression record for content types without an existing revocation mechanism. Keep preview authenticated and private; future public delivery must re-check current eligibility.
+- **Reason:** Preserve separation of draft and published content, prevent stale or revoked content from being published or served, maintain concurrency safety without publication history or duplicate website state, and keep public delivery out of WEB-BE-06.
+- **Affected files:** `docs/DECISIONS.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/api/websites.md`, `docs/features/web-be-06-website-publication.md`, `supabase/migrations/20261223120012_web_be_06_publication_safety.sql`, `supabase/migrations/20261223120013_web_be_06_snapshot_eligibility.sql`, `supabase/migrations/20261223120014_web_be_06_publication_lint_cleanup.sql`, `src/modules/websites/`
+- **Supersedes:** None.
+
+### DEC-2026-054 — Website Domain Registry and Tenant Resolution
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-07
+- **Decision:** Derive default website hosts from the immutable-after-publication website slug and configured base domain. Store custom claims only in `website_domains`; allow one standalone host or the matching root and `www` pair. Normalize with Node IDNA plus `tldts` public-suffix parsing. Keep provider verification fields server controlled and fail closed until WEB-BE-11. Use exact hostname lookups and a query parameter for public resolution, never request host headers. Expire stale pending claims after 30 days on a subsequent request, release disconnected claims through a partial unique index, and require fresh challenges on reconnection.
+- **Reason:** Prevent tenant takeover, duplicate hostname records and domain-limit races while keeping public lookup independent of untrusted proxy headers and preserving the WEB-BE-06 availability boundary.
+- **Affected files:** `supabase/migrations/20261223120015_web_be_07_website_domains.sql`–`20261223120017_web_be_07_verification_challenge_uniqueness.sql`, `src/modules/websites/website-domains.{service,routes}.ts`, `src/config/env.ts`, `src/app.ts`, `tests/web-be-07-domain-{validation.unit,resolution.integration}.test.ts`, `docs/database/06-communication-website.md`, `docs/api/websites.md`, `docs/features/web-be-07-domain-registry.md`
+- **Supersedes:** The unimplemented `institute_website_domains` proposal in `docs/database/06-communication-website.md` §8.
+
+### DEC-2026-055 — Public Website Content Delivery
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-08
+- **Decision:** Serve public pages and course content only from the validated `institute_websites.published_config` snapshot. Recheck current website availability, effective primary hostname and profile, achievement, testimonial, consent, suppression and asset eligibility on every request through a service-only batched safety projection. Return explicit public allowlists with no internal identifiers and use no-store responses. Deliver media only through the backend from the existing private website bucket after exact published-reference, tenant, metadata, MIME and size checks; download a bounded object and recheck current revision and eligibility before returning it. Keep `/resolve` as the existing hostname-resolution endpoint and do not add tables or shared caches.
+- **Reason:** Expose published website content while preserving immediate revocation, tenant isolation and the separation between draft and public content.
+- **Affected files:** `supabase/migrations/20261223120018_web_be_08_public_content_safety_projection.sql`, `src/modules/websites/public-website.{service,routes}.ts`, `src/modules/websites/website-domains.{service,routes}.ts`, `src/modules/websites/website-composition.service.ts`, `src/modules/websites/website-publication.schema.ts`, `src/app.ts`, `tests/web-be-08-public-content.integration.test.ts`, `docs/api/public-websites.md`, `docs/features/web-be-08-public-website-content.md`
+
+### DEC-2026-056 — Website Enquiry Intake and Attribution
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-09
+- **Decision:** Reuse `student_enquiries`, `student_enquiry_courses`, and the existing public enquiry RPC for website intake. Add nullable website/attribution/consent metadata to `student_enquiries`, guarded by an institute-aware FK and an all-or-none metadata check. Resolve public course slugs and branch codes from the locked published website snapshot, then validate live eligibility and course/branch compatibility. Record contact and privacy consent timestamps on the server with a hash reference to published privacy configuration. Keep attribution immutable across replay/duplicate handling. Preserve the legacy public route contract while adding a database guard against website lifecycle bypass; leave institutes without initialized websites on the established legacy policy.
+- **Reason:** Integrate website submissions into the existing CRM lifecycle while retaining tenant boundaries, published-content trust, consent evidence and retry safety without a second lead system.
+- **Affected files:** `supabase/migrations/20261223120019_web_be_09_website_enquiry_intake.sql`–`20261223120021_web_be_09_published_course_branch_guard.sql`, `src/modules/websites/`, `src/modules/students/enquiries/`, `docs/api/public-websites.md`, `docs/features/web-be-09-public-enquiry-integration.md`, `docs/features/student-enquiry-management.md`
+- **Supersedes:** None.
+
+### DEC-2026-057 — Website SEO Snapshot and Sitemap Contracts
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-10
+- **Decision:** Store global and fixed-page SEO values in existing website configuration and course overrides in `website_courses.seo`; publish them only through the existing website snapshot transaction. Retain compatibility with the prior `mode: deferred` schema and use indexing enabled as the normalized default because no persisted indexing preference existed. Resolve canonicals dynamically from the current effective primary hostname and fixed published routes. Resolve metadata with documented published-content fallbacks and current eligible asset references. Return JSON sitemap data (not XML), omit `lastmod` without reliable route-level timestamps, and produce an empty inventory when indexing is disabled. Reuse existing public availability, asset safety and no-store behavior; add no tables or migration.
+- **Reason:** Complete SEO metadata and sitemap support without separate persistence, draft leakage, arbitrary canonical injection or stale domain and revocation behavior.
+- **Affected files:** `src/modules/websites/website-configuration.schema.ts`, `src/modules/websites/website-profiles.schema.ts`, `src/modules/websites/website-configuration.routes.ts`, `src/modules/websites/website-profiles.routes.ts`, `src/modules/websites/website-composition.service.ts`, `src/modules/websites/public-website.service.ts`, `src/modules/websites/public-website.routes.ts`, `tests/web-be-10-website-seo.unit.test.ts`, `tests/web-be-08-public-content.integration.test.ts`, `docs/api/`, `docs/features/web-be-10-website-seo.md`
+- **Supersedes:** None.
+
+### DEC-2026-058 — Shared Vercel Website Hostnames and Domain Lifecycle
+
+- **Date:** 2026-12-23
+- **Status:** Implemented locally under WEB-BE-11; production DNS and Vercel setup pending
+- **Decision:** Use one shared public website Vercel project and the single-level `{website_slug}.studentconnect.com` default hostname. The prior `{slug}.web.studentconnect.com` default is superseded for new host generation. Reserve platform slugs and keep root namespace and configured platform hostnames unavailable to institutes. Reuse `website_domains`; add only provider challenge/DNS snapshots, provider verification time, per-claim operation UUID, provider operation-pending and cleanup-pending fields. Require fresh StudentConnect TXT proof before adding a hostname to Vercel. Require exact configured project association, Vercel verification, provider routing evidence and bounded validated HTTPS/TLS before `active`. Disconnect disables local serving immediately and preserves hostname uniqueness until Vercel project-domain cleanup completes. Default wildcard domains are attached to the shared project once, never per website.
+- **Reason:** Keep tenants isolated across hostnames, prevent claiming a platform route or another tenant’s domain, and avoid stale provider operations restoring a disconnected/newer claim. Keep domain preference independent of website publication and leave production DNS under operator control.
+- **Affected files:** `supabase/migrations/20261223120022_web_be_11_vercel_domain_integration.sql`, `src/config/env.ts`, `src/modules/websites/website-domains.{service,routes}.ts`, `src/modules/websites/vercel-client.ts`, `src/modules/websites/domain-verification.service.ts`, `src/modules/websites/websites.routes.ts`, `docs/api/websites.md`, `docs/features/web-be-07-domain-registry.md`, `docs/features/web-be-11-vercel-domain-integration.md`, `docs/database/06-communication-website.md`
+- **Supersedes:** The previous nested default hostname in WEB-BE-07 and the hosting-provider-deferred assumption from WEB-BE-07. Historical records are retained.
+
+### DEC-2026-059 — Restricted Website Draft Preview Sessions
+
+- Website draft previews use 120-second single-use opaque launch tickets and fixed 10-minute opaque preview credentials. SHA-256 hashes only are persisted in the dedicated `website_preview_sessions` table; ticket consumption and credential hash insertion are atomic.
+- Preview credentials authorize only current saved-draft snapshot and referenced private website asset routes. They never act as CRM credentials. The existing CRM preview response and published public APIs remain unchanged.
+- Recheck the originating CRM login session, membership, permissions, institute status and website subscription/entitlement for each protected request. The website application owns a host-only HttpOnly cookie and configures iframe-compatible attributes when supported, with a first-party fallback.
+- Cleanup is opportunistic at ticket issuance; expiration enforcement is immediate and requires no background worker.
+- **Implemented by:** WEB-BE-13, migration `20261223120023_web_be_13_secure_website_preview_authorization.sql`.

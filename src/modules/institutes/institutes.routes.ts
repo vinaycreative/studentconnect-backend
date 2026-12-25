@@ -56,6 +56,7 @@ import { createProfessorsRouter } from './professors/index.js';
 import { createAdmissionDraftsRouter, createAdmissionsRouter, createAdjustmentsRouter, createBatchAllocationsRouter, createCollectionsRouter, createEnquiriesRouter, createFeesRouter, createStudentIdCardsRouter, createStudentsRouter, type StudentPortalAccessService } from '../students/index.js';
 import { createExpensesRouter } from '../finance/index.js';
 import { createLecturesRouter, createTimetablesRouter } from '../academic/timetables/index.js';
+import { websitesRouter } from '../websites/websites.routes.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
@@ -106,6 +107,7 @@ export interface InstitutesRouterOptions extends InstitutesServiceOptions {
 
 export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): Router => {
   const router = Router();
+  router.use('/:instituteId/website', websitesRouter);
   const authService =
     options.auth ??
     (options.sendActivation !== undefined || options.activationResendCooldownSeconds !== undefined
