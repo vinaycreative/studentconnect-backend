@@ -226,3 +226,7 @@ Google verification returns only the configured token needed for `<meta name="go
 ### Future Next.js integration
 
 The frontend must HTML-escape metadata values and generate the `<title>`, description, canonical `<link>`, Open Graph fields and `og:image` from these resolved responses. It should render `noindex,follow` for indexing-disabled published sites, the Google verification meta tag when present, and generate `/sitemap.xml` from the JSON sitemap inventory. The frontend may generate structured data from approved public organization/contact, branch and course projections; it must not fabricate ratings, awards, rankings, accreditation, fee offers or outcomes. Authenticated previews must remain private, no-store and noindex. Resolve hostnames before rendering, redirect secondary hosts to the effective primary host, and avoid shared page caching across website slugs or domains. Robots.txt generation remains a frontend responsibility and must not be used as access control.
+
+## Environment-aware primary URL
+
+Global website configuration includes `effective_primary_url` alongside `effective_primary_hostname`. The hostname remains the resolver identity; the URL is the backend-computed origin for links and CRM actions. In local development, a default site can resolve to `http://{slug}.localhost:3002`. Local websites are served with `noindex` metadata and a disallowing robots response. Production URLs use HTTPS and the configured public hostname.

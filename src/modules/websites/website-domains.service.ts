@@ -19,13 +19,26 @@ export interface NormalizedHostname {
   isWww: boolean;
 }
 
+export const defaultWebsiteDomainSuffix = (): string => {
+  const domain = normalizeConfigured(env.WEBSITE_BASE_DOMAIN)
+  return `${domain}${domain === 'localhost' && env.WEBSITE_PORT ? `:${env.WEBSITE_PORT}` : ''}`
+}
+
+export const defaultWebsiteUrl = (hostname: string): string => {
+  const domain = normalizeConfigured(env.WEBSITE_BASE_DOMAIN)
+  const isDefaultHostname = hostname.endsWith(`.${domain}`)
+  const protocol = isDefaultHostname ? env.WEBSITE_PROTOCOL : 'https'
+  const port = isDefaultHostname && env.WEBSITE_PORT ? `:${env.WEBSITE_PORT}` : ''
+  return `${protocol}://${hostname}${port}`
+}
+
 const normalizeConfigured = (value: string): string => {
   const ascii = domainToASCII(value.trim().replace(/\.$/, '').toLowerCase());
   if (!ascii || isIP(ascii)) throw new Error('Invalid configured domain');
   return ascii;
 };
 
-export const normalizeHostname = (input: unknown, options: { allowReserved?: boolean } = {}): NormalizedHostname => {
+export const normalizeHostname = (input: unknown, options: { allowReserved?: boolean; allowLocalDevelopmentHost?: boolean } = {}): NormalizedHostname => {
   if (typeof input !== 'string' || input.length > 300 || input.trim() !== input || !input) {
     throw new HostnameValidationError('Invalid hostname');
   }
@@ -38,6 +51,14 @@ export const normalizeHostname = (input: unknown, options: { allowReserved?: boo
   const labels = hostname.split('.');
   if (labels.some((label) => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))) {
     throw new HostnameValidationError('Invalid hostname');
+  }
+  const isLocalDevelopmentHost = env.NODE_ENV !== 'production' && env.WEBSITE_BASE_DOMAIN.toLowerCase() === 'localhost' && options.allowLocalDevelopmentHost === true && labels.length === 2 && labels[1] === 'localhost';
+  if (labels.includes('localhost') && !isLocalDevelopmentHost) throw new HostnameValidationError('Invalid hostname');
+  if (isLocalDevelopmentHost) {
+    const slug = labels[0]!;
+    if (!websiteSlugSchema.safeParse(slug).success) throw new HostnameValidationError('Invalid hostname');
+    if (!options.allowReserved && reservedWebsiteSlugs.has(slug)) throw new HostnameValidationError('Reserved hostname');
+    return { hostname, registrableDomain: 'localhost', isRoot: false, isWww: false };
   }
   const info = parse(hostname, { allowPrivateDomains: false, detectIp: true });
   if (info.isIp || info.isSpecialUse || !info.domain || !info.publicSuffix) throw new HostnameValidationError('Invalid hostname');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultWebsiteHostname, HostnameValidationError, isRootWwwPair, normalizeHostname, reservedWebsiteSlugs, websiteSlugSchema } from '../src/modules/websites/website-domains.service.js';
+import { env } from '../src/config/env.js';
+import { defaultWebsiteDomainSuffix, defaultWebsiteHostname, defaultWebsiteUrl, HostnameValidationError, isRootWwwPair, normalizeHostname, reservedWebsiteSlugs, websiteSlugSchema } from '../src/modules/websites/website-domains.service.js';
 
 describe('WEB-BE-07 hostname validation',()=>{
   it('normalizes case, trailing dots and IDNs to ASCII',()=>{
@@ -21,9 +22,22 @@ describe('WEB-BE-07 hostname validation',()=>{
     expect(normalizeHostname('studentconnect-example.com').hostname).toBe('studentconnect-example.com');
   });
   it('uses the single-level default hostname and reserves platform slugs independent of case',()=>{
-    expect(defaultWebsiteHostname('alpha')).toBe('alpha.studentconnect.com');
+    expect(defaultWebsiteHostname('alpha')).toBe(`alpha.${process.env.WEBSITE_BASE_DOMAIN ?? 'studentconnect.com'}`);
+    expect(defaultWebsiteDomainSuffix()).toBe(`${process.env.WEBSITE_BASE_DOMAIN ?? 'studentconnect.com'}${process.env.WEBSITE_BASE_DOMAIN === 'localhost' && process.env.WEBSITE_PORT ? `:${process.env.WEBSITE_PORT}` : ''}`);
+    expect(defaultWebsiteUrl(defaultWebsiteHostname('alpha'))).toBe(`${process.env.WEBSITE_PROTOCOL === 'http' ? 'http' : 'https'}://${defaultWebsiteHostname('alpha')}${process.env.WEBSITE_PORT ? `:${process.env.WEBSITE_PORT}` : ''}`);
     expect(websiteSlugSchema.safeParse('alpha').success).toBe(true);
     for(const slug of reservedWebsiteSlugs){expect(websiteSlugSchema.safeParse(slug.toUpperCase()).success).toBe(false);}
     expect(websiteSlugSchema.safeParse('alpha.studentconnect.com').success).toBe(false);
+  });
+  it('accepts only a valid one-label localhost tenant host in local development',()=>{
+    const mutableEnv=env as typeof env & {WEBSITE_BASE_DOMAIN:string};
+    const previous=mutableEnv.WEBSITE_BASE_DOMAIN;
+    mutableEnv.WEBSITE_BASE_DOMAIN='localhost';
+    try {
+      expect(normalizeHostname('bright.localhost',{allowReserved:true,allowLocalDevelopmentHost:true}).hostname).toBe('bright.localhost');
+      for(const hostname of ['localhost','nested.bright.localhost','bad_slug.localhost','api.localhost']){
+        expect(()=>normalizeHostname(hostname,{allowLocalDevelopmentHost:true})).toThrow(HostnameValidationError);
+      }
+    } finally { mutableEnv.WEBSITE_BASE_DOMAIN=previous; }
   });
 });

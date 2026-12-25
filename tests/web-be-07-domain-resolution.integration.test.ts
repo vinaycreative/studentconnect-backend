@@ -32,7 +32,7 @@ live('WEB-BE-07 public hostname resolution (local Supabase)',()=>{
     await request(testApp).post(`${base}/website/publish`).set(headers).send({expected_revision:1}).expect(200);
     const hostname=`${slug}.${env.WEBSITE_BASE_DOMAIN}`;
     const resolved=await request(testApp).get('/v1/public/websites/resolve').query({hostname}).set('Host','untrusted.invalid').expect(200);
-    expect(resolved.body.data).toEqual({slug,requested_hostname:hostname,primary_hostname:hostname,redirect_required:false});
+    expect(resolved.body.data).toEqual({slug,requested_hostname:hostname,primary_hostname:hostname,primary_url:env.WEBSITE_PROTOCOL+'://'+hostname+(env.WEBSITE_PORT?':'+env.WEBSITE_PORT:'') ,redirect_required:false});
     expect(JSON.stringify(resolved.body)).not.toContain(refs.instituteId);
     await request(testApp).get('/v1/public/websites/resolve').query({hostname:`nested.${hostname}`}).expect(404);
     await request(testApp).get('/v1/public/websites/resolve').query({hostname:`api.${env.WEBSITE_BASE_DOMAIN}`}).expect(404);

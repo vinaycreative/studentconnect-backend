@@ -40,7 +40,7 @@ const safeReferrer=(value:string|undefined):string|null=>{
 };
 async function validateAttributionHostname(hostname:string|undefined,context:Awaited<ReturnType<typeof loadPublicWebsiteContext>>):Promise<string|null>{
   if(!hostname)return null;
-  let normalized:string;try{normalized=normalizeHostname(hostname,{allowReserved:true}).hostname;}catch{throw new AppError(400,'INVALID_WEBSITE_HOSTNAME','Hostname is not valid for this website');}
+  let normalized:string;try{normalized=normalizeHostname(hostname,{allowReserved:true,allowLocalDevelopmentHost:true}).hostname;}catch{throw new AppError(400,'INVALID_WEBSITE_HOSTNAME','Hostname is not valid for this website');}
   if(normalized===defaultWebsiteHostname(context.slug))return normalized;
   const {data:domain,error}=await db().from('website_domains').select('hostname,status,ownership_verified_at,routing_verified_at,ssl_ready_at').eq('website_id',context.websiteId).eq('hostname',normalized).eq('status','active').maybeSingle();
   if(error)throw error;

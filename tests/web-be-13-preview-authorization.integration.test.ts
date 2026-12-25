@@ -47,7 +47,7 @@ live('WEB-BE-13 secure website preview sessions (local Supabase)', () => {
 
     await request(app).post(`${websitePath}/preview-sessions`).set(headers).send({ expected_revision: '1' }).expect(400);
     const first = await request(app).post(`${websitePath}/preview-sessions`).set(headers).send({ expected_revision: 1 }).expect(201);
-    expect(first.body.data).toMatchObject({ expires_in_seconds: 120, preview_origin: new URL(env.WEBSITE_PREVIEW_ORIGIN).origin });
+    expect(first.body.data).toMatchObject({ session_id: expect.any(String), expires_in_seconds: 120, preview_origin: new URL(env.WEBSITE_PREVIEW_ORIGIN).origin });
     expect(first.body.data.ticket).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const persisted = await admin().from('website_preview_sessions' as never).select('ticket_hash,credential_hash').eq('institute_id' as never, refs.instituteId);
     expect((persisted.data as Array<{ ticket_hash: string; credential_hash: string | null }>)[0]).toMatchObject({ ticket_hash: expect.stringMatching(/^[a-f0-9]{64}$/), credential_hash: null });

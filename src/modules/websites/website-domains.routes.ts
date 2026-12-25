@@ -10,7 +10,7 @@ import { requireInstituteContext } from '../../middleware/institute-context.midd
 import { requireInstitutePermission } from '../../middleware/institute-rbac.middleware.js';
 import { rateLimit } from '../../middleware/rate-limit.middleware.js';
 import { subscriptionsService } from '../platform/subscriptions/index.js';
-import { defaultWebsiteHostname, HostnameValidationError, normalizeHostname, reservedWebsiteSlugs, resolveEffectivePrimaryHostname } from './website-domains.service.js';
+import { defaultWebsiteDomainSuffix, defaultWebsiteHostname, defaultWebsiteUrl, HostnameValidationError, normalizeHostname, reservedWebsiteSlugs, resolveEffectivePrimaryHostname } from './website-domains.service.js';
 import { hasOwnershipTxtRecord, hasTxtRecordAt, httpsReady, ownershipRecordName } from './domain-verification.service.js';
 import { VercelProviderError, vercelClient, type VercelClient } from './vercel-client.js';
 
@@ -96,7 +96,8 @@ websiteDomainsRouter.get('/domains', ...listAuth, async(req,res)=>{
   const {data:rows,error}=await db().from('website_domains').select('*').eq('website_id',w.id).order('created_at',{ascending:true}); if(error)throw error;
   const domains=(rows??[]) as DomainRow[];const entitled=await customEntitled(req.instituteContext!.instituteId);
   const availability=await db().rpc('website_public_availability',{p_website_id:w.id});if(availability.error)throw availability.error;
-  res.json({data:{default_hostname:defaultWebsiteHostname(w.slug),configured_primary_hostname:domains.find((d)=>d.is_primary)?.hostname??null,effective_primary_hostname:effectivePrimary(w,domains,entitled),domains:domains.map((d)=>({id:d.id,hostname:d.hostname,registrable_domain:d.registrable_domain,status:d.status,is_primary:d.is_primary,verification_token:d.verification_token,verified:Boolean(d.ownership_verified_at),active:d.status==='active'&&Boolean(d.ownership_verified_at&&d.routing_verified_at&&d.ssl_ready_at),provider:safeProviderDetails(d),created_at:d.created_at,updated_at:d.updated_at,permitted_actions:{disconnect:d.status!=='disconnected'||d.provider_cleanup_pending,verify:d.status!=='disconnected'||d.provider_cleanup_pending}})),entitlement:{custom_domain_enabled:entitled},website_available:Boolean((availability.data as {available?:boolean})?.available)}});
+  const effectiveHostname=effectivePrimary(w,domains,entitled);
+  res.json({data:{default_domain_suffix:defaultWebsiteDomainSuffix(),default_hostname:defaultWebsiteHostname(w.slug),default_website_url:defaultWebsiteUrl(defaultWebsiteHostname(w.slug)),configured_primary_hostname:domains.find((d)=>d.is_primary)?.hostname??null,effective_primary_hostname:effectiveHostname,effective_primary_url:defaultWebsiteUrl(effectiveHostname),domains:domains.map((d)=>({id:d.id,hostname:d.hostname,registrable_domain:d.registrable_domain,status:d.status,is_primary:d.is_primary,verification_token:d.verification_token,verified:Boolean(d.ownership_verified_at),active:d.status==='active'&&Boolean(d.ownership_verified_at&&d.routing_verified_at&&d.ssl_ready_at),provider:safeProviderDetails(d),created_at:d.created_at,updated_at:d.updated_at,permitted_actions:{disconnect:d.status!=='disconnected'||d.provider_cleanup_pending,verify:d.status!=='disconnected'||d.provider_cleanup_pending}})),entitlement:{custom_domain_enabled:entitled},website_available:Boolean((availability.data as {available?:boolean})?.available)}});
 });
 websiteDomainsRouter.post('/domains', ...manageAuth, registrationLimit, async(req,res)=>{
   const parsed=registerSchema.safeParse(req.body);if(!parsed.success)throw new AppError(400,'WEBSITE_DOMAIN_INVALID','Provide a valid hostname');
@@ -185,7 +186,8 @@ websiteDomainsRouter.put('/domains/primary', ...manageAuth, async(req,res)=>{
   const instituteId=req.instituteContext!.instituteId;const w=await website(instituteId);
   if(parsed.data.domain_id!==null&&!await customEntitled(instituteId))throw new AppError(403,'WEBSITE_CUSTOM_DOMAIN_UNAVAILABLE','An active subscription with the custom domain entitlement is required');
   const result=await db().rpc('select_website_primary_domain',{p_website_id:w.id,p_actor_member_id:req.instituteContext!.memberId,p_domain_id:parsed.data.domain_id});if(result.error)mapRpc(result.error);
-  res.json({data:{configured_primary_hostname:(result.data as DomainRow|null)?.hostname??null,effective_primary_hostname:parsed.data.domain_id?(result.data as DomainRow).hostname:defaultWebsiteHostname(w.slug)}});
+  const effectiveHostname=parsed.data.domain_id?(result.data as DomainRow).hostname:defaultWebsiteHostname(w.slug);
+  res.json({data:{configured_primary_hostname:(result.data as DomainRow|null)?.hostname??null,effective_primary_hostname:effectiveHostname,effective_primary_url:defaultWebsiteUrl(effectiveHostname)}});
 });
 websiteDomainsRouter.delete('/domains/:domainId', ...manageAuth, async(req,res)=>{
   const w=await website(req.instituteContext!.instituteId);const existing=await db().from('website_domains').select('*').eq('website_id',w.id).eq('id',req.params.domainId).maybeSingle();if(existing.error)throw existing.error;if(!existing.data)throw new AppError(404,'WEBSITE_DOMAIN_NOT_FOUND','Website domain was not found');
@@ -214,7 +216,7 @@ export const websiteDomainsRouter=createWebsiteDomainsRouter();
 export const publicWebsiteResolutionRouter = Router();
 const resolverLimit=rateLimit({windowMs:60_000,max:120,getKey:(req)=>`website-resolve:${req.ip??'unknown'}`});
 publicWebsiteResolutionRouter.get('/resolve',resolverLimit,async(req,res)=>{
-  let requested;try{requested=normalizeHostname(req.query.hostname,{allowReserved:true}).hostname;}catch{throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');}
+  let requested;try{requested=normalizeHostname(req.query.hostname,{allowReserved:true,allowLocalDevelopmentHost:true}).hostname;}catch{throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');}
   const base=defaultWebsiteHostname('site').slice('site.'.length);
   type ResolvedWebsite = {id:string;slug:string;institute_id:string};
   let found: ResolvedWebsite|null=null;let isCustom=false;
@@ -230,5 +232,5 @@ publicWebsiteResolutionRouter.get('/resolve',resolverLimit,async(req,res)=>{
   const snapshot=await subscriptionsService.resolveEffectiveForInstitute(found.institute_id);const customEntitled=Boolean(snapshot?.entitlements.some((e)=>e.feature_key==='website.custom_domain'&&e.is_enabled));
   const primary=await resolveEffectivePrimaryHostname({websiteId:found.id,instituteId:found.institute_id,slug:found.slug});
   if(isCustom&&!customEntitled)throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
-  res.json({data:{slug:found.slug,requested_hostname:requested,primary_hostname:primary,redirect_required:requested!==primary}});
+  res.json({data:{slug:found.slug,requested_hostname:requested,primary_hostname:primary,primary_url:defaultWebsiteUrl(primary),redirect_required:requested!==primary}});
 });

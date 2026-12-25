@@ -17,7 +17,7 @@ import { websiteTestimonialsRouter } from './website-testimonials.routes.js';
 import { websitePublicationRouter } from './website-publication.routes.js';
 import { websiteDomainsRouter } from './website-domains.routes.js';
 import { websitePreviewManagementRouter } from './website-preview-sessions.routes.js';
-import { defaultWebsiteHostname, reservedWebsiteSlugs, websiteSlugSchema } from './website-domains.service.js';
+import { defaultWebsiteDomainSuffix, defaultWebsiteHostname, defaultWebsiteUrl, reservedWebsiteSlugs, websiteSlugSchema } from './website-domains.service.js';
 export { websiteSlugSchema };
 
 const slugInput = websiteSlugSchema;
@@ -27,7 +27,7 @@ type WebsiteDb = SupabaseClient;
 const dbFor = (token:string): WebsiteDb => userDb(token) as unknown as WebsiteDb;
 const table = (db:WebsiteDb) => db.from('institute_websites');
 const host = (slug:string) => defaultWebsiteHostname(slug);
-const overview = (row:WebsiteRow) => ({ id:row.id, slug:row.slug, status:row.status, default_hostname:host(row.slug), draft_revision:row.draft_revision, published_revision:row.published_revision, first_published_at:row.first_published_at, published_at:row.published_at, unpublished_at:row.unpublished_at, has_unpublished_changes:row.published_revision!==null&&row.draft_revision>row.published_revision });
+const overview = (row:WebsiteRow) => ({ id:row.id, slug:row.slug, status:row.status, default_hostname:host(row.slug), default_website_url:defaultWebsiteUrl(host(row.slug)), draft_revision:row.draft_revision, published_revision:row.published_revision, first_published_at:row.first_published_at, published_at:row.published_at, unpublished_at:row.unpublished_at, has_unpublished_changes:row.published_revision!==null&&row.draft_revision>row.published_revision });
 
 export const websitesRouter = Router({ mergeParams:true });
 websitesRouter.use(websiteConfigurationRouter);
@@ -55,7 +55,7 @@ websitesRouter.get('/', ...auth, requireInstitutePermission('website.read'), asy
   else if(!entitlementEnabled)availabilityReason='website_entitlement_disabled';
   else if(!data.published_config||typeof data.published_config!=='object'||(data.published_config as {snapshot_schema_version?:unknown}).snapshot_schema_version!==1)availabilityReason='published_snapshot_invalid';
   const hasPermission=(permission:string)=>req.instituteRbac?.isOwner===true||Boolean(req.instituteRbac?.permissions.includes(permission));
-  res.json({data:{configured:Boolean(data),website:data ? overview(data as WebsiteRow) : null,entitlement:{enabled:entitlementEnabled,subscription_status:snapshot?.subscription_status ?? 'unsubscribed'},effective_availability:{available:availabilityReason===null,reason:availabilityReason},permitted_actions:{initialize:!data&&managementAvailable&&hasPermission('website.manage'),manage_identity:Boolean(data)&&managementAvailable&&hasPermission('website.manage'),preview:Boolean(data)&&managementAvailable&&hasPermission('website.preview')&&hasPermission('website.content.read'),publish:Boolean(data)&&managementAvailable&&hasPermission('website.publish')&&hasPermission('website.content.read'),unpublish:Boolean(data)&&data?.status==='published'&&hasPermission('website.unpublish'),revoke_content:Boolean(data)&&hasPermission('website.content.revoke')}}});
+  res.json({data:{configured:Boolean(data),default_domain_suffix:defaultWebsiteDomainSuffix(),website:data ? overview(data as WebsiteRow) : null,entitlement:{enabled:entitlementEnabled,subscription_status:snapshot?.subscription_status ?? 'unsubscribed'},effective_availability:{available:availabilityReason===null,reason:availabilityReason},permitted_actions:{initialize:!data&&managementAvailable&&hasPermission('website.manage'),manage_identity:Boolean(data)&&managementAvailable&&hasPermission('website.manage'),preview:Boolean(data)&&managementAvailable&&hasPermission('website.preview')&&hasPermission('website.content.read'),publish:Boolean(data)&&managementAvailable&&hasPermission('website.publish')&&hasPermission('website.content.read'),unpublish:Boolean(data)&&data?.status==='published'&&hasPermission('website.unpublish'),revoke_content:Boolean(data)&&hasPermission('website.content.revoke')}}});
 });
 websitesRouter.post('/initialize', ...auth, requireActiveSubscription, requireFeatureEntitlement('website.enabled'), requireInstitutePermission('website.manage'), async (req,res) => {
   const parsed=bodySchema.safeParse(req.body); if(!parsed.success) throw new AppError(400,'VALIDATION_ERROR','Invalid website slug');

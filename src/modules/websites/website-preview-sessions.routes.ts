@@ -78,9 +78,9 @@ managementRouter.post('/preview-sessions', ...auth, issueLimit, requireInstitute
   await db().from('website_preview_sessions').delete().eq('institute_id', instituteId).or(`and(ticket_expires_at.lt.${new Date(Date.now() - 86_400_000).toISOString()},ticket_consumed_at.is.null),and(preview_expires_at.lt.${new Date(Date.now() - 86_400_000).toISOString()},preview_expires_at.not.is.null),and(revoked_at.lt.${new Date(Date.now() - 86_400_000).toISOString()},revoked_at.not.is.null)`);
   const ticket = opaque();
   const expiresAt = new Date(Date.now() + 120_000).toISOString();
-  const { error } = await db().from('website_preview_sessions').insert({ institute_id: instituteId, website_id: website.data.id, member_id: req.instituteContext!.memberId, crm_auth_session_id: req.instituteAuth!.sessionId, ticket_hash: hash(ticket), ticket_expires_at: expiresAt });
+  const { data: session, error } = await db().from('website_preview_sessions').insert({ institute_id: instituteId, website_id: website.data.id, member_id: req.instituteContext!.memberId, crm_auth_session_id: req.instituteAuth!.sessionId, ticket_hash: hash(ticket), ticket_expires_at: expiresAt }).select('id').single();
   if (error) throw error;
-  res.status(201).json({ data: { ticket, expires_in_seconds: 120, preview_origin: new URL(env.WEBSITE_PREVIEW_ORIGIN).origin } });
+  res.status(201).json({ data: { session_id: session.id, ticket, expires_in_seconds: 120, preview_origin: new URL(env.WEBSITE_PREVIEW_ORIGIN).origin } });
 });
 
 router.post('/exchange', exchangeLimit, async (req, res) => {

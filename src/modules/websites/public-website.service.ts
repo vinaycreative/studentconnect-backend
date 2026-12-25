@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { adminDb } from '../../config/db.js';
 import { AppError } from '../../middleware/error.middleware.js';
 import { websiteSnapshotSchema, type WebsiteSnapshot } from './website-publication.schema.js';
-import { resolveEffectivePrimaryHostname } from './website-domains.service.js';
+import { defaultWebsiteUrl, resolveEffectivePrimaryHostname } from './website-domains.service.js';
 import { WEBSITE_MEDIA_BUCKET, WEBSITE_MEDIA_MAX_BYTES } from './website-assets.service.js';
 
 type Db=SupabaseClient;
@@ -107,7 +107,7 @@ export function projectPublicPage(context:PublicWebsiteContext,pageType:string){
 }
 const pageLabels:Record<string,string>={home:'Home',about:'About',courses:'Courses',faculty:'Faculty',achievements:'Achievements',contact:'Contact'};
 const routeForPage=(pageType:string)=>pageType==='home'?'/':`/${pageType}`;
-const absoluteCanonical=(context:PublicWebsiteContext,path:string)=>`https://${context.primaryHostname}${path}`;
+const absoluteCanonical=(context:PublicWebsiteContext,path:string)=>`${defaultWebsiteUrl(context.primaryHostname)}${path}`;
 const seoPlain=(value:unknown)=>typeof value==='string'&&value.trim()&&!/<\s*\/?\s*[a-z][^>]*>/i.test(value)?value.trim():null;
 const seoDirective=(context:PublicWebsiteContext)=>context.snapshot.seo.indexing_enabled===false?'noindex,follow':'index,follow';
 const configuredPageSeo=(context:PublicWebsiteContext,pageType:string)=>{
@@ -167,7 +167,7 @@ export function buildPublicWebsiteSitemap(context:PublicWebsiteContext){
 }
 export function projectGlobalWebsite(context:PublicWebsiteContext){
   const snapshot=context.snapshot;const pageTypes=new Set(snapshot.pages.filter((page)=>page.enabled).map((page)=>page.type));
- return{slug:context.slug,content_revision:context.publishedRevision,template:snapshot.template,branding:{display_name:snapshot.branding.display_name,logo_url:safeAssetUrl(context,snapshot.branding.logo_asset_id),logo_alt_text:safeAssetAlt(context,snapshot.branding.logo_asset_id),favicon_url:safeAssetUrl(context,snapshot.branding.favicon_asset_id),favicon_alt_text:safeAssetAlt(context,snapshot.branding.favicon_asset_id)},appearance:snapshot.appearance,header:snapshot.header,navigation:snapshot.effective_navigation.filter((item)=>pageTypes.has(item.page)),footer:snapshot.footer,contact:snapshot.contact,lead_generation:snapshot.lead_generation,privacy:snapshot.privacy,seo:resolveGlobalWebsiteSeo(context),effective_primary_hostname:context.primaryHostname};
+ return{slug:context.slug,content_revision:context.publishedRevision,template:snapshot.template,branding:{display_name:snapshot.branding.display_name,logo_url:safeAssetUrl(context,snapshot.branding.logo_asset_id),logo_alt_text:safeAssetAlt(context,snapshot.branding.logo_asset_id),favicon_url:safeAssetUrl(context,snapshot.branding.favicon_asset_id),favicon_alt_text:safeAssetAlt(context,snapshot.branding.favicon_asset_id)},appearance:snapshot.appearance,header:snapshot.header,navigation:snapshot.effective_navigation.filter((item)=>pageTypes.has(item.page)),footer:snapshot.footer,contact:snapshot.contact,lead_generation:snapshot.lead_generation,privacy:snapshot.privacy,seo:resolveGlobalWebsiteSeo(context),effective_primary_hostname:context.primaryHostname,effective_primary_url:defaultWebsiteUrl(context.primaryHostname)};
 }
 export function listPublicCourses(context:PublicWebsiteContext,query:{limit:number;offset:number;search?:string;branchCode?:string}){
   if(!enabledPage(context,'courses'))throw new AppError(404,'PUBLIC_PAGE_NOT_FOUND','Page not found');

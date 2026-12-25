@@ -1,4 +1,6 @@
 import { existsSync } from "node:fs"
+import { isIP } from "node:net"
+import { domainToASCII } from "node:url"
 import { z } from "zod"
 
 const optionalHttpUrl = z
@@ -38,6 +40,38 @@ const smtpFromSchema = z.preprocess(
   z.string().min(1).default("StudentConnect <no-reply@studentconnect.local>"),
 )
 
+const websitePortSchema = z.preprocess(
+  (value) => (value === "" || value === undefined ? undefined : value),
+  z.coerce.number().int().min(1).max(65535).optional(),
+)
+
+const configuredHostname = (raw: string): string | null => {
+  if (!raw || raw.trim() !== raw || /[\s/:?#*@\\]/.test(raw)) return null
+  const candidate = domainToASCII(raw.toLowerCase().replace(/\.$/, ""))
+  if (!candidate || isIP(candidate) !== 0) return null
+  const labels = candidate.split(".")
+  if (labels.some((label) => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))) return null
+  return candidate
+}
+
+const websiteBaseDomainSchema = z.string().trim().min(1).transform((raw, context) => {
+  const candidate = configuredHostname(raw)
+  if (!candidate || (candidate !== "localhost" && !candidate.includes("."))) {
+    context.addIssue({ code: "custom", message: "must be a hostname without protocol or port" })
+    return z.NEVER
+  }
+  return candidate
+})
+
+const reservedWebsiteDomainsSchema = z.string().default("crm.studentconnect.com,student.studentconnect.com,api.studentconnect.com").transform((raw, context) => {
+  const domains = raw.split(",").map((value) => value.trim()).filter(Boolean).map(configuredHostname)
+  if (domains.some((value) => value === null)) {
+    context.addIssue({ code: "custom", message: "must contain comma-separated hostnames without protocol or port" })
+    return z.NEVER
+  }
+  return domains.join(",")
+})
+
 // Load local .env automatically when runtime variables are not already injected (e.g. local dev/tests).
 // Guard against missing optional env overrides in CI/test assertions without overwriting provided values.
 if (
@@ -56,12 +90,14 @@ const schema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
   CORS_ORIGINS: z.string().default(""),
-  WEBSITE_BASE_DOMAIN: z.string().min(1).default("studentconnect.com"),
+  WEBSITE_BASE_DOMAIN: websiteBaseDomainSchema.default("studentconnect.com"),
+  WEBSITE_PROTOCOL: z.enum(["http", "https"]).default("https"),
+  WEBSITE_PORT: websitePortSchema,
   WEBSITE_PREVIEW_ORIGIN: z.string().url().refine((value) => {
     const url = new URL(value)
     return !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash
   }, "must be an origin without credentials, path, query or fragment").default("http://localhost:3002"),
-  WEBSITE_RESERVED_DOMAINS: z.string().default("crm.studentconnect.com,student.studentconnect.com,api.studentconnect.com"),
+  WEBSITE_RESERVED_DOMAINS: reservedWebsiteDomainsSchema,
   VERCEL_API_TOKEN: optionalTrimmedString,
   VERCEL_TEAM_ID: optionalTrimmedString,
   VERCEL_WEBSITE_PROJECT_ID: optionalTrimmedString,
@@ -123,6 +159,29 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data
+
+const baseDomain = env.WEBSITE_BASE_DOMAIN
+if (env.NODE_ENV === "production") {
+  if (env.WEBSITE_PROTOCOL !== "https") {
+    throw new Error("WEBSITE_PROTOCOL must be https in production")
+  }
+  if (env.WEBSITE_PORT !== undefined) {
+    throw new Error("WEBSITE_PORT must not be set in production")
+  }
+  if (baseDomain === "localhost" || baseDomain.endsWith(".localhost")) {
+    throw new Error("WEBSITE_BASE_DOMAIN must be a public hostname in production")
+  }
+} else if (baseDomain === "localhost" && env.WEBSITE_PROTOCOL !== "http") {
+  throw new Error("WEBSITE_PROTOCOL must be http for localhost development")
+} else if (baseDomain === "localhost" && env.WEBSITE_PORT === undefined) {
+  throw new Error("WEBSITE_PORT is required when WEBSITE_BASE_DOMAIN is localhost")
+}
+if (env.NODE_ENV !== "production") {
+  const previewUrl = new URL(env.WEBSITE_PREVIEW_ORIGIN)
+  if (previewUrl.protocol === "http:" && !["localhost", "127.0.0.1"].includes(previewUrl.hostname)) {
+    throw new Error("WEBSITE_PREVIEW_ORIGIN may use HTTP only on localhost in development")
+  }
+}
 
 if (env.NODE_ENV === "production" && new URL(env.WEBSITE_PREVIEW_ORIGIN).protocol !== "https:") {
   throw new Error("WEBSITE_PREVIEW_ORIGIN must use HTTPS in production")

@@ -67,3 +67,7 @@ Continue CRM Website Management Frontend integration against WEB-BE-01–WEB-BE-
 Update this document after each completed task.
 
 Keep only current progress, active blockers and the next actionable task. Historical changes belong in `CHANGELOG.md`.
+
+## M05-ENV-01 update
+
+Environment-aware website URL configuration is implemented on `feat/websites`: local `.localhost` defaults, production HTTPS validation, and backend-authoritative default/effective URL response fields. Backend typecheck, lint, and build pass. Local Supabase was not reset. See `docs/features/m05-env-01-environment-aware-website-configuration.md`.

@@ -2,7 +2,7 @@
 
 ## WEB-BE-13 secure draft preview
 
-- `POST /v1/institutes/:instituteId/website/preview-sessions` requires an institute access token, `website.read`, `website.preview`, `website.content.read`, active subscription and `website.enabled`. Body: `{ "expected_revision": 12 }`. A stale saved draft returns `409 WEBSITE_DRAFT_REVISION_CONFLICT`. Success returns a cryptographically random one-use `ticket`, `expires_in_seconds: 120`, and the server-configured `preview_origin`. Ticket values are never stored or logged; only their SHA-256 hashes are stored.
+- `POST /v1/institutes/:instituteId/website/preview-sessions` requires an institute access token, `website.read`, `website.preview`, `website.content.read`, active subscription and `website.enabled`. Body: `{ "expected_revision": 12 }`. A stale saved draft returns `409 WEBSITE_DRAFT_REVISION_CONFLICT`. Success returns the revocable `session_id`, a cryptographically random one-use `ticket`, `expires_in_seconds: 120`, and the server-configured `preview_origin`. Ticket values are never stored or logged; only their SHA-256 hashes are stored.
 - `POST /v1/public/website-previews/exchange` accepts `{ "ticket": "..." }` and returns a 256-bit `preview_credential` plus `expires_in_seconds: 600`. Tickets are consumed atomically; expired and replayed tickets return the same generic `401 WEBSITE_PREVIEW_TICKET_INVALID` response. Exchange rechecks the originating CRM login session, current member, permission, institute and website eligibility.
 - `GET /v1/public/website-previews/current` requires `Authorization: Bearer <preview_credential>`. It returns the latest saved draft snapshot, the actual `draft_revision`, validation messages, and `asset_url_template`. Unsaved CRM editor values are never included. The endpoint does not return signed storage URLs.
 - `GET /v1/public/website-previews/assets/:assetId` uses the same bearer credential and streams only an asset currently referenced by the authorized composed snapshot. It rechecks the website asset row, private shared-file metadata and storage object on each request. Unreferenced, revoked, cross-tenant or incompatible/private academic files return `404 WEBSITE_PREVIEW_ASSET_NOT_FOUND`.
@@ -180,3 +180,11 @@ Management overview reports `effective_availability` based on published status, 
 WEB-BE-08 must use tenant-aware cache keys, snapshot revision and effective availability, and apply live safety checks or verified invalidation before serving content. It must account for immediate profile/consent/achievement/asset revocation and must not place authenticated preview content in public caches. There is no anonymous website or media delivery in WEB-BE-06. Existing public enquiry routes are unchanged and remain governed by their existing subscription/entitlement checks.
 
 Lifecycle errors also include `INSTITUTE_UNAVAILABLE` (403), `WEBSITE_ENTITLEMENT_UNAVAILABLE` (403), `WEBSITE_CONTENT_BECAME_INELIGIBLE` (409), `WEBSITE_PROFILE_BECAME_INELIGIBLE` (409), `WEBSITE_SNAPSHOT_INVALID` (400), and `WEBSITE_REVOCATION_INVALID` (400).
+
+## M05-ENV-01 — environment-aware website addresses
+
+Website overview and domain summaries include `default_domain_suffix` and `default_website_url`; domain summaries also include `effective_primary_url`. These values come from backend environment configuration and are the source for the CRM slug suffix, visit, and copy actions. Primary-domain mutation responses also return the resulting `effective_primary_url`.
+
+Configure `WEBSITE_BASE_DOMAIN` as a bare hostname. For local development, use `WEBSITE_BASE_DOMAIN=localhost`, `WEBSITE_PROTOCOL=http`, and `WEBSITE_PORT=3002`; the default website address is `http://{slug}.localhost:3002` and the slug suffix is `.localhost:3002`. Only one valid, non-reserved slug label is accepted. Production requires a public base domain, HTTPS, and no website port. `WEBSITE_PREVIEW_ORIGIN` remains a separate origin setting for the local website application (for example, `http://localhost:3002`).
+
+Default hostname resolution does not require Vercel credentials. Missing Vercel configuration only disables custom-domain management.
