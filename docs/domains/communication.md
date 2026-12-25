@@ -1,7 +1,7 @@
 # Communication Domain
 
-**Version:** 1.0
-**Status:** Approved business requirements
+**Version:** 1.1
+**Status:** Approved scope; commercial and provider policies pending confirmation
 **Database:** `../database/06-communication-website.md`
 
 ## Purpose
@@ -19,20 +19,19 @@ Announcements, recipient notifications and external deliveries have independent 
 
 Communication must remain isolated within the applicable institute.
 
-Examination notifications use recipient-specific `institute_notifications` rows with stable event keys. Publication notifications are created transactionally from the frozen examination eligibility roster; duplicate event retries are ignored. Student read state is stored only in `read_at`. BE-17 currently covers in-app publication and official result publication events; reminders, rescheduling and cancellation delivery depend on lifecycle/scheduling support and remain pending.
+Existing student notifications use recipient-specific `institute_notifications` rows and stable event keys. Preserve current Student Portal routes and event keys. New event paths capture an outbox event in the business transaction; workers create notifications and external deliveries after commit. Existing trigger-based notification paths remain implemented until individually migrated.
 
 ## 2. Communication Channels
 
-### Initial channels
+### Milestone 06 channels
 
 - In-app notifications.
 - Email.
 
-### Extended channels
-
 - WhatsApp.
 - SMS.
-- Push notifications.
+
+Push notifications are outside Milestone 06.
 
 Institutes may configure available communication channels according to their subscription entitlements.
 
@@ -52,12 +51,12 @@ External communication providers must not determine core business behavior.
 - Draft
 - Scheduled
 - Published
-- Cancelled
+- Withdrawn
 - Archived
 
 Draft announcements must not be visible to recipients.
 
-Cancelling an announcement must not erase previously completed external deliveries.
+Published content is immutable. Withdrawal preserves completed delivery history; corrections create a new linked publication. Resolve and deduplicate eligible recipients at publication time and persist that resolved audience.
 
 ## 4. Audience Targeting
 
@@ -165,12 +164,16 @@ Communication preferences must not bypass subscription entitlements or authoriza
 
 - Pending
 - Processing
+- Retry wait
+- Uncertain
 - Sent
 - Delivered
 - Failed
 - Cancelled
 
 Sent and delivered represent different states. Delivery confirmation depends on the communication provider's supported capabilities.
+
+Do not claim exactly-once external delivery. An ambiguous provider response remains uncertain until callback or reconciliation evidence establishes the result. No automatic provider failover is used.
 
 An external delivery failure must not remove the corresponding in-app notification.
 
@@ -208,13 +211,8 @@ Background processing follows the approved shared infrastructure architecture.
 
 ## 14. Pending Decisions
 
-- Email and extended communication providers.
-- Default reminder intervals and frequency limits.
-- Guardian contact verification and communication consent.
-- Essential versus optional notification categories.
-- Notification and delivery history retention.
-- Published announcement correction and withdrawal behavior.
-- External delivery retry and failure policies.
-- Communication usage limit measurement.
+Recommended defaults, pending final product-owner confirmation: INR-denominated prepaid service credits; exact integer monetary accounting; monthly per-channel allowance reset in institute timezone without rollover; allowance before credits; no negative spendable balance; atomic bulk funding reservation; insufficient automated paid channels are skipped and recorded; institute-owned provider sends do not consume StudentConnect credits; uncertain outcomes require reconciliation; no automatic failover; 9 PM–8 AM configurable quiet hours; simulated local delivery; authentication email remains independent; no guardian accounts; guardian targeting is consent-aware.
+
+Production activation dependencies include provider approvals and verified capabilities/pricing, credential-key operations, Razorpay production configuration, consent/compliance requirements, and approved tax/refund/retention policies. These do not block unrelated foundation implementation; affected live delivery and financial operations remain disabled until their prerequisites are satisfied.
 
 Resolve applicable pending decisions before implementing affected operations. Do not introduce additional communication channels or providers without explicit approval.

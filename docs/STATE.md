@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 05 — Institute Landing Page & Public Website.
+Milestone 06 — Communication architecture finalized for product-owner confirmation; implementation not started.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-13 — Secure Website Preview Authorization & Asset Access is implemented on `feat/web-be-13-secure-preview-authorization`, based on and targeting `feat/websites`. Added a 120-second one-use ticket and atomic exchange, fixed 10-minute preview credentials, current authorization/eligibility rechecks, latest saved-draft snapshots, protected private asset streaming, explicit revocation, `WEBSITE_PREVIEW_ORIGIN`, migration `20261223120023`, and frontend/API/database handoff documentation. Applied the migration locally without reset or remote operations. Full suite: 85 files / 282 tests passed; the final focused preview integration rerun also passed with successful private asset streaming and expiry/eligibility assertions. Typecheck, lint, build and local database lint pass. Database lint reports existing warnings in unrelated functions and none in WEB-BE-13. The feature branch is not committed or merged.
+M06 communication architecture documentation synchronized under proposed DEC-2026-060. No physical schema, worker, provider credentials, or communication APIs are implemented. Next: resolve final product defaults and implementation/production gates, then start BE-01 with an approved local PostgreSQL outbox and delivery-worker foundation.
 
 ## Pending
 
@@ -49,13 +49,13 @@ WEB-BE-13 — Secure Website Preview Authorization & Asset Access is implemented
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- External email/SMS provider integration for activation/verification/invitation delivery and platform account invitation/recovery.
+- M06 physical implementation has not started. External provider approvals, credential-key operations, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Continue CRM Website Management Frontend integration against WEB-BE-01–WEB-BE-13, including the restricted preview cookie and asset-stream contract. Keep `dev` untouched until website work is finished.
+After final product-owner confirmation of M06 defaults and foundation implementation authorization, begin BE-01 for local PostgreSQL outbox and delivery-worker foundations. Keep real provider credentials and live delivery disabled until security/provider gates are met.
 
 ## Blockers
 

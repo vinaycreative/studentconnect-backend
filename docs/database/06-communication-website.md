@@ -1,8 +1,8 @@
 # Communication & Website Schema
 
-**Version:** 1.0
-**Status:** Approved logical schema
-**Tables:** 8
+**Version:** 1.1
+**Status:** Approved logical schema; Milestone 06 physical schema not implemented
+**Tables:** Website logical tables plus Milestone 06 communication structures (see finalization addendum)
 **Business requirements:** [Communication](../domains/communication.md), [Website](../domains/website.md)
 **Standards:** [Database Standards](./STANDARDS.md)
 
@@ -802,17 +802,16 @@ Apply applicable constraints, indexes and RLS policies according to the approved
 
 ### Communication
 
-- Final audience type names and semantics.
-- Notification type and event-key conventions.
-- Email and extended communication providers.
-- Large-audience publication snapshot mechanism.
-- Guardian contact verification and consent.
-- Essential versus optional communication categories.
-- Reminder schedules, frequency limits and deduplication.
-- Delivery retry, worker coordination and provider reconciliation.
-- Published announcement correction and cancellation behavior.
-- Notification and delivery retention.
-- Exact communication quota measurement.
+The Milestone 06 architecture direction is recorded in DEC-2026-060 and `docs/features/m06-communication-architecture.md`. The following implementation and production-activation dependencies remain pending; this schema remains logical and no physical communication migrations have been created:
+
+- Provider account approval, supported sender/template/callback capabilities, regional restrictions, and verified provider pricing/billable units.
+- Dedicated credential encryption key provisioning, rotation, recovery and access operations.
+- Consent/legal basis, opt-out and suppression retention requirements.
+- Tax, refund, chargeback, purchase reconciliation and financial record policies.
+- Communication content, audience and delivery-history retention.
+- Hosted pg_cron limits and worker deployment/monitoring operations.
+
+Recommended product defaults are documented in DEC-2026-060 as pending final product-owner confirmation. Provider approvals and commercial/compliance policies block affected live delivery and billing only, not unrelated foundation development.
 
 ### Website
 
@@ -830,3 +829,61 @@ Apply applicable constraints, indexes and RLS policies according to the approved
 - Publication metadata and audit requirements.
 
 Proposed enumerations, JSONB contracts, uniqueness mechanisms and unresolved publication policies require confirmation before affected migrations or operations are implemented.
+
+## Milestone 06 architecture finalization addendum
+
+This addendum supersedes Part A's earlier logical communication table sketches where they conflict. It is a **proposed logical design**, not implemented schema. Existing `institute_notifications` remains the Student Portal record and read-state contract; current event keys and APIs are preserved.
+
+### Reused and extended structures
+
+- Reuse existing institutes, branches, students, members, enrollments, guardian contact JSON, academic/finance/enquiry/website records, subscription plans and entitlements.
+- Reuse `institute_notifications`; add only nullable tenant-safe `announcement_id` linkage if needed. Do not put delivery status on it.
+- Extend student/member preference JSON using a validated versioned contract. Consent is never inferred from contact presence or existing arbitrary preference JSON.
+- `shared_outbox_events` remains specified in `07-platform.md`; business updates and outbox insertion share a transaction. It is not a manual-send parent record.
+
+### Proposed Milestone 06 tables
+
+| Table | Purpose and principal integrity boundary |
+|---|---|
+| `communication_requests` | Durable manual/bulk/scheduled business request; nullable system actor, optional tenant-safe `announcement_id`, immutable published content, idempotency, audience snapshot and aggregate progress. Draft/scheduled requests are editable/reschedulable until publication. |
+| `communication_request_recipients` | Publication-time deduplicated student/member/guardian destination snapshot; null-aware unique recipient identity; no generic recipient or guardian entity. |
+| `communication_settings` | One per institute; provider-config FK per channel, event/reminder policy, guardian policy, quiet hours and existing institute timezone. Provider selection FK permits a global config or a config owned by that institute only, enforced by a tenant-safe constraint/trigger. |
+| `communication_provider_configs` | Global StudentConnect-managed and tenant-owned provider accounts, multiple accounts/providers per channel, provider account identity, state and encrypted credentials. Global selection is a tenant-safe reference, not a copied tenant row. Null-aware unique constraints separate global and institute scopes. |
+| `communication_sender_identities` | Institute/provider-specific sender values and verification state. Composite tenant FK prevents selecting another tenant's sender. |
+| `communication_templates` | Immutable channel/language/category versions and validated variables contract. |
+| `communication_template_approvals` | Provider-account, sender, template-version and language-specific approval; non-null institute scope plus tenant-safe composite FKs/checks prevent cross-tenant approval reuse. Global templates/configs are permitted only as global references. |
+| `institute_announcements` | Draft/scheduled/published/withdrawn/archived lifecycle. Published content immutable; correction creates a linked new announcement. |
+| `institute_announcement_targets` | Tenant-safe branch/course/batch/student/member criteria. Resolve and snapshot recipients at publication. |
+| `institute_notification_deliveries` | Durable per-destination/channel send queue and status, request/source linkage, lease/fence, allowance reservation and immutable price/unit snapshots. |
+| `communication_delivery_attempts` | Append-only provider attempt history; lease owner and fencing token, safe response/error summary, provider ID and attempt outcome. Existing audit specs are logical only and do not record delivery attempts. |
+| `communication_provider_events` | Authenticated callback identity and dedupe, received/occurred timestamps, payload hash and safe normalized fields. |
+| `communication_prices` | Versioned selling price by channel/provider/category/billable unit/currency and effective period. Exact integer micro-paise: 1 INR = 100,000,000 micro-paise. |
+| `communication_usage_periods` | Lockable per-institute/per-channel calendar-month allowance, reservation and consumption counters; month boundaries use the existing institute timezone; no rollover. |
+| `communication_usage_reservations` | Durable allowance/credit hold linked to request and optionally delivery, with exact price/unit snapshot, state and idempotency. Required to recover or settle reservations after worker crashes; delivery summary fields alone are not an auditable reservation lifecycle. |
+| `communication_credit_purchases` | Razorpay purchase/order/payment lifecycle in integer paise; pending purchases grant no credits. |
+| `communication_credit_ledger` | Append-only INR service-credit grants, reservation holds, settlements, releases and adjustments, with unique idempotency key and FK to the durable reservation/purchase/delivery. Balance protected by per-institute transaction advisory lock; no negative spendable balance. |
+| `communication_consent_events` | Append-only evidence of channel/category consent, opt-out/revocation and destination-specific consent keyed to existing student/member plus normalized destination hash. Latest applicable event derives current state; contact changes require new consent. Guardian events link to existing student profile/guardian slot. |
+
+All institute-owned records use tenant-aware FKs and RLS. Client writes to provider secrets, delivery state, callbacks, reservations, prices and ledger are denied; backend authorization and service-only database operations enforce state transitions. Guardian destinations are protected snapshots, not a new guardian domain. The detailed API/event contract is in `docs/features/m06-communication-architecture.md`.
+
+`communication_requests` includes nullable `announcement_id` with composite tenant FK and nullable `created_by_member_id` for system-generated reminder requests. Request recipients use partial unique indexes for student, member and guardian-slot identity; duplicate guardian destinations for the same student/request are additionally deduplicated by a keyed normalized destination hash. Scheduled requests remain editable/reschedulable until publication; publication freezes content, audience and channel selections.
+
+`communication_settings` contains nullable selected provider config FKs for email, SMS and WhatsApp. A constraint trigger requires each selected config to be either global StudentConnect-managed or owned by the same institute. Provider configs permit multiple accounts/providers per channel; selection remains one active choice per institute/channel. Callback identity includes provider config/account identity.
+
+`communication_template_approvals` carries `institute_id` and composite FKs for provider config, sender identity and tenant template. A global template can be approved for a global provider account only; institute-owned provider approvals must bind an institute-owned template or an explicitly approved global template under that same institute's account. No approval is inherited across accounts.
+
+`communication_usage_reservations` has `id`, `institute_id`, `request_id`, nullable `delivery_id`, `usage_period_id`, `price_id`, `billable_unit`, `currency`, `price_micro_paise`, `estimated_units`, `reserved_allowance_units`, `reserved_credit_micro_paise`, `settled_units NULL`, `settled_credit_micro_paise NULL`, `status` (`reserved/settled/released/uncertain`), `idempotency_key`, lifecycle timestamps. Unique idempotency key and applicable request/delivery uniqueness; all quantities nonnegative; composite tenant FKs; indexes by request/status and usage-period/status. The ledger's `reservation_id` references this table with tenant-safe FK. Request-level rows aggregate each channel's full-send reservation; reservation rows are created atomically before any bulk delivery is dispatched.
+
+Each delivery stores immutable `price_id`, `billable_unit`, `currency`, `price_micro_paise`, estimated units, and nullable settled units/amount. Reservation rows snapshot those values too, so later price versions cannot alter estimates or settlement. Settlement and release ledger entries have deterministic unique entry keys derived from reservation plus transition; duplicate worker/callback execution becomes a no-op. Ledger entry semantics: purchase credit `+`, credit reservation hold `-`, settlement converts/adjusts the hold to actual debit, release `+` for unused or definitely uncharged reserved credit, and manual/refund corrections are compensating entries. All account changes lock the institute credit boundary and reject a balance below zero.
+
+`communication_consent_events` records subject type and existing student/member ID, guardian slot when applicable, channel, purpose/category, keyed hash of normalized destination, action (`consent/opt_out/revoke`), source, evidence reference, actor, effective time and created time. Append-only; latest event for the exact subject/channel/category/destination determines current consent. Destination changes do not inherit consent. Raw contact values remain in existing recipient structures and delivery snapshots under restricted access.
+
+Allowance is consumed before purchased credits. Bulk requests reserve full estimated funding atomically before dispatch; if reservation fails, no recipient delivery is dispatched. Automated requests with insufficient funds skip and record the affected paid channel. Institute-owned provider usage does not reserve or debit StudentConnect credits. Confirmed usage settles once using the snapshotted price and billable units; definite non-billable failure releases; uncertain outcomes hold reservations pending reconciliation. Ledger corrections are compensating entries, never edits.
+
+### Processing and provider security
+
+Use the PostgreSQL outbox and delivery queue with short `SKIP LOCKED` claims, lease owner, expiry and monotonically increasing fencing token. Provider calls occur outside transactions. No exactly-once external delivery is claimed. Callback event IDs are unique per provider account; out-of-order callbacks cannot regress state. No automatic provider failover. Operational delivery failure notices are deduplicated, rate-limited and excluded from recursively generating failure notices.
+
+Provider credentials use a proposed dedicated `COMMUNICATION_CREDENTIAL_ENCRYPTION_KEY` (256-bit key material) with AES-256-GCM, independent of JWT secrets; key version is stored beside ciphertext. Validate the key at startup only when real credential mode is enabled. Rotation requires decrypt/re-encrypt under controlled service-only access; old keys remain available for recovery until re-encryption is verified. Provisioning, backup/recovery and rotation procedures must be approved. Redact secret values. Real credential access remains disabled until prerequisites are satisfied. Local provider adapters simulate delivery by default.
+
+Push is outside Milestone 06. Authentication email flows remain unchanged and independent of institute credit accounting.

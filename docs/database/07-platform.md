@@ -1029,6 +1029,8 @@ Durable business events for reliable post-transaction processing.
 | attempt_count   | INTEGER     | Default: 0                   |
 | available_at    | TIMESTAMPTZ | Default: now()               |
 | locked_until    | TIMESTAMPTZ | Nullable                     |
+| locked_by       | TEXT        | Nullable                     |
+| fencing_token   | BIGINT      | Default: 0                   |
 | last_error      | TEXT        | Nullable                     |
 | processed_at    | TIMESTAMPTZ | Nullable                     |
 | created_at      | TIMESTAMPTZ |                              |
@@ -1052,6 +1054,7 @@ Durable business events for reliable post-transaction processing.
 
 - Workers claim eligible events safely.
 - Processing locks must support recovery after worker failure.
+- Claims use an owner, lease expiry and monotonically increasing fencing token; stale workers cannot complete a reclaimed event.
 - External processing occurs outside the originating business transaction.
 - Handlers must tolerate at-least-once delivery.
 - Retry processing must not duplicate business effects.
@@ -1427,7 +1430,8 @@ Apply required constraints, indexes and RLS policies according to the approved m
   - Institute deactivation quota release / anti-abuse cooldowns and permanent customer offboarding.
   - Downgrade over-quota operational behavior (whether existing excess institutes/branches/students beyond a lower renewed limit remain read-write or become restricted until brought within quota).
   - Future trial-period, grace-period, and automated renewal policies.
-  - Communication/storage usage measurement periods.
+  - Storage usage measurement periods.
+  - Communication product defaults remain pending final product-owner confirmation; see `DEC-2026-060`.
 
 ### SaaS billing
 
@@ -1445,9 +1449,9 @@ Apply required constraints, indexes and RLS policies according to the approved m
 - File validation, scanning and upload lifecycle.
 - Private access URL generation.
 - File retention and physical deletion.
-- Outbox event contracts and worker locking strategy.
-- Retry, terminal failure and event retention policies.
-- Worker, queue and scheduler infrastructure.
+- Outbox event contracts, communication delivery queue and worker locking are architecturally selected in `DEC-2026-060`; physical implementation is pending.
+- Retry, terminal failure, uncertain-send reconciliation and event retention policies remain implementation/operations decisions.
+- Worker deployment/monitoring and hosted pg_cron limits remain operational dependencies. pg_cron schedules database work; provider I/O runs in the backend worker.
 - Job cancellation, retry and partial-success behavior.
 - Import transaction boundaries and error report format.
 - Audit actor attribution and retention requirements.
@@ -1456,5 +1460,9 @@ Apply required constraints, indexes and RLS policies according to the approved m
 The `shared_files` and `shared_outbox_events` naming changes, together with `shared_background_jobs` and `platform_support_access_grants`, consolidate the approved final architecture review.
 
 Financial idempotency columns, proposed enumeration values and technical enforcement mechanisms require final confirmation before affected migrations are executed.
+
+### Milestone 06 communication commerce
+
+Communication uses existing versioned platform features/entitlements for channel access and monthly per-channel included allowance. Proposed prepaid credits are a separate INR-denominated service-credit ledger, not SaaS subscription billing and not student fee collections. Exact integer micro-paise accounting uses `1 INR = 100,000,000 micro-paise`; Razorpay amounts remain integer paise. Allowance is consumed before credits, no negative balance is permitted, and institute-owned provider sends do not consume StudentConnect credits. Product defaults and pending tax/refund/chargeback policies are recorded in `DEC-2026-060`; communication physical tables and Razorpay operations are not implemented.
 
 No additional tables may be introduced without following the approved schema evolution process.

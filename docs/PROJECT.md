@@ -64,7 +64,7 @@ Applications are shared across customers. No separate application deployment is 
 | Attendance                      | Daily and lecture-based attendance                           |
 | Learning                        | Study materials, assignments and submissions                 |
 | Examinations                    | Scheduling, marks, results and performance                   |
-| Communication                   | Announcements, notifications and reminders                   |
+| Communication                   | In-app notifications, announcements, email, SMS, WhatsApp, reminders and delivery history (Milestone 06; provider and commercial defaults pending final confirmation) |
 | Student Portal                  | Student-facing academic and financial access                 |
 | Website                         | Templates, CMS, domains, SEO and public enquiries            |
 | Reports                         | Operational dashboards, reports and exports                  |

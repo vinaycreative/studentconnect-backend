@@ -1,0 +1,68 @@
+# M06 — Communication Architecture Contract
+
+**Status:** Proposed logical architecture; product defaults pending final owner confirmation; not implemented.
+**Decision:** `DEC-2026-060`
+**Business requirements:** `../domains/communication.md`
+**Logical schema:** `../database/06-communication-website.md` Part A and finalization addendum.
+
+## Boundaries
+
+- Preserve `institute_notifications`, current student notification API shapes and current event keys. Existing trigger paths remain until individually migrated.
+- New business events are inserted into `shared_outbox_events` in the originating transaction. Workers resolve recipients and create in-app records/deliveries after commit.
+- `communication_requests` is the durable parent for manual, bulk, announcement and scheduled sends. The outbox is not the business request record.
+- Requests support nullable/system actors, tenant-safe optional `announcement_id`, idempotency and aggregate progress. Draft/scheduled requests can be edited or rescheduled until publication; publication freezes content and audience.
+- Request recipients are resolved at publication, deduplicated by student/member/guardian slot and destination, and retained as a protected snapshot. Announcement access follows this resolved audience, not institute membership alone.
+- `institute_notification_deliveries` is the durable per-recipient/channel queue. Attempt and callback history are separate append-only records.
+- `communication_usage_reservations` persists full-request allowance/credit holds and price/unit snapshots. Bulk funding reservation is atomic before dispatch; ledger rows reference reservations with tenant-safe FKs and deterministic idempotency keys.
+- `communication_prices` uses exact integer micro-paise; deliveries, reservations and settlements preserve immutable price ID, billable unit, unit price, currency, estimated units and settled amount snapshots.
+- `communication_consent_events` is append-only, contact-specific evidence for consent, opt-out and revocation; existing student/member/guardian structures remain authoritative for identity and contact data.
+- Reuse existing students, members, guardian contact details, branches, enrollments, academic/finance/enquiry/website records, institute timezone, subscription and entitlement structures. No generic recipient or guardian account domain.
+- PostgreSQL workers use short `SKIP LOCKED` claims, lease owner, expiry and fencing. Provider calls occur outside transactions. pg_cron may enqueue/recover scheduled database work, not send provider messages.
+- No exact-once external delivery guarantee and no automatic provider failover. Uncertain outcomes require reconciliation.
+
+## Proposed APIs (not implemented)
+
+All tenant routes use institute authentication, tenant context, existing RBAC/branch authorization, and proposed communication permissions. Payloads and destinations are redacted according to role. Mutating send/publish/purchase/recovery operations require idempotency keys where noted.
+
+| Group | Proposed routes and capabilities |
+|---|---|
+| CRM notifications | `GET /v1/institutes/:instituteId/notifications`; `GET .../notifications/unread-count`; `PATCH .../notifications/:id/read`; `POST .../notifications/read`; `POST .../notifications/read-all`. Member-only tenant and branch visibility. |
+| Requests | `GET/POST /v1/institutes/:instituteId/communication/requests`; `GET/PATCH .../requests/:id`; `POST .../requests/:id/cancel`; `GET .../requests/:id/reconciliation`; authorized `POST .../requests/:id/recover` for definite failures only. Supports individual, bulk, scheduled, editing/rescheduling before publication, cancellation and progress. |
+| Preview/estimate | `POST .../communication/audience-preview`; `POST .../communication/cost-estimate`. Return deduped counts, eligible channel summary and price-version estimate without unnecessary contact data or reservation. |
+| Announcements | `GET/POST /v1/institutes/:instituteId/announcements`; `GET/PATCH/DELETE .../announcements/:id` (draft only); `POST .../:id/publish`; `POST .../:id/withdraw`; `POST .../:id/correct`; `POST .../:id/archive`. Published content is immutable; correction creates a linked publication. Student visibility uses resolved publication audience. |
+| Settings/events/reminders | `GET/PATCH .../communication/settings`; `GET/PATCH .../communication/events`; `GET/PUT .../communication/reminders`. Requires communication settings permission. |
+| Templates | `GET/POST .../communication/templates`; `GET/PATCH .../templates/:id`; `POST .../templates/:id/submit-approval`. Approvals bind exact provider account, sender, version and language. |
+| Providers/senders | `GET/POST/PATCH .../communication/providers`; `POST .../providers/:id/validate`; `GET/POST/PATCH .../communication/senders`; `POST .../senders/:id/verification-challenges`; `POST .../senders/:id/verify`. No credentials returned. |
+| Delivery/usage | `GET .../communication/deliveries`; `GET .../deliveries/:id`; `GET .../communication/usage`. Tenant/branch permission and redacted destinations. |
+| Consent | `GET/PATCH /v1/student/institutes/:instituteId/communication-preferences`; `GET/PATCH .../members/me/communication-preferences`; authorized institute staff `GET/PATCH .../students/:studentId/communication-consent`. Consent changes retain append-only evidence. |
+| Credits | `GET .../communication/credits`; `GET .../credits/ledger`; `GET/POST .../credit-purchases`; `GET .../credit-purchases/:id`. Owner/billing permission. Razorpay payment verification is server side. |
+| Student | Preserve current `/v1/student/notifications*` contract; add `GET /v1/student/announcements` for published records in the authenticated student’s resolved audience. |
+| Platform | `GET/POST/PATCH /v1/platform/communication/providers`; `GET/POST /v1/platform/communication/prices`; `GET /v1/platform/communication/usage`; `GET /v1/platform/communication/credits/:instituteId/ledger`; `POST .../credits/:instituteId/adjustments`. Platform provider/commercial/finance permissions. |
+| Callbacks | `POST /v1/webhooks/communication/:provider`; `POST /v1/webhooks/razorpay/communication`. Verify provider signature, callback identity and unique event/payment ID. No public worker APIs. |
+
+## Event contract reconciliation
+
+One authoritative source is emitted once per completed business transition. Website enquiry is `enquiry.created` with website source metadata, not a second event. Admission confirmation includes enrollment created by that admission; standalone enrollment creation is separate only when it is an independent operation. Payment confirmation and receipt availability are distinct purposes. Initial lecture generation is not rescheduling. Attendance corrections are not new finalized absences. A terminal delivery failure is emitted once per delivery and cannot recursively generate another failure notice.
+
+| Event family | Authoritative source / recipients |
+|---|---|
+| Account | StudentConnect auth activation, password reset, student activation, institute/platform invitation: existing account/invite recipient, essential path independent of institute credit. |
+| Enquiry | Enquiry insert, including website intake; authorized CRM staff. Follow-up reminder from due follow-up + still-open enquiry; assigned/scoped staff. |
+| Student lifecycle | Completed admission; standalone enrollment; effective batch assignment change. Student/eligible guardian and scoped staff per consent policy. |
+| Fees | Installment reminder from current unpaid obligation; confirmed collection; separately available receipt; final adjustment/refund state. Student/eligible guardian and finance staff. Preserve current in-app event keys. |
+| Attendance | Finalized absent record only; student/eligible guardian and scoped staff. Corrections do not replay absence. |
+| Academic | Material/assignment publication, meaningful deadline revision, evaluation availability, lecture publication/reschedule/cancellation, holiday change. Resolve current effective course/batch recipients and dedupe. |
+| Exams | Scheduled/published, schedule revision, cancellation, official results publication, ranking publication and reward status. Preserve current roster resolution and event keys. |
+| Website | Website publication state change to authorized institute admins; enquiry remains the common enquiry event. |
+| Subscription | Trial started, expiring/expired period, confirmed SaaS payment; owner/platform finance. SaaS payment integration is separate and pending. |
+| Communication operations | Provider config status change; terminal delivery failure; credit threshold; verified purchase; manual adjustment. Scoped admins/owners/platform ops; operational failure notifications are suppressed/rate-limited. |
+
+Exact channel defaults and message variables remain per-event product content, not implied by the event’s existence. Avoid private amounts, grades, payment references or notes unless separately approved.
+
+## Local and production gates
+
+Local external sends are simulated by default. Credential config is disabled until a dedicated `COMMUNICATION_CREDENTIAL_ENCRYPTION_KEY` (256-bit key material, independent of JWT secrets) is securely provisioned, versioned, rotatable and recoverable. Validate it at startup only when real credential mode is enabled; keep decryption service-only and redact values. Production activation additionally requires provider account/sender/template/callback approval and verified capabilities. Razorpay production, provider pricing, tax/refund/chargeback policy, regulatory consent rules and retention decisions gate only affected live operations; they do not block unrelated schema/worker foundation work.
+
+## Product defaults (pending confirmation)
+
+INR prepaid credits with exact integer micro-paise (`1 INR = 100,000,000 micro-paise`); Razorpay amounts in integer paise; monthly per-channel allowance reset in institute timezone without rollover; allowance first; no negative balance; full bulk reservation before dispatch; automated paid channels skipped on insufficient funds; managed-provider usage only consumes StudentConnect credits; no automatic failover; uncertain outcomes reconciled before retry/release; publication-time audience snapshot; immutable published content with withdrawal/correction; no guardian accounts; consent-aware guardian targeting; configurable 9 PM–8 AM quiet hours; auth emails independent; push outside M06.
