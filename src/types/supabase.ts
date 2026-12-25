@@ -2205,14 +2205,14 @@ isOneToOne: false
                   ]
                 },"shared_outbox_events": {
                   Row: {
-                    "aggregate_id": string,"aggregate_type": string,"attempt_count": number,"available_at": string,"created_at": string,"event_type": string,"event_version": number,"fencing_token": number,"id": string,"idempotency_key": string,"institute_id": string | null,"last_error": string | null,"locked_by": string | null,"locked_until": string | null,"payload": Json,"processed_at": string | null,"status": string
+                    "aggregate_id": string,"aggregate_type": string,"attempt_count": number,"available_at": string,"created_at": string,"event_type": string,"event_version": number,"fencing_token": number,"id": string,"idempotency_key": string,"institute_id": string | null,"last_error": string | null,"locked_by": string | null,"locked_until": string | null,"payload": NonNullable<Json>,"processed_at": string | null,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "aggregate_id": string,"aggregate_type": string,"attempt_count"?: number,"available_at"?: string,"created_at"?: string,"event_type": string,"event_version"?: number,"fencing_token"?: number,"id"?: string,"idempotency_key": string,"institute_id"?: string | null,"last_error"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"payload"?: Json,"processed_at"?: string | null,"status"?: string
+                    "aggregate_id": string,"aggregate_type": string,"attempt_count"?: number,"available_at"?: string,"created_at"?: string,"event_type": string,"event_version"?: number,"fencing_token"?: number,"id"?: string,"idempotency_key": string,"institute_id"?: string | null,"last_error"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"payload"?: NonNullable<Json>,"processed_at"?: string | null,"status"?: string
                   }
                   Update: {
-                    "aggregate_id"?: string,"aggregate_type"?: string,"attempt_count"?: number,"available_at"?: string,"created_at"?: string,"event_type"?: string,"event_version"?: number,"fencing_token"?: number,"id"?: string,"idempotency_key"?: string,"institute_id"?: string | null,"last_error"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"payload"?: Json,"processed_at"?: string | null,"status"?: string
+                    "aggregate_id"?: string,"aggregate_type"?: string,"attempt_count"?: number,"available_at"?: string,"created_at"?: string,"event_type"?: string,"event_version"?: number,"fencing_token"?: number,"id"?: string,"idempotency_key"?: string,"institute_id"?: string | null,"last_error"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"payload"?: NonNullable<Json>,"processed_at"?: string | null,"status"?: string
                   }
                   Relationships: [
                     {
@@ -3739,6 +3739,40 @@ isOneToOne: false
 { Args: { "p_aggregate_id": string,"p_aggregate_type": string,"p_available_at"?: string | null,"p_event_type": string,"p_event_version": number,"p_idempotency_key": string,"p_institute_id": string | null,"p_payload": Json }; Returns: {
               "event_id": string,"event_status": string,"inserted": boolean
             }[]
+                           },
+"service_claim_shared_outbox_events":
+{ Args: { "p_batch_size": number,"p_lease_seconds": number,"p_max_attempts": number,"p_worker_id": string }; Returns: {
+              "aggregate_id": string,
+              "aggregate_type": string,
+              "attempt_count": number,
+              "available_at": string,
+              "created_at": string,
+              "event_type": string,
+              "event_version": number,
+              "fencing_token": number,
+              "id": string,
+              "idempotency_key": string,
+              "institute_id": string | null,
+              "last_error": string | null,
+              "locked_by": string | null,
+              "locked_until": string | null,
+              "payload": NonNullable<Json>,
+              "processed_at": string | null,
+              "status": string
+            }[]
+              SetofOptions: { from: "*"; to: "shared_outbox_events"; isOneToOne: false; isSetofReturn: true }
+                           },
+"service_complete_shared_outbox_event":
+{ Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
+                           },
+"service_fail_shared_outbox_event":
+{ Args: { "p_error_code": string,"p_event_id": string,"p_fencing_token": number,"p_max_attempts": number,"p_retry_delay_ms": number,"p_retryable": boolean,"p_worker_id": string }; Returns: string
+                           },
+"service_recover_expired_shared_outbox_events":
+{ Args: { "p_batch_size": number,"p_max_attempts": number }; Returns: Json
+                           },
+"service_renew_shared_outbox_lease":
+{ Args: { "p_event_id": string,"p_fencing_token": number,"p_lease_seconds": number,"p_worker_id": string }; Returns: boolean
                            },
 "service_claim_owner_trial":
 { Args: { "p_owner_auth_id": string }; Returns: Json

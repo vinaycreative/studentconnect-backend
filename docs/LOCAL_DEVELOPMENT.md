@@ -6,6 +6,7 @@ Requirements: Docker Desktop running, Supabase CLI, Node 22+ and npm dependencie
 - `npm run supabase:stop`: stop infrastructure while preserving its data.
 - `npm run supabase:reset`: recreate the disposable local database from all migrations. Explicitly uses `--local`; extra arguments are rejected.
 - `npm run dev`: run Express on the host with local credentials and development mode.
+- `COMMUNICATION_WORKER_ENABLED=true npm run worker`: run the separate local communication worker process with local Supabase credentials. Worker processing is disabled by default. COM-BE-02 does not register business handlers; do not enable it against events that need processing until the relevant handler task is implemented.
 - `npm run test:unit`: run unit tests without Supabase or remote credentials.
 - `npm run test:integration`: run local integration tests, including milestone E2E.
 - `npm run test:e2e`: run only milestone E2E locally.

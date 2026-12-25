@@ -1076,6 +1076,10 @@ The initial physical table is implemented by `20261225100000_com_be_01_transacti
 
 `private.enqueue_shared_outbox_event(...)` is the transaction-aware primitive for future database business functions: call it inside the same PostgreSQL function/transaction as the business mutation. `public.service_publish_outbox_event(...)` is a service-role-only RPC for publishing an event by itself; separate Supabase requests do not share a transaction with a business operation. Same-key/same-content calls return the existing event, while same-key/different-content calls raise `OUTBOX_IDEMPOTENCY_CONFLICT`. RLS is enabled and client roles have no table privileges. This is foundation only; worker claiming and event producers are not implemented.
 
+### COM-BE-02 worker lifecycle
+
+Migration `20261225110000_com_be_02_outbox_worker.sql` adds service-role-only RPCs for bounded atomic claims, expired-lease recovery, renewal, completion and failure. Claims use `FOR UPDATE SKIP LOCKED`; attempts and fencing tokens advance when claimed. Lease expiry and retry availability use database time. Every lease transition checks worker identity and fencing token, and rejects expired/stale updates. Retryable failures return to `pending` with backoff until the configured attempt limit, then become `failed`; unsupported and invalid event contracts fail terminally. Processing is at least once, so handlers must be idempotent. No delivery provider behavior is part of this worker.
+
 ## 25. shared_background_jobs
 
 Durable user-visible tracking for imports, exports and applicable long-running operations.
