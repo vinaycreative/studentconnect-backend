@@ -41,7 +41,7 @@ Milestone 05 — Institute Landing Page & Public Website.
 
 ## Current Task
 
-WEB-BE-12 — Final Backend Integration & Security Verification is complete on `feat/web-be-12-final-backend-verification`, based on `feat/websites`. Fixed stale concurrent Vercel verification writes using per-operation UUID rotation; added regression coverage and extended the local website enquiry integration through follow-up, admission, enrollment and fee agreement. Corrected the database guide’s live table inventory and added consolidated CRM/public Next.js API handoff documentation. Full suite (84 files / 281 tests), focused regressions (5 files / 10 tests), typecheck, lint, build and local database lint pass. Live Vercel/DNS/HTTPS and isolated clean migration replay remain unverified. Keep `dev` untouched.
+WEB-BE-13 — Secure Website Preview Authorization & Asset Access is implemented on `feat/web-be-13-secure-preview-authorization`, based on and targeting `feat/websites`. Added a 120-second one-use ticket and atomic exchange, fixed 10-minute preview credentials, current authorization/eligibility rechecks, latest saved-draft snapshots, protected private asset streaming, explicit revocation, `WEBSITE_PREVIEW_ORIGIN`, migration `20261223120023`, and frontend/API/database handoff documentation. Applied the migration locally without reset or remote operations. Full suite: 85 files / 282 tests passed; the final focused preview integration rerun also passed with successful private asset streaming and expiry/eligibility assertions. Typecheck, lint, build and local database lint pass. Database lint reports existing warnings in unrelated functions and none in WEB-BE-13. The feature branch is not committed or merged.
 
 ## Pending
 
@@ -55,7 +55,7 @@ WEB-BE-12 — Final Backend Integration & Security Verification is complete on `
 
 ## Next Action
 
-Begin the CRM Website Management Frontend phase against the completed WEB-BE-01–WEB-BE-12 backend contracts. Keep `dev` untouched until website work is finished.
+Continue CRM Website Management Frontend integration against WEB-BE-01–WEB-BE-13, including the restricted preview cookie and asset-stream contract. Keep `dev` untouched until website work is finished.
 
 ## Blockers
 

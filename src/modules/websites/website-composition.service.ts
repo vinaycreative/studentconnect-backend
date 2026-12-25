@@ -44,8 +44,9 @@ async function isAssetEligible(instituteId:string,websiteId:string,reference:Ass
 }
 
 /** Builds the shared, sanitized rendering snapshot used by draft preview and publication. */
-export async function composeWebsiteSnapshot(input:{token:string;website:Website;institute:ProfileRow;preview:boolean}):Promise<{snapshot:WebsiteSnapshot;errors:ContentIssue[];warnings:ContentIssue[];suppressed:ContentIssue[];configuration_valid:boolean}>{
- const {website,institute}=input,db=userDb(input.token) as unknown as Db,errors:ContentIssue[]=[],warnings:ContentIssue[]=[],suppressed:ContentIssue[]=[];
+export async function composeWebsiteSnapshot(input:{token?:string;db?:Db;website:Website;institute:ProfileRow;preview:boolean}):Promise<{snapshot:WebsiteSnapshot;errors:ContentIssue[];warnings:ContentIssue[];suppressed:ContentIssue[];configuration_valid:boolean}>{
+ const {website,institute}=input,db=input.db??(input.token?userDb(input.token) as unknown as Db:undefined),errors:ContentIssue[]=[],warnings:ContentIssue[]=[],suppressed:ContentIssue[]=[];
+ if(!db)throw new Error('A scoped database client is required to compose a website snapshot');
  const serviceDb=adminDb() as unknown as Db;
  const {data:revocationRows,error:revocationError}=await serviceDb.from('website_content_revocations' as never).select('target_type,target_id').eq('website_id',website.id);
  if(revocationError)throw revocationError;

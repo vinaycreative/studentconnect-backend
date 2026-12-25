@@ -350,6 +350,12 @@ For large audiences, the publication strategy must preserve consistent recipient
 
 ## Part B — Website
 
+## WEB-BE-13 restricted preview sessions
+
+`website_preview_sessions` stores only SHA-256 hashes for 256-bit one-use launch tickets and 256-bit preview credentials. Each row is tenant-bound to one website and member, and references the originating CRM authentication session. Launch tickets expire after 120 seconds; a service-role-only atomic RPC consumes one ticket and writes a credential hash with a fixed 10-minute expiry. RLS is enabled with no `anon` or `authenticated` access; backend service role is the only table/RPC caller.
+
+Indexes support ticket/session expiration lookups, institute-scoped cleanup, and unique ticket/credential hashes. Cleanup occurs opportunistically when a new preview ticket is issued, removing rows expired or revoked for more than one day; no background service is required. Expired sessions are still denied immediately by timestamps even before cleanup.
+
 ## 7. institute_websites
 
 Institute-specific website configuration and publication state.
