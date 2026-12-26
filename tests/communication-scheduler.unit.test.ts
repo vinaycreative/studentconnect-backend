@@ -3,6 +3,7 @@ import { parseCommunicationSchedulerConfig } from '../src/modules/communication/
 import {
   buildOccurrenceKey,
   calculateReminderOccurrences,
+  zonedCalendarDate,
 } from '../src/modules/communication/scheduler/reminder-engine.js';
 import { ReminderHandlerRegistry } from '../src/modules/communication/scheduler/reminder-registry.js';
 
@@ -92,5 +93,26 @@ describe('COM-BE-10 scheduler & reminder framework unit tests', () => {
     registry.register(dummy);
     expect(registry.listCategories()).toEqual(['enquiry_follow_up']);
     expect(() => registry.register(dummy)).toThrow();
+  });
+
+  it('calculates fee reminder offsets by institute-local calendar day across DST', () => {
+    const timezone = 'America/New_York';
+    const deadline = zonedCalendarDate({ year: 2026, month: 3, day: 10 }, timezone);
+    const now = new Date('2026-03-07T17:00:00Z');
+    const occurrences = calculateReminderOccurrences({
+      instituteId: INST,
+      category: 'fee_upcoming',
+      resourceType: 'fee_installment',
+      resourceId: RES,
+      deadline,
+      deadlineRevision: '3',
+      remindersPolicy: {
+        fee_upcoming: { enabled: true, recipients: ['student'], channels: ['in_app'], days_before: [2] },
+      },
+      now,
+      timezone,
+    });
+    expect(occurrences).toHaveLength(1);
+    expect(new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(occurrences[0]!.scheduledFor)).toBe('2026-03-08');
   });
 });

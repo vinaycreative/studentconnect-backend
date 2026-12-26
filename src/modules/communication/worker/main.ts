@@ -13,6 +13,9 @@ import { deliveryWorkerConfig } from '../deliveries/config.js';
 import { DeliveryWorker } from '../deliveries/delivery-worker.js';
 import { registerCreditPurchaseEventHandlers } from '../credits/credit-purchase-event.handler.js';
 import { registerStudentLifecycleHandlers } from '../notifications/student-lifecycle.handler.js';
+import { ReminderHandlerRegistry } from '../scheduler/reminder-registry.js';
+import { registerFeeInstallmentReminderHandlers } from '../reminders/fee-installment-reminders.js';
+import { registerFeeCommunicationHandlers } from '../notifications/fee-communication.handler.js';
 
 const registry = new CommunicationHandlerRegistry();
 registerMemberNotificationHandlers(registry);
@@ -21,8 +24,11 @@ registerManualCommunicationHandlers(registry);
 registerProviderEventHandlers(registry);
 registerCreditPurchaseEventHandlers(registry);
 registerStudentLifecycleHandlers(registry);
+registerFeeCommunicationHandlers(registry);
 const worker = new CommunicationWorker(communicationWorkerConfig, workerRepository, registry);
-const scheduler = new CommunicationScheduler(communicationSchedulerConfig);
+const reminderRegistry = new ReminderHandlerRegistry();
+registerFeeInstallmentReminderHandlers(reminderRegistry);
+const scheduler = new CommunicationScheduler(communicationSchedulerConfig, reminderRegistry);
 const deliveryWorker = new DeliveryWorker(deliveryWorkerConfig);
 
 let shutdownStarted = false;

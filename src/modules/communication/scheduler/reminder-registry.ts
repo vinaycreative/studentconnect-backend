@@ -34,6 +34,8 @@ export interface DomainReminderHandler {
     occurrence: ReminderOccurrenceSpec;
     now: Date;
   }): Promise<ReminderRevalidationResult>;
+  /** Domain-specific atomic occurrence + outbox persistence for reminders that dispatch via an event. */
+  recordOccurrence?(input: { occurrence: ReminderOccurrenceSpec }): Promise<boolean>;
 }
 
 export class ReminderHandlerRegistry {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { outboxEventSchema } from '../src/modules/communication/outbox/contracts.js';
+import { feeCommunicationEventSchemas, outboxEventSchema } from '../src/modules/communication/outbox/contracts.js';
 
 const id = '2f7a422e-e695-4ee2-a378-4bd4699b23b2';
 
@@ -39,5 +39,12 @@ describe('communication outbox event contract', () => {
     expect(() => outboxEventSchema.parse({ ...base, payload: { email: 'private@example.test' } })).toThrow();
     expect(() => outboxEventSchema.parse({ ...base, payload: { revision: -1 } })).toThrow();
     expect(() => outboxEventSchema.parse({ ...base, extra: true })).toThrow();
+  });
+
+  it('validates minimal fee event payloads and rejects financial snapshots or personal data', () => {
+    expect(feeCommunicationEventSchemas['fees.payment_confirmed'].safeParse({ source: 'api' }).success).toBe(true);
+    expect(feeCommunicationEventSchemas['fees.installment_reminder_due'].safeParse({ source: 'system' }).success).toBe(true);
+    expect(feeCommunicationEventSchemas['fees.payment_confirmed'].safeParse({ source: 'api', payment_amount: 1000 }).success).toBe(false);
+    expect(feeCommunicationEventSchemas['fees.refund_processed'].safeParse({ source: 'api', student_name: 'Student' }).success).toBe(false);
   });
 });
