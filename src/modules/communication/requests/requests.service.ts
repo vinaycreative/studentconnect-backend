@@ -24,7 +24,7 @@ type SubmitInput = z.infer<typeof submitCommunicationRequestSchema>;
 
 const AUTHORITATIVE_VARS = new Set(['institute_name', 'student_name', 'guardian_name', 'enquiry_name']);
 const REQUEST_COLUMNS =
-  'id,institute_id,announcement_id,request_type,category,composition_mode,status,title,subject,channels,attachments,template_id,template_key,template_language,template_version,recipient_count,student_count,member_count,guardian_count,eligible_in_app_count,deferred_count,suppressed_count,invalid_count,processed_count,failed_count,provider_summary,external_simulation_only,created_by_member_id,submitted_at,published_at,cancelled_at,cancelled_by_member_id,cancellation_reason,created_at,updated_at' as const;
+  'id,institute_id,announcement_id,request_type,category,composition_mode,status,scheduled_at,schedule_revision,executed_at,deferred_until,title,subject,channels,attachments,template_id,template_key,template_language,template_version,recipient_count,student_count,member_count,guardian_count,eligible_in_app_count,deferred_count,suppressed_count,invalid_count,processed_count,failed_count,provider_summary,external_simulation_only,created_by_member_id,submitted_at,published_at,cancelled_at,cancelled_by_member_id,cancellation_reason,created_at,updated_at' as const;
 const RECIPIENT_COLUMNS =
   'id,request_id,recipient_type,student_id,member_id,guardian_slot,enquiry_id,destination_masked,in_app_eligible,eligibility_status,eligibility_reason,channel_summary,template_id,processing_status,processing_reason,processed_at,notification_id,created_at' as const;
 
@@ -354,14 +354,21 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
     };
   });
 
+  const isScheduled = Boolean(input.scheduled_at);
+  if (isScheduled && new Date(input.scheduled_at!).getTime() <= Date.now()) {
+    throw new AppError(400, 'INVALID_SCHEDULE', 'Scheduled execution time must be in the future');
+  }
+
   const pendingInAppCount = snapshotRecipients.filter((r) => r.processing_status === 'pending').length;
-  const enqueueOutbox = pendingInAppCount > 0;
-  const externalSimulationOnly = hasExternal && input.simulate_external && !enqueueOutbox;
-  const initialStatus = enqueueOutbox
-    ? 'queued'
-    : externalSimulationOnly
-      ? 'submitted'
-      : 'failed';
+  const enqueueOutbox = !isScheduled && pendingInAppCount > 0;
+  const externalSimulationOnly = hasExternal && input.simulate_external && pendingInAppCount === 0;
+  const initialStatus = isScheduled
+    ? 'scheduled'
+    : enqueueOutbox
+      ? 'queued'
+      : externalSimulationOnly
+        ? 'submitted'
+        : 'failed';
 
   const requestHash = computeRequestHash({
     request_type: input.request_type,
@@ -371,6 +378,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
     targets: input.targets,
     composition: input.composition,
     attachments: input.attachments,
+    scheduled_at: input.scheduled_at ?? null,
     simulate_external: input.simulate_external,
     allow_partial_channels: input.allow_partial_channels,
   });
@@ -389,6 +397,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
       category: input.category,
       composition_mode: input.composition.mode,
       status: initialStatus,
+      scheduled_at: input.scheduled_at ?? null,
       title: reqTitle.slice(0, 200),
       subject: reqSubject,
       content: reqContent || reqTitle,
@@ -402,26 +411,31 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
         targets: input.targets,
         recipient_categories: input.recipient_categories,
         personalized: personalized,
+        client_variables: clientVars,
       },
       idempotency_key: input.idempotency_key,
       request_hash: requestHash,
-      recipient_count: summary.recipient_count,
-      student_count: summary.student_count,
-      member_count: summary.member_count,
-      guardian_count: summary.guardian_count,
-      eligible_in_app_count: hasInApp ? summary.eligible_in_app_count : 0,
-      deferred_count: summary.deferred_count,
-      suppressed_count: summary.suppressed_count,
-      invalid_count: summary.invalid_count,
+      recipient_count: isScheduled ? 0 : summary.recipient_count,
+      student_count: isScheduled ? 0 : summary.student_count,
+      member_count: isScheduled ? 0 : summary.member_count,
+      guardian_count: isScheduled ? 0 : summary.guardian_count,
+      eligible_in_app_count: isScheduled ? 0 : (hasInApp ? summary.eligible_in_app_count : 0),
+      deferred_count: isScheduled ? 0 : summary.deferred_count,
+      suppressed_count: isScheduled ? 0 : summary.suppressed_count,
+      invalid_count: isScheduled ? 0 : summary.invalid_count,
       provider_summary: providerSummary,
       external_simulation_only: externalSimulationOnly,
     } as unknown as Json,
-    p_recipients: snapshotRecipients as unknown as Json,
+    // For scheduled requests, recipients are resolved at execution time (never prematurely frozen!).
+    p_recipients: (isScheduled ? [] : snapshotRecipients) as unknown as Json,
   });
 
   if (error) {
     if (error.message.includes('IDEMPOTENCY_CONFLICT') || error.code === '23505') {
       throw new AppError(409, 'IDEMPOTENCY_CONFLICT', 'Idempotency key was already used with different request content');
+    }
+    if (error.message.includes('INVALID_SCHEDULE') || error.code === '22023') {
+      throw new AppError(400, 'INVALID_SCHEDULE', 'Scheduled execution time must be in the future');
     }
     if (error.code === '42501') throw new AppError(403, 'PERMISSION_DENIED', 'Not authorized to submit communication request');
     throw dbError();
@@ -520,4 +534,197 @@ export async function cancelCommunicationRequest(
   }
   logger.info({ instituteId, requestId, memberId }, 'Communication request cancelled');
   return data;
+}
+
+export async function rescheduleCommunicationRequest(
+  instituteId: string,
+  memberId: string,
+  requestId: string,
+  scheduledAtIso: string,
+  expectedScheduleRevision?: number,
+) {
+  if (new Date(scheduledAtIso).getTime() <= Date.now()) {
+    throw new AppError(400, 'INVALID_SCHEDULE', 'Scheduled execution time must be in the future');
+  }
+  const { data, error } = await adminDb().rpc('service_reschedule_communication_request', {
+    p_institute_id: instituteId,
+    p_request_id: requestId,
+    p_actor_member_id: memberId,
+    p_expected_schedule_revision: expectedScheduleRevision ?? null,
+    p_scheduled_at: scheduledAtIso,
+  });
+  if (error) {
+    if (error.message.includes('REQUEST_NOT_FOUND') || error.code === 'P0002') {
+      throw new AppError(404, 'NOT_FOUND', 'Communication request not found');
+    }
+    if (error.message.includes('VERSION_CONFLICT') || error.code === '40001') {
+      throw new AppError(409, 'VERSION_CONFLICT', 'Schedule revision changed. Reload and retry.');
+    }
+    if (error.message.includes('INVALID_SCHEDULE') || error.code === '22023') {
+      throw new AppError(400, 'INVALID_SCHEDULE', 'Scheduled execution time must be in the future');
+    }
+    if (error.message.includes('USE_ANNOUNCEMENT_SCHEDULE')) {
+      throw new AppError(409, 'USE_ANNOUNCEMENT_SCHEDULE', 'Use announcement schedule endpoint for announcements');
+    }
+    if (error.message.includes('REQUEST_NOT_RESCHEDULABLE') || error.code === '23514') {
+      throw new AppError(409, 'REQUEST_NOT_RESCHEDULABLE', 'Request can no longer be rescheduled');
+    }
+    if (error.code === '42501') throw new AppError(403, 'PERMISSION_DENIED', 'Not authorized to reschedule request');
+    throw dbError();
+  }
+  logger.info({ instituteId, requestId, memberId }, 'Communication request rescheduled');
+  return data;
+}
+
+export type RequestExecutionRow = {
+  id: string;
+  institute_id: string;
+  request_type: 'individual' | 'bulk';
+  category: PreviewInput['category'];
+  composition_mode: 'custom' | 'template';
+  title: string;
+  subject: string | null;
+  content: string;
+  channels: Channel[];
+  template_id: string | null;
+  template_key: string | null;
+  template_language: string | null;
+  audience_criteria: Record<string, unknown>;
+  external_simulation_only: boolean;
+};
+
+export async function loadRequestExecutionRow(instituteId: string, requestId: string): Promise<RequestExecutionRow | null> {
+  const { data, error } = await adminDb()
+    .from('communication_requests')
+    .select('id,institute_id,request_type,category,composition_mode,title,subject,content,channels,template_id,template_key,template_language,audience_criteria,external_simulation_only')
+    .eq('institute_id', instituteId)
+    .eq('id', requestId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return {
+    ...data,
+    request_type: data.request_type as 'individual' | 'bulk',
+    category: data.category as PreviewInput['category'],
+    composition_mode: data.composition_mode as 'custom' | 'template',
+    channels: (Array.isArray(data.channels) ? data.channels : ['in_app']) as Channel[],
+    audience_criteria: (data.audience_criteria && typeof data.audience_criteria === 'object' ? data.audience_criteria : {}) as Record<string, unknown>,
+  };
+}
+
+/** Re-resolves audience, eligibility, and pinned template rendering at scheduled execution time. */
+export async function buildRequestSnapshotForExecution(
+  actor: ManualAudienceActor,
+  row: RequestExecutionRow,
+  now: Date,
+) {
+  const criteria = row.audience_criteria;
+  const targets = (Array.isArray(criteria.targets) ? criteria.targets : []) as PreviewInput['targets'];
+  const recipientCategories = (Array.isArray(criteria.recipient_categories)
+    ? criteria.recipient_categories
+    : ['student']) as PreviewInput['recipient_categories'];
+  const personalized = Boolean(criteria.personalized);
+  const clientVars = (criteria.client_variables && typeof criteria.client_variables === 'object'
+    ? criteria.client_variables
+    : {}) as Record<string, string | number>;
+  const hasInApp = row.channels.includes('in_app');
+
+  const resolved = await resolveManualAudience({
+    actor,
+    requestType: row.request_type,
+    targets,
+    recipientCategories,
+    channels: row.channels,
+    category: row.category,
+    personalizedForStudent: personalized,
+    now,
+  });
+
+  // Preserve pinned template_id when template mode was scheduled (do not silently swap versions!).
+  let pinnedTemplate: { content: Record<string, unknown>; variableSchema: string[]; id: string } | undefined;
+  if (row.composition_mode === 'template' && row.template_id) {
+    const tpl = await resolveTemplate({
+      instituteId: actor.instituteId,
+      templateKey: row.template_key ?? 'custom',
+      templateIdOverride: row.template_id,
+      channel: hasInApp ? 'in_app' : row.channels[0]!,
+      language: row.template_language ?? 'en',
+    });
+    if (tpl.template_id && tpl.content) {
+      pinnedTemplate = {
+        id: tpl.template_id,
+        content: tpl.content,
+        variableSchema: tpl.variable_schema ?? [],
+      };
+    }
+  }
+
+  const snapshotRecipients = resolved.recipients.map((r) => {
+    let renderedTitle: string | null = null;
+    let renderedMessage: string | null = null;
+    if (r.in_app_eligible && hasInApp) {
+      if (pinnedTemplate) {
+        const rendered = renderTemplate({
+          channel: 'in_app',
+          content: pinnedTemplate.content,
+          variableSchema: pinnedTemplate.variableSchema,
+          variables: { ...sanitizeClientVariables(clientVars), ...r.variables },
+          timezone: resolved.timezone,
+        });
+        renderedTitle = String(rendered.title ?? row.title).slice(0, 200);
+        renderedMessage = String(rendered.message ?? row.content).slice(0, 2000);
+      } else {
+        renderedTitle = row.title.slice(0, 200);
+        renderedMessage = row.content.slice(0, 2000);
+      }
+    }
+
+    const processingStatus = r.in_app_eligible && hasInApp
+      ? 'pending'
+      : row.external_simulation_only && r.recipient_type !== 'enquiry'
+        ? 'simulated'
+        : r.eligibility_status === 'invalid'
+          ? 'invalid'
+          : r.eligibility_status === 'deferred'
+            ? 'deferred'
+            : 'suppressed';
+
+    const processingReason = processingStatus === 'pending'
+      ? null
+      : processingStatus === 'simulated'
+        ? 'SIMULATED_ONLY'
+        : r.eligibility_reason;
+
+    return {
+      recipient_type: r.recipient_type,
+      student_id: r.student_id,
+      member_id: r.member_id,
+      guardian_slot: r.guardian_slot,
+      enquiry_id: r.enquiry_id,
+      destination_hash: r.destination_hash,
+      destination_masked: r.destination_masked,
+      in_app_eligible: r.in_app_eligible && hasInApp,
+      eligibility_status: r.eligibility_status,
+      eligibility_reason: r.eligibility_reason,
+      channel_summary: r.channel_summary,
+      template_id: pinnedTemplate?.id ?? row.template_id,
+      rendered_title: renderedTitle,
+      rendered_message: renderedMessage,
+      processing_status: processingStatus,
+      processing_reason: processingReason,
+    };
+  });
+
+  return {
+    snapshotRecipients,
+    counts: {
+      recipient_count: resolved.summary.recipient_count,
+      student_count: resolved.summary.student_count,
+      member_count: resolved.summary.member_count,
+      guardian_count: resolved.summary.guardian_count,
+      eligible_in_app_count: hasInApp ? resolved.summary.eligible_in_app_count : 0,
+      deferred_count: resolved.summary.deferred_count,
+      suppressed_count: resolved.summary.suppressed_count,
+      invalid_count: resolved.summary.invalid_count,
+    },
+  };
 }

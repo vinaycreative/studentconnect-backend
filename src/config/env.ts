@@ -167,6 +167,10 @@ const schema = z.object({
   COMMUNICATION_WORKER_RETRY_BASE_DELAY_MS: z.string().optional(),
   COMMUNICATION_WORKER_RETRY_MAX_DELAY_MS: z.string().optional(),
   COMMUNICATION_WORKER_SHUTDOWN_TIMEOUT_MS: z.string().optional(),
+  COMMUNICATION_SCHEDULER_ENABLED: z.string().optional(),
+  COMMUNICATION_SCHEDULER_INTERVAL_MS: z.string().optional(),
+  COMMUNICATION_SCHEDULER_BATCH_SIZE: z.string().optional(),
+  COMMUNICATION_SCHEDULER_LEASE_SECONDS: z.string().optional(),
 })
 
 const parsed = schema.safeParse(process.env)

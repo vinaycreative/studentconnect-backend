@@ -6,27 +6,33 @@ import { CommunicationWorker } from './worker.js';
 import { registerMemberNotificationHandlers } from '../notifications/member-invitation.handler.js';
 import { registerAnnouncementHandlers } from '../announcements/announcement-published.handler.js';
 import { registerManualCommunicationHandlers } from '../requests/request-submitted.handler.js';
+import { communicationSchedulerConfig } from '../scheduler/config.js';
+import { CommunicationScheduler } from '../scheduler/scheduler.js';
 
 const registry = new CommunicationHandlerRegistry();
 registerMemberNotificationHandlers(registry);
 registerAnnouncementHandlers(registry);
 registerManualCommunicationHandlers(registry);
 const worker = new CommunicationWorker(communicationWorkerConfig, workerRepository, registry);
+const scheduler = new CommunicationScheduler(communicationSchedulerConfig);
 
 let shutdownStarted = false;
 function stop(signal: string): void {
   if (shutdownStarted) return;
   shutdownStarted = true;
   logger.info({ signal, workerId: worker.workerId }, 'Communication worker shutdown requested');
-  void worker.stop().catch(() => {
-    logger.error({ workerId: worker.workerId }, 'Communication worker shutdown failed');
-    process.exitCode = 1;
+  void Promise.allSettled([scheduler.stop(), worker.stop()]).then((results) => {
+    if (results.some((r) => r.status === 'rejected')) {
+      logger.error({ workerId: worker.workerId }, 'Communication worker shutdown failed');
+      process.exitCode = 1;
+    }
   });
 }
 
 process.once('SIGINT', () => stop('SIGINT'));
 process.once('SIGTERM', () => stop('SIGTERM'));
 
+scheduler.start();
 try {
   await worker.run();
 } catch {
