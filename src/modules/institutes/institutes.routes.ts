@@ -59,6 +59,7 @@ import { createLecturesRouter, createTimetablesRouter } from '../academic/timeta
 import { websitesRouter } from '../websites/websites.routes.js';
 import { createMemberNotificationsRouter } from '../communication/notifications/member-notifications.routes.js';
 import { communicationRouter } from '../communication/settings/settings.routes.js';
+import { announcementsRouter } from '../communication/announcements/announcements.routes.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
@@ -111,6 +112,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   const router = Router();
   router.use('/:instituteId/website', websitesRouter);
   router.use('/:instituteId', communicationRouter);
+  router.use('/:instituteId', announcementsRouter);
   const authService =
     options.auth ??
     (options.sendActivation !== undefined || options.activationResendCooldownSeconds !== undefined

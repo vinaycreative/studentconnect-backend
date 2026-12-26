@@ -5,6 +5,7 @@ export const OUTBOX_EVENT_TYPES = [
   'auth.password_reset_requested',
   'auth.member_invitation_issued',
   'auth.student_activation_issued',
+  'announcement.published',
   'enquiry.created',
   'enquiry.follow_up_due',
   'student.admission_confirmed',
