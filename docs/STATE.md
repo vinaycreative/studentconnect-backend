@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-14 WhatsApp provider adapter foundation is in progress on `feat/com-be-14-whatsapp-meta-msg91`; real external dispatch remains disabled.
+Milestone 06 — COM-BE-15 provider webhook ingestion and delivery reconciliation is in progress on `feat/com-be-15-provider-webhooks-reconciliation`; real external dispatch remains disabled.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 06 — COM-BE-14 WhatsApp provider adapter foundation is in progress o
 
 ## Current Task
 
-COM-BE-14 adds Meta Cloud API and MSG91 WhatsApp config validation, explicit-credential HTTP clients, template-only adapters, normalized outcomes, and an adapter resolver. Existing provider/sender/template tables already support these provider combinations, so no migration or generated DB type change was needed. The shared WhatsApp media helper now checks same-institute request attachment ownership and reads or signs private academic files, but it is not yet wired to provider component mapping. Lint, typecheck, build and the 23 communication suites (86/86 tests) pass using mocked provider calls. Real provider adapter execution remains blocked by the COM-BE-11 dispatch guard; the worker remains simulation-only. Final acceptance is still incomplete: provider parameter generation/worker resolution, adapter media wiring, and remote template verification/synchronization are outstanding. See `features/com-be-14-whatsapp-meta-msg91.md` and `api/communication-whatsapp.md`.
+COM-BE-15 implements Resend, MSG91 SMS, Meta WhatsApp and MSG91 WhatsApp webhook routes; exact raw-body authentication where supported; durable normalized provider event storage and transactional outbox wake-up; monotonic delivery reconciliation; safe event history; and reasoned manual recovery for uncertain deliveries. The two migrations are applied locally without reset. Focused webhook tests (6/6), typecheck, lint and build pass. Full suite: 112/113 files and 386/387 tests pass; the unrelated platform-auth bootstrap integration fails because an active super administrator already exists in the local DB. Remaining blockers are provider status lookup integration and an approved suppression model; external provider account verification and local DB-backed callback reconciliation tests remain outstanding. SMTP has no universal delivery callback contract. See `features/com-be-15-provider-webhooks-reconciliation.md` and `api/communication-webhooks.md`.
 
 ## Pending
 
@@ -55,7 +55,7 @@ COM-BE-14 adds Meta Cloud API and MSG91 WhatsApp config validation, explicit-cre
 
 ## Next Action
 
-Complete COM-BE-14 provider-to-worker parameter mapping, connect authorized private media handling, and confirm the remote-template verification/synchronization contract before marking the task complete. Keep real external dispatch disabled.
+Complete local database-backed webhook/outbox correlation and authorization verification; then implement supported provider status lookup or document an explicit decision to leave uncertain deliveries unresolved. Keep real external dispatch disabled.
 
 ## Blockers
 

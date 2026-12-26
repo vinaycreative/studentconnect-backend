@@ -8,7 +8,9 @@ import {
   listDeliveries,
   listDeliveriesQuerySchema,
   listDeliveryAttempts,
+  listDeliveryProviderEvents,
   manualRetryDelivery,
+  requestDeliveryReconciliation,
 } from './deliveries.service.js';
 
 export const deliveriesRouter = Router({ mergeParams: true });
@@ -30,6 +32,18 @@ deliveriesRouter.get('/communication/deliveries/:deliveryId', ...readAuth, async
 
 deliveriesRouter.get('/communication/deliveries/:deliveryId/attempts', ...readAuth, async (req, res) => {
   const data = await listDeliveryAttempts(req.instituteContext!.instituteId, idParam(req));
+  res.json({ data });
+});
+
+deliveriesRouter.get('/communication/deliveries/:deliveryId/events', ...readAuth, async (req, res) => {
+  const data = await listDeliveryProviderEvents(req.instituteContext!.instituteId, idParam(req));
+  res.json({ data });
+});
+
+deliveriesRouter.post('/communication/deliveries/:deliveryId/reconcile', ...manageAuth, async (req, res) => {
+  const body = z.strictObject({ reason: z.string().trim().min(10).max(500) }).parse(req.body ?? {});
+  const context = req.instituteContext!;
+  const data = await requestDeliveryReconciliation(context.instituteId, idParam(req), context.memberId, body.reason);
   res.json({ data });
 });
 

@@ -30,6 +30,7 @@ import { websitePreviewSessionsRouter } from './modules/websites/website-preview
 import { platformProvidersRouter } from './modules/communication/providers/platform-providers.routes.js';
 import { platformSendersRouter } from './modules/communication/senders/platform-senders.routes.js';
 import { platformTemplatesRouter } from './modules/communication/templates/platform-templates.routes.js';
+import { providerWebhooksRouter } from './modules/communication/webhooks/provider-webhooks.routes.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
@@ -48,6 +49,7 @@ export interface CreateAppOptions {
   studentRankingsRouter?: Router;
   studentAuthRouter?: Router;
   studentPortalRouter?: Router;
+  providerWebhooksRouter?: Router;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -77,6 +79,8 @@ export function createApp(options: CreateAppOptions = {}) {
     });
     next();
   });
+  // Provider routes mount before JSON parsing so signature checks receive exact request bytes.
+  app.use('/v1/webhooks', options.providerWebhooksRouter ?? providerWebhooksRouter);
   app.use(express.json({ limit: '128kb' }));
 
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' } }));

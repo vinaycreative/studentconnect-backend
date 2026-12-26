@@ -16,6 +16,8 @@ Direct `authenticated` table reads on `institute_notification_deliveries` and `c
 - `GET /` (`read`) — Paginated delivery listing (`request_id`, `channel`, `provider`, `status`, `recipient_type`, `from`, `to`, `limit`, `offset`).
 - `GET /:deliveryId` (`read`) — Safe delivery details (masked destination, status, timestamps, provider message ID, latest error classification, simulated flag).
 - `GET /:deliveryId/attempts` (`read`) — Ordered append-only attempt history (`attempt_number`, `status`, `request_correlation_id`, `provider_message_id`, `safe_response_meta`, `error_code`, `retryable`, `uncertain`, `next_retry_at`, `is_simulated`).
+- `GET /:deliveryId/events` (`read`) — Safe authenticated provider event history for this delivery; omits raw callback data and recipient addresses.
+- `POST /:deliveryId/reconcile` (`manage`) — Request evidence-based recovery for an `uncertain` delivery (`{ reason }`, 10–500 characters). Requeues only matching unmatched/failed provider events and never retries/resends the delivery itself.
 - `POST /:deliveryId/retry` (`manage`) — Manual retry for eligible `failed` deliveries only. Rejects `uncertain` (`409 UNCERTAIN_DELIVERY_NOT_RETRYABLE`), permanent failures (`INVALID_DESTINATION`, `CONSENT_REVOKED`, `CONSENT_MISSING`, `OPTED_OUT`, `UNSUPPORTED_CHANNEL`), and non-failed deliveries (`409 DELIVERY_NOT_RETRYABLE`).
 - `POST /:deliveryId/cancel` (`manage`) — Cancels eligible `queued`, `deferred`, or `retry_scheduled` deliveries (`{ reason? }`). Cannot recall `provider_accepted`, `delivered`, or `uncertain` deliveries.
 
@@ -28,6 +30,7 @@ Statuses: `queued`, `processing`, `deferred`, `retry_scheduled`, `provider_accep
 - Expired leases with **no** `started` attempt are reclaimed to `queued`.
 - Expired leases **with** a `started` attempt transition to `uncertain` (`WORKER_CRASH_UNKNOWN_OUTCOME`) and are **never** blindly retried.
 - Completed attempt rows are permanently immutable and non-deletable via DB trigger `private.protect_delivery_attempt()`.
+- Authenticated provider callbacks, event processing, and the event history/reconciliation endpoints are documented in [Communication Provider Webhooks](./communication-webhooks.md). An unmatched callback does not change delivery state until it correlates uniquely.
 
 ## Runtime configuration
 

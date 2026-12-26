@@ -1,7 +1,7 @@
 # Communication & Website Schema
 
-**Version:** 1.1
-**Status:** Approved logical schema; COM-BE-01 shared outbox implemented, remaining Milestone 06 physical schema not implemented
+**Version:** 1.2
+**Status:** Approved logical schema; COM-BE-01 and COM-BE-15 provider event/reconciliation physical schema implemented locally
 **Tables:** Website logical tables plus Milestone 06 communication structures (see finalization addendum)
 **Business requirements:** [Communication](../domains/communication.md), [Website](../domains/website.md)
 **Standards:** [Database Standards](./STANDARDS.md)
@@ -19,6 +19,14 @@
 - JSONB structures require validated application contracts.
 
 ## Part A — Communication
+
+## Implemented physical schema addendum — COM-BE-15
+
+Migration `20261226270000_com_be_15_provider_webhook_events.sql` creates `communication_provider_events` and adds nullable `read_at` to `institute_notification_deliveries`. Migration `20261226270001_com_be_15_provider_event_reconciliation_safeguards.sql` adds alternate normalized recipient hashes and actor/reason/time evidence for manual reconciliation. Both migrations are applied to the local development database only; no remote database operation was performed.
+
+Provider events are unique by `(provider_config_id, event_key)`, tied to the authenticated provider configuration, and can remain platform-scoped while unmatched. The tenant-aware delivery and attempt foreign keys are populated only after unique correlation. RLS is enabled and direct client access is revoked; service-only security-definer functions validate configuration, persist normalized evidence and enqueue the worker event transactionally. Recipient values and raw callbacks are not persisted; only a SHA-256 raw-body digest and a SHA-256 normalized destination match key are kept. `safe_payload` and `billing_evidence` have object/size constraints.
+
+`service_ingest_communication_provider_event` deduplicates callback retries and atomically inserts the shared outbox event. `service_apply_communication_provider_event` correlates provider/account/channel and message/request identifiers, plus destination hash when present, and applies monotonic status transitions. `service_requeue_provider_events_for_delivery` permits authorized recovery only for uncertain deliveries with an active institute member and recorded reason. Complaint/bounce evidence is preserved without suppression side effects because a tenant-safe suppression schema/service is not approved yet. Provider status lookup is not integrated. See [COM-BE-15 feature record](../features/com-be-15-provider-webhooks-reconciliation.md).
 
 ## 1. institute_announcements
 
