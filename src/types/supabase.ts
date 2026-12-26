@@ -1523,14 +1523,14 @@ isOneToOne: false
                   ]
                 },"communication_request_recipients": {
                   Row: {
-                    "channel_summary": NonNullable<Json>,"created_at": string,"destination_hash": string | null,"eligibility_reason": string,"eligibility_status": string,"guardian_slot": number | null,"id": string,"in_app_eligible": boolean,"institute_id": string,"member_id": string | null,"recipient_type": string,"request_id": string,"student_id": string | null
+                    "channel_summary": NonNullable<Json>,"created_at": string,"destination_hash": string | null,"destination_masked": string | null,"eligibility_reason": string,"eligibility_status": string,"enquiry_id": string | null,"guardian_slot": number | null,"id": string,"in_app_eligible": boolean,"institute_id": string,"member_id": string | null,"notification_id": string | null,"processed_at": string | null,"processing_reason": string | null,"processing_status": string,"recipient_type": string,"rendered_message": string | null,"rendered_title": string | null,"request_id": string,"student_id": string | null,"template_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "channel_summary"?: NonNullable<Json>,"created_at"?: string,"destination_hash"?: string | null,"eligibility_reason": string,"eligibility_status": string,"guardian_slot"?: number | null,"id"?: string,"in_app_eligible"?: boolean,"institute_id": string,"member_id"?: string | null,"recipient_type": string,"request_id": string,"student_id"?: string | null
+                    "channel_summary"?: NonNullable<Json>,"created_at"?: string,"destination_hash"?: string | null,"destination_masked"?: string | null,"eligibility_reason": string,"eligibility_status": string,"enquiry_id"?: string | null,"guardian_slot"?: number | null,"id"?: string,"in_app_eligible"?: boolean,"institute_id": string,"member_id"?: string | null,"notification_id"?: string | null,"processed_at"?: string | null,"processing_reason"?: string | null,"processing_status"?: string,"recipient_type": string,"rendered_message"?: string | null,"rendered_title"?: string | null,"request_id": string,"student_id"?: string | null,"template_id"?: string | null
                   }
                   Update: {
-                    "channel_summary"?: NonNullable<Json>,"created_at"?: string,"destination_hash"?: string | null,"eligibility_reason"?: string,"eligibility_status"?: string,"guardian_slot"?: number | null,"id"?: string,"in_app_eligible"?: boolean,"institute_id"?: string,"member_id"?: string | null,"recipient_type"?: string,"request_id"?: string,"student_id"?: string | null
+                    "channel_summary"?: NonNullable<Json>,"created_at"?: string,"destination_hash"?: string | null,"destination_masked"?: string | null,"eligibility_reason"?: string,"eligibility_status"?: string,"enquiry_id"?: string | null,"guardian_slot"?: number | null,"id"?: string,"in_app_eligible"?: boolean,"institute_id"?: string,"member_id"?: string | null,"notification_id"?: string | null,"processed_at"?: string | null,"processing_reason"?: string | null,"processing_status"?: string,"recipient_type"?: string,"rendered_message"?: string | null,"rendered_title"?: string | null,"request_id"?: string,"student_id"?: string | null,"template_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1539,6 +1539,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "institutes"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_comm_request_recipients_enquiry"
+      columns: ["institute_id","enquiry_id"]
+isOneToOne: false
+      referencedRelation: "student_enquiries"
+      referencedColumns: ["institute_id","id"]
     },{
       foreignKeyName: "fk_comm_request_recipients_member"
       columns: ["institute_id","member_id"]
@@ -1561,14 +1567,14 @@ isOneToOne: false
                   ]
                 },"communication_requests": {
                   Row: {
-                    "announcement_id": string | null,"attachments": NonNullable<Json>,"channels": NonNullable<Json>,"content": string,"created_at": string,"created_by_member_id": string | null,"eligible_in_app_count": number,"guardian_count": number,"id": string,"idempotency_key": string,"institute_id": string,"member_count": number,"published_at": string | null,"recipient_count": number,"request_type": string,"status": string,"student_count": number,"suppressed_count": number,"title": string,"updated_at": string
+                    "announcement_id": string | null,"attachments": NonNullable<Json>,"audience_criteria": NonNullable<Json>,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by_member_id": string | null,"category": string,"channels": NonNullable<Json>,"composition_mode": string,"content": string,"created_at": string,"created_by_member_id": string | null,"deferred_count": number,"eligible_in_app_count": number,"external_simulation_only": boolean,"failed_count": number,"guardian_count": number,"id": string,"idempotency_key": string,"institute_id": string,"invalid_count": number,"member_count": number,"processed_count": number,"provider_summary": NonNullable<Json>,"published_at": string | null,"recipient_count": number,"request_hash": string | null,"request_type": string,"status": string,"student_count": number,"subject": string | null,"submitted_at": string | null,"suppressed_count": number,"template_id": string | null,"template_key": string | null,"template_language": string | null,"template_version": number | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "announcement_id"?: string | null,"attachments"?: NonNullable<Json>,"channels": NonNullable<Json>,"content": string,"created_at"?: string,"created_by_member_id"?: string | null,"eligible_in_app_count"?: number,"guardian_count"?: number,"id"?: string,"idempotency_key": string,"institute_id": string,"member_count"?: number,"published_at"?: string | null,"recipient_count"?: number,"request_type": string,"status"?: string,"student_count"?: number,"suppressed_count"?: number,"title": string,"updated_at"?: string
+                    "announcement_id"?: string | null,"attachments"?: NonNullable<Json>,"audience_criteria"?: NonNullable<Json>,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"category"?: string,"channels": NonNullable<Json>,"composition_mode"?: string,"content": string,"created_at"?: string,"created_by_member_id"?: string | null,"deferred_count"?: number,"eligible_in_app_count"?: number,"external_simulation_only"?: boolean,"failed_count"?: number,"guardian_count"?: number,"id"?: string,"idempotency_key": string,"institute_id": string,"invalid_count"?: number,"member_count"?: number,"processed_count"?: number,"provider_summary"?: NonNullable<Json>,"published_at"?: string | null,"recipient_count"?: number,"request_hash"?: string | null,"request_type": string,"status"?: string,"student_count"?: number,"subject"?: string | null,"submitted_at"?: string | null,"suppressed_count"?: number,"template_id"?: string | null,"template_key"?: string | null,"template_language"?: string | null,"template_version"?: number | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "announcement_id"?: string | null,"attachments"?: NonNullable<Json>,"channels"?: NonNullable<Json>,"content"?: string,"created_at"?: string,"created_by_member_id"?: string | null,"eligible_in_app_count"?: number,"guardian_count"?: number,"id"?: string,"idempotency_key"?: string,"institute_id"?: string,"member_count"?: number,"published_at"?: string | null,"recipient_count"?: number,"request_type"?: string,"status"?: string,"student_count"?: number,"suppressed_count"?: number,"title"?: string,"updated_at"?: string
+                    "announcement_id"?: string | null,"attachments"?: NonNullable<Json>,"audience_criteria"?: NonNullable<Json>,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"category"?: string,"channels"?: NonNullable<Json>,"composition_mode"?: string,"content"?: string,"created_at"?: string,"created_by_member_id"?: string | null,"deferred_count"?: number,"eligible_in_app_count"?: number,"external_simulation_only"?: boolean,"failed_count"?: number,"guardian_count"?: number,"id"?: string,"idempotency_key"?: string,"institute_id"?: string,"invalid_count"?: number,"member_count"?: number,"processed_count"?: number,"provider_summary"?: NonNullable<Json>,"published_at"?: string | null,"recipient_count"?: number,"request_hash"?: string | null,"request_type"?: string,"status"?: string,"student_count"?: number,"subject"?: string | null,"submitted_at"?: string | null,"suppressed_count"?: number,"template_id"?: string | null,"template_key"?: string | null,"template_language"?: string | null,"template_version"?: number | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -2111,14 +2117,14 @@ isOneToOne: false
                   ]
                 },"institute_notifications": {
                   Row: {
-                    "action_data": NonNullable<Json>,"announcement_id": string | null,"created_at": string,"event_key": string,"expires_at": string | null,"id": string,"institute_id": string,"member_id": string | null,"message": string,"notification_type": string,"read_at": string | null,"student_id": string | null,"title": string
+                    "action_data": NonNullable<Json>,"announcement_id": string | null,"communication_request_id": string | null,"created_at": string,"event_key": string,"expires_at": string | null,"id": string,"institute_id": string,"member_id": string | null,"message": string,"notification_type": string,"read_at": string | null,"student_id": string | null,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action_data"?: NonNullable<Json>,"announcement_id"?: string | null,"created_at"?: string,"event_key": string,"expires_at"?: string | null,"id"?: string,"institute_id": string,"member_id"?: string | null,"message": string,"notification_type": string,"read_at"?: string | null,"student_id"?: string | null,"title": string
+                    "action_data"?: NonNullable<Json>,"announcement_id"?: string | null,"communication_request_id"?: string | null,"created_at"?: string,"event_key": string,"expires_at"?: string | null,"id"?: string,"institute_id": string,"member_id"?: string | null,"message": string,"notification_type": string,"read_at"?: string | null,"student_id"?: string | null,"title": string
                   }
                   Update: {
-                    "action_data"?: NonNullable<Json>,"announcement_id"?: string | null,"created_at"?: string,"event_key"?: string,"expires_at"?: string | null,"id"?: string,"institute_id"?: string,"member_id"?: string | null,"message"?: string,"notification_type"?: string,"read_at"?: string | null,"student_id"?: string | null,"title"?: string
+                    "action_data"?: NonNullable<Json>,"announcement_id"?: string | null,"communication_request_id"?: string | null,"created_at"?: string,"event_key"?: string,"expires_at"?: string | null,"id"?: string,"institute_id"?: string,"member_id"?: string | null,"message"?: string,"notification_type"?: string,"read_at"?: string | null,"student_id"?: string | null,"title"?: string
                   }
                   Relationships: [
                     {
@@ -4589,6 +4595,15 @@ isOneToOne: false
                            },
 "service_apply_template_approval":
 { Args: { "p_approval_id": string,"p_approval_mode"?: string,"p_approval_status": string,"p_expected_version": number,"p_provider_template_ref"?: string,"p_rejection_reason"?: string }; Returns: boolean
+                           },
+"service_cancel_communication_request":
+{ Args: { "p_actor_member_id": string,"p_institute_id": string,"p_reason"?: string,"p_request_id": string }; Returns: Json
+                           },
+"service_handle_communication_request_submitted":
+{ Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
+                           },
+"service_submit_communication_request":
+{ Args: { "p_actor_member_id": string,"p_enqueue_outbox"?: boolean,"p_institute_id": string,"p_recipients": Json,"p_request": Json }; Returns: Json
                            },
 "service_apply_sender_verification":
 { Args: { "p_expected_version": number,"p_failure_reason"?: string,"p_sender_id": string,"p_verification_mode"?: string,"p_verification_status": string }; Returns: boolean
