@@ -1,0 +1,302 @@
+import { randomUUID } from 'node:crypto';
+import { adminDb } from '../../../config/db.js';
+import { logger } from '../../../shared/logger.js';
+import type { Json } from '../../../types/supabase.js';
+import type { ExternalChannel, OwnershipModel, ProviderId } from '../providers/registry.js';
+import { quietUntil } from '../settings/eligibility.service.js';
+import { loadSettings } from '../settings/settings.service.js';
+import { evaluateExecutionBillingGuard, type ProviderDeliveryAdapter } from './adapter.js';
+import type { DeliveryWorkerConfig } from './config.js';
+import { classifyDeliveryOutcome } from './retry-policy.js';
+import { SimulatedProviderAdapter } from './simulated-adapter.js';
+
+export type DeliveryWorkerTickSummary = {
+  claimed: number;
+  accepted: number;
+  delivered: number;
+  retryScheduled: number;
+  failed: number;
+  uncertain: number;
+  deferred: number;
+  suppressed: number;
+  cancelled: number;
+  recoveredRequeued: number;
+  recoveredUncertain: number;
+};
+
+/**
+ * Durable external delivery worker executing strict attempt boundaries:
+ *   claim -> revalidate eligibility & cancellation -> billing guard ->
+ *   commit 'started' attempt -> call adapter outside DB tx -> fenced finish.
+ * Real external dispatch remains blocked until COM-BE-12..17.
+ */
+export class DeliveryWorker {
+  readonly workerId: string;
+  private running = false;
+  private stopRequested = false;
+  private timer: NodeJS.Timeout | null = null;
+  private activeTick: Promise<DeliveryWorkerTickSummary> | null = null;
+  private readonly inFlightByProvider = new Map<string, number>();
+
+  constructor(
+    private readonly config: DeliveryWorkerConfig,
+    private readonly simulatedAdapter: ProviderDeliveryAdapter = new SimulatedProviderAdapter(),
+    private readonly clock: () => Date = () => new Date(),
+  ) {
+    this.workerId = `delivery-worker-${randomUUID()}`;
+  }
+
+  async runOnce(): Promise<DeliveryWorkerTickSummary> {
+    if (this.activeTick) return this.activeTick;
+    this.activeTick = this.executeTick().finally(() => {
+      this.activeTick = null;
+    });
+    return this.activeTick;
+  }
+
+  start(): void {
+    if (!this.config.enabled || this.running) return;
+    this.running = true;
+    this.stopRequested = false;
+    const loop = async () => {
+      if (this.stopRequested) return;
+      try {
+        const res = await this.runOnce();
+        if (res.claimed > 0 || res.recoveredRequeued > 0 || res.recoveredUncertain > 0) {
+          logger.info({ workerId: this.workerId, ...res }, 'Delivery worker tick completed');
+        }
+      } catch (err) {
+        logger.error({ workerId: this.workerId, err: err instanceof Error ? err.message : 'UNKNOWN' }, 'Delivery worker tick failed');
+      } finally {
+        if (!this.stopRequested) {
+          this.timer = setTimeout(() => { void loop(); }, this.config.pollIntervalMs);
+        }
+      }
+    };
+    void loop();
+  }
+
+  async stop(): Promise<void> {
+    this.stopRequested = true;
+    this.running = false;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.activeTick) await this.activeTick.catch(() => undefined);
+  }
+
+  private async executeTick(): Promise<DeliveryWorkerTickSummary> {
+    const db = adminDb();
+    const now = this.clock();
+    const summary: DeliveryWorkerTickSummary = {
+      claimed: 0, accepted: 0, delivered: 0, retryScheduled: 0, failed: 0,
+      uncertain: 0, deferred: 0, suppressed: 0, cancelled: 0,
+      recoveredRequeued: 0, recoveredUncertain: 0,
+    };
+
+    // 1. Recover expired leases (safe: started attempts move to 'uncertain', never blind retry!).
+    const { data: rec } = await db.rpc('service_recover_stale_deliveries', {
+      p_batch_size: this.config.batchSize,
+    });
+    if (rec && typeof rec === 'object') {
+      const r = rec as { requeued?: number; marked_uncertain?: number };
+      summary.recoveredRequeued = r.requeued ?? 0;
+      summary.recoveredUncertain = r.marked_uncertain ?? 0;
+    }
+
+    // 2. Atomically claim bounded batch of due deliveries.
+    const { data: claimed } = await db.rpc('service_claim_due_deliveries', {
+      p_worker_id: this.workerId,
+      p_batch_size: this.config.batchSize,
+      p_lease_seconds: this.config.leaseSeconds,
+      p_only_simulated: this.config.onlySimulated,
+    });
+    if (!claimed || claimed.length === 0) return summary;
+    summary.claimed = claimed.length;
+
+    for (const del of claimed) {
+      const providerKey = del.provider_config_id ?? del.provider;
+      const inFlight = this.inFlightByProvider.get(providerKey) ?? 0;
+      if (inFlight >= this.config.concurrency) {
+        await db.rpc('service_defer_or_suppress_delivery', {
+          p_delivery_id: del.id,
+          p_worker_id: this.workerId,
+          p_fencing_token: del.fencing_token,
+          p_next_status: 'deferred',
+          p_reason_code: 'PROVIDER_CONCURRENCY_LIMITED',
+          p_next_attempt_at: new Date(now.getTime() + 1_000).toISOString(),
+        });
+        summary.deferred += 1;
+        continue;
+      }
+
+      this.inFlightByProvider.set(providerKey, inFlight + 1);
+      try {
+        await this.processSingle(del, now, summary);
+      } finally {
+        const nextCount = (this.inFlightByProvider.get(providerKey) ?? 1) - 1;
+        if (nextCount <= 0) this.inFlightByProvider.delete(providerKey);
+        else this.inFlightByProvider.set(providerKey, nextCount);
+      }
+    }
+
+    return summary;
+  }
+
+  private async processSingle(
+    del: {
+      id: string;
+      institute_id: string;
+      request_id: string | null;
+      channel: string;
+      provider: string;
+      provider_config_id: string | null;
+      provider_ownership_model: string;
+      sender_identity_id: string | null;
+      template_id: string | null;
+      template_approval_id: string | null;
+      recipient_type: string;
+      student_id: string | null;
+      member_id: string | null;
+      destination_snapshot: string;
+      rendered_subject: string | null;
+      rendered_content: unknown;
+      is_simulated: boolean;
+      attempt_count: number;
+      max_attempts: number;
+      fencing_token: number;
+      idempotency_key: string;
+    },
+    now: Date,
+    summary: DeliveryWorkerTickSummary,
+  ): Promise<void> {
+    const db = adminDb();
+    const deferOrSuppress = async (
+      status: 'deferred' | 'suppressed' | 'cancelled' | 'failed',
+      reason: string,
+      nextAt?: string,
+    ) => {
+      await db.rpc('service_defer_or_suppress_delivery', {
+        p_delivery_id: del.id,
+        p_worker_id: this.workerId,
+        p_fencing_token: del.fencing_token,
+        p_next_status: status,
+        p_reason_code: reason,
+        p_next_attempt_at: nextAt ?? null,
+      });
+      if (status === 'deferred') summary.deferred += 1;
+      else if (status === 'suppressed') summary.suppressed += 1;
+      else if (status === 'cancelled') summary.cancelled += 1;
+      else summary.failed += 1;
+    };
+
+    // Revalidate request cancellation.
+    if (del.request_id) {
+      const { data: reqRow } = await db.from('communication_requests')
+        .select('status').eq('institute_id', del.institute_id).eq('id', del.request_id).maybeSingle();
+      if (!reqRow || reqRow.status === 'cancelled') {
+        await deferOrSuppress('cancelled', 'REQUEST_CANCELLED');
+        return;
+      }
+    }
+
+    // Revalidate active recipient status.
+    if (del.recipient_type === 'student' && del.student_id) {
+      const { data: s } = await db.from('students').select('status').eq('institute_id', del.institute_id).eq('id', del.student_id).maybeSingle();
+      if (!s || s.status !== 'active') {
+        await deferOrSuppress('suppressed', 'RECIPIENT_UNAVAILABLE');
+        return;
+      }
+    } else if (del.recipient_type === 'member' && del.member_id) {
+      const { data: m } = await db.from('institute_members').select('status').eq('institute_id', del.institute_id).eq('id', del.member_id).maybeSingle();
+      if (!m || m.status !== 'active') {
+        await deferOrSuppress('suppressed', 'RECIPIENT_UNAVAILABLE');
+        return;
+      }
+    }
+
+    // Revalidate institute quiet hours (deferral does NOT consume an attempt!).
+    const settings = await loadSettings(del.institute_id);
+    if (settings && settings.status === 'active') {
+      const quietNext = quietUntil(now, settings.timezone, settings.policy.quiet_hours);
+      if (quietNext && !(del.rendered_content && typeof del.rendered_content === 'object' && (del.rendered_content as Record<string, unknown>).ignore_quiet_hours_for_test === true)) {
+        await deferOrSuppress('deferred', 'QUIET_HOURS', quietNext);
+        return;
+      }
+    }
+
+    // Mandatory billing & real-dispatch safeguard.
+    const guard = evaluateExecutionBillingGuard({
+      isSimulated: del.is_simulated,
+      ownershipModel: del.provider_ownership_model as OwnershipModel,
+    });
+    if (!guard.allowed) {
+      await deferOrSuppress('suppressed', guard.code);
+      return;
+    }
+
+    // Commit durable 'started' attempt record BEFORE calling adapter!
+    const correlationId = `corr_${randomUUID()}`;
+    const { data: startData } = await db.rpc('service_start_delivery_attempt', {
+      p_delivery_id: del.id,
+      p_worker_id: this.workerId,
+      p_fencing_token: del.fencing_token,
+      p_correlation_id: correlationId,
+      p_is_simulated: del.is_simulated,
+    });
+    const started = startData as { started?: boolean; attempt_id?: string; attempt_number?: number } | null;
+    if (!started?.started || !started.attempt_id || !started.attempt_number) return;
+
+    // Execute adapter strictly OUTSIDE any database transaction/lock.
+    const rawOutcome = await this.simulatedAdapter.send({
+      deliveryId: del.id,
+      instituteId: del.institute_id,
+      channel: del.channel as ExternalChannel,
+      provider: del.provider as ProviderId,
+      providerConfigId: del.provider_config_id ?? '',
+      ownershipModel: del.provider_ownership_model as OwnershipModel,
+      isSimulated: del.is_simulated,
+      destination: del.destination_snapshot,
+      subject: del.rendered_subject,
+      content: (del.rendered_content && typeof del.rendered_content === 'object' ? del.rendered_content : {}) as Record<string, unknown>,
+      senderIdentityId: del.sender_identity_id,
+      templateId: del.template_id,
+      templateApprovalId: del.template_approval_id,
+      correlationId,
+      idempotencyKey: del.idempotency_key,
+      timeoutMs: this.config.providerTimeoutMs,
+    });
+
+    const classified = classifyDeliveryOutcome({
+      outcome: rawOutcome,
+      attemptNumber: started.attempt_number,
+      maxAttempts: del.max_attempts,
+      baseDelayMs: this.config.retryBaseDelayMs,
+      maxDelayMs: this.config.retryMaxDelayMs,
+      now,
+    });
+
+    await db.rpc('service_finish_delivery_attempt', {
+      p_delivery_id: del.id,
+      p_attempt_id: started.attempt_id,
+      p_worker_id: this.workerId,
+      p_fencing_token: del.fencing_token,
+      p_attempt_status: classified.attemptStatus,
+      p_delivery_status: classified.deliveryStatus,
+      p_provider_message_id: classified.providerMessageId ?? null,
+      p_error_code: classified.errorCode ?? null,
+      p_error_message: classified.errorMessage ?? null,
+      p_safe_meta: classified.safeMeta as unknown as Json,
+      p_retryable: classified.retryable,
+      p_uncertain: classified.uncertain,
+      p_next_retry_at: classified.nextRetryAt?.toISOString() ?? null,
+    });
+
+    if (classified.deliveryStatus === 'provider_accepted') summary.accepted += 1;
+    else if (classified.deliveryStatus === 'delivered') summary.delivered += 1;
+    else if (classified.deliveryStatus === 'retry_scheduled') summary.retryScheduled += 1;
+    else if (classified.deliveryStatus === 'uncertain') summary.uncertain += 1;
+    else summary.failed += 1;
+  }
+}
