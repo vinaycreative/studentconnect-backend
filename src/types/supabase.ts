@@ -4992,6 +4992,12 @@ isOneToOne: false
 "service_apply_communication_provider_event":
 { Args: { "p_event_id": string }; Returns: string
                            },
+"service_apply_communication_credit_adjustment":
+{ Args: { "p_actor_platform_auth_id": string,"p_adjustment_type": string,"p_amount_micro_paise": number,"p_direction": string,"p_evidence_reference": string,"p_idempotency_key": string,"p_institute_id": string,"p_is_test"?: boolean,"p_reason": string,"p_related_entry_id"?: string | null }; Returns: Json
+                           },
+"service_platform_communication_overview":
+{ Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
 "service_apply_sender_verification":
 { Args: { "p_expected_version": number,"p_failure_reason"?: string,"p_sender_id": string,"p_verification_mode"?: string,"p_verification_status": string }; Returns: boolean
                            },

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireInstituteAuthorization } from '../../../middleware/institute-authorization.middleware.js';
 import { requirePlatformAuth } from '../../../middleware/platform-auth.middleware.js';
-import { requirePlatformPermission } from '../../../middleware/platform-rbac.middleware.js';
+import { requireAnyPlatformPermission } from '../../../middleware/platform-rbac.middleware.js';
 import { getCommunicationCreditBalance, getCommunicationCreditLedger, getCommunicationUsage, inspectCommunicationAccounting } from './accounting.service.js';
 
 const page = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).max(1_000_000).default(0) });
@@ -23,7 +23,7 @@ instituteCommunicationAccountingRouter.get('/communication/credits/ledger', ...i
 });
 
 export const platformCommunicationAccountingRouter = Router();
-platformCommunicationAccountingRouter.get('/:instituteId', requirePlatformAuth, requirePlatformPermission('subscriptions.read'), async (req, res) => {
+platformCommunicationAccountingRouter.get('/:instituteId', requirePlatformAuth, requireAnyPlatformPermission('communication.platform.read', 'subscriptions.read'), async (req, res) => {
   const input = z.object({ is_test: z.coerce.boolean().default(false) }).strict().parse(req.query);
   res.json({ data: await inspectCommunicationAccounting(z.uuid().parse(req.params.instituteId), input.is_test) });
 });

@@ -2,7 +2,7 @@
 
 ## Platform price administration
 
-All routes require platform authentication and `plans.manage`.
+Read routes accept `communication.platform.read` or `plans.manage`. Price creation, activation and retirement require platform authentication and `plans.manage`.
 
 | Method and path | Contract |
 | --- | --- |

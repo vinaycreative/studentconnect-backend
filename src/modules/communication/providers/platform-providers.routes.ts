@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requirePlatformAuth } from '../../../middleware/platform-auth.middleware.js';
-import { requirePlatformPermission } from '../../../middleware/platform-rbac.middleware.js';
+import { requireAnyPlatformPermission, requirePlatformPermission } from '../../../middleware/platform-rbac.middleware.js';
 import {
   activateProviderConfig,
   createProviderConfig,
@@ -22,13 +22,14 @@ import { describeSupportedProviders } from './registry.js';
 
 export const platformProvidersRouter = Router();
 const guard = [requirePlatformAuth, requirePlatformPermission('communication.providers.manage')];
+const readGuard = [requirePlatformAuth, requireAnyPlatformPermission('communication.platform.read', 'communication.providers.manage')];
 const idParam = (raw: unknown) => z.uuid().parse(raw);
 
-platformProvidersRouter.get('/supported', ...guard, (_req, res) => {
+platformProvidersRouter.get('/supported', ...readGuard, (_req, res) => {
   res.json({ data: { providers: describeSupportedProviders() } });
 });
 
-platformProvidersRouter.get('/', ...guard, async (req, res) => {
+platformProvidersRouter.get('/', ...readGuard, async (req, res) => {
   const query = listProvidersQuerySchema.parse(req.query);
   const data = await listProviderConfigs({ ownershipModel: 'managed' }, query);
   res.json({ data });
@@ -43,7 +44,7 @@ platformProvidersRouter.post('/', ...guard, async (req, res) => {
   res.status(201).json({ data });
 });
 
-platformProvidersRouter.get('/:id', ...guard, async (req, res) => {
+platformProvidersRouter.get('/:id', ...readGuard, async (req, res) => {
   const data = await getProviderConfigSafe(
     { ownershipModel: 'managed', platformAuthId: req.platformAuth!.authId },
     idParam(req.params.id),

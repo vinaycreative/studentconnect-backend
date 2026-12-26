@@ -33,6 +33,7 @@ import { platformTemplatesRouter } from './modules/communication/templates/platf
 import { providerWebhooksRouter } from './modules/communication/webhooks/provider-webhooks.routes.js';
 import { platformCommunicationPricingRouter } from './modules/communication/pricing/pricing.routes.js';
 import { platformCommunicationAccountingRouter } from './modules/communication/accounting/accounting.routes.js';
+import { platformCommunicationAdminRouter } from './modules/communication/platform-admin.routes.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
@@ -104,6 +105,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/v1/platform/communication/accounting', platformCommunicationAccountingRouter);
   app.use('/v1/platform/communication/sender-identities', platformSendersRouter);
   app.use('/v1/platform/communication/templates', platformTemplatesRouter);
+  app.use('/v1/platform/communication', platformCommunicationAdminRouter);
   app.use('/v1/plans', options.publicPlansRouter ?? publicPlansRouter);
   app.use('/v1/public/websites', origins.length ? cors({ origin: origins, credentials: false }) : (_req, _res, next) => next(), publicWebsiteResolutionRouter);
   app.use('/v1/public/websites', origins.length ? cors({ origin: origins, credentials: false }) : (_req, _res, next) => next(), publicWebsiteContentRouter);
