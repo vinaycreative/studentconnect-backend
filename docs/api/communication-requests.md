@@ -22,6 +22,7 @@ Note: `POST /communication/audience-preview` remains in [announcements.md](annou
   - `channel_readiness` (provider, sender, template availability and sample rendered output)
   - `sample_recipients` (up to 5, masked destinations only)
   - `informational_only: true`, `external_delivery_enabled: false` (no pricing or misleading zero-cost estimate).
+- `POST /cost-estimate` (`read`) — side-effect-free pricing estimate using the same tenant/branch-authorized audience and channel/template resolution. Returns intended/eligible/excluded counts, billable units, exact `*_micro_paise` decimal strings, price ID/version where available, configured allowance limit, and explicit unavailability reasons. In-app is zero-priced; institute-owned providers identify institute billing responsibility. `remaining_allowance` is always `null` until COM-BE-17 implements usage accounting. No funds are reserved, no ledger is written, and no delivery is sent; `estimate_is_final` and `external_delivery_enabled` are false.
 - `POST /requests` (`send`) — transactional, idempotent submission (`idempotency_key` + canonical SHA-256 `request_hash`):
   - Repeat with same key & content returns `200` (`already_exists: true`).
   - Repeat with same key & different content returns `409 IDEMPOTENCY_CONFLICT`.

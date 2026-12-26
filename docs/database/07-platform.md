@@ -362,6 +362,8 @@ Example feature keys:
 
 Feature keys above are baseline capability identifiers, not a hardcoded commercial pricing catalog.
 
+COM-BE-16 additionally registers these stable features in the existing catalog: `communication.email.enabled`, `communication.sms.enabled`, `communication.whatsapp.enabled`; matching `.managed_provider` and `.institute_provider` booleans; per-institute numeric `.monthly_allowance` limits measured in `email_recipient`, `sms_segment`, or `whatsapp_message`; and owner-level `communication.prepaid_credits.enabled`. They use the existing `platform_plan_entitlements`, subscription overrides and effective entitlement resolution. The migration creates feature definitions only: it does not assign entitlements to any plan or set commercial allowance values. See `features/com-be-16-communication-pricing-entitlements.md`.
+
 **Indexes:**
 
 - `(status)`

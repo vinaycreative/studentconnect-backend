@@ -17,6 +17,7 @@ import {
   listCommunicationRequests,
   listRequestRecipients,
   previewCommunication,
+  estimateCommunicationCost,
   rescheduleCommunicationRequest,
   submitCommunicationRequest,
 } from './requests.service.js';
@@ -48,6 +49,12 @@ const actorFrom = async (req: Request): Promise<ManualAudienceActor> => {
 communicationRequestsRouter.post('/communication/preview', ...readAuth, async (req, res) => {
   const body = communicationPreviewSchema.parse(req.body);
   const data = await previewCommunication(await actorFrom(req), body);
+  res.json({ data });
+});
+
+communicationRequestsRouter.post('/communication/cost-estimate', ...readAuth, async (req, res) => {
+  const body = communicationPreviewSchema.parse(req.body);
+  const data = await estimateCommunicationCost(await actorFrom(req), body);
   res.json({ data });
 });
 
