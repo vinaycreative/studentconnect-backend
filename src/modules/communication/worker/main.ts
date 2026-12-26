@@ -4,9 +4,11 @@ import { CommunicationHandlerRegistry } from './handler-registry.js';
 import { workerRepository } from './worker.repository.js';
 import { CommunicationWorker } from './worker.js';
 import { registerMemberNotificationHandlers } from '../notifications/member-invitation.handler.js';
+import { registerAnnouncementHandlers } from '../announcements/announcement-published.handler.js';
 
 const registry = new CommunicationHandlerRegistry();
 registerMemberNotificationHandlers(registry);
+registerAnnouncementHandlers(registry);
 const worker = new CommunicationWorker(communicationWorkerConfig, workerRepository, registry);
 
 let shutdownStarted = false;
