@@ -13,6 +13,7 @@ import { renderTemplate } from '../templates/renderer.js';
 import { resolveTemplate } from '../templates/resolver.service.js';
 import { resolveCommunicationEntitlements, isCommunicationEntitled } from '../pricing/entitlements.service.js';
 import { calculateGrossEstimateMicroPaise, resolveCommunicationPrice } from '../pricing/prices.service.js';
+import { getReadOnlyAccountingEstimate } from '../accounting/accounting.service.js';
 import {
   computeRequestHash,
   type communicationPreviewSchema,
@@ -185,6 +186,7 @@ export async function estimateCommunicationCost(actor: ManualAudienceActor, inpu
   });
   const stacks = await resolveChannelStack(actor.instituteId, input, timezone);
   const entitlements = await resolveCommunicationEntitlements(actor.instituteId);
+  const accounting = await getReadOnlyAccountingEstimate(actor.instituteId, entitlements);
   const channelEstimates: Record<string, unknown> = {};
   let totalMicroPaise = 0n;
   let totalAvailable = true;
@@ -321,6 +323,27 @@ export async function estimateCommunicationCost(actor: ManualAudienceActor, inpu
     };
   }
 
+  let totalAfterAllowance = 0n;
+  for (const channel of input.channels) {
+    const estimate = channelEstimates[channel] as Record<string, unknown> | undefined;
+    const snapshot = accounting.channels[channel as keyof typeof accounting.channels];
+    if (!estimate || !snapshot) continue;
+    estimate.remaining_allowance = snapshot.remaining;
+    estimate.allowance_units_reserved = snapshot.reserved;
+    estimate.allowance_units_consumed = snapshot.consumed;
+    estimate.allowance_balance_available = true;
+    if (estimate.provider_ownership_model === 'managed' && estimate.pricing_available === true
+      && typeof estimate.estimated_billable_units === 'number' && typeof estimate.unit_price_micro_paise === 'string') {
+      const units = estimate.estimated_billable_units;
+      const allowanceApplied = snapshot.remaining === null ? units : Math.min(units, snapshot.remaining);
+      const paidUnits = units - allowanceApplied;
+      const net = BigInt(estimate.unit_price_micro_paise) * BigInt(paidUnits);
+      estimate.allowance_units_applied = allowanceApplied;
+      estimate.estimated_paid_units = paidUnits;
+      estimate.estimated_after_allowance_micro_paise = net.toString();
+      totalAfterAllowance += net;
+    }
+  }
   return {
     estimate_at: new Date().toISOString(),
     request_type: input.request_type,
@@ -330,11 +353,15 @@ export async function estimateCommunicationCost(actor: ManualAudienceActor, inpu
     excluded_recipient_count: summary.suppressed_count + summary.deferred_count + summary.invalid_count,
     channel_estimates: channelEstimates,
     gross_estimated_cost_micro_paise: totalAvailable ? String(totalMicroPaise) : null,
+    estimated_cost_after_allowance_micro_paise: totalAvailable ? totalAfterAllowance.toString() : null,
+    available_prepaid_credit_micro_paise: accounting.available_credit_micro_paise,
+    estimated_credit_covered_micro_paise: totalAvailable ? (totalAfterAllowance < BigInt(accounting.available_credit_micro_paise) ? totalAfterAllowance : BigInt(accounting.available_credit_micro_paise)).toString() : null,
+    estimated_unfunded_micro_paise: totalAvailable ? (totalAfterAllowance > BigInt(accounting.available_credit_micro_paise) ? totalAfterAllowance - BigInt(accounting.available_credit_micro_paise) : 0n).toString() : null,
     currency: 'INR',
     estimate_is_final: false,
-    actual_allowance_remaining_available: false,
-    prepaid_credit_balance_available: false,
-    limitations: ['No allowance period or prepaid ledger exists yet; remaining allowance and final deduction are unavailable.', 'Estimate is not a guaranteed final charge. Provider billing evidence and COM-BE-17 settlement can differ.'],
+    actual_allowance_remaining_available: true,
+    prepaid_credit_balance_available: true,
+    limitations: ['Estimate is read-only and does not reserve allowance or credits.', 'Estimate is not a guaranteed final charge. Provider billing evidence and settlement can differ.'],
     external_delivery_enabled: false,
   };
 }

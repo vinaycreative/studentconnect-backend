@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-16 communication pricing and entitlement foundation is complete locally on `feat/com-be-16-pricing-entitlements`; COM-BE-17 allowance usage and credit accounting is next. Real external dispatch remains disabled.
+Milestone 06 — COM-BE-16 communication pricing and entitlement foundation is complete locally on `feat/com-be-16-pricing-entitlements`; COM-BE-17 allowance usage and credit accounting is in progress on `feat/com-be-17-usage-allowances-credits`. Real external dispatch remains disabled.
 
 ## Completed
 
@@ -41,7 +41,9 @@ Milestone 06 — COM-BE-16 communication pricing and entitlement foundation is c
 
 ## Current Task
 
-COM-BE-16 is complete locally on `feat/com-be-16-pricing-entitlements`, based on the merged notification module branch. It registers communication features on the existing platform subscription catalog, adds versioned exact-price records and immutable delivery price snapshot fields, resolves effective entitlements/prices, exposes platform and institute pricing APIs, and adds side-effect-free authorized cost estimates. Migrations `20261227080000`–`20261227080004` are applied to local Supabase without reset. No plan entitlements, commercial rates, usage records, or balances are seeded. Real external dispatch remains disabled. Full suite: 113/114 files, 392/393 tests pass; the existing platform-auth bootstrap test fails because local Supabase already has an active super administrator. See `features/com-be-16-communication-pricing-entitlements.md` and `api/communication-pricing.md`.
+COM-BE-17 is in progress on `feat/com-be-17-usage-allowances-credits`, based on `features/notification-module`. Usage-period, immutable ledger, delivery reservation metadata, service-only accounting RPCs and read APIs are implemented locally. Migrations `20261227090000`–`20261227090004` were applied without a reset. Local IANA month-boundary and service-role access integration tests pass. Cost estimates read allowance and credit state without creating reservations. Explicit Meta `billable` evidence can settle/release a linked reservation; incomplete evidence remains held. Real dispatch and payment processing remain disabled.
+
+Remaining before completion: connect atomic reservations to generated deliveries, add full transaction/rollback/concurrency and local authorized workflow verification, synchronize the generated database types without disturbing existing nullability contracts, run the complete applicable suite, and finish documentation/state review. Provider billing semantics for Resend/MSG91, mid-month subscription/timezone transitions and settlement above estimates remain policy blockers and fail closed. See `features/com-be-17-usage-allowances-credits.md` and `api/communication-accounting.md`.
 
 ## Pending
 
@@ -49,13 +51,13 @@ COM-BE-16 is complete locally on `feat/com-be-16-pricing-entitlements`, based on
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 implementation includes COM-BE-17 allowance usage and credit accounting, domain reminder/event producers (COM-BE-19–22), Student Portal announcement endpoints (COM-BE-24), and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup and commercial/compliance/retention policies that gate affected live operations; see DEC-2026-060.
+- Remaining M06 implementation includes completion of COM-BE-17, domain reminder/event producers (COM-BE-19–22), Student Portal announcement endpoints (COM-BE-24), and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup and commercial/compliance/retention policies that gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Implement COM-BE-17 allowance usage and credit accounting. Keep real external dispatch disabled.
+Wire the COM-BE-17 locked reservation RPC into delivery generation and complete database concurrency/rollback verification. Keep real external dispatch disabled.
 
 ## Blockers
 
