@@ -1,0 +1,107 @@
+import { isSimulatedProvidersAllowed, type ExternalChannel, type OwnershipModel, type ProviderId } from '../providers/registry.js';
+
+export interface ProviderCapabilities {
+  supportsIdempotencyKey: boolean;
+  supportsDeliveryReceipts: boolean;
+  supportsStatusLookup: boolean;
+  supportsTemplates: boolean;
+  supportsRetryAfter: boolean;
+}
+
+export interface ProviderSendRequest {
+  deliveryId: string;
+  instituteId: string;
+  channel: ExternalChannel;
+  provider: ProviderId;
+  providerConfigId: string;
+  ownershipModel: OwnershipModel;
+  isSimulated: boolean;
+  destination: string;
+  subject: string | null;
+  content: Record<string, unknown>;
+  senderIdentityId: string | null;
+  templateId: string | null;
+  templateApprovalId: string | null;
+  correlationId: string;
+  idempotencyKey: string;
+  timeoutMs: number;
+  // Optional credentials decrypted ONLY for authorized real adapters in COM-BE-12..14.
+  credentials?: Record<string, unknown>;
+}
+
+export type ProviderSendOutcome =
+  | {
+      kind: 'accepted';
+      providerMessageId: string;
+      safeMeta: Record<string, unknown>;
+    }
+  | {
+      kind: 'delivered';
+      providerMessageId: string;
+      safeMeta: Record<string, unknown>;
+    }
+  | {
+      kind: 'retryable_failed';
+      errorCode: string;
+      errorMessage: string;
+      retryAfterSeconds?: number;
+      safeMeta?: Record<string, unknown>;
+    }
+  | {
+      kind: 'rate_limited';
+      errorCode: string;
+      errorMessage: string;
+      retryAfterSeconds?: number;
+      safeMeta?: Record<string, unknown>;
+    }
+  | {
+      kind: 'permanent_failed';
+      errorCode: string;
+      errorMessage: string;
+      safeMeta?: Record<string, unknown>;
+    }
+  | {
+      kind: 'config_failed';
+      errorCode: string;
+      errorMessage: string;
+      safeMeta?: Record<string, unknown>;
+    }
+  | {
+      kind: 'uncertain';
+      errorCode: string;
+      errorMessage: string;
+      providerMessageId?: string;
+      safeMeta?: Record<string, unknown>;
+    };
+
+export interface ProviderDeliveryAdapter {
+  readonly adapterId: string;
+  readonly supportedChannels: readonly ExternalChannel[];
+  readonly isSimulated: boolean;
+  readonly capabilities: ProviderCapabilities;
+  send(request: ProviderSendRequest): Promise<ProviderSendOutcome>;
+}
+
+export type BillingGuardResult =
+  | { allowed: true; mode: 'simulated' }
+  | { allowed: false; code: 'SIMULATED_DISABLED' | 'REAL_DELIVERY_DISABLED' | 'BILLING_ENFORCEMENT_NOT_READY' };
+
+/**
+ * Mandatory execution safeguard preventing real external delivery before billing,
+ * allowance, and credit enforcement are implemented in COM-BE-16/17.
+ */
+export function evaluateExecutionBillingGuard(input: {
+  isSimulated: boolean;
+  ownershipModel: OwnershipModel;
+  usageReservationId?: string | null;
+}): BillingGuardResult {
+  if (input.isSimulated) {
+    if (!isSimulatedProvidersAllowed()) return { allowed: false, code: 'SIMULATED_DISABLED' };
+    return { allowed: true, mode: 'simulated' };
+  }
+  if (input.ownershipModel === 'managed' && !input.usageReservationId) {
+    return { allowed: false, code: 'BILLING_ENFORCEMENT_NOT_READY' };
+  }
+  // Real SMTP/SES/MSG91/Meta adapters belong to COM-BE-12..14; fail closed here.
+  return { allowed: false, code: 'REAL_DELIVERY_DISABLED' };
+}

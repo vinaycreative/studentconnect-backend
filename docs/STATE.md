@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — Communication foundations through COM-BE-10 (scheduled communication & reminders framework) implemented locally on `feat/com-be-10-scheduled-communication-reminders`.
+Milestone 06 — Communication foundations through COM-BE-11 (delivery processing, attempts & retries — simulated only) implemented locally on `feat/com-be-11-delivery-processing-retries`.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 06 — Communication foundations through COM-BE-10 (scheduled communic
 
 ## Current Task
 
-COM-BE-10 implements bounded multi-instance-safe execution of scheduled announcements and scheduled individual/bulk requests (`FOR UPDATE SKIP LOCKED` claims + fencing tokens), request rescheduling (`/reschedule`), quiet-hours deferral, minimal `communication_reminder_occurrences` dedup ledger, deterministic `calculateReminderOccurrences`, and `DomainReminderHandler` registry with mandatory `revalidate()` on `feat/com-be-10-scheduled-communication-reminders`. Local migrations `20261226220000` and `20261226220001` apply without reset; `src/types/supabase.ts` and `docs/api/communication-scheduling.md` are updated. Scheduler defaults to disabled inside the existing worker process; domain reminder producers belong to COM-BE-19–22. See `features/com-be-10-scheduled-communication-reminders.md`.
+COM-BE-11 implements `institute_notification_deliveries`, immutable append-only `communication_delivery_attempts`, `ProviderDeliveryAdapter` contract, zero-network `SimulatedProviderAdapter`, retry classification/backoff, billing execution guard blocking real dispatch, safe crash recovery (`no attempt → requeued`, `started attempt → uncertain`), optional `DeliveryWorker` inside `worker/main.ts` (`onlySimulated: true`), idempotent delivery generation, and `/v1/institutes/:instituteId/communication/deliveries*` APIs on `feat/com-be-11-delivery-processing-retries`. Local migration `20261226240000` applies without reset; `src/types/supabase.ts` and `docs/api/communication-deliveries.md` are updated. Real provider adapters belong to COM-BE-12–14. See `features/com-be-11-delivery-processing-retries.md`.
 
 ## Pending
 
@@ -49,13 +49,13 @@ COM-BE-10 implements bounded multi-instance-safe execution of scheduled announce
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 physical implementation beyond COM-BE-10 is pending. External delivery processing/attempts/retries/adapters belong to COM-BE-11–14, callbacks/pricing/credits belong to COM-BE-15–17, domain reminder/event producers belong to COM-BE-19–22, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, provider approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
+- Remaining M06 physical implementation beyond COM-BE-11 is pending. Real provider adapters belong to COM-BE-12–14 (SMTP/SES, MSG91 SMS, Meta/MSG91 WhatsApp), callbacks/reconciliation belong to COM-BE-15, pricing/allowances/credits belong to COM-BE-16–17, domain reminder/event producers belong to COM-BE-19–22, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, provider approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Proceed to COM-BE-11 — Delivery Processing, Attempts & Retries. Keep worker and scheduler disabled until event producers and handler coverage are reviewed for the enabled deployment.
+Proceed to COM-BE-12 — Email Integration — SMTP & Amazon SES. Keep workers and scheduler disabled until production prerequisites and handler coverage are reviewed for deployment.
 
 ## Blockers
 

@@ -171,6 +171,15 @@ const schema = z.object({
   COMMUNICATION_SCHEDULER_INTERVAL_MS: z.string().optional(),
   COMMUNICATION_SCHEDULER_BATCH_SIZE: z.string().optional(),
   COMMUNICATION_SCHEDULER_LEASE_SECONDS: z.string().optional(),
+  COMMUNICATION_DELIVERY_WORKER_ENABLED: z.string().optional(),
+  COMMUNICATION_DELIVERY_POLL_INTERVAL_MS: z.string().optional(),
+  COMMUNICATION_DELIVERY_BATCH_SIZE: z.string().optional(),
+  COMMUNICATION_DELIVERY_CONCURRENCY: z.string().optional(),
+  COMMUNICATION_DELIVERY_LEASE_SECONDS: z.string().optional(),
+  COMMUNICATION_DELIVERY_MAX_ATTEMPTS: z.string().optional(),
+  COMMUNICATION_DELIVERY_RETRY_BASE_DELAY_MS: z.string().optional(),
+  COMMUNICATION_DELIVERY_RETRY_MAX_DELAY_MS: z.string().optional(),
+  COMMUNICATION_DELIVERY_PROVIDER_TIMEOUT_MS: z.string().optional(),
 })
 
 const parsed = schema.safeParse(process.env)

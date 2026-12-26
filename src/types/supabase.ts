@@ -1457,6 +1457,30 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"communication_delivery_attempts": {
+                  Row: {
+                    "attempt_number": number,"completed_at": string | null,"created_at": string,"delivery_id": string,"error_code": string | null,"error_message": string | null,"fencing_token": number,"id": string,"institute_id": string,"is_simulated": boolean,"next_retry_at": string | null,"provider": string,"provider_config_id": string | null,"provider_message_id": string | null,"request_correlation_id": string,"retryable": boolean | null,"safe_response_meta": NonNullable<Json>,"started_at": string,"status": string,"uncertain": boolean,"worker_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_number": number,"completed_at"?: string | null,"created_at"?: string,"delivery_id": string,"error_code"?: string | null,"error_message"?: string | null,"fencing_token": number,"id"?: string,"institute_id": string,"is_simulated"?: boolean,"next_retry_at"?: string | null,"provider": string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"request_correlation_id": string,"retryable"?: boolean | null,"safe_response_meta"?: NonNullable<Json>,"started_at"?: string,"status"?: string,"uncertain"?: boolean,"worker_id": string
+                  }
+                  Update: {
+                    "attempt_number"?: number,"completed_at"?: string | null,"created_at"?: string,"delivery_id"?: string,"error_code"?: string | null,"error_message"?: string | null,"fencing_token"?: number,"id"?: string,"institute_id"?: string,"is_simulated"?: boolean,"next_retry_at"?: string | null,"provider"?: string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"request_correlation_id"?: string,"retryable"?: boolean | null,"safe_response_meta"?: NonNullable<Json>,"started_at"?: string,"status"?: string,"uncertain"?: boolean,"worker_id"?: string
+                  }
+                  Relationships: []
+                },"institute_notification_deliveries": {
+                  Row: {
+                    "accepted_at": string | null,"announcement_id": string | null,"attempt_count": number,"billable_unit": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by_member_id": string | null,"channel": string,"created_at": string,"currency": string | null,"delivered_at": string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id": string | null,"estimated_units": number | null,"fencing_token": number,"guardian_slot": number | null,"id": string,"idempotency_key": string,"institute_id": string,"is_simulated": boolean,"last_error_code": string | null,"last_error_message": string | null,"locked_by": string | null,"locked_until": string | null,"max_attempts": number,"member_id": string | null,"next_attempt_at": string,"notification_id": string | null,"price_id": string | null,"price_micro_paise": number | null,"provider": string,"provider_config_id": string | null,"provider_message_id": string | null,"provider_ownership_model": string,"recipient_type": string,"rendered_content": NonNullable<Json>,"rendered_subject": string | null,"request_id": string | null,"request_recipient_id": string | null,"sender_identity_id": string | null,"settled_amount_micro_paise": number | null,"settled_units": number | null,"status": string,"student_id": string | null,"template_approval_id": string | null,"template_id": string | null,"updated_at": string,"usage_reservation_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel": string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id"?: string | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key": string,"institute_id": string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"provider": string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model": string,"recipient_type": string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel"?: string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash"?: string,"destination_masked"?: string,"destination_snapshot"?: string,"enquiry_id"?: string | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key"?: string,"institute_id"?: string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"provider"?: string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model"?: string,"recipient_type"?: string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
+                  }
+                  Relationships: []
                 },"communication_provider_configs": {
                   Row: {
                     "account_label": string,"channel": string,"config": NonNullable<Json>,"created_at": string,"created_by_member_id": string | null,"created_by_platform_auth_id": string | null,"credential_envelope": Json | null,"credentials_configured": boolean,"credentials_updated_at": string | null,"encryption_key_version": string | null,"id": string,"institute_id": string | null,"is_simulated": boolean,"last_error_code": string | null,"ownership_model": string,"provider": string,"provider_account_id": string,"status": string,"updated_at": string,"updated_by_member_id": string | null,"updated_by_platform_auth_id": string | null,"validated_at": string | null,"verification_mode": string | null,"verified_at": string | null,"version": number
@@ -4622,6 +4646,27 @@ isOneToOne: false
                            },
 "service_reschedule_communication_request":
 { Args: { "p_actor_member_id": string,"p_expected_schedule_revision"?: number | null,"p_institute_id": string,"p_request_id": string,"p_scheduled_at": string }; Returns: Json
+                           },
+"service_cancel_delivery":
+{ Args: { "p_actor_member_id": string,"p_delivery_id": string,"p_institute_id": string,"p_reason"?: string | null }; Returns: Json
+                           },
+"service_claim_due_deliveries":
+{ Args: { "p_batch_size"?: number,"p_lease_seconds"?: number,"p_only_simulated"?: boolean,"p_worker_id": string }; Returns: { "attempt_count": number,"channel": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id": string | null,"fencing_token": number,"guardian_slot": number | null,"id": string,"idempotency_key": string,"institute_id": string,"is_simulated": boolean,"max_attempts": number,"member_id": string | null,"provider": string,"provider_config_id": string | null,"provider_ownership_model": string,"recipient_type": string,"rendered_content": Json,"rendered_subject": string | null,"request_id": string | null,"sender_identity_id": string | null,"student_id": string | null,"template_approval_id": string | null,"template_id": string | null }[]
+                           },
+"service_defer_or_suppress_delivery":
+{ Args: { "p_delivery_id": string,"p_fencing_token": number,"p_next_attempt_at"?: string | null,"p_next_status": string,"p_reason_code": string,"p_worker_id": string }; Returns: boolean
+                           },
+"service_finish_delivery_attempt":
+{ Args: { "p_attempt_id": string,"p_attempt_status": string,"p_delivery_id": string,"p_delivery_status": string,"p_error_code"?: string | null,"p_error_message"?: string | null,"p_fencing_token": number,"p_next_retry_at"?: string | null,"p_provider_message_id"?: string | null,"p_retryable"?: boolean,"p_safe_meta"?: Json,"p_uncertain"?: boolean,"p_worker_id": string }; Returns: boolean
+                           },
+"service_manual_retry_delivery":
+{ Args: { "p_actor_member_id": string,"p_delivery_id": string,"p_institute_id": string }; Returns: Json
+                           },
+"service_recover_stale_deliveries":
+{ Args: { "p_batch_size"?: number }; Returns: Json
+                           },
+"service_start_delivery_attempt":
+{ Args: { "p_correlation_id": string,"p_delivery_id": string,"p_fencing_token": number,"p_is_simulated"?: boolean,"p_worker_id": string }; Returns: Json
                            },
 "service_cancel_communication_request":
 { Args: { "p_actor_member_id": string,"p_institute_id": string,"p_reason"?: string,"p_request_id": string }; Returns: Json
