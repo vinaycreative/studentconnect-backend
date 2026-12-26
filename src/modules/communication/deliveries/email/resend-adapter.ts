@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { resendConfig } from '../../../../config/resend.js';
+import { resendClient, resendConfig } from '../../../../config/resend.js';
 import type { ProviderDeliveryAdapter, ProviderSendOutcome, ProviderSendRequest } from '../adapter.js';
 
 export const RESEND_API_ENDPOINT = resendConfig.apiEndpoint;
@@ -107,23 +107,12 @@ export class ResendEmailAdapter implements ProviderDeliveryAdapter {
       },
     };
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.min(Math.max(request.timeoutMs, 1000), 30_000));
+    const client = resendClient(apiKey, { fetchImpl: this.fetchImpl, endpoint: this.endpoint });
 
     let response: Response;
     try {
-      response = await this.fetchImpl(this.endpoint, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': idempotencyKey,
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
+      response = await client.sendEmail(payload, { idempotencyKey, timeoutMs: request.timeoutMs });
     } catch {
-      clearTimeout(timer);
       return {
         kind: 'uncertain',
         errorCode: 'RESEND_TIMEOUT_UNKNOWN',
@@ -131,7 +120,6 @@ export class ResendEmailAdapter implements ProviderDeliveryAdapter {
         safeMeta: { idempotency_key_hash: createHash('sha256').update(idempotencyKey).digest('hex').slice(0, 16) },
       };
     }
-    clearTimeout(timer);
 
     let body: { id?: unknown; name?: unknown; message?: unknown } = {};
     try {
