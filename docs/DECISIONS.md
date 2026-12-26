@@ -577,3 +577,12 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Supersedes:** The unimplemented/no-announcement/no-worker planning boundary in DEC-2026-047 for future M06 design. DEC-2026-047 remains the historical implementation decision for current direct transactional notification triggers until each event is migrated. Existing behavior and event keys remain in force during planning.
 - **Affected documentation:** `docs/domains/communication.md`, `docs/database/06-communication-website.md`, `docs/database/07-platform.md`, `docs/ARCHITECTURE.md`, `docs/PROJECT.md`, `docs/features/m06-communication-architecture.md`, `docs/STATE.md`.
 - **Production activation dependencies:** Provider/account/template/sender/callback approval and verified pricing/capabilities; dedicated credential-key operations; Razorpay production configuration; consent/compliance requirements; tax/refund/chargeback and retention policies. These gate affected live operations, not unrelated foundation development. No policies are invented here.
+
+### DEC-2026-061 — Atomic First Institute Activation
+
+- **Date:** 2026-12-27
+- **Status:** Approved by product owner
+- **Decision:** Treat initial institute setup as part of the owner's email activation. `POST /v1/institutes/activate` must atomically consume the activation token, set the password, verify and activate the owner account, activate the initial pending institute, mark its onboarding complete, and claim the one-time owner trial before issuing a session. Do not require a separate client setup step for a newly registered owner. Keep the owner-authenticated setup endpoint for compatibility; it reports `SETUP_ALREADY_COMPLETED` after activation has completed onboarding.
+- **Reason:** The current CRM has no initial setup page, so the separate setup endpoint leaves verified owners unable to use their new institute. One database transaction prevents partially activated accounts or institutes if trial claiming fails.
+- **Affected files:** `supabase/migrations/20261227110000_activation_completes_initial_institute_setup.sql`, `src/modules/auth/institute/`, `src/types/supabase.ts`, `src/modules/institutes/`, `tests/`, `docs/features/institute-onboarding.md`
+- **Supersedes:** The separate post-email activation setup stage in `DEC-2026-008`.

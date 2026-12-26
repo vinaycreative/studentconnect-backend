@@ -323,7 +323,7 @@ describe('institutes unit tests', () => {
             expires_at: '2026-12-31T00:00:00Z',
             revoked_at: null,
           },
-          setup_required: true,
+          setup_required: false,
           institutes: [sampleInstitute],
         }),
         resendActivation: async () => undefined,
@@ -339,17 +339,16 @@ describe('institutes unit tests', () => {
             created_at: '2026-12-01T00:00:00Z',
             updated_at: '2026-12-01T00:00:00Z',
           },
-          setup_required: true,
-          onboarding_completed: false,
-          pending_institute: sampleInstitute,
+          setup_required: false,
+          onboarding_completed: true,
+          pending_institute: null,
           can_create_additional_institute: false,
           workspace_count: 1,
           workspaces: [sampleInstitute],
         }),
-        completeSetup: async () => ({
-          institute: activeInstitute,
-          workspace_state: sampleWorkspaceState,
-        }),
+        completeSetup: async () => {
+          throw new AppError(409, 'SETUP_ALREADY_COMPLETED', 'Institute setup has already been completed');
+        },
         createAdditionalInstitute: async () => {
           throw new AppError(
             403,
@@ -398,17 +397,17 @@ describe('institutes unit tests', () => {
         .post('/v1/institutes/activate')
         .send({ token: 'sc_act_token', password: 'Password123!' });
       expect(actRes.status).toBe(200);
-      expect(actRes.body.data.setup_required).toBe(true);
+      expect(actRes.body.data.setup_required).toBe(false);
       expect(actRes.body.data.access_token).toBe('jwt-token');
 
       const statusRes = await request(app).get('/v1/institutes/onboarding/status');
       expect(statusRes.status).toBe(200);
-      expect(statusRes.body.data.setup_required).toBe(true);
-      expect(statusRes.body.data.pending_institute.name).toBe('Apex Academy');
+      expect(statusRes.body.data.setup_required).toBe(false);
+      expect(statusRes.body.data.pending_institute).toBeNull();
 
       const setupRes = await request(app).post(`/v1/institutes/${INSTITUTE_ID}/setup`).send({});
-      expect(setupRes.status).toBe(200);
-      expect(setupRes.body.data.institute.status).toBe('active');
+      expect(setupRes.status).toBe(409);
+      expect(setupRes.body.error.code).toBe('SETUP_ALREADY_COMPLETED');
 
       const additionalDenied = await request(app)
         .post('/v1/institutes')

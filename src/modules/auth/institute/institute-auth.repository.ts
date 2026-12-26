@@ -9,6 +9,7 @@ import type {
   AuthSession,
   AuthStatus,
   IdentifierType,
+  TrialActivationSummary,
 } from './institute-auth.types.js';
 
 type AuthRow = Database['public']['Tables']['institute_auth']['Row'];
@@ -186,29 +187,60 @@ export const updateActivationToken = async (input: {
   return data.length > 0;
 };
 
-export const activateAccountWithPassword = async (input: {
+export const activateAccountAndInitialInstitute = async (input: {
   authId: string;
   tokenHash: string;
   passwordHash: string;
   verifiedAt: string;
-}): Promise<AuthAccount | null> => {
-  const { data, error } = await adminDb()
-    .from('institute_auth')
-    .update({
-      password_hash: input.passwordHash,
-      email_verified_at: input.verifiedAt,
-      status: 'active',
-      activation_token_state: 'consumed',
-    })
-    .eq('id', input.authId)
-    .eq('activation_token_hash', input.tokenHash)
-    .eq('status', 'pending')
-    .gt('activation_token_expires_at', input.verifiedAt)
-    .select(ACCOUNT_FIELDS)
-    .maybeSingle();
+}): Promise<{ account: AuthAccount; trial: TrialActivationSummary } | null> => {
+  const { data, error } = await adminDb().rpc('service_activate_institute_owner', {
+    p_auth_id: input.authId,
+    p_token_hash: input.tokenHash,
+    p_password_hash: input.passwordHash,
+    p_verified_at: input.verifiedAt,
+  });
 
-  if (error) throw error;
-  return data ? toAccount(data) : null;
+  if (error) {
+    if (error.code === '22023' && error.message.includes('INVALID_ACTIVATION_TOKEN')) {
+      return null;
+    }
+    throw error;
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Institute activation RPC returned an invalid response');
+  }
+
+  const result = data as {
+    account?: AuthAccount;
+    trial?: {
+      already_claimed?: boolean;
+      claim_id?: string;
+      subscription_id?: string;
+      claimed_at?: string;
+      trial_ends_at?: string;
+    };
+  };
+  if (
+    !result.account ||
+    !result.trial ||
+    typeof result.trial.claim_id !== 'string' ||
+    typeof result.trial.subscription_id !== 'string' ||
+    typeof result.trial.claimed_at !== 'string' ||
+    typeof result.trial.trial_ends_at !== 'string'
+  ) {
+    throw new Error('Institute activation RPC returned incomplete activation data');
+  }
+
+  return {
+    account: result.account,
+    trial: {
+      activated: result.trial.already_claimed !== true,
+      claim_id: result.trial.claim_id,
+      subscription_id: result.trial.subscription_id,
+      claimed_at: result.trial.claimed_at,
+      trial_ends_at: result.trial.trial_ends_at,
+    },
+  };
 };
 
 export const updateLastLogin = async (authId: string, at: string): Promise<void> => {

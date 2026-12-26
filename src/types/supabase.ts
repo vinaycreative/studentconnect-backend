@@ -5007,6 +5007,9 @@ isOneToOne: false
 "service_claim_owner_trial":
 { Args: { "p_owner_auth_id": string }; Returns: Json
                            },
+"service_activate_institute_owner":
+{ Args: { "p_auth_id": string,"p_password_hash": string,"p_token_hash": string,"p_verified_at": string }; Returns: Json
+                           },
 "service_claim_shared_outbox_events":
 { Args: { "p_batch_size": number,"p_lease_seconds": number,"p_max_attempts": number,"p_worker_id": string }; Returns: {
               "aggregate_id": string,

@@ -16,7 +16,6 @@ import {
 } from './institute-activation-email.template.js';
 import { buildInstitutePasswordResetEmail } from './institute-password-reset-email.template.js';
 import * as repo from './institute-auth.repository.js';
-import { claimOwnerTrialRpc } from '../../platform/subscriptions/subscriptions.repository.js';
 import {
   type ActivateInput,
   type ChangePasswordInput,
@@ -303,24 +302,22 @@ export const createAuthService = (options: AuthServiceOptions = {}) => {
 
     const passwordHash = await hashPassword(input.password);
     const verifiedAt = new Date().toISOString();
-    const activated = await repo.activateAccountWithPassword({
+    const activation = await repo.activateAccountAndInitialInstitute({
       authId: pending.id,
       tokenHash,
       passwordHash,
       verifiedAt,
     });
 
-    if (!activated) {
+    if (!activation) {
       throw new AppError(400, 'INVALID_ACTIVATION_TOKEN', 'Invalid or already used activation link');
     }
 
-    const trial = await claimOwnerTrialRpc(activated.id);
-
-    const tokens = await issueSession(activated, meta);
+    const tokens = await issueSession(activation.account, meta);
     return {
-      account: { ...activated, last_login_at: tokens.session.created_at },
+      account: { ...activation.account, last_login_at: tokens.session.created_at },
       tokens,
-      trial,
+      trial: activation.trial,
     };
   };
 

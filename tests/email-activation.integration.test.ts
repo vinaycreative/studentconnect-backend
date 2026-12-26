@@ -178,7 +178,14 @@ describeMailpit('institute activation email delivery via local Supabase Mailpit 
     expect(activateRes.body.data.account.status).toBe('active');
     expect(activateRes.body.data.account.email_verified_at).toBeTruthy();
     expect(activateRes.body.data.access_token).toBeTruthy();
-    expect(activateRes.body.data.setup_required).toBe(true);
+    expect(activateRes.body.data.setup_required).toBe(false);
+    const { data: activatedInstitute } = await adminDb()
+      .from('institutes')
+      .select('status, settings')
+      .eq('id', instituteId)
+      .single();
+    expect(activatedInstitute?.status).toBe('active');
+    expect(activatedInstitute?.settings).toMatchObject({ onboarding: { completed: true } });
 
     // 4. Resending activation for an already-activated account returns a clear 409 error
     const alreadyActivatedRes = await request(app)

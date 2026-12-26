@@ -228,7 +228,9 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     expect(activateRes.status).toBe(200);
     expect(activateRes.body.data.account.status).toBe('active');
     expect(activateRes.body.data.account.email_verified_at).toBeTruthy();
-    expect(activateRes.body.data.setup_required).toBe(true);
+    expect(activateRes.body.data.setup_required).toBe(false);
+    expect(activateRes.body.data.trial.activated).toBe(true);
+    expect(activateRes.body.data.trial.trial_ends_at).toBeTruthy();
     const accessTokenA = activateRes.body.data.access_token as string;
     await retireTrialForFixture(authIdA);
     const refreshTokenA = activateRes.body.data.refresh_token as string;
@@ -247,36 +249,30 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     expect(phoneLoginDenied.status).toBe(403);
     expect(phoneLoginDenied.body.error.code).toBe('IDENTIFIER_NOT_VERIFIED');
 
-    // 7. Onboarding status shows prefilled pending institute; lightweight setup activates it
+    // 7. Email activation completes initial institute setup in the same API operation
     const statusBefore = await request(app)
       .get('/v1/institutes/onboarding/status')
       .set('Authorization', `Bearer ${accessTokenA}`);
     expect(statusBefore.status).toBe(200);
-    expect(statusBefore.body.data.setup_required).toBe(true);
-    expect(statusBefore.body.data.pending_institute.id).toBe(instIdA);
-    expect(statusBefore.body.data.pending_institute.city).toBe('Pune');
+    expect(statusBefore.body.data.setup_required).toBe(false);
+    expect(statusBefore.body.data.pending_institute).toBeNull();
+    expect(statusBefore.body.data.onboarding_completed).toBe(true);
+
+    const { data: activatedInstitute } = await adminDb()
+      .from('institutes')
+      .select('status, city, settings')
+      .eq('id', instIdA)
+      .single();
+    expect(activatedInstitute?.status).toBe('active');
+    expect(activatedInstitute?.city).toBe('Pune');
+    expect(activatedInstitute?.settings).toMatchObject({ onboarding: { completed: true } });
 
     const setupRes = await request(app)
       .post(`/v1/institutes/${instIdA}/setup`)
       .set('Authorization', `Bearer ${accessTokenA}`)
       .send({ legal_name: 'Apex Coaching Pvt Ltd' });
-    expect(setupRes.status).toBe(200);
-    expect(setupRes.body.data.institute.status).toBe('active');
-    expect(setupRes.body.data.institute.city).toBe('Pune');
-    expect(setupRes.body.data.institute.legal_name).toBe('Apex Coaching Pvt Ltd');
-    expect(setupRes.body.data.workspace_state).toEqual({
-      subscription_status: 'expired',
-      crm_dashboard_access: true,
-      business_operations_enabled: false,
-    });
-
-    // Duplicate setup rejected
-    const dupSetup = await request(app)
-      .post(`/v1/institutes/${instIdA}/setup`)
-      .set('Authorization', `Bearer ${accessTokenA}`)
-      .send({});
-    expect(dupSetup.status).toBe(409);
-    expect(dupSetup.body.error.code).toBe('SETUP_ALREADY_COMPLETED');
+    expect(setupRes.status).toBe(409);
+    expect(setupRes.body.error.code).toBe('SETUP_ALREADY_COMPLETED');
 
     // 8. Additional institutes restricted by default, allowed when entitled
     allowAdditionalForTest = false;

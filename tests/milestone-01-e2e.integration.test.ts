@@ -220,7 +220,7 @@ describeLive('Milestone 01 — End-to-End Customer Journey (live Supabase)', () 
 
       expect(actRes.body.data.account.status).toBe('active');
       expect(actRes.body.data.account.email_verified_at).toBeTruthy();
-      expect(actRes.body.data.setup_required).toBe(true);
+      expect(actRes.body.data.setup_required).toBe(false);
       await retireTrialForFixture(ownerAuthId);
 
       // Unverified phone login remains denied
@@ -231,7 +231,7 @@ describeLive('Milestone 01 — End-to-End Customer Journey (live Supabase)', () 
       expect(unverifiedPhoneLogin.body.error.code).toBe('IDENTIFIER_NOT_VERIFIED');
 
       // -------------------------------------------------------------------
-      // 3. Owner login and institute setup
+      // 3. Owner login after activation has already completed initial institute setup
       // -------------------------------------------------------------------
       const loginRes = await request(app)
         .post('/v1/auth/institute/login')
@@ -244,15 +244,17 @@ describeLive('Milestone 01 — End-to-End Customer Journey (live Supabase)', () 
         .get('/v1/institutes/onboarding/status')
         .set('Authorization', `Bearer ${ownerToken}`)
         .expect(200);
-      expect(onboardingBefore.body.data.setup_required).toBe(true);
+      expect(onboardingBefore.body.data.setup_required).toBe(false);
+      expect(onboardingBefore.body.data.onboarding_completed).toBe(true);
+      expect(onboardingBefore.body.data.pending_institute).toBeNull();
 
-      const setupRes = await request(app)
-        .post(`/v1/institutes/${inst1Id}/setup`)
-        .set('Authorization', `Bearer ${ownerToken}`)
-        .send({ legal_name: `Apex Scholars Pvt Ltd ${uid}` })
-        .expect(200);
-      expect(setupRes.body.data.institute.status).toBe('active');
-      expect(setupRes.body.data.workspace_state.subscription_status).toBe('expired');
+      const { data: activatedInstitute } = await adminDb()
+        .from('institutes')
+        .select('status, settings')
+        .eq('id', inst1Id)
+        .single();
+      expect(activatedInstitute?.status).toBe('active');
+      expect(activatedInstitute?.settings).toMatchObject({ onboarding: { completed: true } });
 
       // -------------------------------------------------------------------
       // 4. Unsubscribed access restrictions
