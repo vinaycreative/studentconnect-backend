@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { msg91Config } from '../../../../config/msg91.js';
+import { msg91Client, msg91Config } from '../../../../config/msg91.js';
 import type { ProviderDeliveryAdapter, ProviderSendOutcome, ProviderSendRequest } from '../adapter.js';
 import { normalizeSmsPhone } from './phone.js';
 import { estimateSmsSegments } from './segments.js';
@@ -206,23 +206,12 @@ export class Msg91SmsAdapter implements ProviderDeliveryAdapter {
       ...(estimate?.encoding === 'UNICODE' ? { unicode: '1' } : {}),
     };
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.min(Math.max(request.timeoutMs, 1000), 30_000));
+    const client = msg91Client(authKey, { fetchImpl: this.fetchImpl, flowEndpoint: this.endpoint });
 
     let response: Response;
     try {
-      response = await this.fetchImpl(this.endpoint, {
-        method: 'POST',
-        headers: {
-          accept: 'application/json',
-          authkey: authKey,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
+      response = await client.sendFlow(payload, { timeoutMs: request.timeoutMs });
     } catch {
-      clearTimeout(timer);
       return {
         kind: 'uncertain',
         errorCode: 'MSG91_TIMEOUT_UNKNOWN',
@@ -234,7 +223,6 @@ export class Msg91SmsAdapter implements ProviderDeliveryAdapter {
         },
       };
     }
-    clearTimeout(timer);
 
     let body: { type?: unknown; message?: unknown; code?: unknown; request_id?: unknown } = {};
     try {
