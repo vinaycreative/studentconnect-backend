@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { requireInstituteAuthorization } from '../../../middleware/institute-authorization.middleware.js';
 import { requirePlatformAuth } from '../../../middleware/platform-auth.middleware.js';
-import { requirePlatformPermission } from '../../../middleware/platform-rbac.middleware.js';
+import { requireAnyPlatformPermission, requirePlatformPermission } from '../../../middleware/platform-rbac.middleware.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import { resolveInstituteChannelProvider } from '../providers/resolver.service.js';
 import { resolveCommunicationEntitlements, isCommunicationEntitled } from './entitlements.service.js';
@@ -14,6 +14,7 @@ import {
 const channelSchema = z.enum(['email', 'sms', 'whatsapp']);
 const platformAuth = requirePlatformAuth;
 const priceManager = requirePlatformPermission('plans.manage');
+const priceReader = requireAnyPlatformPermission('communication.platform.read', 'plans.manage');
 const instituteRead = requireInstituteAuthorization({ permissions: ['communication.requests.read'] });
 
 function actorId(req: Request): string {
@@ -22,25 +23,24 @@ function actorId(req: Request): string {
 }
 
 export const platformCommunicationPricingRouter = Router();
-platformCommunicationPricingRouter.use(platformAuth, priceManager);
-platformCommunicationPricingRouter.get('/', async (req, res) => {
+platformCommunicationPricingRouter.get('/', platformAuth, priceReader, async (req, res) => {
   const data = await listPlatformCommunicationPrices(parsePriceFilters(req.query));
   res.json({ data: { prices: data.prices }, pagination: data.pagination });
 });
-platformCommunicationPricingRouter.get('/:priceId', async (req, res) => {
+platformCommunicationPricingRouter.get('/:priceId', platformAuth, priceReader, async (req, res) => {
   const price = await getPlatformCommunicationPrice(z.uuid().parse(req.params.priceId));
   res.json({ data: { price } });
 });
-platformCommunicationPricingRouter.post('/', async (req, res) => {
+platformCommunicationPricingRouter.post('/', platformAuth, priceManager, async (req, res) => {
   const price = await createCommunicationPrice(actorId(req), createPriceSchema.parse(req.body ?? {}));
   res.status(201).json({ data: { price } });
 });
-platformCommunicationPricingRouter.post('/:priceId/retire', async (req, res) => {
+platformCommunicationPricingRouter.post('/:priceId/retire', platformAuth, priceManager, async (req, res) => {
   const input = z.object({ reason: z.string().trim().min(10).max(500) }).strict().parse(req.body ?? {});
   const price = await retireCommunicationPrice(actorId(req), z.uuid().parse(req.params.priceId), input.reason);
   res.json({ data: { price } });
 });
-platformCommunicationPricingRouter.post('/:priceId/activate', async (req, res) => {
+platformCommunicationPricingRouter.post('/:priceId/activate', platformAuth, priceManager, async (req, res) => {
   const price = await activateCommunicationPrice(actorId(req), z.uuid().parse(req.params.priceId));
   res.json({ data: { price } });
 });

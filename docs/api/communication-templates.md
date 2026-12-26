@@ -34,6 +34,8 @@ Approvals (`communication_template_approvals`) are bound to the exact `(template
 
 ## Platform APIs (`/v1/platform/communication/templates`)
 
+Read operations accept `communication.platform.read` or `communication.templates.manage`; mutations require `communication.templates.manage`.
+
 Requires `requirePlatformAuth` and `requirePlatformPermission('communication.templates.manage')`.
 
 - `GET /variables` — lists the typed variable registry.

@@ -12,7 +12,7 @@ These routes require institute authentication and `communication.accounting.read
 
 ## Platform inspection
 
-`GET /v1/platform/communication/accounting/:instituteId` requires platform authentication and `subscriptions.read`. Optional `is_test=true` selects the isolated test ledger. It returns recent usage periods, recent ledger entries, and reconciliation output. This is inspection only; administrative adjustments and credit purchase controls remain out of scope.
+`GET /v1/platform/communication/accounting/:instituteId` requires platform authentication and `communication.platform.read` or `subscriptions.read`. Optional `is_test=true` selects the isolated test ledger. It returns recent usage periods, recent ledger entries, and reconciliation output. COM-BE-23 adds paged platform accounting and adjustment contracts in [`platform-communication-admin.md`](platform-communication-admin.md).
 
 ## Cost estimate
 

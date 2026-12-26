@@ -24,7 +24,7 @@ WhatsApp provider configuration uses a non-secret WABA ID for Meta and an option
 
 ## Platform APIs (`/v1/platform/communication/providers`)
 
-Requires `requirePlatformAuth` and `requirePlatformPermission('communication.providers.manage')`.
+Read operations accept `communication.platform.read` or `communication.providers.manage`; mutations require `communication.providers.manage`.
 
 - `GET /supported` — returns supported provider/channel capability metadata.
 - `GET /` — lists managed provider configurations (`channel`, `provider`, `status`, `limit`, `offset`).

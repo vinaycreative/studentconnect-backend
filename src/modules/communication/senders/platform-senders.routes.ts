@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requirePlatformAuth } from '../../../middleware/platform-auth.middleware.js';
-import { requirePlatformPermission } from '../../../middleware/platform-rbac.middleware.js';
+import { requireAnyPlatformPermission, requirePlatformPermission } from '../../../middleware/platform-rbac.middleware.js';
 import {
   assignManagedSenderSchema,
   createSenderIdentitySchema,
@@ -24,9 +24,10 @@ import {
 
 export const platformSendersRouter = Router();
 const guard = [requirePlatformAuth, requirePlatformPermission('communication.providers.manage')];
+const readGuard = [requirePlatformAuth, requireAnyPlatformPermission('communication.platform.read', 'communication.providers.manage')];
 const idParam = (raw: unknown) => z.uuid().parse(raw);
 
-platformSendersRouter.get('/', ...guard, async (req, res) => {
+platformSendersRouter.get('/', ...readGuard, async (req, res) => {
   const query = listSendersQuerySchema.parse(req.query);
   const data = await listSenderIdentities({ ownershipModel: 'managed' }, query);
   res.json({ data });
@@ -41,7 +42,7 @@ platformSendersRouter.post('/', ...guard, async (req, res) => {
   res.status(201).json({ data });
 });
 
-platformSendersRouter.get('/:id', ...guard, async (req, res) => {
+platformSendersRouter.get('/:id', ...readGuard, async (req, res) => {
   const data = await getSenderIdentity(
     { ownershipModel: 'managed', platformAuthId: req.platformAuth!.authId },
     idParam(req.params.id),

@@ -236,6 +236,20 @@ export async function getProviderConfigSafe(actor: OwnerActor, configId: string)
   return row;
 }
 
+/** Platform administrators may inspect institute provider metadata, but cannot mutate it here. */
+export async function getInstituteProviderConfigSafeForPlatform(instituteId: string, configId: string) {
+  const { data, error } = await adminDb()
+    .from('communication_provider_configs')
+    .select(SAFE_PROVIDER_COLUMNS)
+    .eq('id', configId)
+    .eq('ownership_model', 'institute')
+    .eq('institute_id', instituteId)
+    .maybeSingle();
+  if (error) throw dbError();
+  if (!data) throw notFound();
+  return data;
+}
+
 export async function updateProviderConfig(
   actor: OwnerActor,
   configId: string,

@@ -20,7 +20,7 @@ Header-injection control characters (`\r`, `\n`, `\0`) and sensitive credential 
 
 ## Platform APIs (`/v1/platform/communication/sender-identities`)
 
-Requires `requirePlatformAuth` and `requirePlatformPermission('communication.providers.manage')`.
+Read operations accept `communication.platform.read` or `communication.providers.manage`; mutations require `communication.providers.manage`.
 
 - `GET /` — lists managed sender identities (`channel`, `provider_config_id`, `verification_status`, `activation_status`, `limit`, `offset`).
 - `POST /` — creates a managed sender identity (`verification_status: 'unverified'`, `activation_status: 'inactive'`).

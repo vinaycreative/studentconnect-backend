@@ -72,6 +72,12 @@ Supported website publication and verified communication credit purchase transit
 
 Subscription notices/reminders, balance and allowance thresholds, provider operational alerts, custom-domain verification communication, and platform-admin notification persistence are not implemented. Their approved recipient destination, offsets, thresholds, cooldowns, or authoritative state transitions are missing. No policies were inferred and no platform notification table was added.
 
+## COM-BE-23 implementation status
+
+Platform read permissions and APIs now expose bounded overview, requests, usage periods, institute-owned provider metadata, masked delivery history, attempts, provider-event metadata, credit balance/ledger, safe purchase evidence and selected operational outbox alerts. Existing managed provider, sender, template and pricing APIs are reused with a read permission; their existing mutation permissions remain in force. An append-only, idempotent credit adjustment RPC validates actor, evidence and balance under the existing financial lock. API details and metric definitions are in [`platform-communication-admin.md`](../api/platform-communication-admin.md); the coverage matrix and unresolved items are in [`com-be-23-platform-communication-admin.md`](com-be-23-platform-communication-admin.md).
+
+Platform payment reconciliation and delivery retry/reconciliation mutations are not exposed because current operations require institute actor context and do not yet have approved platform actor audit/eligibility contracts. Platform-owned communication requests, platform notification persistence, central audit-history APIs, provider quota data and alert resolution are also not implemented. COM-BE-23 remains in progress pending verification and decisions for these gaps.
+
 ## COM-BE-19 implementation status
 
 The current lifecycle implementation publishes the following approved transitions through `private.enqueue_shared_outbox_event` in the originating transaction:
