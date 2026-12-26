@@ -15,6 +15,7 @@ import {
   validateProviderCredentials,
   type ExternalChannel,
   type OwnershipModel,
+  type ProviderId,
 } from './registry.js';
 
 export const SAFE_PROVIDER_COLUMNS =
@@ -261,7 +262,7 @@ export async function updateProviderConfig(
   };
   if (input.account_label !== undefined) patch.account_label = input.account_label;
   if (input.config !== undefined) {
-    const entry = lookupProvider(current.channel as ExternalChannel, current.provider as 'smtp' | 'ses' | 'msg91' | 'meta_cloud');
+    const entry = lookupProvider(current.channel as ExternalChannel, current.provider as ProviderId);
     if (!entry) throw new AppError(400, 'UNSUPPORTED_PROVIDER_CHANNEL', 'Unsupported provider/channel combination');
     const check = validateProviderConfig(entry, input.config, { allowSimulatedHost: current.is_simulated });
     if (!check.ok) {
@@ -298,7 +299,7 @@ export async function replaceProviderCredentials(
   if (!current) throw notFound();
   if (current.version !== input.expected_version) throw conflict();
 
-  const entry = lookupProvider(current.channel as ExternalChannel, current.provider as 'smtp' | 'ses' | 'msg91' | 'meta_cloud');
+  const entry = lookupProvider(current.channel as ExternalChannel, current.provider as ProviderId);
   if (!entry) throw new AppError(400, 'UNSUPPORTED_PROVIDER_CHANNEL', 'Unsupported provider/channel combination');
   const check = validateProviderCredentials(entry, input.credentials);
   if (!check.ok) {
@@ -312,7 +313,7 @@ export async function replaceProviderCredentials(
       ownershipModel: current.ownership_model as OwnershipModel,
       instituteId: current.institute_id,
       channel: current.channel as ExternalChannel,
-      provider: current.provider as 'smtp' | 'ses' | 'msg91' | 'meta_cloud',
+      provider: current.provider as ProviderId,
     },
     check.data,
     keyRing,
@@ -370,7 +371,7 @@ export async function validateProviderConfigState(
   if (input.expected_version !== undefined && current.version !== input.expected_version) throw conflict();
   if (current.status === 'disabled') throw conflict('PROVIDER_DISABLED', 'Disabled provider cannot be validated');
 
-  const entry = lookupProvider(current.channel as ExternalChannel, current.provider as 'smtp' | 'ses' | 'msg91' | 'meta_cloud');
+  const entry = lookupProvider(current.channel as ExternalChannel, current.provider as ProviderId);
   if (!entry) throw new AppError(400, 'UNSUPPORTED_PROVIDER_CHANNEL', 'Unsupported provider/channel combination');
   const configCheck = validateProviderConfig(entry, current.config, { allowSimulatedHost: current.is_simulated });
   const now = new Date().toISOString();

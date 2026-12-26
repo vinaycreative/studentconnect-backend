@@ -92,7 +92,7 @@ export function normalizeAndValidateSenderValue(input: {
   replyToEmail?: string | null;
 }): { ok: true; senderValue: string; replyToEmail: string | null } | { ok: false; code: string; message: string } {
   if (input.channel === 'email') {
-    if (!['smtp', 'ses'].includes(input.provider) || !['email_address', 'email_domain'].includes(input.identityType)) {
+    if (!['smtp', 'resend', 'ses'].includes(input.provider) || !['email_address', 'email_domain'].includes(input.identityType)) {
       return { ok: false, code: 'UNSUPPORTED_SENDER_TYPE', message: 'Incompatible email provider or sender identity type' };
     }
     if (input.identityType === 'email_address') {

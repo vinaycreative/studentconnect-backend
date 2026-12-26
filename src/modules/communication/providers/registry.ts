@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { env } from '../../../config/env.js';
 
 export const EXTERNAL_CHANNELS = ['email', 'sms', 'whatsapp'] as const;
-export const PROVIDER_IDS = ['smtp', 'ses', 'msg91', 'meta_cloud'] as const;
+export const PROVIDER_IDS = ['smtp', 'resend', 'ses', 'msg91', 'meta_cloud'] as const;
 export const OWNERSHIP_MODELS = ['managed', 'institute'] as const;
 export const PROVIDER_STATUSES = ['draft', 'validated', 'verified', 'active', 'disabled', 'invalid'] as const;
 
@@ -68,6 +68,18 @@ const smtpCredentialsSchema = z.strictObject({
   password: z.string().min(1).max(512),
 });
 
+const resendConfigSchema = z.strictObject({
+  sending_domain: z.string().trim().min(3).max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i, 'Invalid sending domain'),
+  account_ref: z.string().trim().min(1).max(128).optional(),
+  daily_quota_limit: z.number().int().positive().max(10_000_000).optional(),
+  monthly_quota_limit: z.number().int().positive().max(100_000_000).optional(),
+  rate_limit_per_second: z.number().int().positive().max(10_000).optional(),
+}).superRefine(rejectSensitiveKeys);
+
+const resendCredentialsSchema = z.strictObject({
+  api_key: z.string().trim().min(10).max(256),
+});
+
 const sesConfigSchema = z.strictObject({
   region: z.string().regex(/^[a-z]{2}-[a-z]+-[0-9]$/, 'Invalid AWS region'),
   configuration_set: z.string().trim().min(1).max(128).optional(),
@@ -112,12 +124,24 @@ export interface ProviderRegistryEntry {
   optionalCredentialFields: readonly string[];
   supportsCallbacks: boolean;
   supportsTemplates: boolean;
-  integrationStatus: 'not_implemented';
+  integrationStatus: 'adapter_ready_dispatch_disabled' | 'deferred' | 'not_implemented';
   configSchema: z.ZodType<Record<string, unknown>>;
   credentialsSchema: z.ZodType<Record<string, unknown>>;
 }
 
 export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
+  {
+    provider: 'resend',
+    channel: 'email',
+    supportedOwnershipModels: ['managed', 'institute'],
+    requiredCredentialFields: ['api_key'],
+    optionalCredentialFields: [],
+    supportsCallbacks: true,
+    supportsTemplates: false,
+    integrationStatus: 'adapter_ready_dispatch_disabled',
+    configSchema: resendConfigSchema,
+    credentialsSchema: resendCredentialsSchema,
+  },
   {
     provider: 'smtp',
     channel: 'email',
@@ -126,7 +150,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     optionalCredentialFields: [],
     supportsCallbacks: false,
     supportsTemplates: false,
-    integrationStatus: 'not_implemented',
+    integrationStatus: 'adapter_ready_dispatch_disabled',
     configSchema: smtpConfigSchema,
     credentialsSchema: smtpCredentialsSchema,
   },
@@ -138,7 +162,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     optionalCredentialFields: [],
     supportsCallbacks: true,
     supportsTemplates: true,
-    integrationStatus: 'not_implemented',
+    integrationStatus: 'deferred',
     configSchema: sesConfigSchema,
     credentialsSchema: sesCredentialsSchema,
   },
