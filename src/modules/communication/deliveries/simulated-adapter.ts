@@ -7,6 +7,11 @@ export type SimulationScenario =
   | 'temporary_failure'
   | 'permanent_failure'
   | 'invalid_destination'
+  | 'invalid_auth'
+  | 'invalid_sender'
+  | 'missing_dlt_approval'
+  | 'invalid_template_variables'
+  | 'balance_exhausted'
   | 'config_failure'
   | 'rate_limited'
   | 'timeout_uncertain'
@@ -69,6 +74,16 @@ export class SimulatedProviderAdapter implements ProviderDeliveryAdapter {
         return { kind: 'rate_limited', errorCode: 'PROVIDER_RATE_LIMITED', errorMessage: 'Simulated rate limit', retryAfterSeconds: 2, safeMeta: meta };
       case 'invalid_destination':
         return { kind: 'permanent_failed', errorCode: 'INVALID_DESTINATION', errorMessage: 'Simulated invalid destination', safeMeta: meta };
+      case 'invalid_auth':
+        return { kind: 'config_failed', errorCode: 'PROVIDER_AUTH_FAILED', errorMessage: 'Simulated invalid provider authentication', safeMeta: meta };
+      case 'invalid_sender':
+        return { kind: 'config_failed', errorCode: 'SENDER_INVALID', errorMessage: 'Simulated unauthorized or invalid sender identity', safeMeta: meta };
+      case 'missing_dlt_approval':
+        return { kind: 'config_failed', errorCode: 'DLT_APPROVAL_MISSING', errorMessage: 'Simulated missing DLT template approval', safeMeta: meta };
+      case 'invalid_template_variables':
+        return { kind: 'permanent_failed', errorCode: 'TEMPLATE_VARIABLE_INVALID', errorMessage: 'Simulated invalid template variables', safeMeta: meta };
+      case 'balance_exhausted':
+        return { kind: 'config_failed', errorCode: 'PROVIDER_BALANCE_EXHAUSTED', errorMessage: 'Simulated provider balance exhaustion', safeMeta: meta };
       case 'permanent_failure':
         return { kind: 'permanent_failed', errorCode: 'PROVIDER_REJECTED', errorMessage: 'Simulated permanent rejection', safeMeta: meta };
       case 'config_failure':

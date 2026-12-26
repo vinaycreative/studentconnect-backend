@@ -4,6 +4,7 @@ import { AppError } from '../../../middleware/error.middleware.js';
 import { logger } from '../../../shared/logger.js';
 import type { Json } from '../../../types/supabase.js';
 import { validateAndNormalizeAttachments } from '../announcements/announcements.service.js';
+import { estimateSmsSegments } from '../deliveries/sms/segments.js';
 import { isSimulatedProvidersAllowed, type ExternalChannel } from '../providers/registry.js';
 import { resolveInstituteChannelProvider } from '../providers/resolver.service.js';
 import { resolveSenderIdentity } from '../senders/resolver.service.js';
@@ -200,6 +201,9 @@ export async function previewCommunication(actor: ManualAudienceActor, input: Pr
         sender: st.sender ?? null,
         template: st.template ?? null,
         sample_rendered: st.renderedSample ?? null,
+        ...(ch === 'sms' && st.renderedSample && typeof st.renderedSample.body === 'string'
+          ? { sms_estimate: estimateSmsSegments(st.renderedSample.body) }
+          : {}),
       },
     ])),
     sample_recipients: recipients.slice(0, 5).map((r) => ({

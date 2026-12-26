@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — Communication foundations through COM-BE-12 (Email Integration — Resend & SMTP; real dispatch disabled) implemented locally on `feat/com-be-12-email-resend-smtp`.
+Milestone 06 — Communication foundations through COM-BE-13 (SMS Integration — MSG91; real dispatch disabled) implemented locally on `feat/com-be-13-sms-msg91`.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 06 — Communication foundations through COM-BE-12 (Email Integration 
 
 ## Current Task
 
-COM-BE-12 implements the approved pivot from Amazon SES to **Resend** (initial managed email provider) alongside **institute-owned SMTP** (`nodemailer` with TLS + live SSRF/DNS-rebinding guards), marking `ses` as `deferred` while preserving historical identifiers. Adds `ResendEmailAdapter` (native `fetch`, 24h `Idempotency-Key`, quota vs rate-limit mapping, `RESEND_WEBHOOK_EVENT_MAP`), `SmtpEmailAdapter`, `resolveEmailAdapter()`, and additive migrations `20261226260000` and `20261226260001` applied locally without reset. Existing auth/invitation emails remain unchanged on `src/shared/email.service.ts`; real dispatch remains disabled. Typecheck, lint, build and all 24 Milestone 06 communication test files (85/85 tests) pass. See `features/com-be-12-email-resend-smtp.md` and `api/communication-email.md`.
+COM-BE-13 implements **MSG91** (`provider = 'msg91'`, `channel = 'sms'`) across managed and institute-owned configurations (keeping `('whatsapp', 'msg91')` separate as `not_implemented`), with India-first `normalizeSmsPhone()`, GSM-7/Unicode `estimateSmsSegments()` (including Hindi, Marathi, extensions, emoji, exposed on preview as `sms_estimate`), `Msg91SmsAdapter` (Flow API v5 via native `fetch`, `id_scope: 'request'`, no assumed idempotency key, HTTP-200 error mapping, secret redaction, `validateMsg91DltMetadata()`, `parseMsg91AccountBalance()`, `MSG91_DLR_STATUS_MAP`), `resolveSmsAdapter()`, extended `SimulatedProviderAdapter` MSG91 scenarios, and safe `MSG91_AUTH_KEY` placeholder in `.env.example`. No database migration was required; real SMS dispatch remains disabled. Typecheck, lint, build and all 26 Milestone 06 communication test files (91/91 tests) pass. See `features/com-be-13-sms-msg91.md` and `api/communication-sms.md`.
 
 ## Pending
 
@@ -49,13 +49,13 @@ COM-BE-12 implements the approved pivot from Amazon SES to **Resend** (initial m
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 physical implementation beyond COM-BE-12 is pending. SMS integration (MSG91) belongs to COM-BE-13, WhatsApp integration (Meta/MSG91) belongs to COM-BE-14, callbacks/reconciliation belong to COM-BE-15, pricing/allowances/credits belong to COM-BE-16–17, domain reminder/event producers belong to COM-BE-19–22, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
+- Remaining M06 physical implementation beyond COM-BE-13 is pending. WhatsApp integration (Meta/MSG91) belongs to COM-BE-14, callbacks/reconciliation belong to COM-BE-15, pricing/allowances/credits belong to COM-BE-16–17, domain reminder/event producers belong to COM-BE-19–22, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Proceed to COM-BE-13 — SMS Integration — MSG91. Keep workers, scheduler, and real external dispatch disabled until safeguards and production prerequisites are completed.
+Proceed to COM-BE-14 — WhatsApp Integration — Meta & MSG91. Keep workers, scheduler, and real external dispatch disabled until safeguards and production prerequisites are completed.
 
 ## Blockers
 
