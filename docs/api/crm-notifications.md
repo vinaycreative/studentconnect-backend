@@ -1,6 +1,6 @@
 # CRM In-App Notifications API
 
-Base path: `/v1/institutes/:instituteId/notifications`. Every route requires an institute access token and an active institute membership. Notifications are scoped to the authenticated member and active institute. No notification permission key is required for self-access. Student notification APIs remain documented in `academic-practice-notifications.md` and are unchanged.
+Base path: `/v1/institutes/:instituteId/notifications`. Every route requires an institute access token and an active institute membership. Notifications are scoped to the authenticated member and active institute. No notification permission key is required for self-access. Student notification APIs remain unchanged and are documented in [`student-portal.md`](student-portal.md).
 
 ## List notifications
 

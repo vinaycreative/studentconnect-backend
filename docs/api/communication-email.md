@@ -6,7 +6,7 @@ Approved provider direction:
 - **Amazon SES (`provider = 'ses'`):** **deferred** (existing DB identifiers retained for backward compatibility; rejected by `resolveEmailAdapter('ses')` with `PROVIDER_DEFERRED`).
 - **Platform auth & invitation emails:** remain unchanged on `src/shared/email.service.ts`.
 
-No separate email sending API is introduced; all institute email flows use the centralized communication requests and delivery queue (`COM-BE-09` through `COM-BE-11`). **Real external dispatch remains disabled** until `COM-BE-15`–`17` safeguards are active.
+No separate email sending API is introduced; institute email requests use the centralized communication request and delivery pipeline. The Resend and SMTP adapters are implemented, but real dispatch remains disabled by the explicit delivery execution guard. In particular, COM-BE-17 reservation wiring and production credential/provider gates are not complete.
 
 ## Resend configuration & adapter
 

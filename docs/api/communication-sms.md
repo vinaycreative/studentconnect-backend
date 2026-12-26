@@ -2,7 +2,7 @@
 
 Approved provider direction:
 - **SMS provider (managed & institute-owned):** **MSG91** (`provider = 'msg91'`, `channel = 'sms'`)
-- **SMS vs WhatsApp separation:** `('sms', 'msg91')` is `adapter_ready_dispatch_disabled`; `('whatsapp', 'msg91')` remains `not_implemented` (scoped to **COM-BE-14**).
+- **SMS vs WhatsApp separation:** `('sms', 'msg91')` and `('whatsapp', 'msg91')` have separate COM-BE-13/14 adapter foundations; both remain dispatch-disabled. WhatsApp has its own template, sender and consent requirements.
 - No separate SMS sending API is introduced; all SMS requests flow through existing centralized communication requests and delivery queue (`COM-BE-09` through `COM-BE-11`).
 - **Real external SMS dispatch remains disabled** until `COM-BE-15`–`17` safeguards and regulatory/DLT approvals are complete.
 

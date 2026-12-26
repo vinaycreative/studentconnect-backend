@@ -24,5 +24,5 @@ These routes require institute authentication and `communication.accounting.read
 - Allowances are separate by external channel; allowance use precedes prepaid credits. An absent allowance feature resolves to zero; enabled null limit means unlimited.
 - Credit balances are sums of immutable ledger deltas under institute-level database locks. One rupee equals `100000000` micro-paise.
 - Provider status is not billing evidence. Settlement requires explicit billable evidence; unknown outcomes retain holds. Current normalized Meta evidence can identify `billable`, while Resend and MSG91 evidence does not yet authorize automatic settlement.
-- Test funding and test delivery reservations use a separate `is_test` ledger/period scope. No payment purchase API is implemented; verified funding is an internal service contract reserved for COM-BE-18.
-- Real dispatch and payment gateway transactions remain disabled.
+- Test funding and test delivery reservations use a separate `is_test` ledger/period scope. COM-BE-18 implements server-created Razorpay purchase records, webhook/checkout verification and idempotent funding, but the purchase and accounting workflows still need clean isolated PostgreSQL verification.
+- Real dispatch and live payment processing remain disabled. COM-BE-17's batch reservation RPC is not wired into delivery generation.
