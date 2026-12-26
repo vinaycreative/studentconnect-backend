@@ -4,8 +4,9 @@ import { userDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import { requireInstituteAuthorization } from '../../../middleware/institute-authorization.middleware.js';
 import { requireStudentInstituteContext } from '../../../middleware/student-institute-context.middleware.js';
-import { consentFilter, decision, manageConsent, staffDecision } from './consent.service.js';
-import { eventPatch, preferencesPatch, reminderPut, settingsPatch } from './policy.js';
+import { consentFilter, contacts, decision, latestDecision, loadRecipient, manageConsent, staffDecision } from './consent.service.js';
+import { category, channel, eventPatch, preferencesPatch, reminderPut, settingsPatch } from './policy.js';
+import { evaluateCommunicationEligibility } from './eligibility.service.js';
 import { databaseError, manageSettings, selfPreferences } from './settings.service.js';
 
 export const studentPreferencesRouter = Router();
@@ -17,6 +18,45 @@ const studentPreferences: RequestHandler = async (req, res) => {
   res.json({ data });
 };
 studentPreferencesRouter.route(studentPath).all(requireStudentInstituteContext).get(studentPreferences).patch(studentPreferences);
+
+studentPreferencesRouter.get(`${studentPath}/effective`, requireStudentInstituteContext, async (req, res) => {
+  const { instituteId, studentId } = req.studentInstituteContext!;
+  const { category: purposeCategory } = z.strictObject({ category }).parse(req.query);
+  const availability = await Promise.all(channel.options.map(async (via) => {
+    const eligibility = await evaluateCommunicationEligibility({
+      institute_id: instituteId, recipient_id: studentId, recipient_type: 'student', channel: via,
+      purpose: { category: purposeCategory },
+    });
+    const reason = eligibility.status === 'eligible' ? null
+      : eligibility.status === 'deferred' ? 'quiet_hours'
+        : eligibility.status === 'invalid' ? 'recipient_or_contact_unavailable'
+          : ['CONSENT_MISSING', 'CONSENT_REVOKED', 'OPTED_OUT'].includes(eligibility.reason) ? 'consent_unavailable'
+            : eligibility.reason === 'EXTERNAL_POLICY_PENDING' ? 'external_delivery_unavailable'
+              : 'not_enabled_for_this_category';
+    return {
+      channel: via,
+      status: eligibility.status === 'eligible' ? 'available' : eligibility.status === 'deferred' ? 'deferred' : 'unavailable',
+      reason,
+      ...(eligibility.status === 'deferred' ? { available_at: eligibility.next_eligible_at } : {}),
+    };
+  }));
+  res.json({ data: { category: purposeCategory, channels: availability } });
+});
+
+studentPreferencesRouter.get('/institutes/:instituteId/communication-consent', requireStudentInstituteContext, async (req, res) => {
+  const { instituteId, studentId } = req.studentInstituteContext!;
+  const filter = consentFilter.parse(req.query);
+  const subject = { instituteId, id: studentId, kind: 'student' } as const;
+  const profile = await loadRecipient(subject);
+  if (!profile || profile.status !== 'active') throw new AppError(404, 'NOT_FOUND', 'Student contact is unavailable');
+  const ownContacts = contacts(subject, profile, filter.channel).filter((contact) => contact.kind === 'student');
+  const current = await Promise.all(ownContacts.map(async (contact) => ({
+    contact_ref: contact.ref,
+    ...await latestDecision(subject, contact, filter),
+  })));
+  res.set('Cache-Control', 'no-store');
+  res.json({ data: { channel: filter.channel, category: filter.category, contacts: current } });
+});
 
 export const communicationRouter = Router({ mergeParams: true });
 const settingsAuth = requireInstituteAuthorization({ permissions: ['communication.settings.manage'] });

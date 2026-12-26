@@ -681,17 +681,66 @@ async function listVisibleAnnouncementsForRecipient(
   };
 }
 
-export const listVisibleAnnouncementsForStudent = (
+export async function listVisibleAnnouncementsForStudent(
   instituteId: string,
   studentId: string,
-  options?: { limit?: number; offset?: number; now?: Date },
-) => listVisibleAnnouncementsForRecipient(instituteId, 'student', studentId, options);
+  options: { limit?: number; offset?: number; now?: Date } = {},
+) {
+  const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
+  const offset = Math.min(Math.max(options.offset ?? 0, 0), 1_000_000);
+  const { data, error } = await adminDb().rpc('service_list_student_visible_announcements', {
+    p_institute_id: instituteId,
+    p_student_id: studentId,
+    p_now: (options.now ?? new Date()).toISOString(),
+    p_limit: limit,
+    p_offset: offset,
+  });
+  if (error || !data || typeof data !== 'object' || Array.isArray(data)) throw dbError();
+  const result = data as { announcements?: unknown; pagination?: { total?: unknown } };
+  if (!Array.isArray(result.announcements) || typeof result.pagination?.total !== 'number') throw dbError();
+  return {
+    announcements: result.announcements as Array<{
+      id: string; institute_id: string; title: string; content: string; attachments: unknown; priority: string;
+      published_at: string; expires_at: string | null; publication_revision: number; corrected_from_announcement_id: string | null;
+    }>,
+    pagination: { limit, offset, total: result.pagination.total, has_more: offset + result.announcements.length < result.pagination.total },
+  };
+}
 
 export const listVisibleAnnouncementsForMember = (
   instituteId: string,
   memberId: string,
   options?: { limit?: number; offset?: number; now?: Date },
 ) => listVisibleAnnouncementsForRecipient(instituteId, 'member', memberId, options);
+
+/** Retrieve one published announcement only when the current student remains in its publication snapshot. */
+export async function getVisibleAnnouncementForStudent(
+  instituteId: string,
+  studentId: string,
+  announcementId: string,
+  now = new Date(),
+) {
+  const db = adminDb();
+  const { data: active, error: activeError } = await db.from('students').select('id')
+    .eq('institute_id', instituteId).eq('id', studentId).eq('status', 'active').maybeSingle();
+  if (activeError) throw dbError();
+  if (!active) return null;
+  const { data: request, error: requestError } = await db.from('communication_requests').select('id')
+    .eq('institute_id', instituteId).eq('announcement_id', announcementId).maybeSingle();
+  if (requestError) throw dbError();
+  if (!request) return null;
+  const { data: snapshot, error: snapshotError } = await db.from('communication_request_recipients').select('id')
+    .eq('institute_id', instituteId).eq('request_id', request.id).eq('recipient_type', 'student')
+    .eq('student_id', studentId).maybeSingle();
+  if (snapshotError) throw dbError();
+  if (!snapshot) return null;
+  const { data, error } = await db.from('institute_announcements')
+    .select('id,institute_id,title,content,attachments,priority,published_at,expires_at,publication_revision,corrected_from_announcement_id')
+    .eq('institute_id', instituteId).eq('id', announcementId).eq('status', 'published')
+    .or(`expires_at.is.null,expires_at.gt.${now.toISOString()}`).maybeSingle();
+  if (error) throw dbError();
+  return data;
+}
 
 /** Validates whether a student/member recipient is authorized to access an announcement attachment. */
 export async function canAccessAnnouncementAttachment(

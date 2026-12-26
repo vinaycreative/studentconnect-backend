@@ -8,6 +8,7 @@ import { summarizeStudentFinances } from '../../students/fees/fees.repository.js
 import { isResultVisible } from '../../academic/exam-attempts/visibility.js';
 import { evaluateEnrollmentResult, type PaperCalculationInput } from '../../academic/exam-results/exam-results.calculator.js';
 import { studentLocalDateAt } from './student-academic.helpers.js';
+import { listStudentAnnouncements } from '../../communication/announcements/student-announcements.service.js';
 
 const fail = () => new AppError(500, 'STUDENT_DASHBOARD_LOOKUP_FAILED', 'Unable to load student dashboard');
 const brandingView = (value: unknown) => {
@@ -213,7 +214,8 @@ export const createStudentDashboardRouter = () => {
       return { recent: notifications ?? [], unread_count: unreadResult.count ?? 0, total_recent: count ?? 0 };
     })();
     const financePromise = feesEnabled ? summarizeStudentFinances(req.studentAuth!.accessToken, instituteId, studentId) : Promise.resolve(null);
-    const [schedule, academicSummary, attendance, notifications, finances] = await Promise.all([lecturesPromise, academicSummaryPromise, attendancePromise, notificationPromise, financePromise]);
+    const announcementsPromise = listStudentAnnouncements(instituteId, studentId, 5, 0);
+    const [schedule, academicSummary, attendance, notifications, finances, announcements] = await Promise.all([lecturesPromise, academicSummaryPromise, attendancePromise, notificationPromise, financePromise, announcementsPromise]);
 
     return res.status(200).json({ data: {
       institute: { id: institute.id, name: institute.name, timezone: institute.timezone, branding: brandingView(institute.branding) },
@@ -227,7 +229,7 @@ export const createStudentDashboardRouter = () => {
       } : { enabled: false },
       finances: feesEnabled ? { enabled: true, summary: finances } : { enabled: false },
       notifications,
-      announcements: { available: false, items: [], reason: 'No institute announcement API or publication model is currently implemented.' },
+      announcements: { available: true, items: announcements.announcements },
     } });
   });
 

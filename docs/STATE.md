@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-23 platform communication administration is in progress on `feat/com-be-23-platform-communication-admin`, based on `features/notification-module`. Real external dispatch and payment processing remain disabled by default.
+Milestone 06 — COM-BE-24 Student Portal communication APIs are implemented and locally verified on `feat/com-be-24-student-portal-communication-apis`, based on `features/notification-module`. Real external dispatch and payment processing remain disabled by default.
 
 ## Completed
 
@@ -35,6 +35,7 @@ Milestone 06 — COM-BE-23 platform communication administration is in progress 
 - COM-BE-21 is in progress: finalized absences/corrections, materials, assignments, lecture changes, holidays, examination schedule/results, published-result corrections, and configured exam reminders now publish through the shared outbox. Existing direct academic notification producers were migrated while preserving legacy event keys. Student in-app handling is implemented. Guardian/faculty targeting, external request orchestration, lecture reminder settings, low-attendance policy, and full PostgreSQL workflow integration tests remain incomplete. Migration `20261227140000` is applied locally without reset. See `features/com-be-21-academic-examination-events.md`.
 - COM-BE-22 is in progress: website publication now enqueues a revision-keyed event transactionally and an idempotent owner CRM notice is created by the worker. The existing COM-BE-18 verified purchase event now has a fenced consumer that verifies captured/funded state and its ledger entry before creating an owner notice. Website enquiries continue through COM-BE-19. Subscription notices/reminders, low-balance and allowance thresholds, provider/reconciliation alerts, domain verification communication, and platform-admin notification persistence remain unsupported because approved policy or destination/state evidence is missing. Migration `20261227150000` is applied locally without reset. See `features/com-be-22-website-subscription-operational-events.md`.
 - COM-BE-23 is in progress on `feat/com-be-23-platform-communication-admin`: platform overview, request/usage/provider/delivery/purchase/ledger inspection, operational outbox inspection, existing management read-permission reuse, and idempotent actor-attributed credit adjustments are implemented. Migrations `20261227160000`, `20261227170000` and `20261227180000` are applied locally without reset. Typecheck/build/targeted lint and all 61 unit files (313 tests) pass. Platform payment/delivery mutation workflows, platform-owned communication, platform notification persistence, alert resolution, provider quota data and general audit-history APIs remain unresolved. See `features/com-be-23-platform-communication-admin.md` and `api/platform-communication-admin.md`.
+- COM-BE-24 is implemented on `feat/com-be-24-student-portal-communication-apis`: existing student notification and preference APIs are reused; student announcement list/detail/attachment routes, recent dashboard announcements, effective channel availability, and own-contact consent status are added. Migration `20261227190000` is applied locally without reset and its list RPC is restricted to `service_role`. Lint, typecheck, build, 62 unit files / 315 tests, and 3 PostgreSQL integration tests pass. Student self-service consent writes remain blocked by the member-actor/verified-evidence contract. See `features/com-be-24-student-portal-communication-apis.md` and `api/student-portal.md`.
 
 - Local Supabase is the default development and test target. Docker 29.10.1 and Supabase CLI 2.122.0 verified; all migrations replayed successfully using `supabase db reset --local`. Full local suite: 26 files / 95 tests passed in 26.21 seconds versus supplied remote benchmark 1088.99 seconds (41.5x faster, 97.6% less time). Typecheck, lint and build pass. Remote configuration preserved and no remote operations performed for this setup. See `LOCAL_DEVELOPMENT.md`.
 - Latest closure verification (2026-12-04): clean local migration replay and seed, typecheck/lint/build, 26/26 test files and 102/102 tests passed without skips in 28.37 seconds, including milestone E2E. Seeded frontend account smoke and database catalog regressions pass. New migrations `20261204140000` and `20261204150000` are verified locally only; no remote database operations were performed.
@@ -47,7 +48,7 @@ Milestone 06 — COM-BE-23 platform communication administration is in progress 
 
 ## Current Task
 
-COM-BE-23 is in progress on `feat/com-be-23-platform-communication-admin`, based on `features/notification-module`. Platform inspection, safe institute provider metadata reads, credit adjustment RPCs and documentation are implemented. Typecheck/build/targeted lint and unit suite pass. Local SQL privilege and rollback probes pass; DB lint has existing warnings in unrelated functions. No real communication or payment was performed; no reset, commit, push or merge was performed.
+COM-BE-24 implementation and local verification are complete on `feat/com-be-24-student-portal-communication-apis`, based on `features/notification-module`. Existing notification/preference APIs remain intact; announcement, effective-eligibility and own-contact consent status routes are implemented. Student self-service consent writes are not enabled pending an approved actor/evidence contract. No frontend change, database reset, commit, push or merge has been performed for COM-BE-24.
 
 ## Pending
 
@@ -55,13 +56,13 @@ COM-BE-23 is in progress on `feat/com-be-23-platform-communication-admin`, based
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 implementation includes completion of COM-BE-17, domain reminder/event producers (COM-BE-19–22), Student Portal announcement endpoints (COM-BE-24), and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup and commercial/compliance/retention policies that gate affected live operations; see DEC-2026-060.
+- Remaining M06 implementation includes completion of COM-BE-17, domain reminder/event producers (COM-BE-19–22), and COM-BE-24 student self-service consent policy, plus production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup and commercial/compliance/retention policies that gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Finish COM-BE-23 verification and documentation. Report platform-funded communication, platform notification persistence, platform-safe delivery/payment reconciliation and audit-history gaps without inventing authorization or financial behavior. Keep real external dispatch disabled.
+Review COM-BE-24 implementation and merge through the established Git workflow when requested. Preserve the current fail-closed consent policy until a student actor/evidence contract is approved. Keep real external dispatch disabled.
 
 ## Blockers
 

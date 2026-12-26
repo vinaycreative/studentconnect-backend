@@ -34,6 +34,7 @@ import { providerWebhooksRouter } from './modules/communication/webhooks/provide
 import { platformCommunicationPricingRouter } from './modules/communication/pricing/pricing.routes.js';
 import { platformCommunicationAccountingRouter } from './modules/communication/accounting/accounting.routes.js';
 import { platformCommunicationAdminRouter } from './modules/communication/platform-admin.routes.js';
+import { studentAnnouncementsRouter } from './modules/communication/announcements/student-announcements.routes.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
@@ -90,6 +91,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/v1/auth/institute', options.instituteAuthRouter ?? instituteAuthRouter);
   app.use('/v1/auth/student', options.studentAuthRouter ?? createStudentAuthRouter());
   app.use('/v1/student', options.studentPortalRouter ?? studentPortalRouter);
+  app.use('/v1/student', studentAnnouncementsRouter);
   app.use('/v1/student', studentAcademicFilesRouter);
   app.use('/v1/auth/platform', options.platformAuthRouter ?? platformAuthRouter);
   app.use('/v1/platform/rbac', options.platformRbacRouter ?? platformRbacRouter);

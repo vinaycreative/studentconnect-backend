@@ -11,8 +11,62 @@ All routes require a Student Portal access token, an institute-specific active s
 - `GET /v1/student/institutes/:instituteId/dashboard` returns a bounded institute-scoped summary for the authenticated student. It includes student/institute branding, active or on-hold enrollments with current batch assignments, today's and the next 14 days of non-cancelled lectures, the last 30 days of attendance, pending assignment deadlines, upcoming roster-eligible examinations, visible recent official results, reconciled fee balances and up to five upcoming and overdue installments, five recent notifications and the institute unread count.
 - Dashboard access requires `student_portal.enabled`. Academic information is independently gated by `academic.enabled`; fees are independently gated by `fees.enabled`. A disabled block is returned with `enabled: false` and its data is omitted. Notifications are filtered to the selected institute and only include categories allowed by the current module entitlements.
 - Dashboard date boundaries use the institute timezone. Lecture, assignment, exam, result and finance data are drawn from the authenticated student's institute-owned records and existing module visibility and calculation rules. Detailed module contracts remain authoritative for full histories and details.
-- `announcements.available` is `false` because no institute announcement API or publication model exists yet. The `items` array is empty as an explicit unsupported capability; it does not represent an announcement query result.
+- `announcements.available` is `true` and `items` contains up to five recent announcements authorized by the publication-time recipient snapshot. Use the paginated announcement endpoints below for the complete list and details.
 - Frontends should request the dashboard after selecting an institute, render each enabled block independently, treat absent/empty collections as empty states, and omit announcement UI while `available` is false. Use existing module endpoints for filters, pagination and detail screens.
+
+## Notifications, announcements and communication preferences
+
+### Existing notifications
+
+The Student Portal notification center remains at `/v1/student/notifications`; these contracts are unchanged:
+
+- `GET /v1/student/notifications?institute_id=:id&category=:type&read_status=all|read|unread&limit=30&offset=0`
+- `GET /v1/student/notifications/unread-count[?institute_id=:id&category=:type]`
+- `PATCH /v1/student/notifications/:notificationId/read[?institute_id=:id]`
+- `POST /v1/student/notifications/read` with `{ "notification_ids": ["uuid"], "institute_id": "uuid"? }`
+- `POST /v1/student/notifications/read-all[?institute_id=:id]`
+
+The read-state endpoints remain idempotent and scoped to the authenticated student’s active institute profiles. List sorting remains deterministic by `created_at DESC, id DESC`; expired records and academic/fee categories unavailable under current entitlements are omitted. Unknown historical notification types remain readable when not covered by those entitlement rules. Existing `action_data` is preserved; consumers must continue resolving only known internal destinations and treat unavailable resources as unavailable.
+
+### Announcements
+
+All endpoints require student authentication and a valid active institute context. Visibility requires the student to be active and present in the publication-time `communication_request_recipients` snapshot. Draft, scheduled, withdrawn, archived and expired announcements are not returned. Notification preference changes affect notification creation, not announcement visibility.
+
+- `GET /v1/student/institutes/:instituteId/announcements?limit=20&offset=0` returns `{ data: { announcements, pagination } }`. Each item includes `id`, `title`, `content`, `priority`, `published_at`, `expires_at`, `corrected_from_announcement_id`, and safe attachment metadata (`file_id`, `original_filename`, `mime_type`, `size_bytes`).
+- `GET /v1/student/institutes/:instituteId/announcements/:announcementId` returns `{ data: { announcement } }` with the same fields plus `publication_revision`.
+- `GET /v1/student/institutes/:instituteId/announcements/:announcementId/attachments/:fileId` returns `{ data: { url, expires_in_seconds } }`. The API rechecks snapshot membership, publication/expiry state, attachment reference and private storage object metadata, then returns a 60-second signed URL. Unavailable or unauthorized attachments return `404`.
+
+Example list response:
+
+```json
+{
+  "data": {
+    "announcements": [{
+      "id": "00000000-0000-4000-8000-000000000001",
+      "title": "Annual Day Notice",
+      "content": "Join us next Friday.",
+      "priority": "important",
+      "published_at": "2026-12-27T10:00:00Z",
+      "expires_at": null,
+      "corrected_from_announcement_id": null,
+      "attachments": []
+    }],
+    "pagination": { "limit": 20, "offset": 0, "total": 1, "has_more": false }
+  }
+}
+```
+
+The selected audience is not recalculated at read time. Late enrollment does not add a recipient; current inactive student membership removes access. Multiple publication target matches are already deduplicated by the publication snapshot. Withdrawal removes announcement and attachment access while preserving notification history.
+
+### Preferences and effective availability
+
+- `GET /v1/student/institutes/:instituteId/communication-preferences` returns the existing versioned preference shape `{ version, updated_at, channels, categories }`.
+- `PATCH /v1/student/institutes/:instituteId/communication-preferences` accepts a strict partial `{ channels, categories }` object. Writes only `students.notification_preferences.communication_v1`, preserves unrelated legacy fields, and uses existing optimistic concurrency.
+- `GET /v1/student/institutes/:instituteId/communication-preferences/effective?category=academic` reports per-channel `available|deferred|unavailable` status and a student-safe reason. It does not reveal provider readiness, account balances, prices or credentials. External delivery currently remains unavailable while the shared policy is fail-closed; enabling a preference does not guarantee delivery.
+
+### Consent status and current limitation
+
+`GET /v1/student/institutes/:instituteId/communication-consent?channel=email|sms|whatsapp&category=...` returns only contact-specific consent state for the authenticated student’s own current contact. It does not return guardian state or raw contact details. Student self-service grant/withdraw operations are not exposed: the current consent RPC requires an institute member actor, and a grant requires a verified private consent evidence document. Until an approved student actor/evidence policy exists, external communication remains fail-closed. Contact changes do not inherit previous consent.
 
 ## Student profile
 
