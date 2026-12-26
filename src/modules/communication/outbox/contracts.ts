@@ -95,6 +95,23 @@ export type StudentLifecycleEvent = {
   }
 }[StudentLifecycleEventType];
 
+export const feeCommunicationEventSchemas = {
+  'fees.installment_reminder_due': z.object({ source: z.literal('system') }).strict(),
+  'fees.payment_confirmed': z.object({ source: z.literal('api') }).strict(),
+  'fees.receipt_available': z.object({ source: z.literal('api') }).strict(),
+  'fees.adjustment_applied': z.object({ source: z.literal('api') }).strict(),
+  'fees.refund_processed': z.object({ source: z.literal('api') }).strict(),
+} as const;
+
+export type FeeCommunicationEventType = keyof typeof feeCommunicationEventSchemas;
+export type FeeCommunicationEvent = {
+  [T in FeeCommunicationEventType]: OutboxEvent & {
+    event_type: T;
+    event_version: 1;
+    payload: z.infer<(typeof feeCommunicationEventSchemas)[T]>;
+  }
+}[FeeCommunicationEventType];
+
 export const outboxPublishResultSchema = z.object({
   event_id: z.uuid(),
   inserted: z.boolean(),

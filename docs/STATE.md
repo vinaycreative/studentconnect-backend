@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-18 Razorpay communication credit purchases is implemented on the notification-module lineage. COM-BE-19 student lifecycle event integration is in progress on `feat/com-be-19-student-lifecycle-events`. Real external dispatch and payment processing remain disabled by default.
+Milestone 06 — COM-BE-20 fee management communication is in progress on `feat/com-be-20-fee-events-reminders`, based on `features/notification-module`. Real external dispatch and payment processing remain disabled by default.
 
 ## Completed
 
@@ -31,6 +31,7 @@ Milestone 06 — COM-BE-18 Razorpay communication credit purchases is implemente
 ## Implementation Status
 
 - COM-BE-19 currently adds transactional outbox producers for enquiry creation, admission confirmation, and batch assignment changes, plus policy-gated in-app consumers for assigned staff and linked student accounts. External lifecycle request orchestration and follow-up reminder dispatch remain incomplete: COM-BE-10 records reminder occurrences but does not enqueue communication requests or lifecycle outbox events. See the implementation matrix and gaps in `features/m06-communication-architecture.md`.
+- COM-BE-20 currently publishes payment, receipt, adjustment and refund events transactionally, preserves existing student notification keys through outbox consumers, and registers fee upcoming/overdue reminders with COM-BE-10. Reminder balances use signed allocation state, and effective installments are revalidated before student in-app notices. External delivery, guardians, staff alerts, event template rendering and full PostgreSQL workflow tests remain incomplete. Migration `20261227130000` is applied locally without reset. See `features/com-be-20-fee-management-communication.md`.
 
 - Local Supabase is the default development and test target. Docker 29.10.1 and Supabase CLI 2.122.0 verified; all migrations replayed successfully using `supabase db reset --local`. Full local suite: 26 files / 95 tests passed in 26.21 seconds versus supplied remote benchmark 1088.99 seconds (41.5x faster, 97.6% less time). Typecheck, lint and build pass. Remote configuration preserved and no remote operations performed for this setup. See `LOCAL_DEVELOPMENT.md`.
 - Latest closure verification (2026-12-04): clean local migration replay and seed, typecheck/lint/build, 26/26 test files and 102/102 tests passed without skips in 28.37 seconds, including milestone E2E. Seeded frontend account smoke and database catalog regressions pass. New migrations `20261204140000` and `20261204150000` are verified locally only; no remote database operations were performed.
@@ -43,13 +44,7 @@ Milestone 06 — COM-BE-18 Razorpay communication credit purchases is implemente
 
 ## Current Task
 
-COM-BE-17 is in progress on `feat/com-be-17-usage-allowances-credits`, based on `features/notification-module`. Usage-period, immutable ledger, delivery reservation metadata, service-only accounting RPCs and read APIs are implemented locally. Migrations `20261227090000`–`20261227090004` were applied without a reset. Local IANA month-boundary and service-role access integration tests pass. Cost estimates read allowance and credit state without creating reservations. Explicit Meta `billable` evidence can settle/release a linked reservation; incomplete evidence remains held. Real dispatch and payment processing remain disabled.
-
-COM-BE-18 implementation is in progress on `feat/com-be-18-razorpay-credit-purchases`, based on `features/notification-module`. It adds disabled-by-default Razorpay configuration, institute credit purchase APIs, raw-body webhook ingestion, a payment event worker handler, exact micro-paise/paise conversion and additive purchase/payment-event migrations with atomic funding into the COM-BE-17 immutable ledger. Reconciliation is capped at five claimed attempts. Tax, minimum/maximum limits and credentials fail closed unless configured. Migrations `20261227100000`–`20261227100003` applied locally without reset; focused purchase, accounting, outbox, webhook and worker regressions pass (29 tests across seven files), as do typecheck, lint and build. No real provider request was made. The purchase/payment-event/ledger tables and RPC signatures are represented in `src/types/supabase.ts`; full regeneration remains blocked by pre-existing BE-17 nullability mismatches in existing application consumers.
-
-Initial institute activation now uses migration `20261227110000`: `POST /v1/institutes/activate` atomically verifies the owner email, sets the password, activates the initial institute, completes onboarding and claims the 14-day trial before session issuance. This removes the required post-login setup action. Local migration application and five focused institute/onboarding integration and unit test files pass; typecheck, lint and build pass. No remote migration was applied.
-
-Remaining before completion: connect atomic reservations to generated deliveries, add full transaction/rollback/concurrency and local authorized workflow verification, synchronize the generated database types without disturbing existing nullability contracts, run the complete applicable suite, and finish documentation/state review. Provider billing semantics for Resend/MSG91, mid-month subscription/timezone transitions and settlement above estimates remain policy blockers and fail closed. See `features/com-be-17-usage-allowances-credits.md` and `api/communication-accounting.md`.
+COM-BE-20 is in progress on `feat/com-be-20-fee-events-reminders`. Payment, receipt, fee adjustment and refund mutations publish approved outbox events in their PostgreSQL transactions. The outbox worker reuses legacy student notification event keys and actions. Fee installment reminders use configured COM-BE-04 offsets and the COM-BE-10 occurrence ledger; local-date scheduling and current allocation-backed outstanding balance checks are implemented. The additive migration is applied locally without a reset. External event delivery, guardian/staff targeting, template rendering, quiet-hours revalidation at worker time, and authorized fee workflow/rollback/concurrency integration tests remain outstanding. No API contracts or fee calculations changed.
 
 ## Pending
 
@@ -63,7 +58,7 @@ Remaining before completion: connect atomic reservations to generated deliveries
 
 ## Next Action
 
-Finish COM-BE-18 full communication regression review and reconcile the generated-type nullability mismatches without resetting local data; then return to the outstanding COM-BE-17 delivery reservation wiring and concurrency/rollback work. Keep real external dispatch and payment processing disabled.
+Complete COM-BE-20 external request orchestration and eligibility, verify financial transaction rollback/concurrency and an authorized local fee workflow, then finish documentation and regression review. Keep real external dispatch and payment processing disabled.
 
 ## Blockers
 

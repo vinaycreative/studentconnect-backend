@@ -292,6 +292,8 @@ export class CommunicationScheduler {
           deadlineRevision: res.deadlineRevision,
           remindersPolicy: settings.policy.reminders,
           now,
+          timezone: settings.timezone,
+          maxWindowMs: category === 'fee_upcoming' || category === 'fee_overdue' ? 120 * 24 * 60 * 60 * 1000 : undefined,
         });
         for (const occ of occurrences) {
           if (occ.scheduledFor.getTime() > now.getTime()) continue;
@@ -324,6 +326,13 @@ export class CommunicationScheduler {
               status: 'deferred', reason_code: 'QUIET_HOURS', deferred_until: quietNext,
             }, { onConflict: 'institute_id,occurrence_key' });
             summary.remindersDeferred += 1;
+            continue;
+          }
+
+          if (handler.recordOccurrence) {
+            const recorded = await handler.recordOccurrence({ occurrence: occ });
+            if (recorded) summary.remindersRecorded += 1;
+            else summary.remindersSuppressed += 1;
             continue;
           }
 
