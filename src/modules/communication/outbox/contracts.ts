@@ -39,6 +39,7 @@ export const OUTBOX_EVENT_TYPES = [
   'communication.purchase_confirmed',
   'communication.manual_credit_adjusted',
   'communication.provider_config_status_changed',
+  'platform.communication.provider_event_received',
   'platform.subscription.trial_started',
   'platform.subscription.expiring',
   'platform.subscription.expired',

@@ -1357,150 +1357,6 @@ isOneToOne: false
       referencedColumns: ["institute_id","id"]
     }
                   ]
-                },"communication_template_approvals": {
-                  Row: {
-                    "approval_mode": string | null,"approval_status": string,"channel": string,"created_at": string,"decided_at": string | null,"id": string,"institute_id": string | null,"is_simulated": boolean,"language": string,"metadata": NonNullable<Json>,"ownership_model": string,"provider": string,"provider_config_id": string,"provider_template_category": string | null,"provider_template_ref": string | null,"rejection_reason": string | null,"sender_identity_id": string | null,"submitted_at": string | null,"template_id": string,"updated_at": string,"version": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "approval_mode"?: string | null,"approval_status"?: string,"channel": string,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"language": string,"metadata"?: NonNullable<Json>,"ownership_model": string,"provider": string,"provider_config_id": string,"provider_template_category"?: string | null,"provider_template_ref"?: string | null,"rejection_reason"?: string | null,"sender_identity_id"?: string | null,"submitted_at"?: string | null,"template_id": string,"updated_at"?: string,"version"?: number
-                  }
-                  Update: {
-                    "approval_mode"?: string | null,"approval_status"?: string,"channel"?: string,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"language"?: string,"metadata"?: NonNullable<Json>,"ownership_model": string,"provider": string,"provider_config_id": string,"provider_template_category"?: string | null,"provider_template_ref"?: string | null,"rejection_reason"?: string | null,"sender_identity_id"?: string | null,"submitted_at"?: string | null,"template_id": string,"updated_at"?: string,"version"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "communication_template_approvals_institute_id_fkey"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"communication_templates": {
-                  Row: {
-                    "activated_at": string | null,"allow_customization": boolean,"archived_at": string | null,"category": string,"channel": string,"content": NonNullable<Json>,"created_at": string,"created_by_member_id": string | null,"created_by_platform_auth_id": string | null,"event_type": string | null,"id": string,"institute_id": string | null,"language": string,"mandatory_variables": NonNullable<Json>,"name": string,"ownership_model": string,"revision": number,"status": string,"subject": string | null,"system_template_id": string | null,"template_key": string,"updated_at": string,"updated_by_member_id": string | null,"updated_by_platform_auth_id": string | null,"variable_schema": NonNullable<Json>,"version_number": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "activated_at"?: string | null,"allow_customization"?: boolean,"archived_at"?: string | null,"category": string,"channel": string,"content": NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"event_type"?: string | null,"id"?: string,"institute_id"?: string | null,"language"?: string,"mandatory_variables"?: NonNullable<Json>,"name": string,"ownership_model": string,"revision"?: number,"status"?: string,"subject"?: string | null,"system_template_id"?: string | null,"template_key": string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"variable_schema"?: NonNullable<Json>,"version_number"?: number
-                  }
-                  Update: {
-                    "activated_at"?: string | null,"allow_customization"?: boolean,"archived_at"?: string | null,"category"?: string,"channel"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"event_type"?: string | null,"id"?: string,"institute_id"?: string | null,"language"?: string,"mandatory_variables"?: NonNullable<Json>,"name"?: string,"ownership_model"?: string,"revision"?: number,"status"?: string,"subject"?: string | null,"system_template_id"?: string | null,"template_key"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"variable_schema"?: NonNullable<Json>,"version_number"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "communication_templates_institute_id_fkey"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"communication_sender_assignments": {
-                  Row: {
-                    "assigned_at": string,"assigned_by_platform_auth_id": string,"institute_id": string,"sender_identity_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "assigned_at"?: string,"assigned_by_platform_auth_id": string,"institute_id": string,"sender_identity_id": string
-                  }
-                  Update: {
-                    "assigned_at"?: string,"assigned_by_platform_auth_id"?: string,"institute_id"?: string,"sender_identity_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "communication_sender_assignments_institute_id_fkey"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"communication_sender_defaults": {
-                  Row: {
-                    "channel": string,"institute_id": string,"provider_config_id": string,"sender_identity_id": string,"updated_at": string,"updated_by_member_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "channel": string,"institute_id": string,"provider_config_id": string,"sender_identity_id": string,"updated_at"?: string,"updated_by_member_id": string
-                  }
-                  Update: {
-                    "channel"?: string,"institute_id"?: string,"provider_config_id"?: string,"sender_identity_id"?: string,"updated_at"?: string,"updated_by_member_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "communication_sender_defaults_institute_id_fkey"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"communication_sender_identities": {
-                  Row: {
-                    "activation_status": string,"channel": string,"created_at": string,"created_by_member_id": string | null,"created_by_platform_auth_id": string | null,"display_name": string,"failure_reason": string | null,"id": string,"identity_type": string,"institute_id": string | null,"is_simulated": boolean,"metadata": NonNullable<Json>,"ownership_model": string,"provider": string,"provider_config_id": string,"provider_identity_ref": string | null,"reply_to_email": string | null,"sender_value": string,"updated_at": string,"updated_by_member_id": string | null,"updated_by_platform_auth_id": string | null,"verification_mode": string | null,"verification_status": string,"verified_at": string | null,"version": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "activation_status"?: string,"channel": string,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"display_name": string,"failure_reason"?: string | null,"id"?: string,"identity_type": string,"institute_id"?: string | null,"is_simulated"?: boolean,"metadata"?: NonNullable<Json>,"ownership_model": string,"provider": string,"provider_config_id": string,"provider_identity_ref"?: string | null,"reply_to_email"?: string | null,"sender_value": string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"verification_mode"?: string | null,"verification_status"?: string,"verified_at"?: string | null,"version"?: number
-                  }
-                  Update: {
-                    "activation_status"?: string,"channel"?: string,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"display_name"?: string,"failure_reason"?: string | null,"id"?: string,"identity_type"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"metadata"?: NonNullable<Json>,"ownership_model"?: string,"provider"?: string,"provider_config_id"?: string,"provider_identity_ref"?: string | null,"reply_to_email"?: string | null,"sender_value"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"verification_mode"?: string | null,"verification_status"?: string,"verified_at"?: string | null,"version"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "communication_sender_identities_institute_id_fkey"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"communication_delivery_attempts": {
-                  Row: {
-                    "attempt_number": number,"completed_at": string | null,"created_at": string,"delivery_id": string,"error_code": string | null,"error_message": string | null,"fencing_token": number,"id": string,"institute_id": string,"is_simulated": boolean,"next_retry_at": string | null,"provider": string,"provider_config_id": string | null,"provider_message_id": string | null,"request_correlation_id": string,"retryable": boolean | null,"safe_response_meta": NonNullable<Json>,"started_at": string,"status": string,"uncertain": boolean,"worker_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "attempt_number": number,"completed_at"?: string | null,"created_at"?: string,"delivery_id": string,"error_code"?: string | null,"error_message"?: string | null,"fencing_token": number,"id"?: string,"institute_id": string,"is_simulated"?: boolean,"next_retry_at"?: string | null,"provider": string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"request_correlation_id": string,"retryable"?: boolean | null,"safe_response_meta"?: NonNullable<Json>,"started_at"?: string,"status"?: string,"uncertain"?: boolean,"worker_id": string
-                  }
-                  Update: {
-                    "attempt_number"?: number,"completed_at"?: string | null,"created_at"?: string,"delivery_id"?: string,"error_code"?: string | null,"error_message"?: string | null,"fencing_token"?: number,"id"?: string,"institute_id"?: string,"is_simulated"?: boolean,"next_retry_at"?: string | null,"provider"?: string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"request_correlation_id"?: string,"retryable"?: boolean | null,"safe_response_meta"?: NonNullable<Json>,"started_at"?: string,"status"?: string,"uncertain"?: boolean,"worker_id"?: string
-                  }
-                  Relationships: []
-                },"institute_notification_deliveries": {
-                  Row: {
-                    "accepted_at": string | null,"announcement_id": string | null,"attempt_count": number,"billable_unit": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by_member_id": string | null,"channel": string,"created_at": string,"currency": string | null,"delivered_at": string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id": string | null,"estimated_units": number | null,"fencing_token": number,"guardian_slot": number | null,"id": string,"idempotency_key": string,"institute_id": string,"is_simulated": boolean,"last_error_code": string | null,"last_error_message": string | null,"locked_by": string | null,"locked_until": string | null,"max_attempts": number,"member_id": string | null,"next_attempt_at": string,"notification_id": string | null,"price_id": string | null,"price_micro_paise": number | null,"provider": string,"provider_config_id": string | null,"provider_message_id": string | null,"provider_ownership_model": string,"recipient_type": string,"rendered_content": NonNullable<Json>,"rendered_subject": string | null,"request_id": string | null,"request_recipient_id": string | null,"sender_identity_id": string | null,"settled_amount_micro_paise": number | null,"settled_units": number | null,"status": string,"student_id": string | null,"template_approval_id": string | null,"template_id": string | null,"updated_at": string,"usage_reservation_id": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel": string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id"?: string | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key": string,"institute_id": string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"provider": string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model": string,"recipient_type": string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
-                  }
-                  Update: {
-                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel"?: string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash"?: string,"destination_masked"?: string,"destination_snapshot"?: string,"enquiry_id"?: string | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key"?: string,"institute_id"?: string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"provider"?: string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model"?: string,"recipient_type"?: string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
-                  }
-                  Relationships: []
-                },"communication_provider_configs": {
-                  Row: {
-                    "account_label": string,"channel": string,"config": NonNullable<Json>,"created_at": string,"created_by_member_id": string | null,"created_by_platform_auth_id": string | null,"credential_envelope": Json | null,"credentials_configured": boolean,"credentials_updated_at": string | null,"encryption_key_version": string | null,"id": string,"institute_id": string | null,"is_simulated": boolean,"last_error_code": string | null,"ownership_model": string,"provider": string,"provider_account_id": string,"status": string,"updated_at": string,"updated_by_member_id": string | null,"updated_by_platform_auth_id": string | null,"validated_at": string | null,"verification_mode": string | null,"verified_at": string | null,"version": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "account_label": string,"channel": string,"config"?: NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"credential_envelope"?: Json | null,"credentials_configured"?: boolean,"credentials_updated_at"?: string | null,"encryption_key_version"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"last_error_code"?: string | null,"ownership_model": string,"provider": string,"provider_account_id": string,"status"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"validated_at"?: string | null,"verification_mode"?: string | null,"verified_at"?: string | null,"version"?: number
-                  }
-                  Update: {
-                    "account_label"?: string,"channel"?: string,"config"?: NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"credential_envelope"?: Json | null,"credentials_configured"?: boolean,"credentials_updated_at"?: string | null,"encryption_key_version"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"last_error_code"?: string | null,"ownership_model"?: string,"provider"?: string,"provider_account_id"?: string,"status"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"validated_at"?: string | null,"verification_mode"?: string | null,"verified_at"?: string | null,"version"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "communication_provider_configs_institute_id_fkey"
-      columns: ["institute_id"]
-isOneToOne: false
-      referencedRelation: "institutes"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"communication_consent_events": {
                   Row: {
                     "action": string,"actor_member_id": string,"category": string,"channel": string,"created_at": string,"destination_hash": string,"effective_at": string,"evidence_document_id": string | null,"guardian_key": string | null,"guardian_slot": number | null,"id": string,"institute_id": string,"member_id": string | null,"source": string,"student_id": string | null,"subject_type": string
@@ -1545,6 +1401,126 @@ isOneToOne: false
       referencedColumns: ["institute_id","id"]
     }
                   ]
+                },"communication_delivery_attempts": {
+                  Row: {
+                    "attempt_number": number,"completed_at": string | null,"created_at": string,"delivery_id": string,"error_code": string | null,"error_message": string | null,"fencing_token": number,"id": string,"institute_id": string,"is_simulated": boolean,"next_retry_at": string | null,"provider": string,"provider_config_id": string | null,"provider_message_id": string | null,"request_correlation_id": string,"retryable": boolean | null,"safe_response_meta": NonNullable<Json>,"started_at": string,"status": string,"uncertain": boolean,"worker_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_number": number,"completed_at"?: string | null,"created_at"?: string,"delivery_id": string,"error_code"?: string | null,"error_message"?: string | null,"fencing_token": number,"id"?: string,"institute_id": string,"is_simulated"?: boolean,"next_retry_at"?: string | null,"provider": string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"request_correlation_id": string,"retryable"?: boolean | null,"safe_response_meta"?: NonNullable<Json>,"started_at"?: string,"status"?: string,"uncertain"?: boolean,"worker_id": string
+                  }
+                  Update: {
+                    "attempt_number"?: number,"completed_at"?: string | null,"created_at"?: string,"delivery_id"?: string,"error_code"?: string | null,"error_message"?: string | null,"fencing_token"?: number,"id"?: string,"institute_id"?: string,"is_simulated"?: boolean,"next_retry_at"?: string | null,"provider"?: string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"request_correlation_id"?: string,"retryable"?: boolean | null,"safe_response_meta"?: NonNullable<Json>,"started_at"?: string,"status"?: string,"uncertain"?: boolean,"worker_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_delivery_attempts_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_delivery_attempts_provider_config_id_fkey"
+      columns: ["provider_config_id"]
+isOneToOne: false
+      referencedRelation: "communication_provider_configs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_delivery_attempts_delivery"
+      columns: ["institute_id","delivery_id"]
+isOneToOne: false
+      referencedRelation: "institute_notification_deliveries"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
+                },"communication_provider_configs": {
+                  Row: {
+                    "account_label": string,"channel": string,"config": NonNullable<Json>,"created_at": string,"created_by_member_id": string | null,"created_by_platform_auth_id": string | null,"credential_envelope": Json | null,"credentials_configured": boolean,"credentials_updated_at": string | null,"encryption_key_version": string | null,"id": string,"institute_id": string | null,"is_simulated": boolean,"last_error_code": string | null,"ownership_model": string,"provider": string,"provider_account_id": string,"status": string,"updated_at": string,"updated_by_member_id": string | null,"updated_by_platform_auth_id": string | null,"validated_at": string | null,"verification_mode": string | null,"verified_at": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_label": string,"channel": string,"config"?: NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"credential_envelope"?: Json | null,"credentials_configured"?: boolean,"credentials_updated_at"?: string | null,"encryption_key_version"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"last_error_code"?: string | null,"ownership_model": string,"provider": string,"provider_account_id": string,"status"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"validated_at"?: string | null,"verification_mode"?: string | null,"verified_at"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "account_label"?: string,"channel"?: string,"config"?: NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"credential_envelope"?: Json | null,"credentials_configured"?: boolean,"credentials_updated_at"?: string | null,"encryption_key_version"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"last_error_code"?: string | null,"ownership_model"?: string,"provider"?: string,"provider_account_id"?: string,"status"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"validated_at"?: string | null,"verification_mode"?: string | null,"verified_at"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_provider_configs_created_by_platform_auth_id_fkey"
+      columns: ["created_by_platform_auth_id"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_provider_configs_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_provider_configs_updated_by_platform_auth_id_fkey"
+      columns: ["updated_by_platform_auth_id"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_comm_provider_configs_created_member"
+      columns: ["institute_id","created_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_comm_provider_configs_updated_member"
+      columns: ["institute_id","updated_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
+                },"communication_provider_events": {
+                  Row: {
+                    "attempt_id": string | null,"billing_evidence": NonNullable<Json>,"channel": string,"created_at": string,"delivery_id": string | null,"event_key": string,"event_type": string,"id": string,"institute_id": string | null,"is_verified": boolean,"last_error_code": string | null,"last_reconciliation_reason": string | null,"last_reconciliation_requested_at": string | null,"last_reconciliation_requested_by_member_id": string | null,"next_processing_at": string,"normalized_status": string,"occurred_at": string | null,"payload_hash": string,"processed_at": string | null,"processing_attempt_count": number,"processing_status": string,"provider": string,"provider_account_ref": string | null,"provider_config_id": string,"provider_event_id": string | null,"provider_message_id": string | null,"provider_request_id": string | null,"provider_sender_ref": string | null,"received_at": string,"recipient_alt_hash": string | null,"recipient_hash": string | null,"safe_payload": NonNullable<Json>,"updated_at": string,"verification_method": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_id"?: string | null,"billing_evidence"?: NonNullable<Json>,"channel": string,"created_at"?: string,"delivery_id"?: string | null,"event_key": string,"event_type": string,"id"?: string,"institute_id"?: string | null,"is_verified"?: boolean,"last_error_code"?: string | null,"last_reconciliation_reason"?: string | null,"last_reconciliation_requested_at"?: string | null,"last_reconciliation_requested_by_member_id"?: string | null,"next_processing_at"?: string,"normalized_status": string,"occurred_at"?: string | null,"payload_hash": string,"processed_at"?: string | null,"processing_attempt_count"?: number,"processing_status"?: string,"provider": string,"provider_account_ref"?: string | null,"provider_config_id": string,"provider_event_id"?: string | null,"provider_message_id"?: string | null,"provider_request_id"?: string | null,"provider_sender_ref"?: string | null,"received_at"?: string,"recipient_alt_hash"?: string | null,"recipient_hash"?: string | null,"safe_payload"?: NonNullable<Json>,"updated_at"?: string,"verification_method": string
+                  }
+                  Update: {
+                    "attempt_id"?: string | null,"billing_evidence"?: NonNullable<Json>,"channel"?: string,"created_at"?: string,"delivery_id"?: string | null,"event_key"?: string,"event_type"?: string,"id"?: string,"institute_id"?: string | null,"is_verified"?: boolean,"last_error_code"?: string | null,"last_reconciliation_reason"?: string | null,"last_reconciliation_requested_at"?: string | null,"last_reconciliation_requested_by_member_id"?: string | null,"next_processing_at"?: string,"normalized_status"?: string,"occurred_at"?: string | null,"payload_hash"?: string,"processed_at"?: string | null,"processing_attempt_count"?: number,"processing_status"?: string,"provider"?: string,"provider_account_ref"?: string | null,"provider_config_id"?: string,"provider_event_id"?: string | null,"provider_message_id"?: string | null,"provider_request_id"?: string | null,"provider_sender_ref"?: string | null,"received_at"?: string,"recipient_alt_hash"?: string | null,"recipient_hash"?: string | null,"safe_payload"?: NonNullable<Json>,"updated_at"?: string,"verification_method"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_provider_events_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_provider_events_provider_config_id_fkey"
+      columns: ["provider_config_id"]
+isOneToOne: false
+      referencedRelation: "communication_provider_configs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_communication_provider_events_attempt"
+      columns: ["institute_id","attempt_id"]
+isOneToOne: false
+      referencedRelation: "communication_delivery_attempts"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_communication_provider_events_delivery"
+      columns: ["institute_id","delivery_id"]
+isOneToOne: false
+      referencedRelation: "institute_notification_deliveries"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_communication_provider_events_reconciliation_actor"
+      columns: ["institute_id","last_reconciliation_requested_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
                 },"communication_reminder_occurrences": {
                   Row: {
                     "created_at": string,"deadline_revision": string,"deferred_until": string | null,"id": string,"institute_id": string,"interval_key": string,"occurrence_key": string,"reason_code": string | null,"reminder_category": string,"request_id": string | null,"resource_id": string,"resource_type": string,"scheduled_for": string,"status": string,"updated_at": string
@@ -1556,7 +1532,21 @@ isOneToOne: false
                   Update: {
                     "created_at"?: string,"deadline_revision"?: string,"deferred_until"?: string | null,"id"?: string,"institute_id"?: string,"interval_key"?: string,"occurrence_key"?: string,"reason_code"?: string | null,"reminder_category"?: string,"request_id"?: string | null,"resource_id"?: string,"resource_type"?: string,"scheduled_for"?: string,"status"?: string,"updated_at"?: string
                   }
-                  Relationships: []
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_reminder_occurrences_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_reminder_occurrences_request"
+      columns: ["institute_id","request_id"]
+isOneToOne: false
+      referencedRelation: "communication_requests"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
                 },"communication_request_recipients": {
                   Row: {
                     "channel_summary": NonNullable<Json>,"created_at": string,"destination_hash": string | null,"destination_masked": string | null,"eligibility_reason": string,"eligibility_status": string,"enquiry_id": string | null,"guardian_slot": number | null,"id": string,"in_app_eligible": boolean,"institute_id": string,"member_id": string | null,"notification_id": string | null,"processed_at": string | null,"processing_reason": string | null,"processing_status": string,"recipient_type": string,"rendered_message": string | null,"rendered_title": string | null,"request_id": string,"student_id": string | null,"template_id": string | null
@@ -1574,6 +1564,18 @@ isOneToOne: false
       columns: ["institute_id"]
 isOneToOne: false
       referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_request_recipients_notification_id_fkey"
+      columns: ["notification_id"]
+isOneToOne: false
+      referencedRelation: "institute_notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_request_recipients_template_id_fkey"
+      columns: ["template_id"]
+isOneToOne: false
+      referencedRelation: "communication_templates"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "fk_comm_request_recipients_enquiry"
@@ -1620,6 +1622,12 @@ isOneToOne: false
       referencedRelation: "institutes"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "communication_requests_template_id_fkey"
+      columns: ["template_id"]
+isOneToOne: false
+      referencedRelation: "communication_templates"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "fk_communication_requests_actor"
       columns: ["institute_id","created_by_member_id"]
 isOneToOne: false
@@ -1630,6 +1638,132 @@ isOneToOne: false
       columns: ["institute_id","announcement_id"]
 isOneToOne: false
       referencedRelation: "institute_announcements"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_communication_requests_cancelled_by"
+      columns: ["institute_id","cancelled_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
+                },"communication_sender_assignments": {
+                  Row: {
+                    "assigned_at": string,"assigned_by_platform_auth_id": string,"institute_id": string,"sender_identity_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_at"?: string,"assigned_by_platform_auth_id": string,"institute_id": string,"sender_identity_id": string
+                  }
+                  Update: {
+                    "assigned_at"?: string,"assigned_by_platform_auth_id"?: string,"institute_id"?: string,"sender_identity_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_sender_assignme_assigned_by_platform_auth_id_fkey"
+      columns: ["assigned_by_platform_auth_id"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_sender_assignments_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_sender_assignments_sender_identity_id_fkey"
+      columns: ["sender_identity_id"]
+isOneToOne: false
+      referencedRelation: "communication_sender_identities"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"communication_sender_defaults": {
+                  Row: {
+                    "channel": string,"institute_id": string,"provider_config_id": string,"sender_identity_id": string,"updated_at": string,"updated_by_member_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel": string,"institute_id": string,"provider_config_id": string,"sender_identity_id": string,"updated_at"?: string,"updated_by_member_id": string
+                  }
+                  Update: {
+                    "channel"?: string,"institute_id"?: string,"provider_config_id"?: string,"sender_identity_id"?: string,"updated_at"?: string,"updated_by_member_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_sender_defaults_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_sender_defaults_provider_config_id_fkey"
+      columns: ["provider_config_id"]
+isOneToOne: false
+      referencedRelation: "communication_provider_configs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_sender_defaults_sender_identity_id_fkey"
+      columns: ["sender_identity_id"]
+isOneToOne: false
+      referencedRelation: "communication_sender_identities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_sender_defaults_updated_member"
+      columns: ["institute_id","updated_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    }
+                  ]
+                },"communication_sender_identities": {
+                  Row: {
+                    "activation_status": string,"channel": string,"created_at": string,"created_by_member_id": string | null,"created_by_platform_auth_id": string | null,"display_name": string,"failure_reason": string | null,"id": string,"identity_type": string,"institute_id": string | null,"is_simulated": boolean,"metadata": NonNullable<Json>,"ownership_model": string,"provider": string,"provider_config_id": string,"provider_identity_ref": string | null,"reply_to_email": string | null,"sender_value": string,"updated_at": string,"updated_by_member_id": string | null,"updated_by_platform_auth_id": string | null,"verification_mode": string | null,"verification_status": string,"verified_at": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activation_status"?: string,"channel": string,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"display_name": string,"failure_reason"?: string | null,"id"?: string,"identity_type": string,"institute_id"?: string | null,"is_simulated"?: boolean,"metadata"?: NonNullable<Json>,"ownership_model": string,"provider": string,"provider_config_id": string,"provider_identity_ref"?: string | null,"reply_to_email"?: string | null,"sender_value": string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"verification_mode"?: string | null,"verification_status"?: string,"verified_at"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "activation_status"?: string,"channel"?: string,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"display_name"?: string,"failure_reason"?: string | null,"id"?: string,"identity_type"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"metadata"?: NonNullable<Json>,"ownership_model"?: string,"provider"?: string,"provider_config_id"?: string,"provider_identity_ref"?: string | null,"reply_to_email"?: string | null,"sender_value"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"verification_mode"?: string | null,"verification_status"?: string,"verified_at"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_sender_identitie_created_by_platform_auth_id_fkey"
+      columns: ["created_by_platform_auth_id"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_sender_identitie_updated_by_platform_auth_id_fkey"
+      columns: ["updated_by_platform_auth_id"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_sender_identities_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_sender_identities_provider_config_id_fkey"
+      columns: ["provider_config_id"]
+isOneToOne: false
+      referencedRelation: "communication_provider_configs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_sender_identities_created_member"
+      columns: ["institute_id","created_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_sender_identities_updated_member"
+      columns: ["institute_id","updated_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
       referencedColumns: ["institute_id","id"]
     }
                   ]
@@ -1653,6 +1787,112 @@ isOneToOne: true
       referencedColumns: ["id"]
     },{
       foreignKeyName: "communication_settings_institute_id_updated_by_member_id_fkey"
+      columns: ["institute_id","updated_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_comm_settings_email_provider"
+      columns: ["email_provider_config_id"]
+isOneToOne: false
+      referencedRelation: "communication_provider_configs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_comm_settings_sms_provider"
+      columns: ["sms_provider_config_id"]
+isOneToOne: false
+      referencedRelation: "communication_provider_configs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_comm_settings_whatsapp_provider"
+      columns: ["whatsapp_provider_config_id"]
+isOneToOne: false
+      referencedRelation: "communication_provider_configs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"communication_template_approvals": {
+                  Row: {
+                    "approval_mode": string | null,"approval_status": string,"channel": string,"created_at": string,"decided_at": string | null,"id": string,"institute_id": string | null,"is_simulated": boolean,"language": string,"metadata": NonNullable<Json>,"ownership_model": string,"provider": string,"provider_config_id": string,"provider_template_category": string | null,"provider_template_ref": string | null,"rejection_reason": string | null,"sender_identity_id": string | null,"submitted_at": string | null,"template_id": string,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approval_mode"?: string | null,"approval_status"?: string,"channel": string,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"language": string,"metadata"?: NonNullable<Json>,"ownership_model": string,"provider": string,"provider_config_id": string,"provider_template_category"?: string | null,"provider_template_ref"?: string | null,"rejection_reason"?: string | null,"sender_identity_id"?: string | null,"submitted_at"?: string | null,"template_id": string,"updated_at"?: string,"version"?: number
+                  }
+                  Update: {
+                    "approval_mode"?: string | null,"approval_status"?: string,"channel"?: string,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"language"?: string,"metadata"?: NonNullable<Json>,"ownership_model"?: string,"provider"?: string,"provider_config_id"?: string,"provider_template_category"?: string | null,"provider_template_ref"?: string | null,"rejection_reason"?: string | null,"sender_identity_id"?: string | null,"submitted_at"?: string | null,"template_id"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_template_approvals_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_template_approvals_provider_config_id_fkey"
+      columns: ["provider_config_id"]
+isOneToOne: false
+      referencedRelation: "communication_provider_configs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_template_approvals_sender_identity_id_fkey"
+      columns: ["sender_identity_id"]
+isOneToOne: false
+      referencedRelation: "communication_sender_identities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_template_approvals_template_id_fkey"
+      columns: ["template_id"]
+isOneToOne: false
+      referencedRelation: "communication_templates"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"communication_templates": {
+                  Row: {
+                    "activated_at": string | null,"allow_customization": boolean,"archived_at": string | null,"category": string,"channel": string,"content": NonNullable<Json>,"created_at": string,"created_by_member_id": string | null,"created_by_platform_auth_id": string | null,"event_type": string | null,"id": string,"institute_id": string | null,"language": string,"mandatory_variables": NonNullable<Json>,"name": string,"ownership_model": string,"revision": number,"status": string,"subject": string | null,"system_template_id": string | null,"template_key": string,"updated_at": string,"updated_by_member_id": string | null,"updated_by_platform_auth_id": string | null,"variable_schema": NonNullable<Json>,"version_number": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activated_at"?: string | null,"allow_customization"?: boolean,"archived_at"?: string | null,"category": string,"channel": string,"content": NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"event_type"?: string | null,"id"?: string,"institute_id"?: string | null,"language"?: string,"mandatory_variables"?: NonNullable<Json>,"name": string,"ownership_model": string,"revision"?: number,"status"?: string,"subject"?: string | null,"system_template_id"?: string | null,"template_key": string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"variable_schema"?: NonNullable<Json>,"version_number"?: number
+                  }
+                  Update: {
+                    "activated_at"?: string | null,"allow_customization"?: boolean,"archived_at"?: string | null,"category"?: string,"channel"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"event_type"?: string | null,"id"?: string,"institute_id"?: string | null,"language"?: string,"mandatory_variables"?: NonNullable<Json>,"name"?: string,"ownership_model"?: string,"revision"?: number,"status"?: string,"subject"?: string | null,"system_template_id"?: string | null,"template_key"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"variable_schema"?: NonNullable<Json>,"version_number"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_templates_created_by_platform_auth_id_fkey"
+      columns: ["created_by_platform_auth_id"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_templates_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_templates_system_template_id_fkey"
+      columns: ["system_template_id"]
+isOneToOne: false
+      referencedRelation: "communication_templates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_templates_updated_by_platform_auth_id_fkey"
+      columns: ["updated_by_platform_auth_id"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_comm_templates_created_member"
+      columns: ["institute_id","created_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_comm_templates_updated_member"
       columns: ["institute_id","updated_by_member_id"]
 isOneToOne: false
       referencedRelation: "institute_members"
@@ -1717,14 +1957,14 @@ isOneToOne: false
                   ]
                 },"institute_announcements": {
                   Row: {
-                    "archived_at": string | null,"archived_by": string | null,"attachments": NonNullable<Json>,"channels": NonNullable<Json>,"content": string,"corrected_from_announcement_id": string | null,"created_at": string,"created_by": string,"expires_at": string | null,"id": string,"institute_id": string,"priority": string,"publication_revision": number | null,"published_at": string | null,"published_by": string | null,"recipient_categories": NonNullable<Json>,"revision": number,"scheduled_at": string | null,"status": string,"title": string,"updated_at": string,"updated_by": string,"withdrawal_reason": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
+                    "archived_at": string | null,"archived_by": string | null,"attachments": NonNullable<Json>,"channels": NonNullable<Json>,"content": string,"corrected_from_announcement_id": string | null,"created_at": string,"created_by": string,"execution_fencing_token": number,"execution_locked_by": string | null,"execution_locked_until": string | null,"expires_at": string | null,"id": string,"institute_id": string,"priority": string,"publication_revision": number | null,"published_at": string | null,"published_by": string | null,"recipient_categories": NonNullable<Json>,"revision": number,"scheduled_at": string | null,"status": string,"title": string,"updated_at": string,"updated_by": string,"withdrawal_reason": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"archived_by"?: string | null,"attachments"?: NonNullable<Json>,"channels"?: NonNullable<Json>,"content": string,"corrected_from_announcement_id"?: string | null,"created_at"?: string,"created_by": string,"expires_at"?: string | null,"id"?: string,"institute_id": string,"priority"?: string,"publication_revision"?: number | null,"published_at"?: string | null,"published_by"?: string | null,"recipient_categories"?: NonNullable<Json>,"revision"?: number,"scheduled_at"?: string | null,"status"?: string,"title": string,"updated_at"?: string,"updated_by": string,"withdrawal_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                    "archived_at"?: string | null,"archived_by"?: string | null,"attachments"?: NonNullable<Json>,"channels"?: NonNullable<Json>,"content": string,"corrected_from_announcement_id"?: string | null,"created_at"?: string,"created_by": string,"execution_fencing_token"?: number,"execution_locked_by"?: string | null,"execution_locked_until"?: string | null,"expires_at"?: string | null,"id"?: string,"institute_id": string,"priority"?: string,"publication_revision"?: number | null,"published_at"?: string | null,"published_by"?: string | null,"recipient_categories"?: NonNullable<Json>,"revision"?: number,"scheduled_at"?: string | null,"status"?: string,"title": string,"updated_at"?: string,"updated_by": string,"withdrawal_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
                   }
                   Update: {
-                    "archived_at"?: string | null,"archived_by"?: string | null,"attachments"?: NonNullable<Json>,"channels"?: NonNullable<Json>,"content"?: string,"corrected_from_announcement_id"?: string | null,"created_at"?: string,"created_by"?: string,"expires_at"?: string | null,"id"?: string,"institute_id"?: string,"priority"?: string,"publication_revision"?: number | null,"published_at"?: string | null,"published_by"?: string | null,"recipient_categories"?: NonNullable<Json>,"revision"?: number,"scheduled_at"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string,"withdrawal_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                    "archived_at"?: string | null,"archived_by"?: string | null,"attachments"?: NonNullable<Json>,"channels"?: NonNullable<Json>,"content"?: string,"corrected_from_announcement_id"?: string | null,"created_at"?: string,"created_by"?: string,"execution_fencing_token"?: number,"execution_locked_by"?: string | null,"execution_locked_until"?: string | null,"expires_at"?: string | null,"id"?: string,"institute_id"?: string,"priority"?: string,"publication_revision"?: number | null,"published_at"?: string | null,"published_by"?: string | null,"recipient_categories"?: NonNullable<Json>,"revision"?: number,"scheduled_at"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string,"withdrawal_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -2151,6 +2391,98 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"institute_notification_deliveries": {
+                  Row: {
+                    "accepted_at": string | null,"announcement_id": string | null,"attempt_count": number,"billable_unit": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by_member_id": string | null,"channel": string,"created_at": string,"currency": string | null,"delivered_at": string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id": string | null,"estimated_units": number | null,"fencing_token": number,"guardian_slot": number | null,"id": string,"idempotency_key": string,"institute_id": string,"is_simulated": boolean,"last_error_code": string | null,"last_error_message": string | null,"locked_by": string | null,"locked_until": string | null,"max_attempts": number,"member_id": string | null,"next_attempt_at": string,"notification_id": string | null,"price_id": string | null,"price_micro_paise": number | null,"provider": string,"provider_config_id": string | null,"provider_message_id": string | null,"provider_ownership_model": string,"read_at": string | null,"recipient_type": string,"rendered_content": NonNullable<Json>,"rendered_subject": string | null,"request_id": string | null,"request_recipient_id": string | null,"sender_identity_id": string | null,"settled_amount_micro_paise": number | null,"settled_units": number | null,"status": string,"student_id": string | null,"template_approval_id": string | null,"template_id": string | null,"updated_at": string,"usage_reservation_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel": string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id"?: string | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key": string,"institute_id": string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"provider": string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model": string,"read_at"?: string | null,"recipient_type": string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel"?: string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash"?: string,"destination_masked"?: string,"destination_snapshot"?: string,"enquiry_id"?: string | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key"?: string,"institute_id"?: string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"provider"?: string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model"?: string,"read_at"?: string | null,"recipient_type"?: string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_deliveries_announcement"
+      columns: ["institute_id","announcement_id"]
+isOneToOne: false
+      referencedRelation: "institute_announcements"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_deliveries_cancelled_by"
+      columns: ["institute_id","cancelled_by_member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_deliveries_enquiry"
+      columns: ["institute_id","enquiry_id"]
+isOneToOne: false
+      referencedRelation: "student_enquiries"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_deliveries_member"
+      columns: ["institute_id","member_id"]
+isOneToOne: false
+      referencedRelation: "institute_members"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_deliveries_request"
+      columns: ["institute_id","request_id"]
+isOneToOne: false
+      referencedRelation: "communication_requests"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_deliveries_request_recipient"
+      columns: ["institute_id","request_recipient_id"]
+isOneToOne: false
+      referencedRelation: "communication_request_recipients"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_deliveries_student"
+      columns: ["institute_id","student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "institute_notification_deliveries_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "institute_notification_deliveries_notification_id_fkey"
+      columns: ["notification_id"]
+isOneToOne: false
+      referencedRelation: "institute_notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "institute_notification_deliveries_provider_config_id_fkey"
+      columns: ["provider_config_id"]
+isOneToOne: false
+      referencedRelation: "communication_provider_configs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "institute_notification_deliveries_sender_identity_id_fkey"
+      columns: ["sender_identity_id"]
+isOneToOne: false
+      referencedRelation: "communication_sender_identities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "institute_notification_deliveries_template_approval_id_fkey"
+      columns: ["template_approval_id"]
+isOneToOne: false
+      referencedRelation: "communication_template_approvals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "institute_notification_deliveries_template_id_fkey"
+      columns: ["template_id"]
+isOneToOne: false
+      referencedRelation: "communication_templates"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"institute_notifications": {
                   Row: {
                     "action_data": NonNullable<Json>,"announcement_id": string | null,"communication_request_id": string | null,"created_at": string,"event_key": string,"expires_at": string | null,"id": string,"institute_id": string,"member_id": string | null,"message": string,"notification_type": string,"read_at": string | null,"student_id": string | null,"title": string
@@ -2168,6 +2500,12 @@ isOneToOne: false
       columns: ["institute_id","announcement_id"]
 isOneToOne: false
       referencedRelation: "institute_announcements"
+      referencedColumns: ["institute_id","id"]
+    },{
+      foreignKeyName: "fk_institute_notification_comm_request"
+      columns: ["institute_id","communication_request_id"]
+isOneToOne: false
+      referencedRelation: "communication_requests"
       referencedColumns: ["institute_id","id"]
     },{
       foreignKeyName: "fk_institute_notification_member"
@@ -4568,8 +4906,41 @@ isOneToOne: false
 "service_activate_student_profile":
 { Args: { "p_activation_expires_at": string,"p_activation_token_hash": string,"p_actor_member_id": string,"p_institute_id": string,"p_login_code": string,"p_student_id": string }; Returns: string
                            },
+"service_activate_template_version":
+{ Args: { "p_expected_revision": number,"p_template_id": string }; Returns: boolean
+                           },
+"service_apply_communication_provider_event":
+{ Args: { "p_event_id": string }; Returns: string
+                           },
+"service_apply_sender_verification":
+{ Args: { "p_expected_version": number,"p_failure_reason"?: string,"p_sender_id": string,"p_verification_mode"?: string,"p_verification_status": string }; Returns: boolean
+                           },
+"service_apply_template_approval":
+{ Args: { "p_approval_id": string,"p_approval_mode"?: string,"p_approval_status": string,"p_expected_version": number,"p_provider_template_ref"?: string,"p_rejection_reason"?: string }; Returns: boolean
+                           },
+"service_cancel_communication_request":
+{ Args: { "p_actor_member_id": string,"p_institute_id": string,"p_reason"?: string,"p_request_id": string }; Returns: Json
+                           },
+"service_cancel_delivery":
+{ Args: { "p_actor_member_id": string,"p_delivery_id": string,"p_institute_id": string,"p_reason": string | null }; Returns: Json
+                           },
 "service_change_student_password":
 { Args: { "p_auth_id": string,"p_keep_session_id": string,"p_password_hash": string }; Returns: boolean
+                           },
+"service_claim_due_deliveries":
+{ Args: { "p_batch_size"?: number,"p_lease_seconds"?: number,"p_only_simulated"?: boolean,"p_worker_id": string }; Returns: {
+              "attempt_count": number,"channel": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id": string,"fencing_token": number,"guardian_slot": number,"id": string,"idempotency_key": string,"institute_id": string,"is_simulated": boolean,"max_attempts": number,"member_id": string,"provider": string,"provider_config_id": string,"provider_ownership_model": string,"recipient_type": string,"rendered_content": Json,"rendered_subject": string,"request_id": string,"sender_identity_id": string,"student_id": string,"template_approval_id": string,"template_id": string
+            }[]
+                           },
+"service_claim_due_scheduled_announcements":
+{ Args: { "p_batch_size"?: number,"p_lease_seconds"?: number,"p_scheduler_id": string }; Returns: {
+              "created_by": string,"fencing_token": number,"id": string,"institute_id": string,"revision": number,"scheduled_at": string,"updated_by": string
+            }[]
+                           },
+"service_claim_due_scheduled_requests":
+{ Args: { "p_batch_size"?: number,"p_lease_seconds"?: number,"p_scheduler_id": string }; Returns: {
+              "created_by_member_id": string,"deferred_until": string,"fencing_token": number,"id": string,"institute_id": string,"schedule_revision": number,"scheduled_at": string
+            }[]
                            },
 "service_claim_owner_trial":
 { Args: { "p_owner_auth_id": string }; Returns: Json
@@ -4607,81 +4978,42 @@ isOneToOne: false
 { Args: { "p_password_hash": string,"p_token_hash": string }; Returns: string
                            },
 "service_create_member_notifications":
-{ Args: { "p_action_data"?: Json,"p_event_key": string,"p_expires_at"?: string | null,"p_institute_id": string,"p_member_ids": string[],"p_message": string,"p_notification_type": string,"p_title": string }; Returns: Json
+{ Args: { "p_action_data"?: Json,"p_event_key": string,"p_expires_at": string | null,"p_institute_id": string,"p_member_ids": (string)[],"p_message": string,"p_notification_type": string,"p_title": string }; Returns: Json
+                           },
+"service_defer_or_suppress_delivery":
+{ Args: { "p_delivery_id": string,"p_fencing_token": number,"p_next_attempt_at": string | null,"p_next_status": string,"p_reason_code": string,"p_worker_id": string }; Returns: boolean
                            },
 "service_fail_shared_outbox_event":
 { Args: { "p_error_code": string,"p_event_id": string,"p_fencing_token": number,"p_max_attempts": number,"p_retry_delay_ms": number,"p_retryable": boolean,"p_worker_id": string }; Returns: string
                            },
+"service_finalize_scheduled_request":
+{ Args: { "p_counts": Json,"p_deferred_until"?: string,"p_enqueue_outbox"?: boolean,"p_expected_schedule_revision": number,"p_fencing_token": number,"p_institute_id": string,"p_next_status": string,"p_recipients": Json,"p_request_id": string,"p_scheduler_id": string }; Returns: Json
+                           },
+"service_finish_delivery_attempt":
+{ Args: { "p_attempt_id": string,"p_attempt_status": string,"p_delivery_id": string,"p_delivery_status": string,"p_error_code": string | null,"p_error_message": string | null,"p_fencing_token": number,"p_next_retry_at": string | null,"p_provider_message_id": string | null,"p_retryable": boolean | null,"p_safe_meta": Json | null,"p_uncertain": boolean | null,"p_worker_id": string }; Returns: boolean
+                           },
 "service_handle_announcement_published_notification":
+{ Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
+                           },
+"service_handle_communication_request_submitted":
 { Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
                            },
 "service_handle_member_invitation_notification":
 { Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
                            },
-"service_publish_announcement":
-{ Args: { "p_actor_member_id": string,"p_announcement_id": string,"p_counts": Json,"p_idempotency_key"?: string,"p_institute_id": string,"p_recipients": Json,"p_source"?: string }; Returns: Json
-                           },
-"service_publish_outbox_event":
-{ Args: { "p_aggregate_id": string,"p_aggregate_type": string,"p_available_at"?: string | null,"p_event_type": string,"p_event_version": number,"p_idempotency_key": string,"p_institute_id": string | null,"p_payload": Json }; Returns: {
-              "event_id": string,"event_status": string,"inserted": boolean
-            }[]
-                           },
-"service_activate_template_version":
-{ Args: { "p_expected_revision": number,"p_template_id": string }; Returns: boolean
-                           },
-"service_apply_template_approval":
-{ Args: { "p_approval_id": string,"p_approval_mode"?: string,"p_approval_status": string,"p_expected_version": number,"p_provider_template_ref"?: string,"p_rejection_reason"?: string }; Returns: boolean
-                           },
-"service_claim_due_scheduled_announcements":
-{ Args: { "p_batch_size"?: number,"p_lease_seconds"?: number,"p_scheduler_id": string }; Returns: { "created_by": string,"fencing_token": number,"id": string,"institute_id": string,"revision": number,"scheduled_at": string,"updated_by": string }[]
-                           },
-"service_claim_due_scheduled_requests":
-{ Args: { "p_batch_size"?: number,"p_lease_seconds"?: number,"p_scheduler_id": string }; Returns: { "created_by_member_id": string | null,"deferred_until": string | null,"fencing_token": number,"id": string,"institute_id": string,"schedule_revision": number,"scheduled_at": string }[]
-                           },
-"service_finalize_scheduled_request":
-{ Args: { "p_counts": Json,"p_deferred_until"?: string,"p_enqueue_outbox"?: boolean,"p_expected_schedule_revision": number,"p_fencing_token": number,"p_institute_id": string,"p_next_status": string,"p_recipients": Json,"p_request_id": string,"p_scheduler_id": string }; Returns: Json
-                           },
-"service_release_scheduled_announcement":
-{ Args: { "p_announcement_id": string,"p_fencing_token": number,"p_institute_id": string,"p_scheduler_id": string }; Returns: boolean
-                           },
-"service_reschedule_communication_request":
-{ Args: { "p_actor_member_id": string,"p_expected_schedule_revision"?: number | null,"p_institute_id": string,"p_request_id": string,"p_scheduled_at": string }; Returns: Json
-                           },
-"service_cancel_delivery":
-{ Args: { "p_actor_member_id": string,"p_delivery_id": string,"p_institute_id": string,"p_reason"?: string | null }; Returns: Json
-                           },
-"service_claim_due_deliveries":
-{ Args: { "p_batch_size"?: number,"p_lease_seconds"?: number,"p_only_simulated"?: boolean,"p_worker_id": string }; Returns: { "attempt_count": number,"channel": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id": string | null,"fencing_token": number,"guardian_slot": number | null,"id": string,"idempotency_key": string,"institute_id": string,"is_simulated": boolean,"max_attempts": number,"member_id": string | null,"provider": string,"provider_config_id": string | null,"provider_ownership_model": string,"recipient_type": string,"rendered_content": Json,"rendered_subject": string | null,"request_id": string | null,"sender_identity_id": string | null,"student_id": string | null,"template_approval_id": string | null,"template_id": string | null }[]
-                           },
-"service_defer_or_suppress_delivery":
-{ Args: { "p_delivery_id": string,"p_fencing_token": number,"p_next_attempt_at"?: string | null,"p_next_status": string,"p_reason_code": string,"p_worker_id": string }; Returns: boolean
-                           },
-"service_finish_delivery_attempt":
-{ Args: { "p_attempt_id": string,"p_attempt_status": string,"p_delivery_id": string,"p_delivery_status": string,"p_error_code"?: string | null,"p_error_message"?: string | null,"p_fencing_token": number,"p_next_retry_at"?: string | null,"p_provider_message_id"?: string | null,"p_retryable"?: boolean,"p_safe_meta"?: Json,"p_uncertain"?: boolean,"p_worker_id": string }; Returns: boolean
+"service_ingest_communication_provider_event":
+{ Args: { "p_billing_evidence": Json,"p_channel": string,"p_event_key": string,"p_event_type": string,"p_normalized_status": string,"p_occurred_at": string | null,"p_payload_hash": string,"p_provider": string,"p_provider_account_ref": string | null,"p_provider_config_id": string,"p_provider_event_id": string | null,"p_provider_message_id": string | null,"p_provider_request_id": string | null,"p_provider_sender_ref": string | null,"p_recipient": string | null,"p_safe_payload": Json,"p_verification_method": string }; Returns: Json
                            },
 "service_manual_retry_delivery":
 { Args: { "p_actor_member_id": string,"p_delivery_id": string,"p_institute_id": string }; Returns: Json
                            },
-"service_recover_stale_deliveries":
-{ Args: { "p_batch_size"?: number }; Returns: Json
+"service_publish_announcement":
+{ Args: { "p_actor_member_id": string,"p_announcement_id": string,"p_counts": Json,"p_idempotency_key"?: string,"p_institute_id": string,"p_recipients": Json,"p_source"?: string }; Returns: Json
                            },
-"service_start_delivery_attempt":
-{ Args: { "p_correlation_id": string,"p_delivery_id": string,"p_fencing_token": number,"p_is_simulated"?: boolean,"p_worker_id": string }; Returns: Json
-                           },
-"service_cancel_communication_request":
-{ Args: { "p_actor_member_id": string,"p_institute_id": string,"p_reason"?: string,"p_request_id": string }; Returns: Json
-                           },
-"service_handle_communication_request_submitted":
-{ Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
-                           },
-"service_submit_communication_request":
-{ Args: { "p_actor_member_id": string,"p_enqueue_outbox"?: boolean,"p_institute_id": string,"p_recipients": Json,"p_request": Json }; Returns: Json
-                           },
-"service_apply_sender_verification":
-{ Args: { "p_expected_version": number,"p_failure_reason"?: string,"p_sender_id": string,"p_verification_mode"?: string,"p_verification_status": string }; Returns: boolean
-                           },
-"service_rotate_provider_credential":
-{ Args: { "p_config_id": string,"p_expected_key_version": string,"p_expected_version": number,"p_new_envelope": Json,"p_new_key_version": string }; Returns: boolean
+"service_publish_outbox_event":
+{ Args: { "p_aggregate_id": string,"p_aggregate_type": string,"p_available_at": string | null,"p_event_type": string,"p_event_version": number,"p_idempotency_key": string,"p_institute_id": string | null,"p_payload": Json }; Returns: {
+              "event_id": string,"event_status": string,"inserted": boolean
+            }[]
                            },
 "service_record_communication_consent":
 { Args: { "p_action": string,"p_actor_member_id": string,"p_category": string,"p_channel": string,"p_destination_hash": string,"p_evidence_document_id"?: string,"p_expected_updated_at": string,"p_guardian_key"?: string,"p_guardian_slot"?: number,"p_institute_id": string,"p_subject_id": string,"p_subject_type": string }; Returns: string
@@ -4689,11 +5021,32 @@ isOneToOne: false
 "service_recover_expired_shared_outbox_events":
 { Args: { "p_batch_size": number,"p_max_attempts": number }; Returns: Json
                            },
+"service_recover_stale_deliveries":
+{ Args: { "p_batch_size"?: number }; Returns: Json
+                           },
+"service_release_scheduled_announcement":
+{ Args: { "p_announcement_id": string,"p_fencing_token": number,"p_institute_id": string,"p_scheduler_id": string }; Returns: boolean
+                           },
 "service_renew_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_payment_confirmed"?: boolean,"p_payment_reference"?: string,"p_plan_version_id"?: string,"p_subscription_id": string }; Returns: Json
                            },
 "service_renew_shared_outbox_lease":
 { Args: { "p_event_id": string,"p_fencing_token": number,"p_lease_seconds": number,"p_worker_id": string }; Returns: boolean
+                           },
+"service_requeue_provider_events_for_delivery":
+{ Args: { "p_actor_member_id": string,"p_delivery_id": string,"p_institute_id": string,"p_reason": string }; Returns: number
+                           },
+"service_reschedule_communication_request":
+{ Args: { "p_actor_member_id": string,"p_expected_schedule_revision": number | null,"p_institute_id": string,"p_request_id": string,"p_scheduled_at": string }; Returns: Json
+                           },
+"service_rotate_provider_credential":
+{ Args: { "p_config_id": string,"p_expected_key_version": string,"p_expected_version": number,"p_new_envelope": Json,"p_new_key_version": string }; Returns: boolean
+                           },
+"service_start_delivery_attempt":
+{ Args: { "p_correlation_id": string,"p_delivery_id": string,"p_fencing_token": number,"p_is_simulated"?: boolean,"p_worker_id": string }; Returns: Json
+                           },
+"service_submit_communication_request":
+{ Args: { "p_actor_member_id": string,"p_enqueue_outbox"?: boolean,"p_institute_id": string,"p_recipients": Json,"p_request": Json }; Returns: Json
                            },
 "service_submit_public_student_enquiry":
 { Args: { "p_branch_id"?: string,"p_course_ids"?: (string)[],"p_email"?: string,"p_guardian_name"?: string,"p_guardian_phone"?: string,"p_idempotency_key"?: string,"p_institute_identifier": string,"p_message"?: string,"p_phone"?: string,"p_student_name": string }; Returns: Json

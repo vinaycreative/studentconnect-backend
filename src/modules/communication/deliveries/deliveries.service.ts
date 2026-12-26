@@ -28,7 +28,7 @@ export const cancelDeliverySchema = z.strictObject({
 
 // Explicitly exclude destination_snapshot & credentials from all API projections.
 const DELIVERY_COLUMNS =
-  'id,institute_id,request_id,request_recipient_id,announcement_id,recipient_type,student_id,member_id,guardian_slot,enquiry_id,channel,destination_masked,provider_config_id,provider,provider_ownership_model,sender_identity_id,template_id,template_approval_id,rendered_subject,is_simulated,status,next_attempt_at,attempt_count,max_attempts,provider_message_id,last_error_code,last_error_message,accepted_at,delivered_at,cancelled_at,cancelled_by_member_id,cancellation_reason,created_at,updated_at' as const;
+  'id,institute_id,request_id,request_recipient_id,announcement_id,recipient_type,student_id,member_id,guardian_slot,enquiry_id,channel,destination_masked,provider_config_id,provider,provider_ownership_model,sender_identity_id,template_id,template_approval_id,rendered_subject,is_simulated,status,next_attempt_at,attempt_count,max_attempts,provider_message_id,last_error_code,last_error_message,accepted_at,delivered_at,read_at,cancelled_at,cancelled_by_member_id,cancellation_reason,created_at,updated_at' as const;
 const ATTEMPT_COLUMNS =
   'id,delivery_id,attempt_number,provider_config_id,provider,status,started_at,completed_at,request_correlation_id,provider_message_id,safe_response_meta,error_code,error_message,retryable,uncertain,next_retry_at,is_simulated' as const;
 
@@ -61,6 +61,34 @@ export async function getDeliveryById(instituteId: string, deliveryId: string) {
   if (error) throw dbError();
   if (!data) throw new AppError(404, 'NOT_FOUND', 'Delivery not found');
   return data;
+}
+
+const PROVIDER_EVENT_COLUMNS = 'id,provider,channel,provider_config_id,provider_event_id,provider_message_id,provider_request_id,event_type,normalized_status,occurred_at,received_at,safe_payload,billing_evidence,processing_status,processing_attempt_count,last_error_code,processed_at,created_at' as const;
+
+export async function listDeliveryProviderEvents(instituteId: string, deliveryId: string) {
+  await getDeliveryById(instituteId, deliveryId);
+  const { data, error } = await adminDb().from('communication_provider_events')
+    .select(PROVIDER_EVENT_COLUMNS).eq('institute_id', instituteId).eq('delivery_id', deliveryId)
+    .order('received_at', { ascending: false }).limit(100);
+  if (error) throw dbError();
+  return { events: data ?? [] };
+}
+
+export async function requestDeliveryReconciliation(instituteId: string, deliveryId: string, memberId: string, reason: string) {
+  const delivery = await getDeliveryById(instituteId, deliveryId);
+  if (delivery.status !== 'uncertain') throw new AppError(409, 'DELIVERY_RECONCILIATION_NOT_REQUIRED', 'Only uncertain deliveries can be reconciled');
+  const { data, error } = await adminDb().rpc('service_requeue_provider_events_for_delivery', {
+    p_institute_id: instituteId,
+    p_delivery_id: deliveryId,
+    p_actor_member_id: memberId,
+    p_reason: reason,
+  });
+  if (error) {
+    if (error.code === 'P0002') throw new AppError(404, 'NOT_FOUND', 'Delivery not found');
+    if (error.code === '23514') throw new AppError(409, 'DELIVERY_RECONCILIATION_NOT_REQUIRED', 'Only uncertain deliveries can be reconciled');
+    throw dbError();
+  }
+  return { delivery_id: deliveryId, queued_provider_events: typeof data === 'number' ? data : 0, status: 'reconciliation_requested' as const };
 }
 
 export async function listDeliveryAttempts(instituteId: string, deliveryId: string) {

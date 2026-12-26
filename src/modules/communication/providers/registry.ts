@@ -78,6 +78,7 @@ const resendConfigSchema = z.strictObject({
 
 const resendCredentialsSchema = z.strictObject({
   api_key: z.string().trim().min(10).max(256),
+  webhook_signing_secret: z.string().trim().min(24).max(512).optional(),
 });
 
 const sesConfigSchema = z.strictObject({
@@ -113,6 +114,7 @@ const msg91WhatsAppConfigSchema = z.strictObject({
 
 const msg91CredentialsSchema = z.strictObject({
   auth_key: z.string().trim().min(8).max(256),
+  webhook_secret: z.string().trim().min(24).max(256).optional(),
 });
 
 const metaCloudConfigSchema = z.strictObject({
@@ -129,6 +131,7 @@ const metaCloudConfigSchema = z.strictObject({
 const metaCloudCredentialsSchema = z.strictObject({
   access_token: z.string().trim().min(16).max(1024),
   app_secret: z.string().trim().min(16).max(256).optional(),
+  webhook_verify_token: z.string().trim().min(24).max(256).optional(),
 });
 
 export interface ProviderRegistryEntry {
@@ -150,7 +153,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     channel: 'email',
     supportedOwnershipModels: ['managed', 'institute'],
     requiredCredentialFields: ['api_key'],
-    optionalCredentialFields: [],
+    optionalCredentialFields: ['webhook_signing_secret'],
     supportsCallbacks: true,
     supportsTemplates: false,
     integrationStatus: 'adapter_ready_dispatch_disabled',
@@ -175,7 +178,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     supportedOwnershipModels: ['managed', 'institute'],
     requiredCredentialFields: ['access_key_id', 'secret_access_key'],
     optionalCredentialFields: [],
-    supportsCallbacks: true,
+    supportsCallbacks: false,
     supportsTemplates: true,
     integrationStatus: 'deferred',
     configSchema: sesConfigSchema,
@@ -186,7 +189,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     channel: 'sms',
     supportedOwnershipModels: ['managed', 'institute'],
     requiredCredentialFields: ['auth_key'],
-    optionalCredentialFields: [],
+    optionalCredentialFields: ['webhook_secret'],
     supportsCallbacks: true,
     supportsTemplates: true,
     integrationStatus: 'adapter_ready_dispatch_disabled',
@@ -198,7 +201,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     channel: 'whatsapp',
     supportedOwnershipModels: ['managed', 'institute'],
     requiredCredentialFields: ['access_token'],
-    optionalCredentialFields: ['app_secret'],
+    optionalCredentialFields: ['app_secret', 'webhook_verify_token'],
     supportsCallbacks: true,
     supportsTemplates: true,
     integrationStatus: 'adapter_ready_dispatch_disabled',
@@ -210,7 +213,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     channel: 'whatsapp',
     supportedOwnershipModels: ['managed', 'institute'],
     requiredCredentialFields: ['auth_key'],
-    optionalCredentialFields: [],
+    optionalCredentialFields: ['webhook_secret'],
     supportsCallbacks: true,
     supportsTemplates: true,
     integrationStatus: 'adapter_ready_dispatch_disabled',
