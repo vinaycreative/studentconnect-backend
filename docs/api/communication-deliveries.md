@@ -2,7 +2,7 @@
 
 Centralized external communication delivery processing uses `institute_notification_deliveries` (durable per-destination/channel send queue) and `communication_delivery_attempts` (append-only provider attempt history).
 
-**Real external dispatch (SMTP, Amazon SES, MSG91 SMS, Meta/MSG91 WhatsApp) remains disabled** until COM-BE-12–17. Only **simulated** provider execution (`is_simulated = true` outside production) is permitted.
+Resend, SMTP, MSG91 SMS, Meta WhatsApp and MSG91 WhatsApp adapter foundations exist, but **real external dispatch remains disabled by the execution guard**. COM-BE-17 allowance/credit reservation and settlement are not wired into delivery generation, and production provider/accounting gates remain open. Only **simulated** provider execution (`is_simulated = true` outside production) is permitted.
 
 ## Permissions
 

@@ -1,6 +1,6 @@
 # M06 — Communication Architecture Contract
 
-**Status:** Architecture accepted in principle. COM-BE-01 through COM-BE-16 are implemented locally. COM-BE-14 provider integrations and COM-BE-15 callbacks are in place; COM-BE-16 adds configurable pricing and subscription entitlement resolution. Allowance/credit accounting remains COM-BE-17. Real dispatch remains disabled.
+**Status:** Backend implementation is not ready for final acceptance. Core APIs and local migrations exist, but COM-BE-17 accounting is not wired into delivery generation, COM-BE-18–23 and several domain integrations retain documented gaps, worker concurrency tests are contaminated by pre-existing local outbox events, and the complete integration suite fails against stale onboarding setup assumptions. Real external dispatch remains disabled.
 **Decision:** `DEC-2026-060`
 **Business requirements:** `../domains/communication.md`
 **Logical schema:** `../database/06-communication-website.md` Part A and finalization addendum.
@@ -43,7 +43,7 @@ Tenant routes use institute authentication, tenant context and operation-specifi
 | Delivery/usage | **Deliveries implemented (simulated-only) in COM-BE-11:** `GET .../communication/deliveries`; `GET .../deliveries/:deliveryId`; `GET .../deliveries/:deliveryId/attempts`; `POST .../deliveries/:deliveryId/retry`; `POST .../deliveries/:deliveryId/cancel`. Email adapters (COM-BE-12), MSG91 SMS (COM-BE-13), and WhatsApp adapters (COM-BE-14) are registered but real execution remains blocked. Callbacks/reconciliation are implemented in COM-BE-15. Usage, allowances and credit accounting remain COM-BE-17. See [`docs/api/communication-deliveries.md`](../api/communication-deliveries.md) and [`docs/api/communication-whatsapp.md`](../api/communication-whatsapp.md). |
 | Consent | **Implemented in COM-BE-04:** `GET/PATCH /v1/student/institutes/:instituteId/communication-preferences`; `GET/PATCH .../members/me/communication-preferences`; authorized institute staff `GET/PATCH .../students/:studentId/communication-consent`. Consent changes retain append-only evidence and fail closed for external delivery. See [`docs/api/communication-settings-consent.md`](../api/communication-settings-consent.md). |
 | Credits | `GET .../communication/credits`; `GET .../credits/ledger`; `GET/POST .../credit-purchases`; `GET .../credit-purchases/:id`. Owner/billing permission. Razorpay payment verification is server side. |
-| Student | Preserve current `/v1/student/notifications*` contract; add `GET /v1/student/announcements` for published records in the authenticated student’s resolved audience. |
+| Student | **COM-BE-24 implemented:** preserve `/v1/student/notifications*`; add `GET /v1/student/institutes/:instituteId/announcements`, `GET .../announcements/:announcementId`, private attachment signing, effective preference/channel status and read-only own-contact consent status. Student consent writes remain unavailable pending an approved policy. See [`student-portal.md`](../api/student-portal.md). |
 | Platform | **COM-BE-16:** `GET/POST /v1/platform/communication/prices`; `GET .../prices/:priceId`; `POST .../prices/:priceId/activate`; `POST .../prices/:priceId/retire`, all under `plans.manage`. Usage and credit ledger APIs remain COM-BE-17 scope. |
 | Callbacks | `POST /v1/webhooks/communication/:provider`; `POST /v1/webhooks/razorpay/communication`. Verify provider signature, callback identity and unique event/payment ID. No public worker APIs. |
 
@@ -81,6 +81,10 @@ Platform payment reconciliation and delivery retry/reconciliation mutations are 
 ## COM-BE-24 implementation status
 
 Student notification list/count/read APIs and the preference read/update API already existed and remain backward compatible. Student announcement list/detail and short-lived attachment signing now use the publication-time recipient snapshot and active student institute context. Student dashboards include recent visible announcements. Effective communication availability uses the shared eligibility service and returns only student-safe channel status. Student consent status is read-only and returns only the current student contact state. Consent grant/withdraw is still blocked because the approved RPC requires an institute member actor and verified private evidence for grants; no student self-service actor/evidence policy or wording exists. See [`com-be-24-student-portal-communication-apis.md`](com-be-24-student-portal-communication-apis.md) and [`student-portal.md`](../api/student-portal.md).
+
+## COM-BE-25 final verification
+
+COM-BE-25 records the evidence-based task matrix, current local test results, migration/type status, API handoff and production activation gates. Final backend acceptance is **NOT READY**: 54 full-suite tests fail, the live worker integration tests do not isolate claims from persistent pending outbox events, and approved financial reservation/settlement wiring and several domain/provider workflows remain incomplete. The failure classes and task evidence are recorded in [`com-be-25-final-backend-integration-verification.md`](com-be-25-final-backend-integration-verification.md). Frontend integration can proceed only for the explicitly ready API groups in [`communication-frontend-handoff.md`](../api/communication-frontend-handoff.md); production activation remains blocked by [`COMMUNICATION_PRODUCTION_READINESS.md`](../COMMUNICATION_PRODUCTION_READINESS.md).
 
 ## COM-BE-19 implementation status
 

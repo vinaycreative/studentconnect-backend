@@ -2,7 +2,7 @@
 
 Centralized manual communication reuses the shared `communication_requests` and `communication_request_recipients` tables introduced in COM-BE-05, the transactional outbox/worker (COM-BE-01/02), settings/consent/eligibility (COM-BE-04), provider configuration resolver (COM-BE-06), sender identity resolver (COM-BE-07), and template resolver/renderer (COM-BE-08).
 
-**In-app communication** for students and institute members is **functional end-to-end** through the PostgreSQL communication worker (`communication.request_submitted@1`). **Real external delivery** (email, SMS, WhatsApp) remains **disabled** pending delivery adapters and billing enforcement (COM-BE-11–17).
+In-app communication for students and institute members uses the PostgreSQL worker (`communication.request_submitted@1`). Real external delivery (email, SMS, WhatsApp) remains disabled by the execution guard. Provider adapters exist, but COM-BE-17 allowance/credit reservations are not wired into delivery generation, so the implementation is not ready to enable paid external dispatch.
 
 ## Permissions
 
@@ -22,7 +22,7 @@ Note: `POST /communication/audience-preview` remains in [announcements.md](annou
   - `channel_readiness` (provider, sender, template availability and sample rendered output)
   - `sample_recipients` (up to 5, masked destinations only)
   - `informational_only: true`, `external_delivery_enabled: false` (no pricing or misleading zero-cost estimate).
-- `POST /cost-estimate` (`read`) — side-effect-free pricing estimate using the same tenant/branch-authorized audience and channel/template resolution. Returns intended/eligible/excluded counts, billable units, exact `*_micro_paise` decimal strings, price ID/version where available, configured allowance limit, and explicit unavailability reasons. In-app is zero-priced; institute-owned providers identify institute billing responsibility. `remaining_allowance` is always `null` until COM-BE-17 implements usage accounting. No funds are reserved, no ledger is written, and no delivery is sent; `estimate_is_final` and `external_delivery_enabled` are false.
+- `POST /cost-estimate` (`read`) — side-effect-free pricing estimate using the same tenant/branch-authorized audience and channel/template resolution. Returns intended/eligible/excluded counts, billable units, exact `*_micro_paise` decimal strings, price ID/version where available, configured allowance limit, current period counters and explicit unavailability reasons. In-app is zero-priced; institute-owned providers identify institute billing responsibility. Estimates reserve no funds, write no ledger entry and send no delivery; `estimate_is_final` and `external_delivery_enabled` are false. Missing/unresolved pricing is reported explicitly.
 - `POST /requests` (`send`) — transactional, idempotent submission (`idempotency_key` + canonical SHA-256 `request_hash`):
   - Repeat with same key & content returns `200` (`already_exists: true`).
   - Repeat with same key & different content returns `409 IDEMPOTENCY_CONFLICT`.

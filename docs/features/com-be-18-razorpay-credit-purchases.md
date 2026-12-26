@@ -26,7 +26,7 @@ Provider calls happen outside database transactions. Idempotent purchase creatio
 
 ### Known dependency gap
 
-COM-BE-17 remains marked incomplete in `docs/STATE.md`: reservation wiring into delivery generation, full rollback/concurrency tests and generated DB type synchronization are outstanding. BE-18 uses the existing ledger and funding transaction boundary, but this does not close those BE-17 work items.
+COM-BE-17 remains incomplete: reservation wiring into delivery generation and full rollback/concurrency tests are outstanding. COM-BE-25 regenerated `src/types/supabase.ts` from the local schema, refreshing relationship metadata for the existing purchase/payment/ledger types. This does not close the BE-17 delivery reservation work.
 
 ## Verification
 
@@ -34,7 +34,8 @@ COM-BE-17 remains marked incomplete in `docs/STATE.md`: reservation wiring into 
 - [x] Focused purchase, accounting, outbox, webhook and worker regression tests pass (29 tests across seven files).
 - [x] Local migration applied without reset.
 - [ ] Full Milestone 06 regression suite and final docs/state review.
-- [ ] Complete database type regeneration is blocked by pre-existing BE-17 nullability mismatches in application code; BE-18 purchase, payment-event and ledger table shapes/RPC signatures were added while preserving those existing contracts.
+- [x] Database types regenerated from local schema in COM-BE-25; nullable RPC arguments are annotated to match SQL behavior.
+- [ ] Clean isolated purchase/payment/ledger PostgreSQL integration verification remains outstanding.
 
 ## Official Razorpay references
 
