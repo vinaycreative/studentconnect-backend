@@ -1433,6 +1433,32 @@ isOneToOne: false
       referencedColumns: ["institute_id","id"]
     }
                   ]
+                },"communication_prices": {
+                  Row: {
+                    "billable_unit": string,"category": string,"channel": string,"created_at": string,"created_by_platform_auth_id": string,"currency": string,"destination_scope": string,"effective_from": string,"effective_to": string | null,"id": string,"provider": string,"provider_cost_currency": string | null,"provider_cost_micro_units": number | null,"provider_ownership_model": string,"retired_at": string | null,"retired_by_platform_auth_id": string | null,"retirement_reason": string | null,"selling_price_micro_paise": number | null,"status": string,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "billable_unit": string,"category"?: string,"channel": string,"created_at"?: string,"created_by_platform_auth_id": string,"currency"?: string,"destination_scope"?: string,"effective_from": string,"effective_to"?: string | null,"id"?: string,"provider": string,"provider_cost_currency"?: string | null,"provider_cost_micro_units"?: number | null,"provider_ownership_model": string,"retired_at"?: string | null,"retired_by_platform_auth_id"?: string | null,"retirement_reason"?: string | null,"selling_price_micro_paise"?: number | null,"status"?: string,"updated_at"?: string,"version": number
+                  }
+                  Update: {
+                    "billable_unit"?: string,"category"?: string,"channel"?: string,"created_at"?: string,"created_by_platform_auth_id"?: string,"currency"?: string,"destination_scope"?: string,"effective_from"?: string,"effective_to"?: string | null,"id"?: string,"provider"?: string,"provider_cost_currency"?: string | null,"provider_cost_micro_units"?: number | null,"provider_ownership_model"?: string,"retired_at"?: string | null,"retired_by_platform_auth_id"?: string | null,"retirement_reason"?: string | null,"selling_price_micro_paise"?: number | null,"status"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_prices_created_by_platform_auth_id_fkey"
+      columns: ["created_by_platform_auth_id"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "communication_prices_retired_by_platform_auth_id_fkey"
+      columns: ["retired_by_platform_auth_id"]
+isOneToOne: false
+      referencedRelation: "platform_auth"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"communication_provider_configs": {
                   Row: {
                     "account_label": string,"channel": string,"config": NonNullable<Json>,"created_at": string,"created_by_member_id": string | null,"created_by_platform_auth_id": string | null,"credential_envelope": Json | null,"credentials_configured": boolean,"credentials_updated_at": string | null,"encryption_key_version": string | null,"id": string,"institute_id": string | null,"is_simulated": boolean,"last_error_code": string | null,"ownership_model": string,"provider": string,"provider_account_id": string,"status": string,"updated_at": string,"updated_by_member_id": string | null,"updated_by_platform_auth_id": string | null,"validated_at": string | null,"verification_mode": string | null,"verified_at": string | null,"version": number
@@ -2393,17 +2419,23 @@ isOneToOne: false
                   ]
                 },"institute_notification_deliveries": {
                   Row: {
-                    "accepted_at": string | null,"announcement_id": string | null,"attempt_count": number,"billable_unit": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by_member_id": string | null,"channel": string,"created_at": string,"currency": string | null,"delivered_at": string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id": string | null,"estimated_units": number | null,"fencing_token": number,"guardian_slot": number | null,"id": string,"idempotency_key": string,"institute_id": string,"is_simulated": boolean,"last_error_code": string | null,"last_error_message": string | null,"locked_by": string | null,"locked_until": string | null,"max_attempts": number,"member_id": string | null,"next_attempt_at": string,"notification_id": string | null,"price_id": string | null,"price_micro_paise": number | null,"provider": string,"provider_config_id": string | null,"provider_message_id": string | null,"provider_ownership_model": string,"read_at": string | null,"recipient_type": string,"rendered_content": NonNullable<Json>,"rendered_subject": string | null,"request_id": string | null,"request_recipient_id": string | null,"sender_identity_id": string | null,"settled_amount_micro_paise": number | null,"settled_units": number | null,"status": string,"student_id": string | null,"template_approval_id": string | null,"template_id": string | null,"updated_at": string,"usage_reservation_id": string | null
+                    "accepted_at": string | null,"announcement_id": string | null,"attempt_count": number,"billable_unit": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by_member_id": string | null,"channel": string,"created_at": string,"currency": string | null,"delivered_at": string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id": string | null,"estimated_amount_micro_paise": number | null,"estimated_units": number | null,"fencing_token": number,"guardian_slot": number | null,"id": string,"idempotency_key": string,"institute_id": string,"is_simulated": boolean,"last_error_code": string | null,"last_error_message": string | null,"locked_by": string | null,"locked_until": string | null,"max_attempts": number,"member_id": string | null,"next_attempt_at": string,"notification_id": string | null,"price_id": string | null,"price_micro_paise": number | null,"price_version": number | null,"pricing_resolved_at": string | null,"provider": string,"provider_config_id": string | null,"provider_message_id": string | null,"provider_ownership_model": string,"read_at": string | null,"recipient_type": string,"rendered_content": NonNullable<Json>,"rendered_subject": string | null,"request_id": string | null,"request_recipient_id": string | null,"sender_identity_id": string | null,"settled_amount_micro_paise": number | null,"settled_units": number | null,"status": string,"student_id": string | null,"template_approval_id": string | null,"template_id": string | null,"updated_at": string,"usage_reservation_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel": string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id"?: string | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key": string,"institute_id": string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"provider": string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model": string,"read_at"?: string | null,"recipient_type": string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
+                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel": string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash": string,"destination_masked": string,"destination_snapshot": string,"enquiry_id"?: string | null,"estimated_amount_micro_paise"?: number | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key": string,"institute_id": string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"price_version"?: number | null,"pricing_resolved_at"?: string | null,"provider": string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model": string,"read_at"?: string | null,"recipient_type": string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
                   }
                   Update: {
-                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel"?: string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash"?: string,"destination_masked"?: string,"destination_snapshot"?: string,"enquiry_id"?: string | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key"?: string,"institute_id"?: string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"provider"?: string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model"?: string,"read_at"?: string | null,"recipient_type"?: string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
+                    "accepted_at"?: string | null,"announcement_id"?: string | null,"attempt_count"?: number,"billable_unit"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by_member_id"?: string | null,"channel"?: string,"created_at"?: string,"currency"?: string | null,"delivered_at"?: string | null,"destination_hash"?: string,"destination_masked"?: string,"destination_snapshot"?: string,"enquiry_id"?: string | null,"estimated_amount_micro_paise"?: number | null,"estimated_units"?: number | null,"fencing_token"?: number,"guardian_slot"?: number | null,"id"?: string,"idempotency_key"?: string,"institute_id"?: string,"is_simulated"?: boolean,"last_error_code"?: string | null,"last_error_message"?: string | null,"locked_by"?: string | null,"locked_until"?: string | null,"max_attempts"?: number,"member_id"?: string | null,"next_attempt_at"?: string,"notification_id"?: string | null,"price_id"?: string | null,"price_micro_paise"?: number | null,"price_version"?: number | null,"pricing_resolved_at"?: string | null,"provider"?: string,"provider_config_id"?: string | null,"provider_message_id"?: string | null,"provider_ownership_model"?: string,"read_at"?: string | null,"recipient_type"?: string,"rendered_content"?: NonNullable<Json>,"rendered_subject"?: string | null,"request_id"?: string | null,"request_recipient_id"?: string | null,"sender_identity_id"?: string | null,"settled_amount_micro_paise"?: number | null,"settled_units"?: number | null,"status"?: string,"student_id"?: string | null,"template_approval_id"?: string | null,"template_id"?: string | null,"updated_at"?: string,"usage_reservation_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "fk_communication_delivery_price"
+      columns: ["price_id"]
+isOneToOne: false
+      referencedRelation: "communication_prices"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "fk_deliveries_announcement"
       columns: ["institute_id","announcement_id"]
 isOneToOne: false
@@ -4900,6 +4932,36 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"service_activate_communication_price":
+{ Args: { "p_actor_platform_auth_id": string,"p_price_id": string }; Returns: {
+              "billable_unit": string,
+"category": string,
+"channel": string,
+"created_at": string,
+"created_by_platform_auth_id": string,
+"currency": string,
+"destination_scope": string,
+"effective_from": string,
+"effective_to": string | null,
+"id": string,
+"provider": string,
+"provider_cost_currency": string | null,
+"provider_cost_micro_units": number | null,
+"provider_ownership_model": string,
+"retired_at": string | null,
+"retired_by_platform_auth_id": string | null,
+"retirement_reason": string | null,
+"selling_price_micro_paise": number | null,
+"status": string,
+"updated_at": string,
+"version": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "communication_prices"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "service_activate_owner_subscription":
 { Args: { "p_agreed_price"?: number,"p_owner_auth_id": string,"p_payment_confirmed": boolean,"p_payment_reference": string,"p_plan_version_id": string,"p_starts_at"?: string }; Returns: Json
                            },
@@ -4977,6 +5039,36 @@ isOneToOne: false
 "service_consume_student_password_reset":
 { Args: { "p_password_hash": string,"p_token_hash": string }; Returns: string
                            },
+"service_create_communication_price":
+{ Args: { "p_actor_platform_auth_id": string,"p_billable_unit": string,"p_category": string,"p_channel": string,"p_currency": string,"p_destination_scope": string,"p_effective_from": string,"p_effective_to": string | null,"p_provider": string,"p_provider_cost_currency": string | null,"p_provider_cost_micro_units": number | null,"p_provider_ownership_model": string,"p_selling_price_micro_paise": number | null }; Returns: {
+              "billable_unit": string,
+"category": string,
+"channel": string,
+"created_at": string,
+"created_by_platform_auth_id": string,
+"currency": string,
+"destination_scope": string,
+"effective_from": string,
+"effective_to": string | null,
+"id": string,
+"provider": string,
+"provider_cost_currency": string | null,
+"provider_cost_micro_units": number | null,
+"provider_ownership_model": string,
+"retired_at": string | null,
+"retired_by_platform_auth_id": string | null,
+"retirement_reason": string | null,
+"selling_price_micro_paise": number | null,
+"status": string,
+"updated_at": string,
+"version": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "communication_prices"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "service_create_member_notifications":
 { Args: { "p_action_data"?: Json,"p_event_key": string,"p_expires_at": string | null,"p_institute_id": string,"p_member_ids": (string)[],"p_message": string,"p_notification_type": string,"p_title": string }; Returns: Json
                            },
@@ -5039,6 +5131,36 @@ isOneToOne: false
 "service_reschedule_communication_request":
 { Args: { "p_actor_member_id": string,"p_expected_schedule_revision": number | null,"p_institute_id": string,"p_request_id": string,"p_scheduled_at": string }; Returns: Json
                            },
+"service_retire_communication_price":
+{ Args: { "p_actor_platform_auth_id": string,"p_price_id": string,"p_reason": string }; Returns: {
+              "billable_unit": string,
+"category": string,
+"channel": string,
+"created_at": string,
+"created_by_platform_auth_id": string,
+"currency": string,
+"destination_scope": string,
+"effective_from": string,
+"effective_to": string | null,
+"id": string,
+"provider": string,
+"provider_cost_currency": string | null,
+"provider_cost_micro_units": number | null,
+"provider_ownership_model": string,
+"retired_at": string | null,
+"retired_by_platform_auth_id": string | null,
+"retirement_reason": string | null,
+"selling_price_micro_paise": number | null,
+"status": string,
+"updated_at": string,
+"version": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "communication_prices"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "service_rotate_provider_credential":
 { Args: { "p_config_id": string,"p_expected_key_version": string,"p_expected_version": number,"p_new_envelope": Json,"p_new_key_version": string }; Returns: boolean
                            },

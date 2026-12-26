@@ -11,6 +11,8 @@ import { resolveSenderIdentity } from '../senders/resolver.service.js';
 import type { Channel } from '../settings/policy.js';
 import { renderTemplate } from '../templates/renderer.js';
 import { resolveTemplate } from '../templates/resolver.service.js';
+import { resolveCommunicationEntitlements, isCommunicationEntitled } from '../pricing/entitlements.service.js';
+import { calculateGrossEstimateMicroPaise, resolveCommunicationPrice } from '../pricing/prices.service.js';
 import {
   computeRequestHash,
   type communicationPreviewSchema,
@@ -43,6 +45,7 @@ function sanitizeClientVariables(vars: Record<string, string | number>): Record<
 type ChannelStackResolution = {
   channel: Channel;
   provider?: Record<string, unknown>;
+  providerConfig?: Record<string, unknown>;
   sender?: Record<string, unknown>;
   template?: Record<string, unknown>;
   renderedSample?: Record<string, unknown>;
@@ -54,6 +57,7 @@ type ChannelStackResolution = {
     subject: string | null;
     content: Record<string, unknown>;
     variableSchema: string[];
+    providerCategory?: string | null;
   };
 };
 
@@ -86,6 +90,7 @@ async function resolveChannelStack(
         provider: prov.provider ?? null,
         ownership_model: prov.ownership_model ?? null,
       };
+      entry.providerConfig = prov.config ?? {};
       providerId = prov.provider;
       providerConfigId = prov.provider_config_id;
 
@@ -136,6 +141,7 @@ async function resolveChannelStack(
           subject: tpl.subject ?? null,
           content: tpl.content,
           variableSchema: tpl.variable_schema ?? [],
+          providerCategory: tpl.provider_template_category ?? null,
         };
         try {
           entry.renderedSample = renderTemplate({
@@ -166,6 +172,173 @@ async function resolveChannelStack(
   return out;
 }
 
+/** Side-effect-free price estimate. It never reserves funds, creates deliveries, or sends provider traffic. */
+export async function estimateCommunicationCost(actor: ManualAudienceActor, input: PreviewInput) {
+  const { recipients, summary, timezone } = await resolveManualAudience({
+    actor,
+    requestType: input.request_type,
+    targets: input.targets,
+    recipientCategories: input.recipient_categories,
+    channels: input.channels,
+    category: input.category,
+    personalizedForStudent: input.composition.mode === 'template',
+  });
+  const stacks = await resolveChannelStack(actor.instituteId, input, timezone);
+  const entitlements = await resolveCommunicationEntitlements(actor.instituteId);
+  const channelEstimates: Record<string, unknown> = {};
+  let totalMicroPaise = 0n;
+  let totalAvailable = true;
+
+  for (const channel of input.channels) {
+    const eligibleRecipients = recipients.filter((recipient) => recipient.channel_summary[channel]?.status === 'eligible');
+    if (channel === 'in_app') {
+      channelEstimates[channel] = {
+        intended_recipient_count: summary.recipient_count,
+        eligible_recipient_count: eligibleRecipients.length,
+        excluded_recipient_count: summary.recipient_count - eligibleRecipients.length,
+        estimated_logical_deliveries: eligibleRecipients.length,
+        estimated_billable_units: eligibleRecipients.length,
+        billable_unit: 'in_app_notification',
+        pricing_available: true,
+        unit_price_micro_paise: '0',
+        gross_estimated_cost_micro_paise: '0',
+        currency: 'INR',
+        provider_ownership_model: 'studentconnect',
+        configured_allowance_limit: null,
+        remaining_allowance: null,
+        allowance_balance_available: false,
+        estimate_is_final: false,
+      };
+      continue;
+    }
+    const stack = stacks[channel]!;
+    const provider = stack.provider as { provider?: string; ownership_model?: 'managed' | 'institute'; available?: boolean; simulated_available?: boolean } | undefined;
+    const ownership = provider?.ownership_model;
+    const entitlement = entitlements.channels.find((item) => item.channel === channel);
+    const entitled = ownership ? isCommunicationEntitled(entitlements, channel, ownership) : false;
+    if (!provider?.provider || !ownership || !entitled) {
+      totalAvailable = false;
+      channelEstimates[channel] = {
+        intended_recipient_count: summary.recipient_count,
+        eligible_recipient_count: eligibleRecipients.length,
+        excluded_recipient_count: summary.recipient_count - eligibleRecipients.length,
+        estimated_logical_deliveries: eligibleRecipients.length,
+        estimated_billable_units: null,
+        pricing_available: false,
+        unavailable_reason: !provider?.provider ? 'PROVIDER_NOT_AVAILABLE' : 'CHANNEL_ENTITLEMENT_DISABLED',
+        provider_ownership_model: ownership ?? null,
+        configured_allowance_limit: entitlement?.included_monthly_allowance.limit ?? null,
+        remaining_allowance: null,
+        allowance_balance_available: false,
+        estimate_is_final: false,
+      };
+      continue;
+    }
+
+    let units = 0;
+    if (channel === 'email') units = eligibleRecipients.length;
+    else if (channel === 'sms') {
+      if (!stack.resolvedTemplate) {
+        totalAvailable = false;
+        channelEstimates[channel] = {
+          intended_recipient_count: summary.recipient_count,
+          eligible_recipient_count: eligibleRecipients.length,
+          excluded_recipient_count: summary.recipient_count - eligibleRecipients.length,
+          estimated_logical_deliveries: eligibleRecipients.length,
+          estimated_billable_units: null,
+          billable_unit: 'sms_segment',
+          pricing_available: false,
+          unavailable_reason: 'SMS_TEMPLATE_UNAVAILABLE',
+          provider_ownership_model: ownership,
+          configured_allowance_limit: entitlement?.included_monthly_allowance.limit ?? null,
+          remaining_allowance: null,
+          allowance_balance_available: false,
+          estimate_is_final: false,
+        };
+        continue;
+      }
+      for (const recipient of eligibleRecipients) {
+        const body = renderTemplate({
+          channel: 'sms', content: stack.resolvedTemplate.content, variableSchema: stack.resolvedTemplate.variableSchema,
+          variables: { ...sanitizeClientVariables(input.composition.mode === 'template' ? input.composition.variables : {}), ...recipient.variables }, timezone,
+        }).body;
+        units += estimateSmsSegments(String(body ?? '')).segments;
+      }
+    } else units = eligibleRecipients.length;
+
+    const unitName = channel === 'email' ? 'email_recipient' : channel === 'sms' ? 'sms_segment' : 'whatsapp_message';
+    const providerCategory = channel === 'whatsapp' ? stack.resolvedTemplate?.providerCategory : null;
+    const priceCategory = channel === 'whatsapp' ? providerCategory : channel === 'email' ? 'standard' : (typeof stack.providerConfig?.route === 'string' ? stack.providerConfig.route : 'transactional');
+    if (!priceCategory) {
+      totalAvailable = false;
+      channelEstimates[channel] = {
+        intended_recipient_count: summary.recipient_count, eligible_recipient_count: eligibleRecipients.length,
+        excluded_recipient_count: summary.recipient_count - eligibleRecipients.length, estimated_logical_deliveries: eligibleRecipients.length,
+        estimated_billable_units: units, pricing_available: false, unavailable_reason: 'WHATSAPP_TEMPLATE_CATEGORY_UNAVAILABLE',
+        provider_ownership_model: ownership, configured_allowance_limit: entitlement?.included_monthly_allowance.limit ?? null,
+        remaining_allowance: null, allowance_balance_available: false, estimate_is_final: false,
+      };
+      continue;
+    }
+    if (ownership === 'institute') {
+      totalAvailable = false;
+      channelEstimates[channel] = {
+        intended_recipient_count: summary.recipient_count, eligible_recipient_count: eligibleRecipients.length,
+        excluded_recipient_count: summary.recipient_count - eligibleRecipients.length, estimated_logical_deliveries: eligibleRecipients.length,
+        estimated_billable_units: units, billable_unit: unitName, pricing_available: null, institute_selling_price: null,
+        provider_ownership_model: ownership, external_billing_responsibility: 'institute', provider_cost_estimate: null,
+        configured_allowance_limit: entitlement?.included_monthly_allowance.limit ?? null, remaining_allowance: null,
+        allowance_balance_available: false, estimate_is_final: false,
+      };
+      continue;
+    }
+    const price = await resolveCommunicationPrice({
+      channel, provider: provider.provider, ownership, category: priceCategory, billableUnit: unitName,
+      destinationCountry: channel === 'sms' && typeof stack.providerConfig?.region === 'string' ? stack.providerConfig.region : undefined,
+    });
+    if (!price.available || !price.price || price.price.selling_price_micro_paise === null) {
+      totalAvailable = false;
+      channelEstimates[channel] = {
+        intended_recipient_count: summary.recipient_count, eligible_recipient_count: eligibleRecipients.length,
+        excluded_recipient_count: summary.recipient_count - eligibleRecipients.length, estimated_logical_deliveries: eligibleRecipients.length,
+        estimated_billable_units: units, billable_unit: unitName, pricing_available: false, unavailable_reason: price.reason ?? 'PRICE_NOT_CONFIGURED',
+        provider_ownership_model: ownership, configured_allowance_limit: entitlement?.included_monthly_allowance.limit ?? null,
+        remaining_allowance: null, allowance_balance_available: false, estimate_is_final: false,
+      };
+      continue;
+    }
+    const gross = calculateGrossEstimateMicroPaise(price.price.selling_price_micro_paise, units);
+    totalMicroPaise += BigInt(gross);
+    channelEstimates[channel] = {
+      intended_recipient_count: summary.recipient_count, eligible_recipient_count: eligibleRecipients.length,
+      excluded_recipient_count: summary.recipient_count - eligibleRecipients.length, estimated_logical_deliveries: eligibleRecipients.length,
+      estimated_billable_units: units, billable_unit: unitName, pricing_available: true,
+      price_id: price.price.id, price_version: price.price.version, destination_scope: price.price.destination_scope,
+      currency: price.price.currency, unit_price_micro_paise: String(price.price.selling_price_micro_paise),
+      gross_estimated_cost_micro_paise: gross, provider_ownership_model: ownership,
+      configured_allowance_limit: entitlement?.included_monthly_allowance.limit ?? null,
+      remaining_allowance: null, allowance_balance_available: false, estimate_is_final: false,
+    };
+  }
+
+  return {
+    estimate_at: new Date().toISOString(),
+    request_type: input.request_type,
+    channels: input.channels,
+    intended_recipient_count: summary.recipient_count,
+    eligible_in_app_recipient_count: summary.eligible_in_app_count,
+    excluded_recipient_count: summary.suppressed_count + summary.deferred_count + summary.invalid_count,
+    channel_estimates: channelEstimates,
+    gross_estimated_cost_micro_paise: totalAvailable ? String(totalMicroPaise) : null,
+    currency: 'INR',
+    estimate_is_final: false,
+    actual_allowance_remaining_available: false,
+    prepaid_credit_balance_available: false,
+    limitations: ['No allowance period or prepaid ledger exists yet; remaining allowance and final deduction are unavailable.', 'Estimate is not a guaranteed final charge. Provider billing evidence and COM-BE-17 settlement can differ.'],
+    external_delivery_enabled: false,
+  };
+}
+
 function isPersonalized(input: PreviewInput, stacks: Record<string, ChannelStackResolution>): boolean {
   if (input.composition.mode === 'template') {
     return Object.values(stacks).some((s) =>
@@ -187,6 +360,7 @@ export async function previewCommunication(actor: ManualAudienceActor, input: Pr
     personalizedForStudent: input.composition.mode === 'template',
   });
   const stacks = await resolveChannelStack(actor.instituteId, input, timezone);
+  const entitlements = await resolveCommunicationEntitlements(actor.instituteId);
 
   return {
     request_type: input.request_type,
@@ -198,6 +372,14 @@ export async function previewCommunication(actor: ManualAudienceActor, input: Pr
       ch,
       {
         provider: st.provider ?? null,
+        subscription_entitlement: ch === 'in_app'
+          ? { enabled: true, provider_ownership_model: 'studentconnect', unavailable_reason: null }
+          : (() => {
+            const provider = st.provider as { ownership_model?: 'managed' | 'institute' } | undefined;
+            const ownership = provider?.ownership_model;
+            const allowed = ownership ? isCommunicationEntitled(entitlements, ch as 'email' | 'sms' | 'whatsapp', ownership) : false;
+            return { enabled: allowed, provider_ownership_model: ownership ?? null, unavailable_reason: allowed ? null : 'CHANNEL_ENTITLEMENT_DISABLED' };
+          })(),
         sender: st.sender ?? null,
         template: st.template ?? null,
         sample_rendered: st.renderedSample ?? null,

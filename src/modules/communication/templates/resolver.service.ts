@@ -33,6 +33,7 @@ export interface ResolvedTemplateResult {
   variable_schema?: string[];
   approval_id?: string;
   provider_template_ref?: string | null;
+  provider_template_category?: string | null;
 }
 
 const requiresExternalTemplateApproval = (channel: Channel, provider?: ProviderId): boolean => {
@@ -157,7 +158,7 @@ export async function resolveTemplate(input: {
   // Approval must match exact template_id (version), provider_config_id, language, and optional sender_identity_id.
   let approvalQuery = db
     .from('communication_template_approvals')
-    .select('id,approval_status,approval_mode,is_simulated,provider_template_ref,ownership_model,institute_id')
+    .select('id,approval_status,approval_mode,is_simulated,provider_template_ref,provider_template_category,ownership_model,institute_id')
     .eq('template_id', template.id)
     .eq('provider_config_id', input.providerConfigId)
     .eq('language', template.language);
@@ -195,6 +196,7 @@ export async function resolveTemplate(input: {
       reason: allowed ? 'SIMULATED_ONLY' : 'APPROVAL_PENDING',
       approval_id: approval.id,
       provider_template_ref: approval.provider_template_ref,
+      provider_template_category: approval.provider_template_category,
     };
   }
   return {
@@ -204,5 +206,6 @@ export async function resolveTemplate(input: {
     reason: 'RESOLVED',
     approval_id: approval.id,
     provider_template_ref: approval.provider_template_ref,
+    provider_template_category: approval.provider_template_category,
   };
 }
