@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — Communication outbox, worker, CRM notifications, settings/preferences/consent, announcements/audience targeting and provider config/credential security implemented locally on `feat/com-be-06-provider-config-credentials`.
+Milestone 06 — Communication foundations through COM-BE-07 (sender identity management) implemented locally on `feat/com-be-07-sender-identity-management`.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 06 — Communication outbox, worker, CRM notifications, settings/prefe
 
 ## Current Task
 
-COM-BE-06 implements `communication_provider_configs` (StudentConnect-managed + institute-owned), dedicated AES-256-GCM credential envelopes with AAD binding and CLI key rotation, provider selection FKs/trigger on `communication_settings`, internal `resolveInstituteChannelProvider`, logger secret redaction, and platform/institute provider management APIs on `feat/com-be-06-provider-config-credentials`. Local migration `20261226140000_com_be_06_provider_configs.sql` applies without reset; `src/types/supabase.ts` and `docs/api/communication-providers.md` are updated. Typecheck, lint and build pass. Full suite: 96/97 files (346/347 tests) passed; `tests/communication-providers.unit.test.ts` (4/4) and `tests/communication-providers.integration.test.ts` (1/1) pass. Sole full-suite failure was `tests/platform-auth.integration.test.ts` (`SUPER_ADMIN_ALREADY_ACTIVE`) due to one leftover temp `prov-admin-*` test row (`cde60fd3...`) protected by `LAST_ACTIVE_SUPER_ADMIN_REQUIRED` (test fixture updated to use a non-`super_admin` role so future runs won't repeat this). Existing SMTP auth emails and notifications remain unchanged. See `features/com-be-06-provider-config-credentials.md`.
+COM-BE-07 implements `communication_sender_identities` (email/SMS/WhatsApp, managed + institute-owned), `communication_sender_assignments`, `communication_sender_defaults`, verification-invalidation and ownership DB triggers, `service_apply_sender_verification`, internal `resolveSenderIdentity`, and platform/institute sender management APIs on `feat/com-be-07-sender-identity-management`. Local migrations `20261226160000` and `20261226160001` apply without reset; `src/types/supabase.ts` and `docs/api/communication-senders.md` are updated. Typecheck, lint and build pass. All Milestone 06 communication test suites (COM-BE-01 through COM-BE-07) pass: 14/14 files, 67/67 tests. Existing SMTP auth emails, providers, settings, announcements and notifications remain unchanged. See `features/com-be-07-sender-identity-management.md`.
 
 ## Pending
 
@@ -49,13 +49,13 @@ COM-BE-06 implements `communication_provider_configs` (StudentConnect-managed + 
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 physical implementation beyond COM-BE-06 is pending. Sender identity management belongs to COM-BE-07, automatic scheduled announcement execution belongs to COM-BE-10, external delivery adapters belong to COM-BE-12–14, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, provider approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
+- Remaining M06 physical implementation beyond COM-BE-07 is pending. Message templates & approvals belong to COM-BE-08, automatic scheduled announcement execution belongs to COM-BE-10, external delivery adapters and real remote verification belong to COM-BE-12–14, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, provider approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Proceed to COM-BE-07 — Sender Identity Management. Keep the worker disabled until event producers and their handler coverage are reviewed for the enabled deployment.
+Proceed to COM-BE-08 — Message Templates & Provider Approvals. Keep the worker disabled until event producers and their handler coverage are reviewed for the enabled deployment.
 
 ## Blockers
 
