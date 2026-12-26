@@ -1,0 +1,523 @@
+import { z } from 'zod';
+import { adminDb } from '../../../config/db.js';
+import { AppError } from '../../../middleware/error.middleware.js';
+import { logger } from '../../../shared/logger.js';
+import type { Json } from '../../../types/supabase.js';
+import { validateAndNormalizeAttachments } from '../announcements/announcements.service.js';
+import { isSimulatedProvidersAllowed, type ExternalChannel } from '../providers/registry.js';
+import { resolveInstituteChannelProvider } from '../providers/resolver.service.js';
+import { resolveSenderIdentity } from '../senders/resolver.service.js';
+import type { Channel } from '../settings/policy.js';
+import { renderTemplate } from '../templates/renderer.js';
+import { resolveTemplate } from '../templates/resolver.service.js';
+import {
+  computeRequestHash,
+  type communicationPreviewSchema,
+  type listRecipientsQuerySchema,
+  type listRequestsQuerySchema,
+  type submitCommunicationRequestSchema,
+} from './contracts.js';
+import { resolveManualAudience, type ManualAudienceActor, type ResolvedManualRecipient } from './targeting.js';
+
+type PreviewInput = z.infer<typeof communicationPreviewSchema>;
+type SubmitInput = z.infer<typeof submitCommunicationRequestSchema>;
+
+const AUTHORITATIVE_VARS = new Set(['institute_name', 'student_name', 'guardian_name', 'enquiry_name']);
+const REQUEST_COLUMNS =
+  'id,institute_id,announcement_id,request_type,category,composition_mode,status,title,subject,channels,attachments,template_id,template_key,template_language,template_version,recipient_count,student_count,member_count,guardian_count,eligible_in_app_count,deferred_count,suppressed_count,invalid_count,processed_count,failed_count,provider_summary,external_simulation_only,created_by_member_id,submitted_at,published_at,cancelled_at,cancelled_by_member_id,cancellation_reason,created_at,updated_at' as const;
+const RECIPIENT_COLUMNS =
+  'id,request_id,recipient_type,student_id,member_id,guardian_slot,enquiry_id,destination_masked,in_app_eligible,eligibility_status,eligibility_reason,channel_summary,template_id,processing_status,processing_reason,processed_at,notification_id,created_at' as const;
+
+const dbError = () => new AppError(500, 'COMMUNICATION_REQUEST_DB_ERROR', 'Unable to access communication requests');
+
+function sanitizeClientVariables(vars: Record<string, string | number>): Record<string, string | number> {
+  const clean: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(vars)) {
+    // Domain-authoritative identities must come from database records, never client overrides.
+    if (!AUTHORITATIVE_VARS.has(k)) clean[k] = v;
+  }
+  return clean;
+}
+
+type ChannelStackResolution = {
+  channel: Channel;
+  provider?: Record<string, unknown>;
+  sender?: Record<string, unknown>;
+  template?: Record<string, unknown>;
+  renderedSample?: Record<string, unknown>;
+  resolvedTemplate?: {
+    id: string;
+    key: string;
+    language: string;
+    version: number;
+    subject: string | null;
+    content: Record<string, unknown>;
+    variableSchema: string[];
+  };
+};
+
+async function resolveChannelStack(
+  instituteId: string,
+  input: PreviewInput,
+  timezone: string,
+): Promise<Record<string, ChannelStackResolution>> {
+  const out: Record<string, ChannelStackResolution> = {};
+  const clientVars = input.composition.mode === 'template' ? sanitizeClientVariables(input.composition.variables) : {};
+
+  for (const via of input.channels) {
+    // Custom SMS/WhatsApp content is never allowed to bypass provider template approval.
+    if (input.composition.mode === 'custom' && (via === 'sms' || via === 'whatsapp')) {
+      throw new AppError(400, 'CUSTOM_CHANNEL_NOT_PERMITTED', `Custom content is not allowed for '${via}'; use an approved template`);
+    }
+
+    const entry: ChannelStackResolution = { channel: via };
+    let providerId: 'smtp' | 'ses' | 'msg91' | 'meta_cloud' | undefined;
+    let providerConfigId: string | undefined;
+    let senderIdentityId: string | null = null;
+
+    if (via !== 'in_app') {
+      const prov = await resolveInstituteChannelProvider(instituteId, via as ExternalChannel);
+      entry.provider = {
+        available: prov.available,
+        simulated_available: prov.simulated_available,
+        reason: prov.reason,
+        provider_config_id: prov.provider_config_id ?? null,
+        provider: prov.provider ?? null,
+        ownership_model: prov.ownership_model ?? null,
+      };
+      providerId = prov.provider;
+      providerConfigId = prov.provider_config_id;
+
+      const sender = await resolveSenderIdentity({
+        instituteId,
+        channel: via as ExternalChannel,
+        providerConfigId: prov.provider_config_id,
+      });
+      entry.sender = {
+        available: sender.available,
+        simulated_available: sender.simulated_available,
+        reason: sender.reason,
+        sender_identity_id: sender.sender_identity_id ?? null,
+        display_name: sender.display_name ?? null,
+      };
+      senderIdentityId = sender.sender_identity_id ?? null;
+    } else {
+      entry.provider = { available: true, simulated_available: true, reason: 'BUILT_IN' };
+    }
+
+    if (input.composition.mode === 'template') {
+      const tpl = await resolveTemplate({
+        instituteId,
+        templateKey: input.composition.template_key ?? 'custom',
+        templateIdOverride: input.composition.template_id,
+        channel: via,
+        language: input.composition.language,
+        providerConfigId,
+        provider: providerId,
+        senderIdentityId,
+      });
+      entry.template = {
+        available: tpl.available,
+        simulated_available: tpl.simulated_available,
+        reason: tpl.reason,
+        template_id: tpl.template_id ?? null,
+        template_key: tpl.template_key ?? null,
+        language: tpl.language ?? null,
+        version_number: tpl.version_number ?? null,
+        language_fallback_used: tpl.language_fallback_used,
+      };
+      if (tpl.template_id && tpl.content) {
+        entry.resolvedTemplate = {
+          id: tpl.template_id,
+          key: tpl.template_key ?? '',
+          language: tpl.language ?? input.composition.language,
+          version: tpl.version_number ?? 1,
+          subject: tpl.subject ?? null,
+          content: tpl.content,
+          variableSchema: tpl.variable_schema ?? [],
+        };
+        try {
+          entry.renderedSample = renderTemplate({
+            channel: via,
+            content: tpl.content,
+            variableSchema: tpl.variable_schema ?? [],
+            variables: {
+              institute_name: 'Your Institute',
+              student_name: 'Sample Student',
+              guardian_name: 'Sample Guardian',
+              enquiry_name: 'Sample Enquiry',
+              ...clientVars,
+            },
+            timezone,
+          });
+        } catch {
+          // Leave sample empty when recipient-specific variables are missing in preview.
+        }
+      }
+    } else {
+      entry.renderedSample = via === 'email'
+        ? { subject: input.composition.subject ?? input.composition.title, text: input.composition.content }
+        : { title: input.composition.title, message: input.composition.content };
+    }
+
+    out[via] = entry;
+  }
+  return out;
+}
+
+function isPersonalized(input: PreviewInput, stacks: Record<string, ChannelStackResolution>): boolean {
+  if (input.composition.mode === 'template') {
+    return Object.values(stacks).some((s) =>
+      (s.resolvedTemplate?.variableSchema ?? []).some((v) => v === 'student_name' || v === 'guardian_name'));
+  }
+  return /\{\{\s*(student_name|guardian_name)\s*\}\}/.test(input.composition.content);
+}
+
+/** Side-effect-free individual/bulk communication preview (no pricing, no credits, no notifications). */
+export async function previewCommunication(actor: ManualAudienceActor, input: PreviewInput) {
+  await validateAndNormalizeAttachments(actor.instituteId, input.attachments);
+  const { recipients, summary, timezone } = await resolveManualAudience({
+    actor,
+    requestType: input.request_type,
+    targets: input.targets,
+    recipientCategories: input.recipient_categories,
+    channels: input.channels,
+    category: input.category,
+    personalizedForStudent: input.composition.mode === 'template',
+  });
+  const stacks = await resolveChannelStack(actor.instituteId, input, timezone);
+
+  return {
+    request_type: input.request_type,
+    category: input.category,
+    channels: input.channels,
+    composition_mode: input.composition.mode,
+    ...summary,
+    channel_readiness: Object.fromEntries(Object.entries(stacks).map(([ch, st]) => [
+      ch,
+      {
+        provider: st.provider ?? null,
+        sender: st.sender ?? null,
+        template: st.template ?? null,
+        sample_rendered: st.renderedSample ?? null,
+      },
+    ])),
+    sample_recipients: recipients.slice(0, 5).map((r) => ({
+      recipient_type: r.recipient_type,
+      destination_masked: r.destination_masked,
+      eligibility_status: r.eligibility_status,
+      eligibility_reason: r.eligibility_reason,
+    })),
+    informational_only: true,
+    external_delivery_enabled: false,
+  };
+}
+
+/** Transactional, idempotent individual or bulk communication request submission. */
+export async function submitCommunicationRequest(actor: ManualAudienceActor, input: SubmitInput) {
+  const hasExternal = input.channels.some((c) => c !== 'in_app');
+  const hasInApp = input.channels.includes('in_app');
+
+  if (hasExternal && input.simulate_external && !isSimulatedProvidersAllowed()) {
+    throw new AppError(403, 'SIMULATED_DISABLED', 'Simulated external communication is disabled in production');
+  }
+  if (hasExternal && !input.simulate_external && !input.allow_partial_channels) {
+    throw new AppError(
+      422,
+      'EXTERNAL_DELIVERY_UNAVAILABLE',
+      'External message delivery is not yet enabled. Use preview, simulate_external (non-production), or allow_partial_channels with in_app.',
+    );
+  }
+  if (hasExternal && !hasInApp && !input.simulate_external && input.allow_partial_channels) {
+    throw new AppError(422, 'NO_EXECUTABLE_CHANNEL', 'No currently deliverable channel selected');
+  }
+
+  const normalizedAttachments = await validateAndNormalizeAttachments(actor.instituteId, input.attachments);
+  const resolvedBase = await resolveManualAudience({
+    actor,
+    requestType: input.request_type,
+    targets: input.targets,
+    recipientCategories: input.recipient_categories,
+    channels: input.channels,
+    category: input.category,
+    personalizedForStudent: input.composition.mode === 'template',
+  });
+  const stacks = await resolveChannelStack(actor.instituteId, input, resolvedBase.timezone);
+
+  // Re-resolve when non-personalized so shared guardian destinations deduplicate accurately.
+  const personalized = isPersonalized(input, stacks);
+  const { recipients, summary, timezone } = personalized
+    ? resolvedBase
+    : await resolveManualAudience({
+      actor,
+      requestType: input.request_type,
+      targets: input.targets,
+      recipientCategories: input.recipient_categories,
+      channels: input.channels,
+      category: input.category,
+      personalizedForStudent: false,
+    });
+
+  if (recipients.length === 0) {
+    throw new AppError(400, 'EMPTY_AUDIENCE', 'No recipients matched the selected criteria');
+  }
+
+  // Validate template resolution when template composition is requested.
+  let primaryTemplate: ChannelStackResolution['resolvedTemplate'];
+  if (input.composition.mode === 'template') {
+    for (const via of input.channels) {
+      const st = stacks[via]!;
+      if (!st.resolvedTemplate) {
+        throw new AppError(400, 'TEMPLATE_UNAVAILABLE', `No usable template resolved for channel '${via}'`);
+      }
+      if (via !== 'in_app' && !st.template?.available && !(input.simulate_external && st.template?.simulated_available)) {
+        if (!input.allow_partial_channels) {
+          throw new AppError(400, 'TEMPLATE_APPROVAL_REQUIRED', `Template for '${via}' is not approved (${String(st.template?.reason)})`);
+        }
+      }
+      primaryTemplate ??= st.resolvedTemplate;
+    }
+  }
+
+  const clientVars = input.composition.mode === 'template' ? sanitizeClientVariables(input.composition.variables) : {};
+  const inAppStack = stacks.in_app;
+
+  // Determine canonical title/subject/content and render per-recipient snapshots for in-app.
+  let reqTitle = input.composition.mode === 'custom' ? input.composition.title : (primaryTemplate?.key ?? 'Notification');
+  let reqSubject = input.composition.mode === 'custom' ? (input.composition.subject ?? null) : (primaryTemplate?.subject ?? null);
+  let reqContent = input.composition.mode === 'custom' ? input.composition.content : '';
+
+  if (input.composition.mode === 'template' && primaryTemplate) {
+    reqContent = String(primaryTemplate.content.message ?? primaryTemplate.content.text ?? primaryTemplate.content.body ?? '');
+    if (typeof primaryTemplate.content.title === 'string') reqTitle = primaryTemplate.content.title.slice(0, 200);
+    if (typeof primaryTemplate.content.subject === 'string') reqSubject = primaryTemplate.content.subject.slice(0, 200);
+  }
+
+  const snapshotRecipients = recipients.map((r: ResolvedManualRecipient) => {
+    let renderedTitle: string | null = null;
+    let renderedMessage: string | null = null;
+    if (r.in_app_eligible && hasInApp) {
+      if (input.composition.mode === 'template' && inAppStack?.resolvedTemplate) {
+        const rendered = renderTemplate({
+          channel: 'in_app',
+          content: inAppStack.resolvedTemplate.content,
+          variableSchema: inAppStack.resolvedTemplate.variableSchema,
+          variables: { ...clientVars, ...r.variables },
+          timezone,
+        });
+        renderedTitle = String(rendered.title ?? reqTitle).slice(0, 200);
+        renderedMessage = String(rendered.message ?? reqContent).slice(0, 2000);
+      } else {
+        renderedTitle = reqTitle.slice(0, 200);
+        renderedMessage = reqContent.slice(0, 2000);
+      }
+    }
+
+    let processingStatus = 'pending';
+    let processingReason: string | null = null;
+    if (r.in_app_eligible && hasInApp) {
+      processingStatus = 'pending';
+    } else if (hasExternal && input.simulate_external && r.recipient_type !== 'enquiry') {
+      processingStatus = 'simulated';
+      processingReason = 'SIMULATED_ONLY';
+    } else if (r.eligibility_status === 'invalid') {
+      processingStatus = 'invalid';
+      processingReason = r.eligibility_reason;
+    } else if (r.eligibility_status === 'deferred') {
+      processingStatus = 'deferred';
+      processingReason = r.eligibility_reason;
+    } else if (hasExternal && !hasInApp) {
+      processingStatus = 'suppressed';
+      processingReason = 'EXTERNAL_DELIVERY_DISABLED';
+    } else {
+      processingStatus = 'suppressed';
+      processingReason = r.eligibility_reason;
+    }
+
+    return {
+      recipient_type: r.recipient_type,
+      student_id: r.student_id,
+      member_id: r.member_id,
+      guardian_slot: r.guardian_slot,
+      enquiry_id: r.enquiry_id,
+      destination_hash: r.destination_hash,
+      destination_masked: r.destination_masked,
+      in_app_eligible: r.in_app_eligible && hasInApp,
+      eligibility_status: r.eligibility_status,
+      eligibility_reason: r.eligibility_reason,
+      channel_summary: r.channel_summary,
+      template_id: primaryTemplate?.id ?? null,
+      rendered_title: renderedTitle,
+      rendered_message: renderedMessage,
+      processing_status: processingStatus,
+      processing_reason: processingReason,
+    };
+  });
+
+  const pendingInAppCount = snapshotRecipients.filter((r) => r.processing_status === 'pending').length;
+  const enqueueOutbox = pendingInAppCount > 0;
+  const externalSimulationOnly = hasExternal && input.simulate_external && !enqueueOutbox;
+  const initialStatus = enqueueOutbox
+    ? 'queued'
+    : externalSimulationOnly
+      ? 'submitted'
+      : 'failed';
+
+  const requestHash = computeRequestHash({
+    request_type: input.request_type,
+    category: input.category,
+    channels: [...input.channels].sort(),
+    recipient_categories: [...input.recipient_categories].sort(),
+    targets: input.targets,
+    composition: input.composition,
+    attachments: input.attachments,
+    simulate_external: input.simulate_external,
+    allow_partial_channels: input.allow_partial_channels,
+  });
+
+  const providerSummary = Object.fromEntries(Object.entries(stacks).map(([ch, st]) => [
+    ch,
+    { provider: st.provider ?? null, sender: st.sender ?? null, template: st.template ?? null },
+  ]));
+
+  const { data, error } = await adminDb().rpc('service_submit_communication_request', {
+    p_institute_id: actor.instituteId,
+    p_actor_member_id: actor.memberId,
+    p_enqueue_outbox: enqueueOutbox,
+    p_request: {
+      request_type: input.request_type,
+      category: input.category,
+      composition_mode: input.composition.mode,
+      status: initialStatus,
+      title: reqTitle.slice(0, 200),
+      subject: reqSubject,
+      content: reqContent || reqTitle,
+      channels: input.channels,
+      attachments: normalizedAttachments,
+      template_id: primaryTemplate?.id ?? null,
+      template_key: primaryTemplate?.key ?? null,
+      template_language: primaryTemplate?.language ?? null,
+      template_version: primaryTemplate?.version ?? null,
+      audience_criteria: {
+        targets: input.targets,
+        recipient_categories: input.recipient_categories,
+        personalized: personalized,
+      },
+      idempotency_key: input.idempotency_key,
+      request_hash: requestHash,
+      recipient_count: summary.recipient_count,
+      student_count: summary.student_count,
+      member_count: summary.member_count,
+      guardian_count: summary.guardian_count,
+      eligible_in_app_count: hasInApp ? summary.eligible_in_app_count : 0,
+      deferred_count: summary.deferred_count,
+      suppressed_count: summary.suppressed_count,
+      invalid_count: summary.invalid_count,
+      provider_summary: providerSummary,
+      external_simulation_only: externalSimulationOnly,
+    } as unknown as Json,
+    p_recipients: snapshotRecipients as unknown as Json,
+  });
+
+  if (error) {
+    if (error.message.includes('IDEMPOTENCY_CONFLICT') || error.code === '23505') {
+      throw new AppError(409, 'IDEMPOTENCY_CONFLICT', 'Idempotency key was already used with different request content');
+    }
+    if (error.code === '42501') throw new AppError(403, 'PERMISSION_DENIED', 'Not authorized to submit communication request');
+    throw dbError();
+  }
+
+  const result = data as { already_exists: boolean; request_id: string; status: string; recipient_count: number; outbox_event_id?: string };
+  logger.info({
+    instituteId: actor.instituteId,
+    requestId: result.request_id,
+    requestType: input.request_type,
+    channels: input.channels,
+    recipientCount: result.recipient_count,
+    alreadyExists: result.already_exists,
+    externalSimulationOnly,
+  }, 'Communication request submitted');
+
+  return {
+    ...result,
+    external_simulation_only: externalSimulationOnly,
+    external_delivery_enabled: false,
+  };
+}
+
+export async function listCommunicationRequests(
+  instituteId: string,
+  query: z.infer<typeof listRequestsQuerySchema>,
+) {
+  let req = adminDb().from('communication_requests').select(REQUEST_COLUMNS, { count: 'exact' })
+    .eq('institute_id', instituteId);
+  if (query.request_type) req = req.eq('request_type', query.request_type);
+  if (query.category) req = req.eq('category', query.category);
+  if (query.status) req = req.eq('status', query.status);
+  if (query.channel) req = req.contains('channels', [query.channel]);
+  if (query.from) req = req.gte('created_at', query.from);
+  if (query.to) req = req.lte('created_at', query.to);
+  const { data, error, count } = await req
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(query.offset, query.offset + query.limit - 1);
+  if (error) throw dbError();
+  return { requests: data ?? [], total: count ?? 0, limit: query.limit, offset: query.offset };
+}
+
+export async function getCommunicationRequestById(instituteId: string, requestId: string) {
+  const { data, error } = await adminDb().from('communication_requests').select(REQUEST_COLUMNS)
+    .eq('institute_id', instituteId).eq('id', requestId).maybeSingle();
+  if (error) throw dbError();
+  if (!data) throw new AppError(404, 'NOT_FOUND', 'Communication request not found');
+  return data;
+}
+
+export async function listRequestRecipients(
+  instituteId: string,
+  requestId: string,
+  query: z.infer<typeof listRecipientsQuerySchema>,
+) {
+  // Confirm request belongs to tenant first.
+  await getCommunicationRequestById(instituteId, requestId);
+  let req = adminDb().from('communication_request_recipients').select(RECIPIENT_COLUMNS, { count: 'exact' })
+    .eq('institute_id', instituteId).eq('request_id', requestId);
+  if (query.recipient_type) req = req.eq('recipient_type', query.recipient_type);
+  if (query.processing_status) req = req.eq('processing_status', query.processing_status);
+  if (query.eligibility_status) req = req.eq('eligibility_status', query.eligibility_status);
+  const { data, error, count } = await req
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .range(query.offset, query.offset + query.limit - 1);
+  if (error) throw dbError();
+  return { recipients: data ?? [], total: count ?? 0, limit: query.limit, offset: query.offset };
+}
+
+export async function cancelCommunicationRequest(
+  instituteId: string,
+  memberId: string,
+  requestId: string,
+  reason?: string,
+) {
+  const { data, error } = await adminDb().rpc('service_cancel_communication_request', {
+    p_institute_id: instituteId,
+    p_request_id: requestId,
+    p_actor_member_id: memberId,
+    p_reason: reason ?? undefined,
+  });
+  if (error) {
+    if (error.message.includes('REQUEST_NOT_FOUND') || error.code === 'P0002') {
+      throw new AppError(404, 'NOT_FOUND', 'Communication request not found');
+    }
+    if (error.message.includes('USE_ANNOUNCEMENT_WITHDRAW')) {
+      throw new AppError(409, 'USE_ANNOUNCEMENT_WITHDRAW', 'Use announcement withdrawal endpoint for announcements');
+    }
+    if (error.message.includes('REQUEST_NOT_CANCELLABLE') || error.code === '23514') {
+      throw new AppError(409, 'REQUEST_NOT_CANCELLABLE', 'Request can no longer be cancelled');
+    }
+    if (error.code === '42501') throw new AppError(403, 'PERMISSION_DENIED', 'Not authorized to cancel request');
+    throw dbError();
+  }
+  logger.info({ instituteId, requestId, memberId }, 'Communication request cancelled');
+  return data;
+}

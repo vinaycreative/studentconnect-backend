@@ -5,10 +5,12 @@ import { workerRepository } from './worker.repository.js';
 import { CommunicationWorker } from './worker.js';
 import { registerMemberNotificationHandlers } from '../notifications/member-invitation.handler.js';
 import { registerAnnouncementHandlers } from '../announcements/announcement-published.handler.js';
+import { registerManualCommunicationHandlers } from '../requests/request-submitted.handler.js';
 
 const registry = new CommunicationHandlerRegistry();
 registerMemberNotificationHandlers(registry);
 registerAnnouncementHandlers(registry);
+registerManualCommunicationHandlers(registry);
 const worker = new CommunicationWorker(communicationWorkerConfig, workerRepository, registry);
 
 let shutdownStarted = false;
