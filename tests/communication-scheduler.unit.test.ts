@@ -115,4 +115,21 @@ describe('COM-BE-10 scheduler & reminder framework unit tests', () => {
     expect(occurrences).toHaveLength(1);
     expect(new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(occurrences[0]!.scheduledFor)).toBe('2026-03-08');
   });
+
+  it('uses the configured COM-BE-04 examination reminder lead time', () => {
+    const now = new Date('2026-04-01T10:00:00Z');
+    const deadline = new Date('2026-04-03T10:00:00Z');
+    const occurrences = calculateReminderOccurrences({
+      instituteId: INST,
+      category: 'exam_schedule',
+      resourceType: 'academic_exam',
+      resourceId: RES,
+      deadline,
+      deadlineRevision: 'exam-revision',
+      remindersPolicy: { exam_schedule: { enabled: true, recipients: ['student'], channels: ['in_app'], hours_before: 24 } },
+      now,
+    });
+    expect(occurrences.map((occurrence) => occurrence.intervalKey)).toEqual(['before_24h']);
+    expect(occurrences[0]?.scheduledFor.toISOString()).toBe('2026-04-02T10:00:00.000Z');
+  });
 });

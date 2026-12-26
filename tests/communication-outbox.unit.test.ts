@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feeCommunicationEventSchemas, outboxEventSchema } from '../src/modules/communication/outbox/contracts.js';
+import { academicCommunicationEventSchemas, feeCommunicationEventSchemas, outboxEventSchema } from '../src/modules/communication/outbox/contracts.js';
 
 const id = '2f7a422e-e695-4ee2-a378-4bd4699b23b2';
 
@@ -46,5 +46,11 @@ describe('communication outbox event contract', () => {
     expect(feeCommunicationEventSchemas['fees.installment_reminder_due'].safeParse({ source: 'system' }).success).toBe(true);
     expect(feeCommunicationEventSchemas['fees.payment_confirmed'].safeParse({ source: 'api', payment_amount: 1000 }).success).toBe(false);
     expect(feeCommunicationEventSchemas['fees.refund_processed'].safeParse({ source: 'api', student_name: 'Student' }).success).toBe(false);
+  });
+
+  it('validates minimal academic event revisions and rejects private academic data', () => {
+    expect(academicCommunicationEventSchemas['attendance.absence_finalized'].safeParse({ source: 'system', revision: 12 }).success).toBe(true);
+    expect(academicCommunicationEventSchemas['exam.results_published'].safeParse({ source: 'system', revision: 123 }).success).toBe(true);
+    expect(academicCommunicationEventSchemas['exam.results_published'].safeParse({ source: 'system', marks: 98 }).success).toBe(false);
   });
 });

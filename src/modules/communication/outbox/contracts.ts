@@ -18,6 +18,7 @@ export const OUTBOX_EVENT_TYPES = [
   'fees.adjustment_applied',
   'fees.refund_processed',
   'attendance.absence_finalized',
+  'attendance.corrected',
   'academic.lecture_published',
   'academic.lecture_rescheduled',
   'academic.lecture_cancelled',
@@ -27,9 +28,11 @@ export const OUTBOX_EVENT_TYPES = [
   'academic.assignment_deadline_changed',
   'academic.assignment_evaluated',
   'exam.scheduled',
+  'exam.approaching',
   'exam.schedule_changed',
   'exam.cancelled',
   'exam.results_published',
+  'exam.results_corrected',
   'ranking.published',
   'reward.status_changed',
   'website.publication_changed',
@@ -111,6 +114,33 @@ export type FeeCommunicationEvent = {
     payload: z.infer<(typeof feeCommunicationEventSchemas)[T]>;
   }
 }[FeeCommunicationEventType];
+
+export const academicCommunicationEventSchemas = {
+  'attendance.absence_finalized': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'attendance.corrected': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'academic.lecture_rescheduled': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'academic.lecture_cancelled': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'academic.holiday_changed': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'academic.material_published': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'academic.assignment_published': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'academic.assignment_deadline_changed': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'academic.assignment_evaluated': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'exam.scheduled': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647).optional() }).strict(),
+  'exam.approaching': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'exam.schedule_changed': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647).optional() }).strict(),
+  'exam.cancelled': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647).optional() }).strict(),
+  'exam.results_published': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647).optional() }).strict(),
+  'exam.results_corrected': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+} as const;
+
+export type AcademicCommunicationEventType = keyof typeof academicCommunicationEventSchemas;
+export type AcademicCommunicationEvent = {
+  [T in AcademicCommunicationEventType]: OutboxEvent & {
+    event_type: T;
+    event_version: 1;
+    payload: z.infer<(typeof academicCommunicationEventSchemas)[T]>;
+  }
+}[AcademicCommunicationEventType];
 
 export const outboxPublishResultSchema = z.object({
   event_id: z.uuid(),
