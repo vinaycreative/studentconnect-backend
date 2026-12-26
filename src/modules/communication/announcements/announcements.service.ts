@@ -398,7 +398,7 @@ export async function scheduleAnnouncement(
   return {
     ...detail,
     timezone: institute?.timezone ?? 'Asia/Kolkata',
-    execution_status: 'pending_scheduler_com_be_10' as const,
+    execution_status: 'scheduled' as const,
   };
 }
 

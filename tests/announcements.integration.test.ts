@@ -387,7 +387,7 @@ describeLive('COM-BE-05 announcements & audience targeting', () => {
     const sched = await request(app).post(`${a.base}/announcements/${id}/schedule`).set(a.headers)
       .send({ scheduled_at: future }).expect(200);
     expect(sched.body.data.status).toBe('scheduled');
-    expect(sched.body.data.execution_status).toBe('pending_scheduler_com_be_10');
+    expect(sched.body.data.execution_status).toBe('scheduled');
     expect((await db.from('communication_requests').select('id').eq('announcement_id', id)).data).toEqual([]);
 
     // Reschedule & cancel

@@ -8,6 +8,7 @@ import {
   communicationPreviewSchema,
   listRecipientsQuerySchema,
   listRequestsQuerySchema,
+  rescheduleRequestSchema,
   submitCommunicationRequestSchema,
 } from './contracts.js';
 import {
@@ -16,6 +17,7 @@ import {
   listCommunicationRequests,
   listRequestRecipients,
   previewCommunication,
+  rescheduleCommunicationRequest,
   submitCommunicationRequest,
 } from './requests.service.js';
 import type { ManualAudienceActor } from './targeting.js';
@@ -76,5 +78,18 @@ communicationRequestsRouter.post('/communication/requests/:requestId/cancel', ..
   const body = cancelRequestSchema.parse(req.body ?? {});
   const ctx = req.instituteContext!;
   const data = await cancelCommunicationRequest(ctx.instituteId, ctx.memberId, idParam(req), body.reason);
+  res.json({ data });
+});
+
+communicationRequestsRouter.post('/communication/requests/:requestId/reschedule', ...sendAuth, async (req, res) => {
+  const body = rescheduleRequestSchema.parse(req.body);
+  const ctx = req.instituteContext!;
+  const data = await rescheduleCommunicationRequest(
+    ctx.instituteId,
+    ctx.memberId,
+    idParam(req),
+    body.scheduled_at,
+    body.expected_schedule_revision,
+  );
   res.json({ data });
 });

@@ -108,8 +108,14 @@ export const communicationPreviewSchema = z.strictObject({
 
 export const submitCommunicationRequestSchema = communicationPreviewSchema.extend({
   idempotency_key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/),
+  scheduled_at: z.iso.datetime({ offset: true }).optional(),
   simulate_external: z.boolean().default(false),
   allow_partial_channels: z.boolean().default(false),
+});
+
+export const rescheduleRequestSchema = z.strictObject({
+  scheduled_at: z.iso.datetime({ offset: true }),
+  expected_schedule_revision: z.number().int().positive().optional(),
 });
 
 export const listRequestsQuerySchema = z.strictObject({
