@@ -37,7 +37,7 @@ export interface ResolvedTemplateResult {
 
 const requiresExternalTemplateApproval = (channel: Channel, provider?: ProviderId): boolean => {
   if (channel === 'in_app') return false;
-  if (channel === 'email' && (provider === 'smtp' || provider === 'ses')) return false;
+  if (channel === 'email' && (provider === 'smtp' || provider === 'resend' || provider === 'ses')) return false;
   return channel === 'sms' || channel === 'whatsapp';
 };
 

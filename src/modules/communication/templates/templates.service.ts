@@ -445,7 +445,7 @@ export async function createTemplateApproval(
       template_id: tpl.id,
       provider_config_id: cfg.id,
       sender_identity_id: input.sender_identity_id ?? null,
-      provider: cfg.provider as 'smtp' | 'ses' | 'msg91' | 'meta_cloud',
+      provider: cfg.provider as import('../providers/registry.js').ProviderId,
       channel: cfg.channel as ExternalChannel,
       language: tpl.language,
       provider_template_ref: input.provider_template_ref ?? null,

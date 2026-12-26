@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — Communication foundations through COM-BE-11 (delivery processing, attempts & retries — simulated only) implemented locally on `feat/com-be-11-delivery-processing-retries`.
+Milestone 06 — Communication foundations through COM-BE-12 (Email Integration — Resend & SMTP; real dispatch disabled) implemented locally on `feat/com-be-12-email-resend-smtp`.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 06 — Communication foundations through COM-BE-11 (delivery processin
 
 ## Current Task
 
-COM-BE-11 implements `institute_notification_deliveries`, immutable append-only `communication_delivery_attempts`, `ProviderDeliveryAdapter` contract, zero-network `SimulatedProviderAdapter`, retry classification/backoff, billing execution guard blocking real dispatch, safe crash recovery (`no attempt → requeued`, `started attempt → uncertain`), optional `DeliveryWorker` inside `worker/main.ts` (`onlySimulated: true`), idempotent delivery generation, and `/v1/institutes/:instituteId/communication/deliveries*` APIs on `feat/com-be-11-delivery-processing-retries`. Local migration `20261226240000` applies without reset; `src/types/supabase.ts` and `docs/api/communication-deliveries.md` are updated. Real provider adapters belong to COM-BE-12–14. See `features/com-be-11-delivery-processing-retries.md`.
+COM-BE-12 implements the approved pivot from Amazon SES to **Resend** (initial managed email provider) alongside **institute-owned SMTP** (`nodemailer` with TLS + live SSRF/DNS-rebinding guards), marking `ses` as `deferred` while preserving historical identifiers. Adds `ResendEmailAdapter` (native `fetch`, 24h `Idempotency-Key`, quota vs rate-limit mapping, `RESEND_WEBHOOK_EVENT_MAP`), `SmtpEmailAdapter`, `resolveEmailAdapter()`, and additive migrations `20261226260000` and `20261226260001` applied locally without reset. Existing auth/invitation emails remain unchanged on `src/shared/email.service.ts`; real dispatch remains disabled. Typecheck, lint, build and all 24 Milestone 06 communication test files (85/85 tests) pass. See `features/com-be-12-email-resend-smtp.md` and `api/communication-email.md`.
 
 ## Pending
 
@@ -49,13 +49,13 @@ COM-BE-11 implements `institute_notification_deliveries`, immutable append-only 
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 physical implementation beyond COM-BE-11 is pending. Real provider adapters belong to COM-BE-12–14 (SMTP/SES, MSG91 SMS, Meta/MSG91 WhatsApp), callbacks/reconciliation belong to COM-BE-15, pricing/allowances/credits belong to COM-BE-16–17, domain reminder/event producers belong to COM-BE-19–22, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, provider approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
+- Remaining M06 physical implementation beyond COM-BE-12 is pending. SMS integration (MSG91) belongs to COM-BE-13, WhatsApp integration (Meta/MSG91) belongs to COM-BE-14, callbacks/reconciliation belong to COM-BE-15, pricing/allowances/credits belong to COM-BE-16–17, domain reminder/event producers belong to COM-BE-19–22, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Proceed to COM-BE-12 — Email Integration — SMTP & Amazon SES. Keep workers and scheduler disabled until production prerequisites and handler coverage are reviewed for deployment.
+Proceed to COM-BE-13 — SMS Integration — MSG91. Keep workers, scheduler, and real external dispatch disabled until safeguards and production prerequisites are completed.
 
 ## Blockers
 

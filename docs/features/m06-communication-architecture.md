@@ -1,6 +1,6 @@
 # M06 — Communication Architecture Contract
 
-**Status:** Architecture accepted in principle. COM-BE-01 through COM-BE-11 (outbox, worker, CRM member notifications, settings/preferences/consent, announcements, provider config/credential security, sender identities, message templates/approvals, individual/bulk communication, scheduled communication/reminder framework and simulated external delivery queue/attempts/retries) are implemented locally; real provider adapters, callbacks, billing, domain producers and product defaults are pending.
+**Status:** Architecture accepted in principle. COM-BE-01 through COM-BE-12 (including Resend replacing Amazon SES as initial managed email provider, SMTP adapter with TLS/SSRF guards, simulated delivery queue/attempts/retries) are implemented locally; real dispatch remains disabled pending SMS/WhatsApp adapters, callbacks, billing, domain producers and product defaults.
 **Decision:** `DEC-2026-060`
 **Business requirements:** `../domains/communication.md`
 **Logical schema:** `../database/06-communication-website.md` Part A and finalization addendum.

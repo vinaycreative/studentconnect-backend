@@ -71,7 +71,7 @@ async function resolveChannelStack(
     }
 
     const entry: ChannelStackResolution = { channel: via };
-    let providerId: 'smtp' | 'ses' | 'msg91' | 'meta_cloud' | undefined;
+    let providerId: import('../providers/registry.js').ProviderId | undefined;
     let providerConfigId: string | undefined;
     let senderIdentityId: string | null = null;
 
