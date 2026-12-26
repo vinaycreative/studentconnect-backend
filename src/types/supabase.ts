@@ -1357,6 +1357,26 @@ isOneToOne: false
       referencedColumns: ["institute_id","id"]
     }
                   ]
+                },"communication_provider_configs": {
+                  Row: {
+                    "account_label": string,"channel": string,"config": NonNullable<Json>,"created_at": string,"created_by_member_id": string | null,"created_by_platform_auth_id": string | null,"credential_envelope": Json | null,"credentials_configured": boolean,"credentials_updated_at": string | null,"encryption_key_version": string | null,"id": string,"institute_id": string | null,"is_simulated": boolean,"last_error_code": string | null,"ownership_model": string,"provider": string,"provider_account_id": string,"status": string,"updated_at": string,"updated_by_member_id": string | null,"updated_by_platform_auth_id": string | null,"validated_at": string | null,"verification_mode": string | null,"verified_at": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_label": string,"channel": string,"config"?: NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"credential_envelope"?: Json | null,"credentials_configured"?: boolean,"credentials_updated_at"?: string | null,"encryption_key_version"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"last_error_code"?: string | null,"ownership_model": string,"provider": string,"provider_account_id": string,"status"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"validated_at"?: string | null,"verification_mode"?: string | null,"verified_at"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "account_label"?: string,"channel"?: string,"config"?: NonNullable<Json>,"created_at"?: string,"created_by_member_id"?: string | null,"created_by_platform_auth_id"?: string | null,"credential_envelope"?: Json | null,"credentials_configured"?: boolean,"credentials_updated_at"?: string | null,"encryption_key_version"?: string | null,"id"?: string,"institute_id"?: string | null,"is_simulated"?: boolean,"last_error_code"?: string | null,"ownership_model"?: string,"provider"?: string,"provider_account_id"?: string,"status"?: string,"updated_at"?: string,"updated_by_member_id"?: string | null,"updated_by_platform_auth_id"?: string | null,"validated_at"?: string | null,"verification_mode"?: string | null,"verified_at"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communication_provider_configs_institute_id_fkey"
+      columns: ["institute_id"]
+isOneToOne: false
+      referencedRelation: "institutes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"communication_consent_events": {
                   Row: {
                     "action": string,"actor_member_id": string,"category": string,"channel": string,"created_at": string,"destination_hash": string,"effective_at": string,"evidence_document_id": string | null,"guardian_key": string | null,"guardian_slot": number | null,"id": string,"institute_id": string,"member_id": string | null,"source": string,"student_id": string | null,"subject_type": string
@@ -4463,6 +4483,9 @@ isOneToOne: false
 { Args: { "p_aggregate_id": string,"p_aggregate_type": string,"p_available_at"?: string | null,"p_event_type": string,"p_event_version": number,"p_idempotency_key": string,"p_institute_id": string | null,"p_payload": Json }; Returns: {
               "event_id": string,"event_status": string,"inserted": boolean
             }[]
+                           },
+"service_rotate_provider_credential":
+{ Args: { "p_config_id": string,"p_expected_key_version": string,"p_expected_version": number,"p_new_envelope": Json,"p_new_key_version": string }; Returns: boolean
                            },
 "service_record_communication_consent":
 { Args: { "p_action": string,"p_actor_member_id": string,"p_category": string,"p_channel": string,"p_destination_hash": string,"p_evidence_document_id"?: string,"p_expected_updated_at": string,"p_guardian_key"?: string,"p_guardian_slot"?: number,"p_institute_id": string,"p_subject_id": string,"p_subject_type": string }; Returns: string
