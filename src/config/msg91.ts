@@ -11,6 +11,7 @@ import { env } from './env.js';
  */
 export const msg91Config = {
   flowApiEndpoint: 'https://control.msg91.com/api/v5/flow/',
+  whatsappTemplateEndpoint: 'https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/',
   accountBalanceEndpoint: 'https://control.msg91.com/api/v1/account',
   defaultCountryCode: '91',
   defaultRegion: 'IN',
@@ -21,11 +22,13 @@ export const msg91Config = {
 export interface Msg91ClientOptions {
   fetchImpl?: typeof fetch;
   flowEndpoint?: string;
+  whatsappTemplateEndpoint?: string;
   balanceEndpoint?: string;
 }
 
 export interface Msg91Client {
   sendFlow(payload: Record<string, unknown>, opts?: { timeoutMs?: number }): Promise<Response>;
+  sendWhatsAppTemplate(payload: Record<string, unknown>, opts?: { timeoutMs?: number }): Promise<Response>;
   getAccountBalance(opts?: { timeoutMs?: number }): Promise<Response>;
 }
 
@@ -37,6 +40,7 @@ export function msg91Client(authKey: string, options: Msg91ClientOptions = {}): 
   }
   const fetchImpl = options.fetchImpl ?? fetch;
   const flowEndpoint = options.flowEndpoint ?? msg91Config.flowApiEndpoint;
+  const whatsappTemplateEndpoint = options.whatsappTemplateEndpoint ?? msg91Config.whatsappTemplateEndpoint;
   const balanceEndpoint = options.balanceEndpoint ?? msg91Config.accountBalanceEndpoint;
 
   const request = async (
@@ -58,6 +62,21 @@ export function msg91Client(authKey: string, options: Msg91ClientOptions = {}): 
     sendFlow(payload, opts) {
       return request(
         flowEndpoint,
+        {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            authkey: key,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        },
+        opts?.timeoutMs,
+      );
+    },
+    sendWhatsAppTemplate(payload, opts) {
+      return request(
+        whatsappTemplateEndpoint,
         {
           method: 'POST',
           headers: {

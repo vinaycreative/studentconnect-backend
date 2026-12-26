@@ -20,6 +20,8 @@ External delivery adapters belong to **COM-BE-12–14** and sender identity mana
 
 `in_app` is built-in and requires no external provider configuration.
 
+WhatsApp provider configuration uses a non-secret WABA ID for Meta and an optional account/integrated-number reference for MSG91. Meta's phone-number ID is held by the sender identity's `provider_identity_ref`, distinct from WABA ID and E.164 sender display number. Configured rate/quota fields are operator inputs; provider-specific production limits are not inferred. Both WhatsApp adapters are internally registered, but the integration status remains `adapter_ready_dispatch_disabled` and the delivery worker continues to execute only simulated sends. Provider template approval remains simulated-only in the current API. See [`communication-whatsapp.md`](communication-whatsapp.md).
+
 ## Platform APIs (`/v1/platform/communication/providers`)
 
 Requires `requirePlatformAuth` and `requirePlatformPermission('communication.providers.manage')`.
@@ -58,6 +60,7 @@ Requires institute auth, active membership and active subscription context.
   - `COMMUNICATION_CREDENTIAL_ENCRYPTION_KEY` (64 hex characters for the active version)
   - `COMMUNICATION_CREDENTIAL_PREVIOUS_KEYS` (JSON map `{"v1":"<64-hex>"}` during rotation transitions only)
   - `COMMUNICATION_SIMULATED_PROVIDERS_ENABLED` (`true` default outside production, `false` in production)
+- `META_WHATSAPP_ACCESS_TOKEN` (optional managed provisioning reference only; it is never used as runtime delivery credentials)
 - Rotation procedure (internal CLI only — no public HTTP endpoint):
   1. Provision the new key version as active and move the old key into `COMMUNICATION_CREDENTIAL_PREVIOUS_KEYS`.
   2. Dry-run: `npx tsx src/modules/communication/providers/rotate-keys.ts --dry-run`.

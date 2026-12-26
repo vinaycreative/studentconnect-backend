@@ -118,6 +118,7 @@ const schema = z.object({
   RESEND_FROM_EMAIL: optionalTrimmedString,
   RESEND_FROM_NAME: optionalTrimmedString,
   MSG91_AUTH_KEY: optionalTrimmedString,
+  META_WHATSAPP_ACCESS_TOKEN: optionalTrimmedString,
   INSTITUTE_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   INSTITUTE_REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()

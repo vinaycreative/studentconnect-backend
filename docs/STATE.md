@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — Communication foundations through COM-BE-13 (SMS Integration — MSG91; real dispatch disabled) implemented locally on `feat/com-be-13-sms-msg91`.
+Milestone 06 — COM-BE-14 WhatsApp provider adapter foundation is in progress on `feat/com-be-14-whatsapp-meta-msg91`; real external dispatch remains disabled.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 06 — Communication foundations through COM-BE-13 (SMS Integration �
 
 ## Current Task
 
-COM-BE-13 implements **MSG91** (`provider = 'msg91'`, `channel = 'sms'`) across managed and institute-owned configurations (keeping `('whatsapp', 'msg91')` separate as `not_implemented`), with India-first `normalizeSmsPhone()`, GSM-7/Unicode `estimateSmsSegments()` (including Hindi, Marathi, extensions, emoji, exposed on preview as `sms_estimate`), `Msg91SmsAdapter` (Flow API v5 via native `fetch`, `id_scope: 'request'`, no assumed idempotency key, HTTP-200 error mapping, secret redaction, `validateMsg91DltMetadata()`, `parseMsg91AccountBalance()`, `MSG91_DLR_STATUS_MAP`), `resolveSmsAdapter()`, extended `SimulatedProviderAdapter` MSG91 scenarios, and safe `MSG91_AUTH_KEY` placeholder in `.env.example`. No database migration was required; real SMS dispatch remains disabled. Typecheck, lint, build and all 26 Milestone 06 communication test files (91/91 tests) pass. See `features/com-be-13-sms-msg91.md` and `api/communication-sms.md`.
+COM-BE-14 adds Meta Cloud API and MSG91 WhatsApp config validation, explicit-credential HTTP clients, template-only adapters, normalized outcomes, and an adapter resolver. Existing provider/sender/template tables already support these provider combinations, so no migration or generated DB type change was needed. The shared WhatsApp media helper now checks same-institute request attachment ownership and reads or signs private academic files, but it is not yet wired to provider component mapping. Lint, typecheck, build and the 23 communication suites (86/86 tests) pass using mocked provider calls. Real provider adapter execution remains blocked by the COM-BE-11 dispatch guard; the worker remains simulation-only. Final acceptance is still incomplete: provider parameter generation/worker resolution, adapter media wiring, and remote template verification/synchronization are outstanding. See `features/com-be-14-whatsapp-meta-msg91.md` and `api/communication-whatsapp.md`.
 
 ## Pending
 
@@ -49,13 +49,13 @@ COM-BE-13 implements **MSG91** (`provider = 'msg91'`, `channel = 'sms'`) across 
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 physical implementation beyond COM-BE-13 is pending. WhatsApp integration (Meta/MSG91) belongs to COM-BE-14, callbacks/reconciliation belong to COM-BE-15, pricing/allowances/credits belong to COM-BE-16–17, domain reminder/event producers belong to COM-BE-19–22, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
+- Remaining M06 implementation includes completing COM-BE-14's provider parameter assembly, private media handoff and any approved provider template verification/synchronization; callbacks/reconciliation belong to COM-BE-15, pricing/allowances/credits belong to COM-BE-16–17, domain reminder/event producers belong to COM-BE-19–22, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Proceed to COM-BE-14 — WhatsApp Integration — Meta & MSG91. Keep workers, scheduler, and real external dispatch disabled until safeguards and production prerequisites are completed.
+Complete COM-BE-14 provider-to-worker parameter mapping, connect authorized private media handling, and confirm the remote-template verification/synchronization contract before marking the task complete. Keep real external dispatch disabled.
 
 ## Blockers
 

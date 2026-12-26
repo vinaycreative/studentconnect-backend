@@ -101,8 +101,14 @@ const msg91SmsConfigSchema = z.strictObject({
 }).superRefine(rejectSensitiveKeys);
 
 const msg91WhatsAppConfigSchema = z.strictObject({
+  account_ref: z.string().trim().min(1).max(128).optional(),
+  integrated_number: z.string().trim().min(8).max(16).regex(/^\+?[0-9]{8,15}$/).optional(),
+  // Retained as optional legacy fields for already stored draft configurations.
   integrated_number_id: z.string().trim().min(1).max(64).optional(),
   namespace: z.string().trim().min(1).max(128).optional(),
+  rate_limit_per_second: z.number().int().positive().max(10_000).optional(),
+  daily_quota_limit: z.number().int().positive().max(10_000_000).optional(),
+  monthly_quota_limit: z.number().int().positive().max(100_000_000).optional(),
 }).superRefine(rejectSensitiveKeys);
 
 const msg91CredentialsSchema = z.strictObject({
@@ -110,9 +116,14 @@ const msg91CredentialsSchema = z.strictObject({
 });
 
 const metaCloudConfigSchema = z.strictObject({
-  api_version: z.string().regex(/^v[0-9]{2}\.[0-9]$/, 'Invalid Meta Graph API version').default('v21.0'),
+  api_version: z.string().regex(/^v[0-9]{2}\.0$/, 'Invalid Meta Graph API version').default('v27.0'),
   waba_id: z.string().regex(/^[0-9]{5,32}$/, 'Invalid WhatsApp Business Account ID'),
+  account_ref: z.string().trim().min(1).max(128).optional(),
+  // Existing provider configs may still carry the sender ID here; new configs use sender identity refs.
   phone_number_id: z.string().regex(/^[0-9]{5,32}$/, 'Invalid WhatsApp phone number ID').optional(),
+  rate_limit_per_second: z.number().int().positive().max(10_000).optional(),
+  daily_quota_limit: z.number().int().positive().max(10_000_000).optional(),
+  monthly_quota_limit: z.number().int().positive().max(100_000_000).optional(),
 }).superRefine(rejectSensitiveKeys);
 
 const metaCloudCredentialsSchema = z.strictObject({
@@ -190,7 +201,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     optionalCredentialFields: ['app_secret'],
     supportsCallbacks: true,
     supportsTemplates: true,
-    integrationStatus: 'not_implemented',
+    integrationStatus: 'adapter_ready_dispatch_disabled',
     configSchema: metaCloudConfigSchema,
     credentialsSchema: metaCloudCredentialsSchema,
   },
@@ -202,7 +213,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     optionalCredentialFields: [],
     supportsCallbacks: true,
     supportsTemplates: true,
-    integrationStatus: 'not_implemented',
+    integrationStatus: 'adapter_ready_dispatch_disabled',
     configSchema: msg91WhatsAppConfigSchema,
     credentialsSchema: msg91CredentialsSchema,
   },

@@ -34,7 +34,7 @@ describe('COM-BE-13 SMS integration (MSG91)', () => {
   it('separates MSG91 SMS and WhatsApp capabilities in provider registry', () => {
     const list = describeSupportedProviders();
     expect(list.find((p) => p.provider === 'msg91' && p.channel === 'sms')?.integration_status).toBe('adapter_ready_dispatch_disabled');
-    expect(list.find((p) => p.provider === 'msg91' && p.channel === 'whatsapp')?.integration_status).toBe('not_implemented');
+    expect(list.find((p) => p.provider === 'msg91' && p.channel === 'whatsapp')?.integration_status).toBe('adapter_ready_dispatch_disabled');
     expect(resolveSmsAdapter('msg91').ok).toBe(true);
     expect(resolveSmsAdapter('resend')).toMatchObject({ ok: false, code: 'UNSUPPORTED_SMS_PROVIDER' });
 
