@@ -66,6 +66,12 @@ One authoritative source is emitted once per completed business transition. Webs
 
 Exact channel defaults and message variables remain per-event product content, not implied by the event’s existence. Avoid private amounts, grades, payment references or notes unless separately approved.
 
+## COM-BE-22 implementation status
+
+Supported website publication and verified communication credit purchase transitions now publish/consume durable events for the active institute owner’s in-app CRM inbox. Website enquiries continue through COM-BE-19's canonical `enquiry.created` pipeline. See [`com-be-22-website-subscription-operational-events.md`](com-be-22-website-subscription-operational-events.md).
+
+Subscription notices/reminders, balance and allowance thresholds, provider operational alerts, custom-domain verification communication, and platform-admin notification persistence are not implemented. Their approved recipient destination, offsets, thresholds, cooldowns, or authoritative state transitions are missing. No policies were inferred and no platform notification table was added.
+
 ## COM-BE-19 implementation status
 
 The current lifecycle implementation publishes the following approved transitions through `private.enqueue_shared_outbox_event` in the originating transaction:

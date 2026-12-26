@@ -5129,6 +5129,9 @@ isOneToOne: false
 "service_handle_academic_communication_event":
 { Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
                            },
+"service_handle_com_be22_owner_notification":
+{ Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
+                           },
 "service_handle_student_lifecycle_notification":
 { Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
                            },

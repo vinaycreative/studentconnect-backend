@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-21 academic and examination event integration is in progress on `feat/com-be-21-academic-examination-events`, based on `features/notification-module`. Real external dispatch and payment processing remain disabled by default.
+Milestone 06 — COM-BE-22 website, subscription and operational event integration is in progress on `feat/com-be-22-website-subscription-operational-events`, based on `features/notification-module`. Real external dispatch and payment processing remain disabled by default.
 
 ## Completed
 
@@ -33,6 +33,7 @@ Milestone 06 — COM-BE-21 academic and examination event integration is in prog
 - COM-BE-19 currently adds transactional outbox producers for enquiry creation, admission confirmation, and batch assignment changes, plus policy-gated in-app consumers for assigned staff and linked student accounts. External lifecycle request orchestration and follow-up reminder dispatch remain incomplete: COM-BE-10 records reminder occurrences but does not enqueue communication requests or lifecycle outbox events. See the implementation matrix and gaps in `features/m06-communication-architecture.md`.
 - COM-BE-20 currently publishes payment, receipt, adjustment and refund events transactionally, preserves existing student notification keys through outbox consumers, and registers fee upcoming/overdue reminders with COM-BE-10. Reminder balances use signed allocation state, and effective installments are revalidated before student in-app notices. External delivery, guardians, staff alerts, event template rendering and full PostgreSQL workflow tests remain incomplete. Migration `20261227130000` is applied locally without reset. See `features/com-be-20-fee-management-communication.md`.
 - COM-BE-21 is in progress: finalized absences/corrections, materials, assignments, lecture changes, holidays, examination schedule/results, published-result corrections, and configured exam reminders now publish through the shared outbox. Existing direct academic notification producers were migrated while preserving legacy event keys. Student in-app handling is implemented. Guardian/faculty targeting, external request orchestration, lecture reminder settings, low-attendance policy, and full PostgreSQL workflow integration tests remain incomplete. Migration `20261227140000` is applied locally without reset. See `features/com-be-21-academic-examination-events.md`.
+- COM-BE-22 is in progress: website publication now enqueues a revision-keyed event transactionally and an idempotent owner CRM notice is created by the worker. The existing COM-BE-18 verified purchase event now has a fenced consumer that verifies captured/funded state and its ledger entry before creating an owner notice. Website enquiries continue through COM-BE-19. Subscription notices/reminders, low-balance and allowance thresholds, provider/reconciliation alerts, domain verification communication, and platform-admin notification persistence remain unsupported because approved policy or destination/state evidence is missing. Migration `20261227150000` is applied locally without reset. See `features/com-be-22-website-subscription-operational-events.md`.
 
 - Local Supabase is the default development and test target. Docker 29.10.1 and Supabase CLI 2.122.0 verified; all migrations replayed successfully using `supabase db reset --local`. Full local suite: 26 files / 95 tests passed in 26.21 seconds versus supplied remote benchmark 1088.99 seconds (41.5x faster, 97.6% less time). Typecheck, lint and build pass. Remote configuration preserved and no remote operations performed for this setup. See `LOCAL_DEVELOPMENT.md`.
 - Latest closure verification (2026-12-04): clean local migration replay and seed, typecheck/lint/build, 26/26 test files and 102/102 tests passed without skips in 28.37 seconds, including milestone E2E. Seeded frontend account smoke and database catalog regressions pass. New migrations `20261204140000` and `20261204150000` are verified locally only; no remote database operations were performed.
@@ -45,7 +46,7 @@ Milestone 06 — COM-BE-21 academic and examination event integration is in prog
 
 ## Current Task
 
-COM-BE-21 is in progress on `feat/com-be-21-academic-examination-events`. Academic producers publish finalized attendance absence/correction, material/assignment transitions, lecture changes, holiday changes, exam schedule/results, and published-result corrections transactionally. Existing direct academic notification triggers are migrated to outbox consumers with legacy event keys preserved. The COM-BE-10 exam reminder policy is connected. Migration `20261227140000` is applied locally without reset. Lecture reminder offsets and low-attendance rules lack approved policy; guardian/faculty recipients, external orchestration, and PostgreSQL workflow/concurrency tests remain outstanding. No API contracts or academic calculations changed.
+COM-BE-22 is in progress on `feat/com-be-22-website-subscription-operational-events`. Website publication and verified purchase owner notifications are implemented; migration `20261227150000` is applied locally without reset. Subscription reminders, thresholds, operational alerts and platform-admin notifications remain blocked by missing approved policies or destination. No API contract or external delivery behavior changed.
 
 ## Pending
 
@@ -59,7 +60,7 @@ COM-BE-21 is in progress on `feat/com-be-21-academic-examination-events`. Academ
 
 ## Next Action
 
-Complete COM-BE-21 external request orchestration and recipient eligibility, resolve lecture reminder and low-attendance policies, verify transactional rollback/concurrency and authorized local academic workflows, then finish documentation and regression review. Keep real external dispatch disabled.
+Apply and verify COM-BE-22 migration locally without reset; exercise transactional website publication and purchase notification handling; then complete or explicitly resolve the documented subscription, threshold, platform destination and operational alert gaps. Keep real external dispatch disabled.
 
 ## Blockers
 

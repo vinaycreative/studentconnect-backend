@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { academicCommunicationEventSchemas, feeCommunicationEventSchemas, outboxEventSchema } from '../src/modules/communication/outbox/contracts.js';
+import { academicCommunicationEventSchemas, feeCommunicationEventSchemas, outboxEventSchema, ownerOperationalEventSchemas } from '../src/modules/communication/outbox/contracts.js';
 
 const id = '2f7a422e-e695-4ee2-a378-4bd4699b23b2';
 
@@ -52,5 +52,12 @@ describe('communication outbox event contract', () => {
     expect(academicCommunicationEventSchemas['attendance.absence_finalized'].safeParse({ source: 'system', revision: 12 }).success).toBe(true);
     expect(academicCommunicationEventSchemas['exam.results_published'].safeParse({ source: 'system', revision: 123 }).success).toBe(true);
     expect(academicCommunicationEventSchemas['exam.results_published'].safeParse({ source: 'system', marks: 98 }).success).toBe(false);
+  });
+
+  it('validates website publication and verified purchase event payloads', () => {
+    expect(ownerOperationalEventSchemas['website.publication_changed'].safeParse({ source: 'system', revision: 3 }).success).toBe(true);
+    expect(ownerOperationalEventSchemas['website.publication_changed'].safeParse({ source: 'system', revision: 0 }).success).toBe(false);
+    expect(ownerOperationalEventSchemas['communication.purchase_confirmed'].safeParse({ source: 'system' }).success).toBe(true);
+    expect(ownerOperationalEventSchemas['communication.purchase_confirmed'].safeParse({ source: 'system', payment_id: 'secretish' }).success).toBe(false);
   });
 });
