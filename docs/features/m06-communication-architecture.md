@@ -66,6 +66,20 @@ One authoritative source is emitted once per completed business transition. Webs
 
 Exact channel defaults and message variables remain per-event product content, not implied by the event’s existence. Avoid private amounts, grades, payment references or notes unless separately approved.
 
+## COM-BE-19 implementation status
+
+The current lifecycle implementation publishes the following approved transitions through `private.enqueue_shared_outbox_event` in the originating transaction:
+
+| Operation | Mutation entry point | Event | Idempotency | Current consumer |
+|---|---|---|---|---|
+| CRM or website enquiry insert | `create_student_enquiry` / website intake, through `student_enquiries` insert | `enquiry.created` | `enquiry.created:<enquiry-id>` | Policy-gated in-app notice to the active assigned member |
+| Admission creates student enrollment | `create_student_admission`, through `student_enrollments` insert | `student.admission_confirmed` | `student.admission_confirmed:<enrollment-id>` | Policy-gated in-app notice to a linked active student account |
+| Batch assignment insert, including transfer | `assign_student_to_batch` or initial admission, through `student_batch_assignments` insert | `student.batch_assignment_changed` | `student.batch_assignment_changed:<assignment-id>` | Policy-gated in-app notice to a linked active student account |
+
+Event payloads carry source metadata only. Aggregate IDs and event identity are in the outbox envelope. Existing notification triggers and API response contracts are unchanged. The current admission workflow has no independent course-enrollment creation operation, so admission remains the single canonical event for its initial enrollment. Enquiry assignment/reassignment exists through `update_student_enquiry`, and enrollment cancellation/completion exists through `update_student_enrollment_status`, but no corresponding event types are in the approved catalogue; those transitions are not emitted. Enquiry conversion remains part of admission confirmation rather than a separate event.
+
+The first consumer supports configured in-app notifications only. External lifecycle request generation, student/guardian/staff recipient policy beyond the implemented assigned member/linked student recipients, and lifecycle template orchestration remain incomplete. COM-BE-10's current domain reminder loop records queued occurrences but does not publish an outbox event or create a communication request; consequently enquiry follow-up reminders are not yet dispatched by COM-BE-19. Only the approved `at_due` policy exists; no upcoming/overdue offsets or frequencies are inferred. These are implementation gaps, not enabled behavior.
+
 ## Local and production gates
 
 Local external sends are simulated by default. Credential config is disabled until a dedicated `COMMUNICATION_CREDENTIAL_ENCRYPTION_KEY` (256-bit key material, independent of JWT secrets) is securely provisioned, versioned, rotatable and recoverable. Validate it at startup only when real credential mode is enabled; keep decryption service-only and redact values. Production activation additionally requires provider account/sender/template/callback approval and verified capabilities. Razorpay production, provider pricing, tax/refund/chargeback policy, regulatory consent rules and retention decisions gate only affected live operations; they do not block unrelated schema/worker foundation work.

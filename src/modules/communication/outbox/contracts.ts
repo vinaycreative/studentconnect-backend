@@ -73,6 +73,28 @@ export const outboxEventSchema = z.object({
 
 export type OutboxEvent = z.infer<typeof outboxEventSchema>;
 
+/**
+ * Minimal, versioned lifecycle event contracts. Domain identifiers live in the
+ * envelope aggregate fields; payloads intentionally exclude names, contacts,
+ * notes, guardian details, and financial data.
+ */
+export const studentLifecycleEventSchemas = {
+  'enquiry.created': z.object({ source: z.enum(['api', 'website', 'system']) }).strict(),
+  'enquiry.follow_up_due': z.object({ revision: z.number().int().positive(), source: z.literal('system') }).strict(),
+  'student.admission_confirmed': z.object({ source: z.enum(['api', 'system']) }).strict(),
+  'student.enrollment_created': z.object({ source: z.enum(['api', 'system']) }).strict(),
+  'student.batch_assignment_changed': z.object({ source: z.enum(['api', 'system']) }).strict(),
+} as const;
+
+export type StudentLifecycleEventType = keyof typeof studentLifecycleEventSchemas;
+export type StudentLifecycleEvent = {
+  [T in StudentLifecycleEventType]: OutboxEvent & {
+    event_type: T;
+    event_version: 1;
+    payload: z.infer<(typeof studentLifecycleEventSchemas)[T]>;
+  }
+}[StudentLifecycleEventType];
+
 export const outboxPublishResultSchema = z.object({
   event_id: z.uuid(),
   inserted: z.boolean(),

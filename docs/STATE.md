@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-16 communication pricing and entitlement foundation is complete locally. COM-BE-17 remains in progress and COM-BE-18 Razorpay communication credit purchases is being implemented on `feat/com-be-18-razorpay-credit-purchases`. Real external dispatch and payment processing remain disabled by default.
+Milestone 06 — COM-BE-18 Razorpay communication credit purchases is implemented on the notification-module lineage. COM-BE-19 student lifecycle event integration is in progress on `feat/com-be-19-student-lifecycle-events`. Real external dispatch and payment processing remain disabled by default.
 
 ## Completed
 
@@ -29,6 +29,8 @@ Milestone 06 — COM-BE-16 communication pricing and entitlement foundation is c
 - Professor Academic Assignments (`supabase/migrations/20261204100000_professor_academic_assignments.sql`, `src/modules/academic/professor-assignments/`, `/v1/institutes/:instituteId/professor-subjects`, `/v1/institutes/:instituteId/professors/:professorId/subjects*`, `/v1/institutes/:instituteId/professor-assignments*`, `/v1/institutes/:instituteId/professors/:professorId/assignments`, `/v1/institutes/:instituteId/batches/:batchId/professors`) applied to `studentconnect` (`ghgspbdhbwkqrkcagtvo`) and verified (`DEC-2026-018`).
 
 ## Implementation Status
+
+- COM-BE-19 currently adds transactional outbox producers for enquiry creation, admission confirmation, and batch assignment changes, plus policy-gated in-app consumers for assigned staff and linked student accounts. External lifecycle request orchestration and follow-up reminder dispatch remain incomplete: COM-BE-10 records reminder occurrences but does not enqueue communication requests or lifecycle outbox events. See the implementation matrix and gaps in `features/m06-communication-architecture.md`.
 
 - Local Supabase is the default development and test target. Docker 29.10.1 and Supabase CLI 2.122.0 verified; all migrations replayed successfully using `supabase db reset --local`. Full local suite: 26 files / 95 tests passed in 26.21 seconds versus supplied remote benchmark 1088.99 seconds (41.5x faster, 97.6% less time). Typecheck, lint and build pass. Remote configuration preserved and no remote operations performed for this setup. See `LOCAL_DEVELOPMENT.md`.
 - Latest closure verification (2026-12-04): clean local migration replay and seed, typecheck/lint/build, 26/26 test files and 102/102 tests passed without skips in 28.37 seconds, including milestone E2E. Seeded frontend account smoke and database catalog regressions pass. New migrations `20261204140000` and `20261204150000` are verified locally only; no remote database operations were performed.

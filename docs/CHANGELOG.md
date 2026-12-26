@@ -138,6 +138,7 @@ Track meaningful *completed* user-visible features and notable architectural cha
 
 # 2026-12-27
 
+- Started COM-BE-19 on `feat/com-be-19-student-lifecycle-events`. Added transactional outbox publication for enquiry creation, admission confirmation and batch assignment changes, typed minimal lifecycle payload contracts, and policy-gated in-app notification consumers. Added a migration and focused contract tests. External event-to-request orchestration and enquiry follow-up dispatch remain incomplete because the current communication request/reminder flow has no lifecycle bridge; no external sends were enabled.
 - Updated owner email activation to atomically activate the account and initial institute, mark onboarding complete, and claim the 14-day owner trial in one service-only database function. Activation now returns `setup_required: false`; newly registered owners no longer depend on a separate setup page/API call. Applied migration `20261227110000` locally without reset. Five focused institute/onboarding test files, typecheck, lint and production build pass. No remote migration was applied.
 
 # 2026-12-26

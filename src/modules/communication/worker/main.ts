@@ -12,6 +12,7 @@ import { CommunicationScheduler } from '../scheduler/scheduler.js';
 import { deliveryWorkerConfig } from '../deliveries/config.js';
 import { DeliveryWorker } from '../deliveries/delivery-worker.js';
 import { registerCreditPurchaseEventHandlers } from '../credits/credit-purchase-event.handler.js';
+import { registerStudentLifecycleHandlers } from '../notifications/student-lifecycle.handler.js';
 
 const registry = new CommunicationHandlerRegistry();
 registerMemberNotificationHandlers(registry);
@@ -19,6 +20,7 @@ registerAnnouncementHandlers(registry);
 registerManualCommunicationHandlers(registry);
 registerProviderEventHandlers(registry);
 registerCreditPurchaseEventHandlers(registry);
+registerStudentLifecycleHandlers(registry);
 const worker = new CommunicationWorker(communicationWorkerConfig, workerRepository, registry);
 const scheduler = new CommunicationScheduler(communicationSchedulerConfig);
 const deliveryWorker = new DeliveryWorker(deliveryWorkerConfig);

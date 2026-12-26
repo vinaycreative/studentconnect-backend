@@ -5123,6 +5123,9 @@ isOneToOne: false
 "service_handle_member_invitation_notification":
 { Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
                            },
+"service_handle_student_lifecycle_notification":
+{ Args: { "p_event_id": string,"p_fencing_token": number,"p_worker_id": string }; Returns: boolean
+                           },
 "service_ingest_communication_provider_event":
 { Args: { "p_billing_evidence": Json,"p_channel": string,"p_event_key": string,"p_event_type": string,"p_normalized_status": string,"p_occurred_at": string | null,"p_payload_hash": string,"p_provider": string,"p_provider_account_ref": string | null,"p_provider_config_id": string,"p_provider_event_id": string | null,"p_provider_message_id": string | null,"p_provider_request_id": string | null,"p_provider_sender_ref": string | null,"p_recipient": string | null,"p_safe_payload": Json,"p_verification_method": string }; Returns: Json
                            },
