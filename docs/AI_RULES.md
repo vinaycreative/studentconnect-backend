@@ -13,6 +13,7 @@
 - Keep implementations simple, maintainable and production-ready.
 - Avoid duplicate logic, dead code and unrelated refactoring.
 - Validate external inputs and handle errors consistently.
+- Put external service config in dedicated per-service files under `src/config/<service>.ts` (validated via `src/config/env.ts`); see `docs/WORKFLOW.md` §3.
 
 ## Security and Data Integrity
 

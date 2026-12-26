@@ -93,7 +93,11 @@ const sesCredentialsSchema = z.strictObject({
 const msg91SmsConfigSchema = z.strictObject({
   route: z.enum(['transactional', 'promotional']).default('transactional'),
   country_code: z.string().regex(/^[0-9]{1,4}$/).default('91'),
-  dlt_entity_id: z.string().trim().min(1).max(64).optional(),
+  region: z.string().regex(/^[A-Z]{2}$/, 'Invalid ISO country/region code').default('IN'),
+  dlt_entity_id: z.string().trim().regex(/^\d{10,25}$/, 'DLT Principal Entity ID must be numeric (10-25 digits)').optional(),
+  daily_quota_limit: z.number().int().positive().max(10_000_000).optional(),
+  monthly_quota_limit: z.number().int().positive().max(100_000_000).optional(),
+  rate_limit_per_second: z.number().int().positive().max(10_000).optional(),
 }).superRefine(rejectSensitiveKeys);
 
 const msg91WhatsAppConfigSchema = z.strictObject({
@@ -174,7 +178,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     optionalCredentialFields: [],
     supportsCallbacks: true,
     supportsTemplates: true,
-    integrationStatus: 'not_implemented',
+    integrationStatus: 'adapter_ready_dispatch_disabled',
     configSchema: msg91SmsConfigSchema,
     credentialsSchema: msg91CredentialsSchema,
   },

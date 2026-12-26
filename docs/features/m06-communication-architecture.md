@@ -1,6 +1,6 @@
 # M06 — Communication Architecture Contract
 
-**Status:** Architecture accepted in principle. COM-BE-01 through COM-BE-12 (including Resend replacing Amazon SES as initial managed email provider, SMTP adapter with TLS/SSRF guards, simulated delivery queue/attempts/retries) are implemented locally; real dispatch remains disabled pending SMS/WhatsApp adapters, callbacks, billing, domain producers and product defaults.
+**Status:** Architecture accepted in principle. COM-BE-01 through COM-BE-13 (including Resend/SMTP email adapters, MSG91 SMS adapter with DLT validation/phone normalization/segment estimation, and simulated delivery queue/attempts/retries) are implemented locally; real dispatch remains disabled pending WhatsApp adapters, callbacks, billing, domain producers and product defaults.
 **Decision:** `DEC-2026-060`
 **Business requirements:** `../domains/communication.md`
 **Logical schema:** `../database/06-communication-website.md` Part A and finalization addendum.

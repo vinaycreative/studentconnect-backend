@@ -113,6 +113,11 @@ const schema = z.object({
   COMMUNICATION_CREDENTIAL_ENCRYPTION_KEY: optionalTrimmedString,
   COMMUNICATION_CREDENTIAL_PREVIOUS_KEYS: optionalTrimmedString,
   COMMUNICATION_SIMULATED_PROVIDERS_ENABLED: optionalTrimmedString,
+  // Managed provider provisioning references (authoritative runtime credentials live encrypted in communication_provider_configs)
+  RESEND_API_KEY: optionalTrimmedString,
+  RESEND_FROM_EMAIL: optionalTrimmedString,
+  RESEND_FROM_NAME: optionalTrimmedString,
+  MSG91_AUTH_KEY: optionalTrimmedString,
   INSTITUTE_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   INSTITUTE_REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()

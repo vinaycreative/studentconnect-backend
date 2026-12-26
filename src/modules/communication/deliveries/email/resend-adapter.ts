@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
+import { resendConfig } from '../../../../config/resend.js';
 import type { ProviderDeliveryAdapter, ProviderSendOutcome, ProviderSendRequest } from '../adapter.js';
 
-export const RESEND_API_ENDPOINT = 'https://api.resend.com/emails';
+export const RESEND_API_ENDPOINT = resendConfig.apiEndpoint;
 // Verified against official Resend documentation (24-hour idempotency key retention window).
-export const RESEND_IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const RESEND_IDEMPOTENCY_WINDOW_MS = resendConfig.idempotencyWindowMs;
 
 /**
  * Documented Resend webhook event mapping contract prepared for COM-BE-15.
