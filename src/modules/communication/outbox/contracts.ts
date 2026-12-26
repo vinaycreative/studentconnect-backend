@@ -142,6 +142,20 @@ export type AcademicCommunicationEvent = {
   }
 }[AcademicCommunicationEventType];
 
+export const ownerOperationalEventSchemas = {
+  'website.publication_changed': z.object({ source: z.literal('system'), revision: z.number().int().positive().max(2_147_483_647) }).strict(),
+  'communication.purchase_confirmed': z.object({ source: z.literal('system') }).strict(),
+} as const;
+
+export type OwnerOperationalEventType = keyof typeof ownerOperationalEventSchemas;
+export type OwnerOperationalEvent = {
+  [T in OwnerOperationalEventType]: OutboxEvent & {
+    event_type: T;
+    event_version: 1;
+    payload: z.infer<(typeof ownerOperationalEventSchemas)[T]>;
+  }
+}[OwnerOperationalEventType];
+
 export const outboxPublishResultSchema = z.object({
   event_id: z.uuid(),
   inserted: z.boolean(),
