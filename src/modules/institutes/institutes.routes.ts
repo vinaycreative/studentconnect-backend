@@ -62,6 +62,7 @@ import { communicationRouter } from '../communication/settings/settings.routes.j
 import { announcementsRouter } from '../communication/announcements/announcements.routes.js';
 import { instituteProvidersRouter } from '../communication/providers/institute-providers.routes.js';
 import { instituteSendersRouter } from '../communication/senders/institute-senders.routes.js';
+import { instituteTemplatesRouter } from '../communication/templates/institute-templates.routes.js';
 
 export interface InstitutesRouterOptions extends InstitutesServiceOptions {
   authMiddleware?: RequestHandler;
@@ -117,6 +118,7 @@ export const createInstitutesRouter = (options: InstitutesRouterOptions = {}): R
   router.use('/:instituteId', announcementsRouter);
   router.use('/:instituteId', instituteProvidersRouter);
   router.use('/:instituteId', instituteSendersRouter);
+  router.use('/:instituteId', instituteTemplatesRouter);
   const authService =
     options.auth ??
     (options.sendActivation !== undefined || options.activationResendCooldownSeconds !== undefined

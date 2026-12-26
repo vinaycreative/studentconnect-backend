@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — Communication foundations through COM-BE-07 (sender identity management) implemented locally on `feat/com-be-07-sender-identity-management`.
+Milestone 06 — Communication foundations through COM-BE-08 (message templates & provider approvals) implemented locally on `feat/com-be-08-message-templates-approvals`.
 
 ## Completed
 
@@ -41,7 +41,7 @@ Milestone 06 — Communication foundations through COM-BE-07 (sender identity ma
 
 ## Current Task
 
-COM-BE-07 implements `communication_sender_identities` (email/SMS/WhatsApp, managed + institute-owned), `communication_sender_assignments`, `communication_sender_defaults`, verification-invalidation and ownership DB triggers, `service_apply_sender_verification`, internal `resolveSenderIdentity`, and platform/institute sender management APIs on `feat/com-be-07-sender-identity-management`. Local migrations `20261226160000` and `20261226160001` apply without reset; `src/types/supabase.ts` and `docs/api/communication-senders.md` are updated. Typecheck, lint and build pass. All Milestone 06 communication test suites (COM-BE-01 through COM-BE-07) pass: 14/14 files, 67/67 tests. Existing SMTP auth emails, providers, settings, announcements and notifications remain unchanged. See `features/com-be-07-sender-identity-management.md`.
+COM-BE-08 implements `communication_templates`, `communication_template_approvals`, an idempotently seeded system template catalogue, typed variable registry, channel-specific content validation and safe rendering/preview, atomic version activation (`service_activate_template_version`), `service_apply_template_approval`, internal `resolveTemplate`, and platform/institute template management APIs on `feat/com-be-08-message-templates-approvals`. Local migration `20261226180000` applies without reset; `src/types/supabase.ts` and `docs/api/communication-templates.md` are updated. Typecheck, lint and build pass. All Milestone 06 communication test suites (COM-BE-01 through COM-BE-08) pass: 16/16 files, 70/70 tests. Existing SMTP auth emails, providers, senders, settings, announcements and notifications remain unchanged. See `features/com-be-08-message-templates-approvals.md`.
 
 ## Pending
 
@@ -49,13 +49,13 @@ COM-BE-07 implements `communication_sender_identities` (email/SMS/WhatsApp, mana
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 physical implementation beyond COM-BE-07 is pending. Message templates & approvals belong to COM-BE-08, automatic scheduled announcement execution belongs to COM-BE-10, external delivery adapters and real remote verification belong to COM-BE-12–14, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, provider approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
+- Remaining M06 physical implementation beyond COM-BE-08 is pending. Individual/bulk communication belongs to COM-BE-09, automatic scheduled announcement execution belongs to COM-BE-10, external delivery adapters and real remote verification/template approvals belong to COM-BE-12–14, Student Portal announcement endpoints belong to COM-BE-24, and production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, provider approvals, Razorpay production setup and commercial/compliance/retention policies gate affected live operations; see DEC-2026-060.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Proceed to COM-BE-08 — Message Templates & Provider Approvals. Keep the worker disabled until event producers and their handler coverage are reviewed for the enabled deployment.
+Proceed to COM-BE-09 — Individual & Bulk Communication. Keep the worker disabled until event producers and their handler coverage are reviewed for the enabled deployment.
 
 ## Blockers
 

@@ -29,6 +29,7 @@ import { publicWebsiteContentRouter } from './modules/websites/public-website.ro
 import { websitePreviewSessionsRouter } from './modules/websites/website-preview-sessions.routes.js';
 import { platformProvidersRouter } from './modules/communication/providers/platform-providers.routes.js';
 import { platformSendersRouter } from './modules/communication/senders/platform-senders.routes.js';
+import { platformTemplatesRouter } from './modules/communication/templates/platform-templates.routes.js';
 
 export interface CreateAppOptions {
   instituteAuthRouter?: Router;
@@ -94,6 +95,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/v1/platform/owners', options.platformOwnersRouter ?? platformOwnersRouter);
   app.use('/v1/platform/communication/providers', platformProvidersRouter);
   app.use('/v1/platform/communication/sender-identities', platformSendersRouter);
+  app.use('/v1/platform/communication/templates', platformTemplatesRouter);
   app.use('/v1/plans', options.publicPlansRouter ?? publicPlansRouter);
   app.use('/v1/public/websites', origins.length ? cors({ origin: origins, credentials: false }) : (_req, _res, next) => next(), publicWebsiteResolutionRouter);
   app.use('/v1/public/websites', origins.length ? cors({ origin: origins, credentials: false }) : (_req, _res, next) => next(), publicWebsiteContentRouter);
