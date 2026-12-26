@@ -119,6 +119,16 @@ const schema = z.object({
   RESEND_FROM_NAME: optionalTrimmedString,
   MSG91_AUTH_KEY: optionalTrimmedString,
   META_WHATSAPP_ACCESS_TOKEN: optionalTrimmedString,
+  // Razorpay commerce remains disabled until an approved purchase/tax policy and keys are configured.
+  RAZORPAY_MODE: z.enum(['disabled', 'test', 'live']).default('disabled'),
+  RAZORPAY_KEY_ID: optionalTrimmedString,
+  RAZORPAY_KEY_SECRET: optionalTrimmedString,
+  RAZORPAY_WEBHOOK_SECRET: optionalTrimmedString,
+  COMMUNICATION_CREDIT_PURCHASES_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  COMMUNICATION_CREDIT_PURCHASE_MIN_MICRO_PAISE: z.string().regex(/^\d+$/).optional(),
+  COMMUNICATION_CREDIT_PURCHASE_MAX_MICRO_PAISE: z.string().regex(/^\d+$/).optional(),
+  COMMUNICATION_CREDIT_PURCHASE_TAX_BPS: z.string().regex(/^\d{1,5}$/).optional(),
+  COMMUNICATION_CREDIT_PURCHASE_TAX_POLICY_VERSION: optionalTrimmedString,
   INSTITUTE_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   INSTITUTE_REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()

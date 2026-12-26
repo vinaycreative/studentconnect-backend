@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-16 communication pricing and entitlement foundation is complete locally on `feat/com-be-16-pricing-entitlements`; COM-BE-17 allowance usage and credit accounting is in progress on `feat/com-be-17-usage-allowances-credits`. Real external dispatch remains disabled.
+Milestone 06 — COM-BE-16 communication pricing and entitlement foundation is complete locally. COM-BE-17 remains in progress and COM-BE-18 Razorpay communication credit purchases is being implemented on `feat/com-be-18-razorpay-credit-purchases`. Real external dispatch and payment processing remain disabled by default.
 
 ## Completed
 
@@ -43,6 +43,10 @@ Milestone 06 — COM-BE-16 communication pricing and entitlement foundation is c
 
 COM-BE-17 is in progress on `feat/com-be-17-usage-allowances-credits`, based on `features/notification-module`. Usage-period, immutable ledger, delivery reservation metadata, service-only accounting RPCs and read APIs are implemented locally. Migrations `20261227090000`–`20261227090004` were applied without a reset. Local IANA month-boundary and service-role access integration tests pass. Cost estimates read allowance and credit state without creating reservations. Explicit Meta `billable` evidence can settle/release a linked reservation; incomplete evidence remains held. Real dispatch and payment processing remain disabled.
 
+COM-BE-18 implementation is in progress on `feat/com-be-18-razorpay-credit-purchases`, based on `features/notification-module`. It adds disabled-by-default Razorpay configuration, institute credit purchase APIs, raw-body webhook ingestion, a payment event worker handler, exact micro-paise/paise conversion and additive purchase/payment-event migrations with atomic funding into the COM-BE-17 immutable ledger. Reconciliation is capped at five claimed attempts. Tax, minimum/maximum limits and credentials fail closed unless configured. Migrations `20261227100000`–`20261227100003` applied locally without reset; focused purchase, accounting, outbox, webhook and worker regressions pass (29 tests across seven files), as do typecheck, lint and build. No real provider request was made. The purchase/payment-event/ledger tables and RPC signatures are represented in `src/types/supabase.ts`; full regeneration remains blocked by pre-existing BE-17 nullability mismatches in existing application consumers.
+
+Initial institute activation now uses migration `20261227110000`: `POST /v1/institutes/activate` atomically verifies the owner email, sets the password, activates the initial institute, completes onboarding and claims the 14-day trial before session issuance. This removes the required post-login setup action. Local migration application and five focused institute/onboarding integration and unit test files pass; typecheck, lint and build pass. No remote migration was applied.
+
 Remaining before completion: connect atomic reservations to generated deliveries, add full transaction/rollback/concurrency and local authorized workflow verification, synchronize the generated database types without disturbing existing nullability contracts, run the complete applicable suite, and finish documentation/state review. Provider billing semantics for Resend/MSG91, mid-month subscription/timezone transitions and settlement above estimates remain policy blockers and fail closed. See `features/com-be-17-usage-allowances-credits.md` and `api/communication-accounting.md`.
 
 ## Pending
@@ -57,7 +61,7 @@ Remaining before completion: connect atomic reservations to generated deliveries
 
 ## Next Action
 
-Wire the COM-BE-17 locked reservation RPC into delivery generation and complete database concurrency/rollback verification. Keep real external dispatch disabled.
+Finish COM-BE-18 full communication regression review and reconcile the generated-type nullability mismatches without resetting local data; then return to the outstanding COM-BE-17 delivery reservation wiring and concurrency/rollback work. Keep real external dispatch and payment processing disabled.
 
 ## Blockers
 

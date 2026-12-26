@@ -18,7 +18,7 @@ instituteCommunicationAccountingRouter.get('/communication/credits/balance', ...
   res.json({ data: await getCommunicationCreditBalance(req.instituteContext!.instituteId) });
 });
 instituteCommunicationAccountingRouter.get('/communication/credits/ledger', ...instituteRead, async (req, res) => {
-  const input = page.extend({ type: z.enum(['verified_funding', 'reservation', 'settlement', 'release', 'adjustment', 'compensating_adjustment']).optional(), from: z.iso.datetime({ offset: true }).optional(), to: z.iso.datetime({ offset: true }).optional() }).strict().parse(req.query);
+  const input = page.extend({ type: z.enum(['verified_funding', 'verified_test_purchase', 'reservation', 'settlement', 'release', 'adjustment', 'compensating_adjustment']).optional(), from: z.iso.datetime({ offset: true }).optional(), to: z.iso.datetime({ offset: true }).optional() }).strict().parse(req.query);
   res.json({ data: await getCommunicationCreditLedger(req.instituteContext!.instituteId, input) });
 });
 
