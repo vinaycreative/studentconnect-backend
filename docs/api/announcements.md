@@ -116,11 +116,13 @@ Creates a new linked `draft` announcement referencing `corrected_from_announceme
 
 Archives a `draft`, `scheduled`, `published`, or `withdrawn` announcement. Archived records are excluded from default listing views while preserving historical snapshots and notifications.
 
-## Visibility and attachment access (internal helpers)
+## Student Portal visibility and attachment access
 
-Student Portal announcement routes belong to **COM-BE-24**. COM-BE-05 provides reusable internal helpers in `src/modules/communication/announcements/announcements.service.ts`:
-- `listVisibleAnnouncementsForStudent(instituteId, studentId, options?)`
-- `listVisibleAnnouncementsForMember(instituteId, memberId, options?)`
-- `canAccessAnnouncementAttachment(instituteId, announcementId, fileId, viewer)`
+Student-facing routes are implemented in COM-BE-24:
+- `GET /v1/student/institutes/:instituteId/announcements` — paginated visible announcement list.
+- `GET /v1/student/institutes/:instituteId/announcements/:announcementId` — authorized details.
+- `GET /v1/student/institutes/:instituteId/announcements/:announcementId/attachments/:fileId` — authorized 60-second signed download URL.
 
-Visibility requires current active membership, `status = 'published'`, unexpired `expires_at`, and presence in the publication-time `communication_request_recipients` snapshot. Optional notification preferences suppress notification creation, not announcement visibility.
+Visibility requires current active student membership, `status = 'published'`, unexpired `expires_at`, and presence in the publication-time `communication_request_recipients` snapshot. Optional notification preferences suppress notification creation, not announcement visibility. Student projections exclude internal authoring/audience fields and storage keys. Attachment access rechecks the same snapshot and current private storage object before signing.
+
+COM-BE-05 reusable helpers remain in `src/modules/communication/announcements/announcements.service.ts`: `listVisibleAnnouncementsForStudent`, `listVisibleAnnouncementsForMember`, and `canAccessAnnouncementAttachment`.

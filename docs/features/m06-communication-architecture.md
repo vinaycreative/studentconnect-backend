@@ -78,6 +78,10 @@ Platform read permissions and APIs now expose bounded overview, requests, usage 
 
 Platform payment reconciliation and delivery retry/reconciliation mutations are not exposed because current operations require institute actor context and do not yet have approved platform actor audit/eligibility contracts. Platform-owned communication requests, platform notification persistence, central audit-history APIs, provider quota data and alert resolution are also not implemented. COM-BE-23 remains in progress pending verification and decisions for these gaps.
 
+## COM-BE-24 implementation status
+
+Student notification list/count/read APIs and the preference read/update API already existed and remain backward compatible. Student announcement list/detail and short-lived attachment signing now use the publication-time recipient snapshot and active student institute context. Student dashboards include recent visible announcements. Effective communication availability uses the shared eligibility service and returns only student-safe channel status. Student consent status is read-only and returns only the current student contact state. Consent grant/withdraw is still blocked because the approved RPC requires an institute member actor and verified private evidence for grants; no student self-service actor/evidence policy or wording exists. See [`com-be-24-student-portal-communication-apis.md`](com-be-24-student-portal-communication-apis.md) and [`student-portal.md`](../api/student-portal.md).
+
 ## COM-BE-19 implementation status
 
 The current lifecycle implementation publishes the following approved transitions through `private.enqueue_shared_outbox_event` in the originating transaction:

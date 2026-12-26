@@ -4998,6 +4998,9 @@ isOneToOne: false
 "service_platform_communication_overview":
 { Args: { "p_from": string,"p_to": string }; Returns: Json
                            },
+"service_list_student_visible_announcements":
+{ Args: { "p_institute_id": string,"p_limit": number,"p_now": string,"p_offset": number,"p_student_id": string }; Returns: Json
+                           },
 "service_apply_sender_verification":
 { Args: { "p_expected_version": number,"p_failure_reason"?: string,"p_sender_id": string,"p_verification_mode"?: string,"p_verification_status": string }; Returns: boolean
                            },

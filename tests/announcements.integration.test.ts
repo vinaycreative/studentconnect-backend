@@ -43,7 +43,7 @@ describeLive('COM-BE-05 announcements & audience targeting', () => {
     }).expect(200);
     const token = activation.body.data.access_token as string;
     const base = `/v1/institutes/${refs.instituteId}`;
-    await request(app).post(`${base}/setup`).set(bearer(token)).send({}).expect(200);
+    // Activation now completes initial institute setup atomically; POST /setup is no longer valid here.
     return { ...refs, token, base, headers: bearer(token), email };
   }
 
@@ -325,6 +325,30 @@ describeLive('COM-BE-05 announcements & audience targeting', () => {
     expect((await listVisibleAnnouncementsForStudent(a.instituteId, studentMultiId)).announcements.map((x) => x.id)).toContain(annId);
     expect(await canAccessAnnouncementAttachment(a.instituteId, annId, validFileId, { kind: 'student', id: studentMultiId })).toBe(true);
     expect(await canAccessAnnouncementAttachment(a.instituteId, annId, validFileId, { kind: 'student', id: studentInactiveId })).toBe(false);
+
+    // Student Portal APIs use the authenticated institute profile and publication snapshot.
+    const studentAuthId = (await db.from('students').select('auth_id').eq('id', studentMultiId).single().throwOnError()).data.auth_id!;
+    const loginCode = (await db.from('student_auth').select('login_code').eq('id', studentAuthId).single().throwOnError()).data.login_code;
+    const studentLogin = await request(app).post('/v1/auth/student/login').send({ identifier: loginCode, password: 'StudentPass123!' }).expect(200);
+    const studentHeaders = bearer(studentLogin.body.data.access_token as string);
+    const portalList = await request(app).get(`/v1/student/institutes/${a.instituteId}/announcements?limit=10&offset=0`).set(studentHeaders).expect(200);
+    expect(portalList.body.data.announcements.map((row: { id: string }) => row.id)).toContain(annId);
+    const portalDetail = await request(app).get(`/v1/student/institutes/${a.instituteId}/announcements/${annId}`).set(studentHeaders).expect(200);
+    expect(portalDetail.body.data.announcement).toMatchObject({ id: annId, priority: 'important' });
+    expect(['Race One', 'Race Two']).toContain(portalDetail.body.data.announcement.title);
+    expect(JSON.stringify(portalDetail.body)).not.toContain('secret/key/');
+    await request(app).get(`/v1/student/institutes/${a.instituteId}/announcements/${annId}/attachments/${validFileId}`).set(studentHeaders).expect(404);
+    await request(app).get(`/v1/student/institutes/${b.instituteId}/announcements`).set(studentHeaders).expect(404);
+
+    const preferenceRead = await request(app).get(`/v1/student/institutes/${a.instituteId}/communication-preferences`).set(studentHeaders).expect(200);
+    expect(preferenceRead.body.data.version).toBe(1);
+    await request(app).patch(`/v1/student/institutes/${a.instituteId}/communication-preferences`).set(studentHeaders).send({ channels: { in_app: false } }).expect(200);
+    const preferenceEligibility = await request(app).get(`/v1/student/institutes/${a.instituteId}/communication-preferences/effective?category=announcement`).set(studentHeaders).expect(200);
+    expect(preferenceEligibility.body.data.channels.find((row: { channel: string }) => row.channel === 'in_app')).toMatchObject({ status: 'unavailable', reason: 'not_enabled_for_this_category' });
+    expect((await request(app).get(`/v1/student/institutes/${a.instituteId}/announcements`).set(studentHeaders).expect(200)).body.data.announcements.map((row: { id: string }) => row.id)).toContain(annId);
+    const consentStatus = await request(app).get(`/v1/student/institutes/${a.instituteId}/communication-consent`).query({ channel: 'sms', category: 'announcement' }).set(studentHeaders).expect(200);
+    expect(consentStatus.body.data.contacts.every((row: { subject_type?: string }) => row.subject_type === undefined)).toBe(true);
+    expect(consentStatus.body.data.contacts).toHaveLength(1);
 
     // Student joining batch AFTER publication does NOT gain access
     const postEnroll = await db.from('student_enrollments').insert({
