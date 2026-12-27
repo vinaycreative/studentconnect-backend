@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_EVENT_POLICIES,
   DEFAULT_EVENT_RECIPIENT_INTENT,
+  DEFAULT_REMINDER_POLICIES,
   configurableEvents,
   defaultPolicy,
   defaultStoredPolicy,
@@ -62,7 +63,18 @@ describe('COM-BE-04 policy validation', () => {
     // Unsupported/incomplete events remain disabled by default.
     expect(policyRestriction({ ...input, purpose: { event: 'student.enrollment_created' } }, base, prefs)).toBe('POLICY_DISABLED');
     expect(policyRestriction({ ...input, purpose: { event: 'enquiry.follow_up_due' } }, base, prefs)).toBe('POLICY_DISABLED');
-    expect(policyRestriction({ ...input, purpose: { reminder: 'fee_upcoming' } }, base, prefs)).toBe('POLICY_DISABLED');
+    // COM-BE-30: fee and exam reminders are enabled by default; other reminders remain disabled.
+    expect(policyRestriction({ ...input, purpose: { reminder: 'fee_upcoming' } }, base, prefs)).toBeNull();
+    expect(policyRestriction({ ...input, purpose: { reminder: 'fee_overdue' } }, base, prefs)).toBeNull();
+    expect(policyRestriction({ ...input, purpose: { reminder: 'exam_schedule' } }, base, prefs)).toBeNull();
+    expect(policyRestriction({ ...input, purpose: { reminder: 'enquiry_follow_up' } }, base, prefs)).toBe('POLICY_DISABLED');
+    expect(policyRestriction({ ...input, purpose: { reminder: 'assignment_deadline' } }, base, prefs)).toBe('POLICY_DISABLED');
+    const disabledFeeReminder = resolveEffectivePolicy(mergePolicy(storedBase, settingsPatch.parse({
+      expected_version: 0,
+      reminders: { fee_upcoming: { ...rule, enabled: false, days_before: [3, 0] } },
+    }), true));
+    expect(policyRestriction({ ...input, purpose: { reminder: 'fee_upcoming' } }, disabledFeeReminder, prefs)).toBe('POLICY_DISABLED');
+    expect(policyRestriction({ ...input, purpose: { reminder: 'fee_overdue' } }, disabledFeeReminder, prefs)).toBeNull();
     // Explicit overrides are respected and win over defaults.
     const disabledEvent = resolveEffectivePolicy(mergePolicy(storedBase, settingsPatch.parse({
       expected_version: 0,
@@ -100,7 +112,7 @@ describe('COM-BE-27 default policy registry', () => {
       'website.publication_changed', 'communication.purchase_confirmed',
     ] as const;
     expect(Object.keys(DEFAULT_EVENT_POLICIES).sort()).toEqual([...expected].sort());
-    expect(base.reminders).toEqual({});
+    expect(base.reminders).toEqual(DEFAULT_REMINDER_POLICIES);
     expect(base.guardians).toEqual({ enabled: false, targeting: 'primary' });
     for (const key of expected) {
       expect(base.events[key]?.enabled).toBe(true);

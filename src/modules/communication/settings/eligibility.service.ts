@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { contacts, latestDecision, loadRecipient } from './consent.service.js';
-import { DEFAULT_EVENT_POLICIES, channel, category, configurableEvents, eventCategory, permits, recipient, reminder, reminderCategory,
+import { DEFAULT_EVENT_POLICIES, DEFAULT_REMINDER_POLICIES, channel, category, configurableEvents, eventCategory, permits, recipient, reminder, reminderCategory,
   type Policy, type Preferences } from './policy.js';
 import { loadSettings, readPreferences, type Subject } from './settings.service.js';
 
@@ -41,7 +41,7 @@ export function policyRestriction(input: EligibilityInput, policy: Policy, prefs
   const group = 'event' in purpose ? eventCategory(purpose.event)
     : 'reminder' in purpose ? reminderCategory(purpose.reminder) : purpose.category;
   const rules = 'event' in purpose ? (policy.events[purpose.event] ?? DEFAULT_EVENT_POLICIES[purpose.event])
-    : 'reminder' in purpose ? policy.reminders[purpose.reminder] : undefined;
+    : 'reminder' in purpose ? (policy.reminders[purpose.reminder] ?? DEFAULT_REMINDER_POLICIES[purpose.reminder]) : undefined;
   if (policy.channels[via] === false || (policy.channels[via] === undefined && via !== 'in_app')) return 'CHANNEL_DISABLED';
   if (policy.categories[group] === false) return 'CATEGORY_DISABLED';
   if (!('category' in purpose) && !rules?.enabled) return 'POLICY_DISABLED';

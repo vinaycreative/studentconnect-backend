@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 import { adminDb } from '../src/config/db.js';
 import { type ActivationNotice, createAuthService } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
+import { DEFAULT_REMINDER_POLICIES } from '../src/modules/communication/settings/policy.js';
 import { evaluateCommunicationEligibility } from '../src/modules/communication/settings/eligibility.service.js';
 import { describeLive } from './helpers/live-supabase.js';
 import { getRegistrationRefs } from './helpers/registration.js';
@@ -140,7 +141,7 @@ describeLive('COM-BE-27 default notification policies & effective settings', () 
     expect(res.body.data.events['academic.holiday_changed']).toEqual({ enabled: true, recipients: ['student', 'member'], channels: ['in_app'] });
     expect(res.body.data.events['website.publication_changed']).toEqual({ enabled: true, recipients: ['member'], channels: ['in_app'] });
     expect(res.body.data.events['communication.purchase_confirmed']).toEqual({ enabled: true, recipients: ['member'], channels: ['in_app'] });
-    expect(res.body.data.reminders).toEqual({});
+    expect(res.body.data.reminders).toEqual(DEFAULT_REMINDER_POLICIES);
 
     // GET must not create a communication_settings row.
     const rawBefore = await db.from('communication_settings').select('institute_id').eq('institute_id', a.instituteId).maybeSingle();
