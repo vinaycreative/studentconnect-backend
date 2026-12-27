@@ -639,3 +639,16 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
   4. Use `LEFT JOIN communication_settings`, non-`deferred` occurrence exclusion (starvation prevention), dynamic non-hardcoded titles for custom offsets, terminal `'dispatched'` / `'suppressed'` occurrence updates, and existing quiet-hours/external safety gates.
 - **Consequences:** Existing and newly registered institutes automatically receive in-app enquiry follow-up and assignment deadline reminders when `COMMUNICATION_WORKER_ENABLED=true` and `COMMUNICATION_SCHEDULER_ENABLED=true`. External delivery remains pending COM-BE-37.
 - **Affected files:** `src/modules/communication/settings/policy.ts`, `src/modules/communication/outbox/contracts.ts`, `src/modules/communication/reminders/enquiry-followup-reminders.ts`, `src/modules/communication/reminders/assignment-deadline-reminders.ts`, `src/modules/communication/notifications/student-lifecycle.handler.ts`, `src/modules/communication/notifications/academic-communication.handler.ts`, `src/modules/communication/worker/main.ts`, `supabase/migrations/20261228010000_com_be_31_followup_assignment_reminders.sql`.
+
+---
+
+## DEC-2026-067 — Legacy Trigger Migration, Holiday Deletion/Scope Events & Invitation Producer Decision
+
+- **Status:** Accepted (COM-BE-32, 2026-12-28)
+- **Context:** Four legacy `trg_sp_be19_*` triggers still inserted directly into `institute_notifications` bypassing communication policy and personal preferences; `academic.holiday_changed` omitted deletions and previously affected branches on scope changes; and `auth.member_invitation_issued` had a consumer without a producer.
+- **Decision:**
+  1. Migrate `trg_sp_be19_fee_agreement_notification` → `fees.agreement_available`, `trg_sp_be19_installment_notification` → `fees.installment_due_date_changed`, `trg_sp_be19_ranking_notification` → `ranking.published` (deduped per `ranking_id`), and `trg_sp_be19_reward_notification` → `reward.status_changed`, preserving existing `notification_type`, `event_key`, and `action_data` contracts.
+  2. Extend `academic.holiday_changed` trigger/consumer for `DELETE` (`HOLIDAY_DELETED`) and branch scope narrowing/moves (`HOLIDAY_SCOPE_REMOVED`), carrying the prior branch scope in the immutable `idempotency_key` (no new table, no relaxed payload CHECK).
+  3. Intentionally retain no producer for `auth.member_invitation_issued` because `create_institute_member_invitation` forbids `auth_id IS NOT NULL` (unlinked invitees cannot read in-app notifications prior to acceptance), while authentication invitation emails continue delivering independently.
+- **Consequences:** All ordinary student/academic/fee/ranking/reward/holiday notifications now flow through the transactional outbox, effective policy engine, and personal preferences with zero duplicate old+new emission.
+- **Affected files:** `src/modules/communication/outbox/contracts.ts`, `src/modules/communication/settings/policy.ts`, `src/modules/communication/notifications/fee-communication.handler.ts`, `src/modules/communication/notifications/academic-communication.handler.ts`, `supabase/migrations/20261228020000_com_be_32_missing_events_legacy_migration.sql`.

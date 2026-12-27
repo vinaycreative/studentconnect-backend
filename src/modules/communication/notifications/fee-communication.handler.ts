@@ -4,6 +4,7 @@ import { CommunicationHandlerRegistry } from '../worker/handler-registry.js';
 import type { ClaimedOutboxEvent, HandlerContext, HandlerOutcome } from '../worker/types.js';
 
 const apiPayload = z.object({ source: z.literal('api') }).strict();
+const apiRevisionPayload = z.object({ source: z.literal('api'), revision: z.number().int().min(0).max(2_147_483_647) }).strict();
 const reminderPayload = z.object({ source: z.literal('system') }).strict();
 
 export function registerFeeCommunicationHandlers(registry: CommunicationHandlerRegistry): void {
@@ -18,11 +19,13 @@ export function registerFeeCommunicationHandlers(registry: CommunicationHandlerR
   };
 
   for (const eventType of [
+    'fees.agreement_available',
     'fees.payment_confirmed',
     'fees.receipt_available',
     'fees.adjustment_applied',
     'fees.refund_processed',
   ] as const) registry.register(eventType, 1, apiPayload, execute);
 
+  registry.register('fees.installment_due_date_changed', 1, apiRevisionPayload, execute);
   registry.register('fees.installment_reminder_due', 1, reminderPayload, execute);
 }

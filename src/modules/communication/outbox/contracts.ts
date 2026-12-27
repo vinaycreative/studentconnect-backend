@@ -14,6 +14,8 @@ export const OUTBOX_EVENT_TYPES = [
   'student.enrollment_created',
   'student.batch_assignment_changed',
   'fees.installment_reminder_due',
+  'fees.agreement_available',
+  'fees.installment_due_date_changed',
   'fees.payment_confirmed',
   'fees.receipt_available',
   'fees.adjustment_applied',
@@ -103,6 +105,8 @@ export type StudentLifecycleEvent = {
 
 export const feeCommunicationEventSchemas = {
   'fees.installment_reminder_due': z.object({ source: z.literal('system') }).strict(),
+  'fees.agreement_available': z.object({ source: z.literal('api') }).strict(),
+  'fees.installment_due_date_changed': z.object({ source: z.literal('api'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
   'fees.payment_confirmed': z.object({ source: z.literal('api') }).strict(),
   'fees.receipt_available': z.object({ source: z.literal('api') }).strict(),
   'fees.adjustment_applied': z.object({ source: z.literal('api') }).strict(),
@@ -123,7 +127,11 @@ export const academicCommunicationEventSchemas = {
   'attendance.corrected': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
   'academic.lecture_rescheduled': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
   'academic.lecture_cancelled': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
-  'academic.holiday_changed': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'academic.holiday_changed': z.object({
+    source: z.literal('system'),
+    revision: z.number().int().min(0).max(2_147_483_647),
+    reason_code: z.string().regex(/^[A-Z][A-Z0-9_]{0,79}$/).optional(),
+  }).strict(),
   'academic.material_published': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
   'academic.assignment_published': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
   'academic.assignment_approaching': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
@@ -135,6 +143,8 @@ export const academicCommunicationEventSchemas = {
   'exam.cancelled': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647).optional() }).strict(),
   'exam.results_published': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647).optional() }).strict(),
   'exam.results_corrected': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
+  'ranking.published': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647).optional() }).strict(),
+  'reward.status_changed': z.object({ source: z.literal('system'), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
 } as const;
 
 export type AcademicCommunicationEventType = keyof typeof academicCommunicationEventSchemas;
