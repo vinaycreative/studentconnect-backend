@@ -120,7 +120,9 @@ export const DEFAULT_EVENT_POLICIES: Readonly<Partial<Record<Configurable, Targe
   'enquiry.assigned': { enabled: true, recipients: ['member'], channels: ['in_app'] },
   'student.admission_confirmed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'student.batch_assignment_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
-  // COM-BE-20 — fee transactions
+  // COM-BE-20 / COM-BE-32 — fee transactions & lifecycle
+  'fees.agreement_available': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'fees.installment_due_date_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'fees.payment_confirmed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'fees.receipt_available': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'fees.adjustment_applied': { enabled: true, recipients: ['student'], channels: ['in_app'] },
@@ -140,6 +142,9 @@ export const DEFAULT_EVENT_POLICIES: Readonly<Partial<Record<Configurable, Targe
   'exam.cancelled': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'exam.results_published': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'exam.results_corrected': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  // COM-BE-32 — rankings & rewards
+  'ranking.published': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'reward.status_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   // COM-BE-22 — website publication & communication credit purchases
   'website.publication_changed': { enabled: true, recipients: ['member'], channels: ['in_app'] },
   'communication.purchase_confirmed': { enabled: true, recipients: ['member'], channels: ['in_app'] },

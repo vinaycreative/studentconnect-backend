@@ -110,11 +110,13 @@ describe('COM-BE-27 default policy registry', () => {
   it('enables all implemented COM-BE-19..22 and COM-BE-28 in-app events without enabling external channels or reminders', () => {
     const expected = [
       'enquiry.created', 'enquiry.assigned', 'student.admission_confirmed', 'student.batch_assignment_changed',
+      'fees.agreement_available', 'fees.installment_due_date_changed',
       'fees.payment_confirmed', 'fees.receipt_available', 'fees.adjustment_applied', 'fees.refund_processed',
       'attendance.absence_finalized', 'attendance.corrected',
       'academic.lecture_rescheduled', 'academic.lecture_cancelled', 'academic.holiday_changed',
       'academic.material_published', 'academic.assignment_published', 'academic.assignment_deadline_changed', 'academic.assignment_evaluated',
       'exam.scheduled', 'exam.schedule_changed', 'exam.cancelled', 'exam.results_published', 'exam.results_corrected',
+      'ranking.published', 'reward.status_changed',
       'website.publication_changed', 'communication.purchase_confirmed',
     ] as const;
     expect(Object.keys(DEFAULT_EVENT_POLICIES).sort()).toEqual([...expected].sort());
