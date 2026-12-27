@@ -5,6 +5,9 @@ describe('COM-BE-19 student lifecycle event contracts', () => {
   it('accepts minimal event metadata and rejects personal data in payloads', () => {
     expect(studentLifecycleEventSchemas['enquiry.created'].safeParse({ source: 'website' }).success).toBe(true);
     expect(studentLifecycleEventSchemas['enquiry.created'].safeParse({ source: 'api', email: 'student@example.test' }).success).toBe(false);
+    expect(studentLifecycleEventSchemas['enquiry.assigned'].safeParse({ source: 'api', revision: 1 }).success).toBe(true);
+    expect(studentLifecycleEventSchemas['enquiry.assigned'].safeParse({ source: 'website', revision: 1 }).success).toBe(false);
+    expect(studentLifecycleEventSchemas['enquiry.assigned'].safeParse({ source: 'api', revision: 1, student_name: 'Nope' }).success).toBe(false);
   });
 
   it('requires a positive reminder revision and system source', () => {

@@ -44,4 +44,12 @@ Bulk and read-all operations only modify own, unexpired, currently unread rows. 
 
 Action data is a structured resource reference (`resource_type`, `resource_id`, `action`) and never carries executable content or external redirect URLs. The destination must independently authorize access to the referenced resource. Internal backend code can create one or more `member_invitation_issued` notifications through the validated `createMemberNotifications` service. Its service-role RPC checks institute membership, deduplicates recipients and relies on the existing `(institute_id, member_id, event_key)` unique index. There is no public notification creation endpoint.
 
-The worker handles the approved `auth.member_invitation_issued@1` event. Notification persistence and fenced outbox completion share one PostgreSQL transaction. No event producer was added here.
+Canonical enquiry notifications (`enquiry_created`, `enquiry_assigned`) emit:
+
+```json
+{ "resource_type": "enquiry", "resource_id": "uuid", "action": "view" }
+```
+
+Historical stored rows created before COM-BE-28 with `resource_type: "student_enquiry"` remain readable by the list API.
+
+The worker handles `auth.member_invitation_issued@1`, `enquiry.created@1`, and `enquiry.assigned@1`. Notification persistence and fenced outbox completion share one PostgreSQL transaction.

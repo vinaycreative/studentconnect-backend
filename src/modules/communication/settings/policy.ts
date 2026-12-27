@@ -88,8 +88,9 @@ export const reminderPut = z.strictObject({ expected_version: version, reminders
  * and incomplete/unimplemented events are intentionally excluded.
  */
 export const DEFAULT_EVENT_POLICIES: Readonly<Partial<Record<Configurable, TargetPolicy>>> = {
-  // COM-BE-19 — student lifecycle & enquiries (existing recipients only; unassigned website fallback is COM-BE-28)
+  // COM-BE-19 / COM-BE-28 — student lifecycle & enquiry notifications
   'enquiry.created': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'enquiry.assigned': { enabled: true, recipients: ['member'], channels: ['in_app'] },
   'student.admission_confirmed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'student.batch_assignment_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   // COM-BE-20 — fee transactions (reminders stay opt-in until reminder rollout task)

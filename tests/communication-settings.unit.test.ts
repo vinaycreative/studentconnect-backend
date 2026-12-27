@@ -87,9 +87,9 @@ describe('COM-BE-04 policy validation', () => {
 });
 
 describe('COM-BE-27 default policy registry', () => {
-  it('enables all implemented COM-BE-19..22 in-app events without enabling external channels or reminders', () => {
+  it('enables all implemented COM-BE-19..22 and COM-BE-28 in-app events without enabling external channels or reminders', () => {
     const expected = [
-      'enquiry.created', 'student.admission_confirmed', 'student.batch_assignment_changed',
+      'enquiry.created', 'enquiry.assigned', 'student.admission_confirmed', 'student.batch_assignment_changed',
       'fees.payment_confirmed', 'fees.receipt_available', 'fees.adjustment_applied', 'fees.refund_processed',
       'attendance.absence_finalized', 'attendance.corrected',
       'academic.lecture_rescheduled', 'academic.lecture_cancelled', 'academic.holiday_changed',

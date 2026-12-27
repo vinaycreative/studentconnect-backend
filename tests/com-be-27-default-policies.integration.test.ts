@@ -200,7 +200,7 @@ describeLive('COM-BE-27 default notification policies & effective settings', () 
       platformActorId = (await db.from('platform_auth').insert({
         email: `combe27-admin-${randomUUID()}@example.test`,
         password_hash: await argon2.hash('Admin-password-123!'),
-        full_name: 'COM-BE-27 Test Admin',
+        first_name: 'COM-BE-27 Test Admin',
         status: 'active',
       }).select('id').single().throwOnError()).data.id;
     }
