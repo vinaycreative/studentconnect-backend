@@ -51,6 +51,8 @@ Milestone 06 — COM-BE-25 final backend integration verification is in progress
 
 COM-BE-25 audit is complete on `feat/com-be-25-communication-integration-verification`, based on `features/notification-module`, with verdict NOT READY. No existing development database reset, hosted database operation, provider send, or live payment was performed. The audit matrix, API handoff and production activation checklist are synchronized. Full regression tests and incomplete M06 task gates remain to resolve.
 
+Local paid-tier testing now has a reusable `npm run local:activate-test-subscription -- <institute-uuid>` helper. The requested institute has an active monthly local test plan with 27 enabled features, including all 13 active communication features; the payment reference is synthetic and no provider or payment service was called. See `LOCAL_DEVELOPMENT.md`.
+
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.

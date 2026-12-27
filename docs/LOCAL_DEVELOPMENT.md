@@ -30,6 +30,14 @@ The fixtures are API-created for institute registration/activation/setup; platfo
 
 Seed reruns smoke-test all four accounts, including platform MFA, institute status, effective subscription status and academic entitlement visibility. Run again after integration tests to confirm manual fixtures remain usable.
 
+For a local institute that needs paid-tier entitlements without a real payment, run:
+
+```sh
+npm run local:activate-test-subscription -- <institute-uuid>
+```
+
+`scripts/activate-local-test-subscription.mjs` is guarded by `scripts/local-env.mjs` and only uses the loopback Supabase instance reported by `supabase status`; it refuses extra arguments, inactive institutes/owners, and replacing an effective subscription. It creates or reuses a clearly named monthly local test plan, enables active features with a `1000` limit for numeric features, and activates it through the existing service subscription RPC with an explicit `LOCAL-TEST-NO-CHARGE-*` reference. The displayed INR 100 plan price is synthetic; this script does not contact Razorpay or any payment/provider service and does not represent real payment evidence. It is safe to rerun for an already active matching test plan.
+
 The local catalog regression checks (FK indexes, RLS, function search paths, RPC/table grants and guarded future-module fallbacks) run with:
 
 ```sh
