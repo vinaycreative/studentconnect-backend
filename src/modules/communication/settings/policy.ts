@@ -18,7 +18,9 @@ export function eventCategory(key: Configurable): Category {
 
 const audiences: Record<Category, Recipient[]> = {
   enquiry: ['member'], website: ['member'], communication: ['member'],
-  announcement: ['student', 'member'], academic: ['student', 'member'], exam: ['student', 'member'],
+  announcement: ['student', 'member'],
+  academic: ['student', 'member', 'guardian'],
+  exam: ['student', 'member', 'guardian'],
   student: ['student', 'member', 'guardian'], fees: ['student', 'member', 'guardian'],
   attendance: ['student', 'member', 'guardian'],
 };
@@ -83,9 +85,34 @@ export const eventPatch = z.strictObject({ expected_version: version, events: ev
 export const reminderPut = z.strictObject({ expected_version: version, reminders });
 
 /**
+ * Approved business-event recipient intent matrix (COM-BE-29).
+ * Separate from active default in-app channels so guardian intent never
+ * implicitly activates paid external channels or creates guardian accounts.
+ */
+export const DEFAULT_EVENT_RECIPIENT_INTENT = {
+  'student.admission_confirmed': { student: true, guardian: true, faculty: false },
+  'student.batch_assignment_changed': { student: true, guardian: false, faculty: false },
+  'fees.installment_reminder_due': { student: true, guardian: true, faculty: false },
+  'fees.payment_confirmed': { student: true, guardian: true, faculty: false },
+  'attendance.absence_finalized': { student: true, guardian: true, faculty: false },
+  'academic.holiday_changed': { student: true, guardian: true, faculty: true },
+  'academic.lecture_rescheduled': { student: true, guardian: false, faculty: true },
+  'academic.lecture_cancelled': { student: true, guardian: false, faculty: true },
+  'academic.material_published': { student: true, guardian: false, faculty: false },
+  'academic.assignment_published': { student: true, guardian: false, faculty: false },
+  'academic.assignment_deadline_changed': { student: true, guardian: false, faculty: false },
+  'academic.assignment_evaluated': { student: true, guardian: false, faculty: false },
+  'exam.scheduled': { student: true, guardian: true, faculty: false },
+  'exam.approaching': { student: true, guardian: true, faculty: false },
+  'exam.results_published': { student: true, guardian: true, faculty: false },
+} as const satisfies Partial<Record<Configurable, { student: boolean; guardian: boolean; faculty: boolean }>>;
+
+export type EventRecipientIntentKey = keyof typeof DEFAULT_EVENT_RECIPIENT_INTENT;
+
+/**
  * Supported in-app system event defaults shared with SQL handlers
- * (COM-BE-27). External paid channels are never enabled by default,
- * and incomplete/unimplemented events are intentionally excluded.
+ * (COM-BE-27 / COM-BE-28 / COM-BE-29). External paid channels are never
+ * enabled by default, and incomplete/unimplemented events are excluded.
  */
 export const DEFAULT_EVENT_POLICIES: Readonly<Partial<Record<Configurable, TargetPolicy>>> = {
   // COM-BE-19 / COM-BE-28 — student lifecycle & enquiry notifications
@@ -98,12 +125,12 @@ export const DEFAULT_EVENT_POLICIES: Readonly<Partial<Record<Configurable, Targe
   'fees.receipt_available': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'fees.adjustment_applied': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'fees.refund_processed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
-  // COM-BE-21 — academic, attendance & examinations (exam reminders stay opt-in until reminder rollout task)
+  // COM-BE-21 / COM-BE-29 — academic, attendance & examinations (faculty in-app for lectures & holidays)
   'attendance.absence_finalized': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'attendance.corrected': { enabled: true, recipients: ['student'], channels: ['in_app'] },
-  'academic.lecture_rescheduled': { enabled: true, recipients: ['student'], channels: ['in_app'] },
-  'academic.lecture_cancelled': { enabled: true, recipients: ['student'], channels: ['in_app'] },
-  'academic.holiday_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'academic.lecture_rescheduled': { enabled: true, recipients: ['student', 'member'], channels: ['in_app'] },
+  'academic.lecture_cancelled': { enabled: true, recipients: ['student', 'member'], channels: ['in_app'] },
+  'academic.holiday_changed': { enabled: true, recipients: ['student', 'member'], channels: ['in_app'] },
   'academic.material_published': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'academic.assignment_published': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'academic.assignment_deadline_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_EVENT_POLICIES,
+  DEFAULT_EVENT_RECIPIENT_INTENT,
   configurableEvents,
   defaultPolicy,
   defaultStoredPolicy,
   eventCategory,
   mergePolicy,
+  permits,
   resolveEffectivePolicy,
   settingsPatch,
 } from '../src/modules/communication/settings/policy.js';
@@ -104,6 +106,27 @@ describe('COM-BE-27 default policy registry', () => {
       expect(base.events[key]?.enabled).toBe(true);
       expect(base.events[key]?.channels).toEqual(['in_app']);
     }
+    // COM-BE-29: faculty in-app defaults for lectures & holidays; guardian allowed on academic & exam only with external channel.
+    expect(base.events['academic.lecture_rescheduled']?.recipients).toEqual(['student', 'member']);
+    expect(base.events['academic.lecture_cancelled']?.recipients).toEqual(['student', 'member']);
+    expect(base.events['academic.holiday_changed']?.recipients).toEqual(['student', 'member']);
+    expect(permits('academic', 'guardian')).toBe(true);
+    expect(permits('exam', 'guardian')).toBe(true);
+    expect(permits('announcement', 'guardian')).toBe(false);
+    expect(settingsPatch.safeParse({ expected_version: 0, events: { 'academic.holiday_changed': { enabled: true, recipients: ['guardian'], channels: ['sms'] } } }).success).toBe(true);
+    expect(settingsPatch.safeParse({ expected_version: 0, events: { 'exam.results_published': { enabled: true, recipients: ['guardian'], channels: ['whatsapp'] } } }).success).toBe(true);
+    expect(settingsPatch.safeParse({ expected_version: 0, events: { 'academic.holiday_changed': { enabled: true, recipients: ['guardian'], channels: ['in_app'] } } }).success).toBe(false);
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['student.admission_confirmed']).toEqual({ student: true, guardian: true, faculty: false });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['fees.installment_reminder_due']).toEqual({ student: true, guardian: true, faculty: false });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['fees.payment_confirmed']).toEqual({ student: true, guardian: true, faculty: false });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['attendance.absence_finalized']).toEqual({ student: true, guardian: true, faculty: false });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['academic.holiday_changed']).toEqual({ student: true, guardian: true, faculty: true });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['academic.lecture_rescheduled']).toEqual({ student: true, guardian: false, faculty: true });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['academic.lecture_cancelled']).toEqual({ student: true, guardian: false, faculty: true });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['academic.assignment_published']).toEqual({ student: true, guardian: false, faculty: false });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['exam.scheduled']).toEqual({ student: true, guardian: true, faculty: false });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['exam.approaching']).toEqual({ student: true, guardian: true, faculty: false });
+    expect(DEFAULT_EVENT_RECIPIENT_INTENT['exam.results_published']).toEqual({ student: true, guardian: true, faculty: false });
   });
 });
 

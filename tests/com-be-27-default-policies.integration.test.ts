@@ -137,7 +137,7 @@ describeLive('COM-BE-27 default notification policies & effective settings', () 
     expect(res.body.data.events['enquiry.created']).toEqual({ enabled: true, recipients: ['member'], channels: ['in_app'] });
     expect(res.body.data.events['fees.payment_confirmed']).toEqual({ enabled: true, recipients: ['student'], channels: ['in_app'] });
     expect(res.body.data.events['attendance.absence_finalized']).toEqual({ enabled: true, recipients: ['student'], channels: ['in_app'] });
-    expect(res.body.data.events['academic.holiday_changed']).toEqual({ enabled: true, recipients: ['student'], channels: ['in_app'] });
+    expect(res.body.data.events['academic.holiday_changed']).toEqual({ enabled: true, recipients: ['student', 'member'], channels: ['in_app'] });
     expect(res.body.data.events['website.publication_changed']).toEqual({ enabled: true, recipients: ['member'], channels: ['in_app'] });
     expect(res.body.data.events['communication.purchase_confirmed']).toEqual({ enabled: true, recipients: ['member'], channels: ['in_app'] });
     expect(res.body.data.reminders).toEqual({});
