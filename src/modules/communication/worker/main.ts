@@ -18,6 +18,8 @@ import { registerFeeInstallmentReminderHandlers } from '../reminders/fee-install
 import { registerFeeCommunicationHandlers } from '../notifications/fee-communication.handler.js';
 import { registerAcademicCommunicationHandlers } from '../notifications/academic-communication.handler.js';
 import { registerExamScheduleReminderHandler } from '../reminders/exam-schedule-reminders.js';
+import { registerEnquiryFollowupReminderHandler } from '../reminders/enquiry-followup-reminders.js';
+import { registerAssignmentDeadlineReminderHandler } from '../reminders/assignment-deadline-reminders.js';
 import { registerOwnerOperationalNotificationHandlers } from '../notifications/owner-operational.handler.js';
 
 const registry = new CommunicationHandlerRegistry();
@@ -34,6 +36,8 @@ const worker = new CommunicationWorker(communicationWorkerConfig, workerReposito
 const reminderRegistry = new ReminderHandlerRegistry();
 registerFeeInstallmentReminderHandlers(reminderRegistry);
 registerExamScheduleReminderHandler(reminderRegistry);
+registerEnquiryFollowupReminderHandler(reminderRegistry);
+registerAssignmentDeadlineReminderHandler(reminderRegistry);
 const scheduler = new CommunicationScheduler(communicationSchedulerConfig, reminderRegistry);
 const deliveryWorker = new DeliveryWorker(deliveryWorkerConfig);
 

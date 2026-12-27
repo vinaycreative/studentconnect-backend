@@ -7,6 +7,10 @@ const assignedPayload = z.object({
   source: z.enum(['api', 'system']),
   revision: z.number().int().min(0).max(2_147_483_647),
 }).strict();
+const followUpDuePayload = z.object({
+  source: z.literal('system'),
+  revision: z.number().int().positive().max(2_147_483_647),
+}).strict();
 
 /** Register policy-gated in-app consumers for the lifecycle and enquiry events. */
 export function registerStudentLifecycleHandlers(registry: CommunicationHandlerRegistry): void {
@@ -31,4 +35,5 @@ export function registerStudentLifecycleHandlers(registry: CommunicationHandlerR
     registry.register(eventType, 1, lifecyclePayload, execute);
   }
   registry.register('enquiry.assigned', 1, assignedPayload, execute);
+  registry.register('enquiry.follow_up_due', 1, followUpDuePayload, execute);
 }

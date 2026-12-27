@@ -161,13 +161,14 @@ export function defaultStoredPolicy(settings: unknown): Policy {
 }
 
 /**
- * Approved default reminder schedules (COM-BE-30 / DEC-2026-062).
- * Only fee and examination reminders are enabled here; enquiry_follow_up,
- * assignment_deadline, and subscription_expiry remain for subsequent tasks.
+ * Approved default reminder schedules (COM-BE-30 / COM-BE-31 / DEC-2026-062).
+ * subscription_expiry remains for subsequent tasks.
  */
 export const DEFAULT_REMINDER_POLICIES: Readonly<z.infer<typeof reminders>> = {
+  enquiry_follow_up: { enabled: true, recipients: ['member'], channels: ['in_app'], at_due: true },
   fee_upcoming: { enabled: true, recipients: ['student'], channels: ['in_app'], days_before: [3, 0] },
   fee_overdue: { enabled: true, recipients: ['student'], channels: ['in_app'], days_after: [3, 6, 9, 12, 15] },
+  assignment_deadline: { enabled: true, recipients: ['student'], channels: ['in_app'], hours_before: [24] },
   exam_schedule: { enabled: true, recipients: ['student'], channels: ['in_app'], hours_before: 24 },
 };
 

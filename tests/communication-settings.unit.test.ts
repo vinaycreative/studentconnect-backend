@@ -63,12 +63,18 @@ describe('COM-BE-04 policy validation', () => {
     // Unsupported/incomplete events remain disabled by default.
     expect(policyRestriction({ ...input, purpose: { event: 'student.enrollment_created' } }, base, prefs)).toBe('POLICY_DISABLED');
     expect(policyRestriction({ ...input, purpose: { event: 'enquiry.follow_up_due' } }, base, prefs)).toBe('POLICY_DISABLED');
-    // COM-BE-30: fee and exam reminders are enabled by default; other reminders remain disabled.
+    // COM-BE-30 / COM-BE-31: fee, exam, enquiry follow-up, and assignment reminders are enabled by default.
     expect(policyRestriction({ ...input, purpose: { reminder: 'fee_upcoming' } }, base, prefs)).toBeNull();
     expect(policyRestriction({ ...input, purpose: { reminder: 'fee_overdue' } }, base, prefs)).toBeNull();
     expect(policyRestriction({ ...input, purpose: { reminder: 'exam_schedule' } }, base, prefs)).toBeNull();
-    expect(policyRestriction({ ...input, purpose: { reminder: 'enquiry_follow_up' } }, base, prefs)).toBe('POLICY_DISABLED');
-    expect(policyRestriction({ ...input, purpose: { reminder: 'assignment_deadline' } }, base, prefs)).toBe('POLICY_DISABLED');
+    expect(policyRestriction({ ...input, purpose: { reminder: 'assignment_deadline' } }, base, prefs)).toBeNull();
+    expect(policyRestriction({ ...input, recipient_type: 'member', purpose: { reminder: 'enquiry_follow_up' } }, base, prefs)).toBeNull();
+    const disabledFollowup = resolveEffectivePolicy(mergePolicy(storedBase, settingsPatch.parse({
+      expected_version: 0,
+      reminders: { enquiry_follow_up: { ...rule, enabled: false, recipients: ['member'], at_due: true } },
+    }), true));
+    expect(policyRestriction({ ...input, recipient_type: 'member', purpose: { reminder: 'enquiry_follow_up' } }, disabledFollowup, prefs)).toBe('POLICY_DISABLED');
+    expect(policyRestriction({ ...input, purpose: { reminder: 'assignment_deadline' } }, disabledFollowup, prefs)).toBeNull();
     const disabledFeeReminder = resolveEffectivePolicy(mergePolicy(storedBase, settingsPatch.parse({
       expected_version: 0,
       reminders: { fee_upcoming: { ...rule, enabled: false, days_before: [3, 0] } },
