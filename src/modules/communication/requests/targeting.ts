@@ -199,7 +199,8 @@ async function validateTargets(
         .select('id,branch_id,status').eq('institute_id', actor.instituteId).eq('id', t.enquiry_id!).maybeSingle();
       if (error) throw dbError();
       if (!enq) throw new AppError(400, 'INVALID_TARGET', 'Target enquiry is unavailable');
-      if (!hasAllBranches(actor) && (!enq.branch_id || !branchSet.has(enq.branch_id))) {
+      // Align with private.can_access_student_enquiry: enquiries without a branch are accessible to enquiry-authorized staff.
+      if (!hasAllBranches(actor) && enq.branch_id !== null && !branchSet.has(enq.branch_id)) {
         throw new AppError(403, 'BRANCH_ACCESS_DENIED', 'Unauthorized enquiry target');
       }
     }

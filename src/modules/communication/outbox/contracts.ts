@@ -8,6 +8,7 @@ export const OUTBOX_EVENT_TYPES = [
   'announcement.published',
   'communication.request_submitted',
   'enquiry.created',
+  'enquiry.assigned',
   'enquiry.follow_up_due',
   'student.admission_confirmed',
   'student.enrollment_created',
@@ -83,6 +84,7 @@ export type OutboxEvent = z.infer<typeof outboxEventSchema>;
  */
 export const studentLifecycleEventSchemas = {
   'enquiry.created': z.object({ source: z.enum(['api', 'website', 'system']) }).strict(),
+  'enquiry.assigned': z.object({ source: z.enum(['api', 'system']), revision: z.number().int().min(0).max(2_147_483_647) }).strict(),
   'enquiry.follow_up_due': z.object({ revision: z.number().int().positive(), source: z.literal('system') }).strict(),
   'student.admission_confirmed': z.object({ source: z.enum(['api', 'system']) }).strict(),
   'student.enrollment_created': z.object({ source: z.enum(['api', 'system']) }).strict(),
