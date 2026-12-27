@@ -1,7 +1,7 @@
 import { adminDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import { contacts } from '../settings/consent.service.js';
-import { policyRestriction, quietUntil } from '../settings/eligibility.service.js';
+import { policyRestriction } from '../settings/eligibility.service.js';
 import type { Channel, Recipient } from '../settings/policy.js';
 import { loadSettings, readPreferences } from '../settings/settings.service.js';
 import { deduplicateTargets, type AnnouncementTargetInput } from './contracts.js';
@@ -409,10 +409,8 @@ export async function resolveAudience(input: {
     if (restricted) return { status: 'suppressed', reason: restricted };
 
     if (via === 'in_app') {
-      const next = quietUntil(now, settings.timezone, settings.policy.quiet_hours);
-      return next
-        ? { status: 'deferred', reason: 'QUIET_HOURS', next_eligible_at: next }
-        : { status: 'eligible', reason: 'ELIGIBLE' };
+      // Quiet hours apply to external communication only, never in-app notifications (COM-BE-27).
+      return { status: 'eligible', reason: 'ELIGIBLE' };
     }
 
     const contact = targetContact ?? contacts(

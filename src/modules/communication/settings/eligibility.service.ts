@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { contacts, latestDecision, loadRecipient } from './consent.service.js';
-import { channel, category, configurableEvents, eventCategory, permits, recipient, reminder, reminderCategory,
+import { DEFAULT_EVENT_POLICIES, channel, category, configurableEvents, eventCategory, permits, recipient, reminder, reminderCategory,
   type Policy, type Preferences } from './policy.js';
 import { loadSettings, readPreferences, type Subject } from './settings.service.js';
 
@@ -40,10 +40,10 @@ export function policyRestriction(input: EligibilityInput, policy: Policy, prefs
   const { purpose, recipient_type: kind, channel: via } = input;
   const group = 'event' in purpose ? eventCategory(purpose.event)
     : 'reminder' in purpose ? reminderCategory(purpose.reminder) : purpose.category;
-  const rules = 'event' in purpose ? policy.events[purpose.event]
+  const rules = 'event' in purpose ? (policy.events[purpose.event] ?? DEFAULT_EVENT_POLICIES[purpose.event])
     : 'reminder' in purpose ? policy.reminders[purpose.reminder] : undefined;
-  if (!policy.channels[via]) return 'CHANNEL_DISABLED';
-  if (!policy.categories[group]) return 'CATEGORY_DISABLED';
+  if (policy.channels[via] === false || (policy.channels[via] === undefined && via !== 'in_app')) return 'CHANNEL_DISABLED';
+  if (policy.categories[group] === false) return 'CATEGORY_DISABLED';
   if (!('category' in purpose) && !rules?.enabled) return 'POLICY_DISABLED';
   if (!permits(group, kind) || (rules && (!rules.channels.includes(via) || !rules.recipients.includes(kind)))) return 'TARGET_DISABLED';
   if (kind === 'guardian' && (!policy.guardians.enabled || via === 'in_app')) return 'GUARDIAN_DISABLED';
@@ -61,7 +61,7 @@ export async function evaluateCommunicationEligibility(value: EligibilityInput, 
   if (settings?.status !== 'active' || profile?.status !== 'active' || (via === 'in_app' && !profile.auth_id)) {
     return { status: 'invalid', reason: 'RECIPIENT_UNAVAILABLE' };
   }
-  const { policy, timezone } = settings;
+  const { policy } = settings;
   const reason = policyRestriction(input, policy, readPreferences(profile.notification_preferences));
   if (reason) return { status: 'suppressed', reason };
   if (via !== 'in_app') {
@@ -79,7 +79,7 @@ export async function evaluateCommunicationEligibility(value: EligibilityInput, 
     if (state !== 'consent') return { status: 'suppressed', reason: 'CONSENT_MISSING' };
     return { status: 'suppressed', reason: 'EXTERNAL_POLICY_PENDING' };
   }
-  const next = quietUntil(now, timezone, policy.quiet_hours);
-  return next ? { status: 'deferred', reason: 'QUIET_HOURS', next_eligible_at: next }
-    : { status: 'eligible', reason: 'ELIGIBLE' };
+  // Quiet hours apply to external communication only, never in-app notifications (COM-BE-27).
+  void now;
+  return { status: 'eligible', reason: 'ELIGIBLE' };
 }

@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { adminDb, type DbClient } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import {
-  channel, defaultPolicy, mergePolicy, policySchema, preferencesSchema, type preferencesPatch, type settingsPatch,
+  channel, defaultStoredPolicy, mergePolicy, policySchema, preferencesSchema, resolveEffectivePolicy,
+  type preferencesPatch, type settingsPatch,
 } from './policy.js';
 
 export const databaseError = () => new AppError(500, 'COMMUNICATION_DATABASE_ERROR', 'Unable to access communication policy');
@@ -18,35 +19,48 @@ export async function loadSettings(instituteId: string, db: DbClient = adminDb()
   if (!institute.data) return null;
   const row = settings.data;
   const base = { timezone: institute.data.timezone, status: institute.data.status };
-  if (!row) return { ...base, policy: defaultPolicy(institute.data.settings), version: 0, updated_at: null, updated_by_member_id: null };
+  if (!row) {
+    const storedPolicy = defaultStoredPolicy(institute.data.settings);
+    return { ...base, policy: resolveEffectivePolicy(storedPolicy), storedPolicy, version: 0, updated_at: null, updated_by_member_id: null };
+  }
   const { version, updated_at, updated_by_member_id, ...value } = row;
   const parsed = policySchema.safeParse(value);
   if (!parsed.success) throw databaseError();
-  return { ...base, policy: parsed.data, version, updated_at, updated_by_member_id };
+  return { ...base, policy: resolveEffectivePolicy(parsed.data), storedPolicy: parsed.data, version, updated_at, updated_by_member_id };
 }
 
 export async function manageSettings(db: DbClient, instituteId: string, memberId: string,
   changes?: z.infer<typeof settingsPatch>, replaceReminders = false) {
   const current = await loadSettings(instituteId, db);
   if (!current || current.status !== 'active') throw new AppError(403, 'INSTITUTE_UNAVAILABLE', 'Active institute required');
-  const { timezone, version, policy, updated_at, updated_by_member_id } = current;
+  const { timezone, version, policy, storedPolicy, updated_at, updated_by_member_id } = current;
   if (!changes) return { ...policy, timezone, version, updated_at, updated_by_member_id };
   if (changes.expected_version !== version) throw conflict();
-  const values = { ...mergePolicy(policy, changes, replaceReminders), updated_by_member_id: memberId, version: version + 1 };
+  // Merge against persisted overrides only so untouched default event policies are never frozen into DB rows.
+  const values = { ...mergePolicy(storedPolicy, changes, replaceReminders), updated_by_member_id: memberId, version: version + 1 };
   const table = adminDb().from('communication_settings');
   const write = version === 0 ? table.insert({ ...values, institute_id: instituteId })
     : table.update(values).eq('institute_id', instituteId).eq('version', version);
   const { data, error } = await write.select(columns).maybeSingle();
   if (error?.code === '23505' || (!error && !data)) throw conflict();
   if (error || !data) throw databaseError();
-  return { ...data, timezone };
+  const { version: nextVersion, updated_at: nextUpdatedAt, updated_by_member_id: nextUpdatedBy, ...rawPolicy } = data;
+  const parsed = policySchema.safeParse(rawPolicy);
+  if (!parsed.success) throw databaseError();
+  return {
+    ...resolveEffectivePolicy(parsed.data),
+    version: nextVersion,
+    updated_at: nextUpdatedAt,
+    updated_by_member_id: nextUpdatedBy,
+    timezone,
+  };
 }
 
 export type Subject = { instituteId: string; id: string; kind: 'student' | 'member' };
 const tableFor = (subject: Subject) => subject.kind === 'member' ? 'institute_members' : 'students';
 const legacyObject = z.record(z.string(), z.json());
 export function readPreferences(raw: unknown) {
-  const legacy = legacyObject.parse(raw);
+  const legacy = legacyObject.parse(raw ?? {});
   const defaults = Object.fromEntries(channel.options.flatMap(key => {
     const flag = legacy[`${key}_enabled`] ?? legacy[key];
     return typeof flag === 'boolean' ? [[key, flag]] : [];

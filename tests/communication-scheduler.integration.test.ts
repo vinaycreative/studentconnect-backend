@@ -172,7 +172,7 @@ describeLive('COM-BE-10 scheduled communication & reminders', () => {
       .set(a.headers).send({ scheduled_at: new Date(Date.now() + 1_800_000).toISOString(), expected_schedule_revision: 1 }).expect(200)).body.data;
     expect(resched.schedule_revision).toBe(2);
 
-    // 3. Quiet-hours deferral -> turn quiet hours ON covering current UTC minute -> scheduler defers instead of failing!
+    // 3. In-app scheduled requests are NOT deferred by quiet hours (COM-BE-27).
     const currentSettings = (await request(app).get(`${a.base}/communication/settings`).set(a.headers).expect(200)).body.data;
     await request(app).patch(`${a.base}/communication/settings`).set(a.headers).send({
       expected_version: currentSettings.version,
@@ -181,23 +181,15 @@ describeLive('COM-BE-10 scheduled communication & reminders', () => {
 
     await db.from('communication_requests').update({ scheduled_at: new Date(Date.now() - 30_000).toISOString() })
       .eq('id', reqSched.request_id).throwOnError();
-    const deferredTick = await sched1.runTick();
-    expect(deferredTick.requestsDeferred).toBe(1);
-    const afterDefer = (await request(app).get(`${a.base}/communication/requests/${reqSched.request_id}`).set(a.headers).expect(200)).body.data;
-    expect(afterDefer.status).toBe('scheduled');
-    expect(afterDefer.deferred_until).toBeTruthy();
-
-    // Turn quiet hours OFF and clear deferred_until to simulate next eligible window -> executes and notifies student!
+    const execTick = await sched1.runTick();
+    expect(execTick.requestsDeferred).toBe(0);
+    expect(execTick.requestsQueued).toBe(1);
+    await drainOutbox(a.instituteId);
+    expect((await db.from('institute_notifications').select('id').eq('communication_request_id', reqSched.request_id)).data).toHaveLength(1);
     await request(app).patch(`${a.base}/communication/settings`).set(a.headers).send({
       expected_version: currentSettings.version + 1,
       quiet_hours: { enabled: false },
     }).expect(200);
-    await db.from('communication_requests').update({ deferred_until: new Date(Date.now() - 5_000).toISOString() })
-      .eq('id', reqSched.request_id).throwOnError();
-    const execTick = await sched1.runTick();
-    expect(execTick.requestsQueued).toBe(1);
-    await drainOutbox(a.instituteId);
-    expect((await db.from('institute_notifications').select('id').eq('communication_request_id', reqSched.request_id)).data).toHaveLength(1);
 
     // 4. Scheduled bulk communication cancelled before due time -> zero notifications!
     const cancelSched = (await request(app).post(`${a.base}/communication/requests`).set(a.headers).send({

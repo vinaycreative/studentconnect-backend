@@ -13,17 +13,17 @@ All settings, event policy, reminder policy, member preference and staff consent
 
 Returns the effective policy for the institute. Institutes without a persisted `communication_settings` row return deterministic defaults with `version: 0`, `updated_at: null`, and `updated_by_member_id: null`.
 
-Default policy:
+Default policy (effective settings returned dynamically when no row or key is stored; missing settings never require backfill):
 - `channels`: `{ "in_app": true, "email": legacy ?? false, "sms": legacy ?? false, "whatsapp": legacy ?? false }` (reads optional legacy flags from `institutes.settings.communication`).
 - `categories`: all 9 approved categories enabled (`announcement`, `enquiry`, `student`, `fees`, `attendance`, `academic`, `exam`, `website`, `communication`).
-- `events`: `{}`.
-- `reminders`: `{}`.
+- `events`: all 23 currently implemented COM-BE-19 through COM-BE-22 in-app events enabled with `channels: ["in_app"]` only (`enquiry.created`, `student.admission_confirmed`, `student.batch_assignment_changed`, `fees.payment_confirmed`, `fees.receipt_available`, `fees.adjustment_applied`, `fees.refund_processed`, `attendance.absence_finalized`, `attendance.corrected`, `academic.lecture_rescheduled`, `academic.lecture_cancelled`, `academic.holiday_changed`, `academic.material_published`, `academic.assignment_published`, `academic.assignment_deadline_changed`, `academic.assignment_evaluated`, `exam.scheduled`, `exam.schedule_changed`, `exam.cancelled`, `exam.results_published`, `exam.results_corrected`, `website.publication_changed`, `communication.purchase_confirmed`). Unknown, unimplemented, and reminder events remain disabled unless explicitly configured.
+- `reminders`: `{}` (approved default schedules documented in `DEC-2026-062` for subsequent reminder rollout tasks).
 - `guardians`: `{ "enabled": false, "targeting": "primary" }`.
-- `quiet_hours`: `{ "enabled": true, "start": "21:00", "end": "08:00" }` (evaluated in `institutes.timezone`).
+- `quiet_hours`: `{ "enabled": true, "start": "21:00", "end": "08:00" }` (evaluated in `institutes.timezone`; applies to external communication only, never in-app notifications).
 
 ### `PATCH /v1/institutes/:instituteId/communication/settings`
 
-Applies a partial update with optimistic concurrency (`expected_version`). Merges unrelated sections and nested keys without resetting untouched settings.
+Applies a partial update with optimistic concurrency (`expected_version`). Merges unrelated sections and nested keys against **stored overrides only** (so untouched default event policies are never frozen into `communication_settings.events`) and returns the resolved **effective** configuration matching `GET`.
 
 Request body fields (strict object; at least one section besides `expected_version` is required):
 - `expected_version` (integer `0..2147483646`, required)
@@ -138,3 +138,5 @@ Requires `communication.consent.manage` and branch access (owner, `all` branch a
 - `{ status: 'suppressed', reason: 'CHANNEL_DISABLED' | 'CATEGORY_DISABLED' | 'POLICY_DISABLED' | 'TARGET_DISABLED' | 'PREFERENCE_DISABLED' | 'GUARDIAN_DISABLED' | 'CONSENT_MISSING' | 'CONSENT_REVOKED' | 'OPTED_OUT' | 'EXTERNAL_POLICY_PENDING' }`
 
 External channels intentionally fail closed with `EXTERNAL_POLICY_PENDING` after consent verification until regulatory, provider and billing policies are finalized.
+
+Since COM-BE-27, `in_app` evaluations return `{ status: 'eligible', reason: 'ELIGIBLE' }` regardless of quiet hours. Quiet hours apply exclusively to external channels (SMS, WhatsApp, Email).

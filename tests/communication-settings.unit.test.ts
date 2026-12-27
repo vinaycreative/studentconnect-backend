@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { defaultPolicy, eventCategory, configurableEvents, mergePolicy, settingsPatch } from '../src/modules/communication/settings/policy.js';
+import {
+  DEFAULT_EVENT_POLICIES,
+  configurableEvents,
+  defaultPolicy,
+  defaultStoredPolicy,
+  eventCategory,
+  mergePolicy,
+  resolveEffectivePolicy,
+  settingsPatch,
+} from '../src/modules/communication/settings/policy.js';
 import { policyRestriction, quietUntil } from '../src/modules/communication/settings/eligibility.service.js';
 import { readPreferences } from '../src/modules/communication/settings/settings.service.js';
 import { staffDecision } from '../src/modules/communication/settings/consent.service.js';
 
 const base = defaultPolicy({});
+const storedBase = defaultStoredPolicy({});
 const rule = { enabled: true, recipients: ['student'], channels: ['in_app'] };
 const input = { institute_id: 'a', recipient_id: 'b', recipient_type: 'student', channel: 'in_app',
   purpose: { event: 'fees.payment_confirmed' } } as const;
@@ -18,10 +28,13 @@ describe('COM-BE-04 policy validation', () => {
         exam_schedule: { ...rule, hours_before: 168 }, assignment_deadline: { ...rule, hours_before: [1] },
         enquiry_follow_up: { ...rule, at_due: true, recipients: ['member'] },
       } });
-    const saved = mergePolicy(base, changes, false);
+    const saved = mergePolicy(storedBase, changes, false);
     expect(saved.channels).toEqual({ sms: true, in_app: true, email: false, whatsapp: false });
     expect(mergePolicy(saved, { expected_version: 1, quiet_hours: { enabled: false } }, false).events).toEqual(saved.events);
     expect(() => mergePolicy(saved, { expected_version: 1, quiet_hours: { start: '08:00' } }, false)).toThrow();
+    // Unchanged default events are not persisted into stored overrides.
+    expect(Object.keys(saved.events)).toEqual(['fees.payment_confirmed']);
+    expect(resolveEffectivePolicy(saved).events['enquiry.created']).toEqual({ enabled: true, recipients: ['member'], channels: ['in_app'] });
   });
   it.each([
     { channels: { push: true } }, { channels: { email: 'yes' } }, { quiet_hours: { start: '24:00' } },
@@ -36,17 +49,61 @@ describe('COM-BE-04 policy validation', () => {
   ])('rejects invalid policy %j', invalid => {
     expect(settingsPatch.safeParse({ expected_version: 0, ...invalid }).success).toBe(false);
   });
-  it('checks channel, category, event, targeting and legacy opt-outs separately', () => {
-    const enabled = mergePolicy(base, settingsPatch.parse({ expected_version: 0, events: { 'fees.payment_confirmed': rule } }), false);
+  it('enables supported in-app defaults and respects explicit disables across policy layers', () => {
     const prefs = readPreferences({});
-    expect(policyRestriction(input, base, prefs)).toBe('POLICY_DISABLED');
-    expect(policyRestriction(input, enabled, prefs)).toBeNull();
-    expect(policyRestriction({ ...input, channel: 'sms' }, enabled, prefs)).toBe('CHANNEL_DISABLED');
-    expect(policyRestriction({ ...input, recipient_type: 'member' }, enabled, prefs)).toBe('TARGET_DISABLED');
-    expect(policyRestriction(input, enabled, readPreferences({ in_app_enabled: false }))).toBe('PREFERENCE_DISABLED');
-    enabled.categories.fees = false;
-    expect(policyRestriction(input, enabled, prefs)).toBe('CATEGORY_DISABLED');
+    // Supported in-app event works with missing stored overrides.
+    expect(policyRestriction(input, storedBase, prefs)).toBeNull();
+    expect(policyRestriction(input, base, prefs)).toBeNull();
+    // External channels stay disabled by default.
+    expect(base.channels).toEqual({ in_app: true, email: false, sms: false, whatsapp: false });
+    expect(Object.values(DEFAULT_EVENT_POLICIES).every(p => p?.enabled === true && p.channels.length === 1 && p.channels[0] === 'in_app')).toBe(true);
+    // Unsupported/incomplete events remain disabled by default.
+    expect(policyRestriction({ ...input, purpose: { event: 'student.enrollment_created' } }, base, prefs)).toBe('POLICY_DISABLED');
+    expect(policyRestriction({ ...input, purpose: { event: 'enquiry.follow_up_due' } }, base, prefs)).toBe('POLICY_DISABLED');
+    expect(policyRestriction({ ...input, purpose: { reminder: 'fee_upcoming' } }, base, prefs)).toBe('POLICY_DISABLED');
+    // Explicit overrides are respected and win over defaults.
+    const disabledEvent = resolveEffectivePolicy(mergePolicy(storedBase, settingsPatch.parse({
+      expected_version: 0,
+      events: { 'fees.payment_confirmed': { ...rule, enabled: false } },
+    }), false));
+    expect(policyRestriction(input, disabledEvent, prefs)).toBe('POLICY_DISABLED');
+    const reEnabled = resolveEffectivePolicy(mergePolicy(disabledEvent, settingsPatch.parse({
+      expected_version: 1,
+      events: { 'fees.payment_confirmed': rule },
+    }), false));
+    expect(policyRestriction(input, reEnabled, prefs)).toBeNull();
+    expect(policyRestriction({ ...input, channel: 'sms' }, reEnabled, prefs)).toBe('CHANNEL_DISABLED');
+    expect(policyRestriction({ ...input, recipient_type: 'member' }, reEnabled, prefs)).toBe('TARGET_DISABLED');
+    expect(policyRestriction(input, reEnabled, readPreferences({ in_app_enabled: false }))).toBe('PREFERENCE_DISABLED');
+    expect(policyRestriction(input, reEnabled, readPreferences({ in_app_enabled: false, communication_v1: { version: 1, updated_at: null, channels: { in_app: true }, categories: {} } }))).toBeNull();
+    expect(policyRestriction(input, reEnabled, readPreferences({ communication_v1: { version: 1, updated_at: null, channels: {}, categories: { fees: false } } }))).toBe('PREFERENCE_DISABLED');
+    expect(policyRestriction(input, reEnabled, readPreferences(null))).toBeNull();
+    const disabledCategory = { ...reEnabled, categories: { ...reEnabled.categories, fees: false } };
+    expect(policyRestriction(input, disabledCategory, prefs)).toBe('CATEGORY_DISABLED');
+    const disabledChannel = { ...reEnabled, channels: { ...reEnabled.channels, in_app: false } };
+    expect(policyRestriction(input, disabledChannel, prefs)).toBe('CHANNEL_DISABLED');
     expect(staffDecision.safeParse({ channel: 'email', category: 'fees', contact_ref: 'a'.repeat(64), action: 'consent' }).success).toBe(false);
+  });
+});
+
+describe('COM-BE-27 default policy registry', () => {
+  it('enables all implemented COM-BE-19..22 in-app events without enabling external channels or reminders', () => {
+    const expected = [
+      'enquiry.created', 'student.admission_confirmed', 'student.batch_assignment_changed',
+      'fees.payment_confirmed', 'fees.receipt_available', 'fees.adjustment_applied', 'fees.refund_processed',
+      'attendance.absence_finalized', 'attendance.corrected',
+      'academic.lecture_rescheduled', 'academic.lecture_cancelled', 'academic.holiday_changed',
+      'academic.material_published', 'academic.assignment_published', 'academic.assignment_deadline_changed', 'academic.assignment_evaluated',
+      'exam.scheduled', 'exam.schedule_changed', 'exam.cancelled', 'exam.results_published', 'exam.results_corrected',
+      'website.publication_changed', 'communication.purchase_confirmed',
+    ] as const;
+    expect(Object.keys(DEFAULT_EVENT_POLICIES).sort()).toEqual([...expected].sort());
+    expect(base.reminders).toEqual({});
+    expect(base.guardians).toEqual({ enabled: false, targeting: 'primary' });
+    for (const key of expected) {
+      expect(base.events[key]?.enabled).toBe(true);
+      expect(base.events[key]?.channels).toEqual(['in_app']);
+    }
   });
 });
 
