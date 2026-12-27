@@ -120,7 +120,7 @@ export const DEFAULT_EVENT_POLICIES: Readonly<Partial<Record<Configurable, Targe
   'enquiry.assigned': { enabled: true, recipients: ['member'], channels: ['in_app'] },
   'student.admission_confirmed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'student.batch_assignment_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
-  // COM-BE-20 — fee transactions (reminders stay opt-in until reminder rollout task)
+  // COM-BE-20 — fee transactions
   'fees.payment_confirmed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'fees.receipt_available': { enabled: true, recipients: ['student'], channels: ['in_app'] },
   'fees.adjustment_applied': { enabled: true, recipients: ['student'], channels: ['in_app'] },
@@ -160,6 +160,17 @@ export function defaultStoredPolicy(settings: unknown): Policy {
   });
 }
 
+/**
+ * Approved default reminder schedules (COM-BE-30 / DEC-2026-062).
+ * Only fee and examination reminders are enabled here; enquiry_follow_up,
+ * assignment_deadline, and subscription_expiry remain for subsequent tasks.
+ */
+export const DEFAULT_REMINDER_POLICIES: Readonly<z.infer<typeof reminders>> = {
+  fee_upcoming: { enabled: true, recipients: ['student'], channels: ['in_app'], days_before: [3, 0] },
+  fee_overdue: { enabled: true, recipients: ['student'], channels: ['in_app'], days_after: [3, 6, 9, 12, 15] },
+  exam_schedule: { enabled: true, recipients: ['student'], channels: ['in_app'], hours_before: 24 },
+};
+
 export function resolveEffectivePolicy(stored: Policy): Policy {
   return policySchema.parse({
     channels: {
@@ -170,7 +181,7 @@ export function resolveEffectivePolicy(stored: Policy): Policy {
     },
     categories: { ...defaultCategories(), ...stored.categories },
     events: { ...DEFAULT_EVENT_POLICIES, ...stored.events },
-    reminders: { ...stored.reminders },
+    reminders: { ...DEFAULT_REMINDER_POLICIES, ...stored.reminders },
     guardians: {
       enabled: stored.guardians.enabled ?? false,
       targeting: stored.guardians.targeting ?? 'primary',

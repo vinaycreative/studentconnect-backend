@@ -6,6 +6,7 @@ import {
   zonedCalendarDate,
 } from '../src/modules/communication/scheduler/reminder-engine.js';
 import { ReminderHandlerRegistry } from '../src/modules/communication/scheduler/reminder-registry.js';
+import { DEFAULT_REMINDER_POLICIES } from '../src/modules/communication/settings/policy.js';
 
 const INST = '11111111-1111-4111-8111-111111111111';
 const RES = '22222222-2222-4222-8222-222222222222';
@@ -131,5 +132,76 @@ describe('COM-BE-10 scheduler & reminder framework unit tests', () => {
     });
     expect(occurrences.map((occurrence) => occurrence.intervalKey)).toEqual(['before_24h']);
     expect(occurrences[0]?.scheduledFor.toISOString()).toBe('2026-04-02T10:00:00.000Z');
+  });
+
+  it('uses COM-BE-30 default fee and exam reminder schedules with bounded overdue offsets', () => {
+    const timezone = 'Asia/Kolkata';
+    const deadline = zonedCalendarDate({ year: 2026, month: 5, day: 10 }, timezone);
+    const now = zonedCalendarDate({ year: 2026, month: 5, day: 20 }, timezone);
+
+    const upcoming = calculateReminderOccurrences({
+      instituteId: INST,
+      category: 'fee_upcoming',
+      resourceType: 'fee_installment',
+      resourceId: RES,
+      deadline,
+      deadlineRevision: '10',
+      remindersPolicy: DEFAULT_REMINDER_POLICIES,
+      now,
+      timezone,
+      maxWindowMs: 120 * 24 * 3_600_000,
+    });
+    const overdue = calculateReminderOccurrences({
+      instituteId: INST,
+      category: 'fee_overdue',
+      resourceType: 'fee_installment',
+      resourceId: RES,
+      deadline,
+      deadlineRevision: '10',
+      remindersPolicy: DEFAULT_REMINDER_POLICIES,
+      now,
+      timezone,
+      maxWindowMs: 120 * 24 * 3_600_000,
+    });
+
+    expect(upcoming.map((o) => o.intervalKey)).toEqual(['before_3d', 'on_due_date']);
+    expect(overdue.map((o) => o.intervalKey)).toEqual(['after_3d', 'after_6d', 'after_9d', 'after_12d', 'after_15d']);
+    // Maximum 7 automatic reminders per installment under default schedules.
+    expect(upcoming.length + overdue.length).toBe(7);
+    // Unconfigured offsets and offsets past day 15 are never emitted.
+    expect(overdue.map((o) => o.intervalKey)).not.toContain('after_1d');
+    expect(overdue.map((o) => o.intervalKey)).not.toContain('after_18d');
+    // Default exam reminder is 24h before starts_at.
+    const examStart = new Date('2026-05-11T09:00:00Z');
+    const examOcc = calculateReminderOccurrences({
+      instituteId: INST,
+      category: 'exam_schedule',
+      resourceType: 'academic_exam',
+      resourceId: RES,
+      deadline: examStart,
+      deadlineRevision: 'rev1',
+      remindersPolicy: DEFAULT_REMINDER_POLICIES,
+      now: new Date('2026-05-10T09:00:00Z'),
+    });
+    expect(examOcc.map((o) => o.intervalKey)).toEqual(['before_24h']);
+    expect(examOcc[0]!.scheduledFor.toISOString()).toBe('2026-05-10T09:00:00.000Z');
+    // Unapproved reminder categories remain disabled by default.
+    expect(DEFAULT_REMINDER_POLICIES.enquiry_follow_up).toBeUndefined();
+    expect(DEFAULT_REMINDER_POLICIES.assignment_deadline).toBeUndefined();
+    // Respect DST boundary for local calendar days under default overdue schedule.
+    const nyDeadline = zonedCalendarDate({ year: 2026, month: 3, day: 7 }, 'America/New_York');
+    const nyOverdue = calculateReminderOccurrences({
+      instituteId: INST,
+      category: 'fee_overdue',
+      resourceType: 'fee_installment',
+      resourceId: RES,
+      deadline: nyDeadline,
+      deadlineRevision: 'dst',
+      remindersPolicy: DEFAULT_REMINDER_POLICIES,
+      now: new Date('2026-03-10T15:00:00Z'),
+      timezone: 'America/New_York',
+      maxWindowMs: 120 * 24 * 3_600_000,
+    });
+    expect(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(nyOverdue[0]!.scheduledFor)).toBe('2026-03-10');
   });
 });
