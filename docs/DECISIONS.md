@@ -625,3 +625,17 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
   5. Keep external channels disabled by default, preserve quiet-hours exemption for in-app reminders, and keep `onlySimulated` / `EXTERNAL_POLICY_PENDING` safeguards unchanged.
 - **Consequences:** Existing and newly registered institutes automatically receive bounded fee and examination in-app reminders once `COMMUNICATION_WORKER_ENABLED=true` and `COMMUNICATION_SCHEDULER_ENABLED=true`. External guardian delivery remains pending COM-BE-37.
 - **Affected files:** `src/modules/communication/settings/policy.ts`, `src/modules/communication/settings/eligibility.service.ts`, `supabase/migrations/20261227230000_com_be_30_fee_exam_reminders.sql`, `supabase/migrations/20261227231000_com_be_30_exam_reminder_revision_cast.sql`, `supabase/migrations/20261227232000_com_be_30_candidate_starvation_fix.sql`.
+
+---
+
+## DEC-2026-066 — Enquiry Follow-up & Assignment Deadline Reminders
+
+- **Status:** Accepted (COM-BE-31, 2026-12-28)
+- **Context:** Policy schemas and `reminder-engine.ts` already supported `enquiry_follow_up` and `assignment_deadline`, but candidate discovery, revalidation, `DomainReminderHandler` implementations, and worker event consumers were missing.
+- **Decision:**
+  1. Enable `enquiry_follow_up` (`at_due: true`, `member`, `in_app`) and `assignment_deadline` (`hours_before: [24]`, `student`, `in_app`) by default in `DEFAULT_REMINDER_POLICIES` and `private.default_reminder_policy()`.
+  2. Reuse existing `enquiry.follow_up_due` for follow-ups (bounded 24h catch-up window, `member_id` with COM-BE-28 fallback, canonical `resource_type: 'enquiry'` action data).
+  3. Add minimal typed event `academic.assignment_approaching` (separate from `academic.assignment_deadline_changed`) for assignment deadline reminders, excluding `submitted`/`evaluated` submissions per enrollment while keeping `returned` resubmissions eligible.
+  4. Use `LEFT JOIN communication_settings`, non-`deferred` occurrence exclusion (starvation prevention), dynamic non-hardcoded titles for custom offsets, terminal `'dispatched'` / `'suppressed'` occurrence updates, and existing quiet-hours/external safety gates.
+- **Consequences:** Existing and newly registered institutes automatically receive in-app enquiry follow-up and assignment deadline reminders when `COMMUNICATION_WORKER_ENABLED=true` and `COMMUNICATION_SCHEDULER_ENABLED=true`. External delivery remains pending COM-BE-37.
+- **Affected files:** `src/modules/communication/settings/policy.ts`, `src/modules/communication/outbox/contracts.ts`, `src/modules/communication/reminders/enquiry-followup-reminders.ts`, `src/modules/communication/reminders/assignment-deadline-reminders.ts`, `src/modules/communication/notifications/student-lifecycle.handler.ts`, `src/modules/communication/notifications/academic-communication.handler.ts`, `src/modules/communication/worker/main.ts`, `supabase/migrations/20261228010000_com_be_31_followup_assignment_reminders.sql`.

@@ -8,7 +8,7 @@ export function registerAcademicCommunicationHandlers(registry: CommunicationHan
   const types = [
     'attendance.absence_finalized', 'attendance.corrected',
     'academic.lecture_rescheduled', 'academic.lecture_cancelled', 'academic.holiday_changed',
-    'academic.material_published', 'academic.assignment_published', 'academic.assignment_deadline_changed', 'academic.assignment_evaluated',
+    'academic.material_published', 'academic.assignment_published', 'academic.assignment_approaching', 'academic.assignment_deadline_changed', 'academic.assignment_evaluated',
     'exam.scheduled', 'exam.approaching', 'exam.schedule_changed', 'exam.cancelled', 'exam.results_published', 'exam.results_corrected',
   ] as const;
   for (const eventType of types) {

@@ -185,9 +185,39 @@ describe('COM-BE-10 scheduler & reminder framework unit tests', () => {
     });
     expect(examOcc.map((o) => o.intervalKey)).toEqual(['before_24h']);
     expect(examOcc[0]!.scheduledFor.toISOString()).toBe('2026-05-10T09:00:00.000Z');
-    // Unapproved reminder categories remain disabled by default.
-    expect(DEFAULT_REMINDER_POLICIES.enquiry_follow_up).toBeUndefined();
-    expect(DEFAULT_REMINDER_POLICIES.assignment_deadline).toBeUndefined();
+    // COM-BE-31: enquiry follow-up and assignment deadline reminders enabled by default.
+    expect(DEFAULT_REMINDER_POLICIES.enquiry_follow_up).toEqual({
+      enabled: true, recipients: ['member'], channels: ['in_app'], at_due: true,
+    });
+    expect(DEFAULT_REMINDER_POLICIES.assignment_deadline).toEqual({
+      enabled: true, recipients: ['student'], channels: ['in_app'], hours_before: [24],
+    });
+    const followUpAt = new Date('2026-05-10T11:30:00Z');
+    const followUpOcc = calculateReminderOccurrences({
+      instituteId: INST,
+      category: 'enquiry_follow_up',
+      resourceType: 'student_enquiry_followup',
+      resourceId: RES,
+      deadline: followUpAt,
+      deadlineRevision: '42',
+      remindersPolicy: DEFAULT_REMINDER_POLICIES,
+      now: followUpAt,
+    });
+    expect(followUpOcc.map((o) => o.intervalKey)).toEqual(['at_due']);
+    expect(followUpOcc[0]!.scheduledFor.toISOString()).toBe('2026-05-10T11:30:00.000Z');
+    const assignmentDue = new Date('2026-05-12T10:00:00Z');
+    const assignmentOcc = calculateReminderOccurrences({
+      instituteId: INST,
+      category: 'assignment_deadline',
+      resourceType: 'academic_assignment',
+      resourceId: RES,
+      deadline: assignmentDue,
+      deadlineRevision: '43',
+      remindersPolicy: DEFAULT_REMINDER_POLICIES,
+      now: new Date('2026-05-11T10:00:00Z'),
+    });
+    expect(assignmentOcc.map((o) => o.intervalKey)).toEqual(['before_24h']);
+    expect(assignmentOcc[0]!.scheduledFor.toISOString()).toBe('2026-05-11T10:00:00.000Z');
     // Respect DST boundary for local calendar days under default overdue schedule.
     const nyDeadline = zonedCalendarDate({ year: 2026, month: 3, day: 7 }, 'America/New_York');
     const nyOverdue = calculateReminderOccurrences({
