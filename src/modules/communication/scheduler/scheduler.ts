@@ -229,8 +229,11 @@ export class CommunicationScheduler {
           continue;
         }
 
-        // Quiet-hours deferral: postpone smoothly until next eligible time without busy retry loops!
-        const nextAllowedIso = quietUntil(now, settings.timezone, settings.policy.quiet_hours);
+        // Quiet hours apply to external channels only, never in-app-only requests (COM-BE-27).
+        const hasExternalChannel = (reqRow.channels as Channel[]).some((c) => c !== 'in_app');
+        const nextAllowedIso = hasExternalChannel
+          ? quietUntil(now, settings.timezone, settings.policy.quiet_hours)
+          : null;
         if (nextAllowedIso) {
           await db.rpc('service_finalize_scheduled_request', {
             p_institute_id: row.institute_id, p_request_id: row.id,
@@ -316,7 +319,10 @@ export class CommunicationScheduler {
             continue;
           }
 
-          const quietNext = quietUntil(now, settings.timezone, settings.policy.quiet_hours);
+          // Quiet hours apply to external channels only, never in-app-only reminders (COM-BE-27).
+          const quietNext = reval.channels.some((c) => c !== 'in_app')
+            ? quietUntil(now, settings.timezone, settings.policy.quiet_hours)
+            : null;
           if (quietNext) {
             await db.from('communication_reminder_occurrences').upsert({
               institute_id: occ.instituteId, reminder_category: occ.category,

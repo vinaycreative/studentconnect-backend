@@ -111,7 +111,8 @@ describeLive('COM-BE-04 institute communication policies', () => {
     const input = { institute_id: a.instituteId, recipient_id: studentId, recipient_type: 'student', channel: 'in_app',
       purpose: { category: 'announcement' } } as const;
     expect((await evaluate(input, new Date('2026-01-01T10:00Z'))).status).toBe('eligible');
-    expect(await evaluate(input, new Date('2026-01-01T16:00Z'))).toMatchObject({ status: 'deferred', next_eligible_at: '2026-01-02T02:30:00.000Z' });
+    // Quiet hours apply to external channels only, never in-app notifications (COM-BE-27).
+    expect(await evaluate(input, new Date('2026-01-01T16:00Z'))).toMatchObject({ status: 'eligible', reason: 'ELIGIBLE' });
     expect((await evaluate({ ...input, purpose: { category: 'exam' } })).reason).toBe('PREFERENCE_DISABLED');
     expect((await evaluate({ ...input, institute_id: b.instituteId })).status).toBe('invalid');
   });
@@ -216,14 +217,14 @@ describeLive('COM-BE-04 institute communication policies', () => {
       institute_id: a.instituteId, member_id: memberId, branch_id: a.mainBranchId,
     }).throwOnError();
     await request(app).get(consent).set(b.headers).query(filter).expect(200);
-    // Verify DST-aware quiet hours via institute timezone on the eligibility service.
+    // Verify in-app notifications are not deferred by quiet hours (COM-BE-27).
     await db.from('institutes').update({ timezone: 'America/New_York' }).eq('id', a.instituteId).throwOnError();
     try {
       const dst = await evaluate({
         institute_id: a.instituteId, recipient_id: studentId, recipient_type: 'student', channel: 'in_app',
         purpose: { category: 'announcement' },
       }, new Date('2026-03-08T03:00:00Z'));
-      expect(dst).toMatchObject({ status: 'deferred', reason: 'QUIET_HOURS', next_eligible_at: '2026-03-08T12:00:00.000Z' });
+      expect(dst).toMatchObject({ status: 'eligible', reason: 'ELIGIBLE' });
     } finally {
       await db.from('institutes').update({ timezone: 'Asia/Kolkata' }).eq('id', a.instituteId).throwOnError();
     }

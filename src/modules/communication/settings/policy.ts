@@ -82,17 +82,81 @@ export const settingsPatch = z.strictObject({
 export const eventPatch = z.strictObject({ expected_version: version, events: events.refine(e => Object.keys(e).length > 0) });
 export const reminderPut = z.strictObject({ expected_version: version, reminders });
 
-export function defaultPolicy(settings: unknown): Policy {
+/**
+ * Supported in-app system event defaults shared with SQL handlers
+ * (COM-BE-27). External paid channels are never enabled by default,
+ * and incomplete/unimplemented events are intentionally excluded.
+ */
+export const DEFAULT_EVENT_POLICIES: Readonly<Partial<Record<Configurable, TargetPolicy>>> = {
+  // COM-BE-19 — student lifecycle & enquiries (existing recipients only; unassigned website fallback is COM-BE-28)
+  'enquiry.created': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'student.admission_confirmed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'student.batch_assignment_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  // COM-BE-20 — fee transactions (reminders stay opt-in until reminder rollout task)
+  'fees.payment_confirmed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'fees.receipt_available': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'fees.adjustment_applied': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'fees.refund_processed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  // COM-BE-21 — academic, attendance & examinations (exam reminders stay opt-in until reminder rollout task)
+  'attendance.absence_finalized': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'attendance.corrected': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'academic.lecture_rescheduled': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'academic.lecture_cancelled': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'academic.holiday_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'academic.material_published': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'academic.assignment_published': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'academic.assignment_deadline_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'academic.assignment_evaluated': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'exam.scheduled': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'exam.schedule_changed': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'exam.cancelled': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'exam.results_published': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  'exam.results_corrected': { enabled: true, recipients: ['student'], channels: ['in_app'] },
+  // COM-BE-22 — website publication & communication credit purchases
+  'website.publication_changed': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'communication.purchase_confirmed': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+};
+
+const defaultCategories = () => Object.fromEntries(category.options.map(key => [key, true])) as Record<Category, boolean>;
+
+export function defaultStoredPolicy(settings: unknown): Policy {
   const legacy = z.object({ communication: z.object({
     email_enabled: z.boolean().optional(), sms_enabled: z.boolean().optional(), whatsapp_enabled: z.boolean().optional(),
   }).optional() }).safeParse(settings).data?.communication;
   return policySchema.parse({
     channels: { in_app: true, email: legacy?.email_enabled ?? false, sms: legacy?.sms_enabled ?? false,
       whatsapp: legacy?.whatsapp_enabled ?? false },
-    categories: Object.fromEntries(category.options.map(key => [key, true])),
+    categories: defaultCategories(),
     events: {}, reminders: {}, guardians: { enabled: false, targeting: 'primary' },
     quiet_hours: { enabled: true, start: '21:00', end: '08:00' },
   });
+}
+
+export function resolveEffectivePolicy(stored: Policy): Policy {
+  return policySchema.parse({
+    channels: {
+      in_app: stored.channels.in_app ?? true,
+      email: stored.channels.email ?? false,
+      sms: stored.channels.sms ?? false,
+      whatsapp: stored.channels.whatsapp ?? false,
+    },
+    categories: { ...defaultCategories(), ...stored.categories },
+    events: { ...DEFAULT_EVENT_POLICIES, ...stored.events },
+    reminders: { ...stored.reminders },
+    guardians: {
+      enabled: stored.guardians.enabled ?? false,
+      targeting: stored.guardians.targeting ?? 'primary',
+    },
+    quiet_hours: {
+      enabled: stored.quiet_hours.enabled ?? true,
+      start: stored.quiet_hours.start ?? '21:00',
+      end: stored.quiet_hours.end ?? '08:00',
+    },
+  });
+}
+
+export function defaultPolicy(settings: unknown): Policy {
+  return resolveEffectivePolicy(defaultStoredPolicy(settings));
 }
 
 export function mergePolicy(old: Policy, changes: z.infer<typeof settingsPatch>, replaceReminders: boolean) {
