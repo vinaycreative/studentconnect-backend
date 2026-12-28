@@ -18,9 +18,9 @@ export type Eligibility =
   | { status: 'eligible'; reason: 'ELIGIBLE' }
   | { status: 'deferred'; reason: 'QUIET_HOURS'; next_eligible_at: string }
   | { status: 'invalid'; reason: 'RECIPIENT_UNAVAILABLE' | 'CONTACT_UNAVAILABLE' | 'CONTACT_CHANGED' }
-  | { status: 'suppressed'; reason: 'CHANNEL_DISABLED' | 'CATEGORY_DISABLED' | 'POLICY_DISABLED'
-      | 'TARGET_DISABLED' | 'PREFERENCE_DISABLED' | 'GUARDIAN_DISABLED' | 'CONSENT_MISSING'
-      | 'CONSENT_REVOKED' | 'OPTED_OUT' | 'EXTERNAL_POLICY_PENDING' };
+  | { status: 'suppressed'; reason: 'CHANNEL_DISABLED' | 'CATEGORY_DISABLED' | 'CATEGORY_CHANNEL_DISABLED'
+      | 'POLICY_DISABLED' | 'TARGET_DISABLED' | 'PREFERENCE_DISABLED' | 'GUARDIAN_DISABLED'
+      | 'CONSENT_MISSING' | 'CONSENT_REVOKED' | 'OPTED_OUT' | 'EXTERNAL_POLICY_PENDING' };
 
 // Step through real instants so skipped wall minutes and repeated local times are handled by IANA rules.
 export function quietUntil(now: Date, timezone: string, quiet: Policy['quiet_hours']): string | null {
@@ -36,16 +36,30 @@ export function quietUntil(now: Date, timezone: string, quiet: Policy['quiet_hou
   return new Date(next).toISOString();
 }
 
-export function policyRestriction(input: EligibilityInput, policy: Policy, prefs: Preferences) {
+export function policyRestriction(input: EligibilityInput, policy: Policy | {
+  channels: Policy['channels'];
+  categories: Policy['categories'];
+  category_channels?: Partial<Record<z.infer<typeof category>, Partial<Record<z.infer<typeof channel>, boolean>>>>;
+  events: Policy['events'];
+  reminders: Policy['reminders'];
+  guardians: Policy['guardians'];
+  quiet_hours: Policy['quiet_hours'];
+}, prefs: Preferences) {
   const { purpose, recipient_type: kind, channel: via } = input;
   const group = 'event' in purpose ? eventCategory(purpose.event)
     : 'reminder' in purpose ? reminderCategory(purpose.reminder) : purpose.category;
   const rules = 'event' in purpose ? (policy.events[purpose.event] ?? DEFAULT_EVENT_POLICIES[purpose.event])
     : 'reminder' in purpose ? (policy.reminders[purpose.reminder] ?? DEFAULT_REMINDER_POLICIES[purpose.reminder]) : undefined;
+  // 1. Global institute channel enablement (default: in_app=true, external=false)
   if (policy.channels[via] === false || (policy.channels[via] === undefined && via !== 'in_app')) return 'CHANNEL_DISABLED';
+  // 2. Business category enablement (default: true)
   if (policy.categories[group] === false) return 'CATEGORY_DISABLED';
+  // 3. Category-level channel preference (unset inherits global channel)
+  if (policy.category_channels?.[group]?.[via] === false) return 'CATEGORY_CHANNEL_DISABLED';
+  // 4. Applicable event or reminder policy (cannot bypass layers 1–3)
   if (!('category' in purpose) && !rules?.enabled) return 'POLICY_DISABLED';
   if (!permits(group, kind) || (rules && (!rules.channels.includes(via) || !rules.recipients.includes(kind)))) return 'TARGET_DISABLED';
+  // 5. Guardian & personal preferences
   if (kind === 'guardian' && (!policy.guardians.enabled || via === 'in_app')) return 'GUARDIAN_DISABLED';
   if (prefs.channels[via] === false || prefs.categories[group] === false) return 'PREFERENCE_DISABLED';
   return null;

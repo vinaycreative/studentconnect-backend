@@ -4169,6 +4169,7 @@ export type Database = {
       communication_settings: {
         Row: {
           categories: NonNullable<Json>;
+          category_channels: NonNullable<Json>;
           channels: NonNullable<Json>;
           created_at: string;
           email_provider_config_id: string | null;
@@ -4186,6 +4187,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           categories: NonNullable<Json>;
+          category_channels?: NonNullable<Json>;
           channels: NonNullable<Json>;
           created_at?: string;
           email_provider_config_id?: string | null;
@@ -4202,6 +4204,7 @@ export type Database = {
         };
         Update: {
           categories?: NonNullable<Json>;
+          category_channels?: NonNullable<Json>;
           channels?: NonNullable<Json>;
           created_at?: string;
           email_provider_config_id?: string | null;

@@ -168,3 +168,90 @@ describe('COM-BE-04 quiet hours', () => {
     expect(quietUntil(now, 'America/New_York', { ...quiet, enabled: false })).toBeNull();
   });
 });
+
+describe('COM-BE-34 category-level channel preferences & precedence', () => {
+  it('defaults all 9 categories to in_app=true and external=false and inherits global flags when unset', () => {
+    const categories = ['announcement', 'enquiry', 'student', 'fees', 'attendance', 'academic', 'exam', 'website', 'communication'] as const;
+    for (const cat of categories) {
+      expect(base.category_channels[cat]).toEqual({ in_app: true, email: false, sms: false, whatsapp: false });
+    }
+    // Legacy institute enabling global SMS without explicit category_channels preserves compatibility.
+    const legacyGlobalSms = resolveEffectivePolicy(mergePolicy(storedBase, settingsPatch.parse({
+      expected_version: 0,
+      channels: { sms: true },
+    }), false));
+    expect(legacyGlobalSms.category_channels.fees.sms).toBe(true);
+    expect(legacyGlobalSms.category_channels.fees.email).toBe(false);
+    expect(Object.keys(mergePolicy(storedBase, settingsPatch.parse({ expected_version: 0, channels: { sms: true } }), false).category_channels)).toEqual([]);
+  });
+
+  it('enforces strict top-down precedence and supports null reset of category channel and event overrides', () => {
+    const prefs = readPreferences({});
+    // 1. Category external=true while global email=false never enables effective email.
+    const savedCatEmail = mergePolicy(storedBase, settingsPatch.parse({
+      expected_version: 0,
+      category_channels: { fees: { email: true } },
+    }), false);
+    expect(savedCatEmail.channels.email).toBe(false);
+    expect(savedCatEmail.category_channels.fees?.email).toBe(true);
+    const effCatEmail = resolveEffectivePolicy(savedCatEmail);
+    expect(effCatEmail.category_channels.fees.email).toBe(false);
+    expect(policyRestriction({
+      institute_id: 'a', recipient_id: 'b', recipient_type: 'student',
+      channel: 'email', purpose: { category: 'fees' },
+    }, effCatEmail, prefs)).toBe('CHANNEL_DISABLED');
+
+    // 2. Global sms=true + category_channels.fees.sms=false beats explicit event override enabling sms.
+    const blockedEvent = mergePolicy(savedCatEmail, settingsPatch.parse({
+      expected_version: 1,
+      channels: { sms: true },
+      category_channels: { fees: { sms: false } },
+      events: { 'fees.payment_confirmed': { enabled: true, recipients: ['student'], channels: ['in_app', 'sms'] } },
+    }), false);
+    const effBlocked = resolveEffectivePolicy(blockedEvent);
+    expect(effBlocked.category_channels.fees.sms).toBe(false);
+    expect(effBlocked.category_channels.exam.sms).toBe(true);
+    expect(policyRestriction({
+      institute_id: 'a', recipient_id: 'b', recipient_type: 'student',
+      channel: 'sms', purpose: { event: 'fees.payment_confirmed' },
+    }, effBlocked, prefs)).toBe('CATEGORY_CHANNEL_DISABLED');
+    expect(policyRestriction({
+      institute_id: 'a', recipient_id: 'b', recipient_type: 'student',
+      channel: 'sms', purpose: { event: 'exam.scheduled' },
+    }, effBlocked, prefs)).toBe('TARGET_DISABLED');
+
+    // 3. Disabled category beats explicit event override and category_channels.
+    const catDisabled = mergePolicy(blockedEvent, settingsPatch.parse({
+      expected_version: 2,
+      categories: { fees: false },
+    }), false);
+    const effCatDisabled = resolveEffectivePolicy(catDisabled);
+    expect(effCatDisabled.category_channels.fees.in_app).toBe(false);
+    expect(policyRestriction({
+      institute_id: 'a', recipient_id: 'b', recipient_type: 'student',
+      channel: 'in_app', purpose: { event: 'fees.payment_confirmed' },
+    }, effCatDisabled, prefs)).toBe('CATEGORY_DISABLED');
+    // Unrelated event and category overrides remain untouched.
+    expect(catDisabled.events['fees.payment_confirmed']).toEqual({ enabled: true, recipients: ['student'], channels: ['in_app', 'sms'] });
+    expect(catDisabled.category_channels.fees?.email).toBe(true);
+
+    // 4. Null resets remove stored overrides and restore inherited defaults.
+    const reset = mergePolicy(catDisabled, settingsPatch.parse({
+      expected_version: 3,
+      categories: { fees: true },
+      category_channels: { fees: { sms: null, email: null } },
+      events: { 'fees.payment_confirmed': null },
+    }), false);
+    expect(reset.category_channels.fees).toBeUndefined();
+    expect(reset.events['fees.payment_confirmed']).toBeUndefined();
+    expect(resolveEffectivePolicy(reset).category_channels.fees.sms).toBe(true);
+    expect(resolveEffectivePolicy(reset).events['fees.payment_confirmed']).toEqual(DEFAULT_EVENT_POLICIES['fees.payment_confirmed']);
+  });
+
+  it('rejects invalid category_channels payloads', () => {
+    expect(settingsPatch.safeParse({ expected_version: 0, category_channels: { unknown: { in_app: false } } }).success).toBe(false);
+    expect(settingsPatch.safeParse({ expected_version: 0, category_channels: { fees: { push: true } } }).success).toBe(false);
+    expect(settingsPatch.safeParse({ expected_version: 0, category_channels: { fees: {} } }).success).toBe(false);
+    expect(settingsPatch.safeParse({ expected_version: 0, category_channels: { fees: { email: 'yes' } } }).success).toBe(false);
+  });
+});

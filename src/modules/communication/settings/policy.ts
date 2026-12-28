@@ -38,6 +38,14 @@ function validTargets(purpose: Category, policy: TargetPolicy) {
 }
 const events = z.partialRecord(z.enum(configurableEvents), targetPolicy).refine(policies =>
   Object.entries(policies).every(([key, policy]) => validTargets(eventCategory(key as Configurable), policy)));
+const eventsPatch = z.partialRecord(z.enum(configurableEvents), targetPolicy.nullable()).refine(policies =>
+  Object.entries(policies).every(([key, policy]) => policy === null || validTargets(eventCategory(key as Configurable), policy)));
+const categoryChannelsStored = z.partialRecord(category, z.partialRecord(channel, z.boolean()));
+const categoryChannelsResolved = z.record(category, z.record(channel, z.boolean()));
+const categoryChannelsPatch = z.partialRecord(
+  category,
+  z.partialRecord(channel, z.boolean().nullable()).refine(v => Object.keys(v).length > 0),
+);
 const reminderCategories = {
   enquiry_follow_up: 'enquiry', fee_upcoming: 'fees', fee_overdue: 'fees',
   assignment_deadline: 'academic', exam_schedule: 'exam',
@@ -73,15 +81,27 @@ export const preferencesSchema = z.strictObject({
 export type Preferences = z.infer<typeof preferencesSchema>;
 export const policySchema = z.strictObject({
   channels: z.record(channel, z.boolean()), categories: z.record(category, z.boolean()),
+  category_channels: categoryChannelsResolved,
+  events, reminders, guardians, quiet_hours: quiet.refine(q => q.start !== q.end),
+});
+export const storedPolicySchema = z.strictObject({
+  channels: z.record(channel, z.boolean()), categories: z.record(category, z.boolean()),
+  category_channels: categoryChannelsStored.default({}),
   events, reminders, guardians, quiet_hours: quiet.refine(q => q.start !== q.end),
 });
 export type Policy = z.infer<typeof policySchema>;
+export type StoredPolicy = z.infer<typeof storedPolicySchema>;
 export const version = z.number().int().min(0).max(2147483646);
 export const settingsPatch = z.strictObject({
-  ...flags, events, reminders, guardians: guardians.partial(), quiet_hours: quiet.partial(),
+  ...flags,
+  category_channels: categoryChannelsPatch,
+  events: eventsPatch,
+  reminders,
+  guardians: guardians.partial(),
+  quiet_hours: quiet.partial(),
 }).partial().extend({ expected_version: version }).refine(value =>
   Object.entries(value).some(([k, v]) => k !== 'expected_version' && Object.keys(v).length > 0));
-export const eventPatch = z.strictObject({ expected_version: version, events: events.refine(e => Object.keys(e).length > 0) });
+export const eventPatch = z.strictObject({ expected_version: version, events: eventsPatch.refine(e => Object.keys(e).length > 0) });
 export const reminderPut = z.strictObject({ expected_version: version, reminders });
 
 /**
@@ -152,14 +172,43 @@ export const DEFAULT_EVENT_POLICIES: Readonly<Partial<Record<Configurable, Targe
 
 const defaultCategories = () => Object.fromEntries(category.options.map(key => [key, true])) as Record<Category, boolean>;
 
-export function defaultStoredPolicy(settings: unknown): Policy {
+export type CategoryChannelsResolved = z.infer<typeof categoryChannelsResolved>;
+export type CategoryChannelsStored = z.infer<typeof categoryChannelsStored>;
+
+/**
+ * Resolves effective category × channel availability with top-down precedence:
+ *   global channel  AND  category enabled  AND  (explicit category override ?? global channel)
+ * Unset category overrides inherit the global channel so unconfigured institutes
+ * stay in-app-only and legacy institutes with global external flags remain compatible.
+ */
+export function resolveCategoryChannels(
+  channels: Record<Channel, boolean>,
+  categories: Record<Category, boolean>,
+  overrides: CategoryChannelsStored = {},
+): CategoryChannelsResolved {
+  const resolved = {} as CategoryChannelsResolved;
+  for (const cat of category.options) {
+    const catEnabled = categories[cat] ?? true;
+    const catOverrides = overrides[cat];
+    resolved[cat] = {} as Record<Channel, boolean>;
+    for (const ch of channel.options) {
+      const globalEnabled = channels[ch] ?? (ch === 'in_app');
+      const override = catOverrides?.[ch];
+      resolved[cat][ch] = globalEnabled && catEnabled && (override ?? globalEnabled);
+    }
+  }
+  return resolved;
+}
+
+export function defaultStoredPolicy(settings: unknown): StoredPolicy {
   const legacy = z.object({ communication: z.object({
     email_enabled: z.boolean().optional(), sms_enabled: z.boolean().optional(), whatsapp_enabled: z.boolean().optional(),
   }).optional() }).safeParse(settings).data?.communication;
-  return policySchema.parse({
+  return storedPolicySchema.parse({
     channels: { in_app: true, email: legacy?.email_enabled ?? false, sms: legacy?.sms_enabled ?? false,
       whatsapp: legacy?.whatsapp_enabled ?? false },
     categories: defaultCategories(),
+    category_channels: {},
     events: {}, reminders: {}, guardians: { enabled: false, targeting: 'primary' },
     quiet_hours: { enabled: true, start: '21:00', end: '08:00' },
   });
@@ -177,15 +226,18 @@ export const DEFAULT_REMINDER_POLICIES: Readonly<z.infer<typeof reminders>> = {
   exam_schedule: { enabled: true, recipients: ['student'], channels: ['in_app'], hours_before: 24 },
 };
 
-export function resolveEffectivePolicy(stored: Policy): Policy {
+export function resolveEffectivePolicy(stored: StoredPolicy): Policy {
+  const resolvedChannels: Record<Channel, boolean> = {
+    in_app: stored.channels.in_app ?? true,
+    email: stored.channels.email ?? false,
+    sms: stored.channels.sms ?? false,
+    whatsapp: stored.channels.whatsapp ?? false,
+  };
+  const resolvedCategories: Record<Category, boolean> = { ...defaultCategories(), ...stored.categories };
   return policySchema.parse({
-    channels: {
-      in_app: stored.channels.in_app ?? true,
-      email: stored.channels.email ?? false,
-      sms: stored.channels.sms ?? false,
-      whatsapp: stored.channels.whatsapp ?? false,
-    },
-    categories: { ...defaultCategories(), ...stored.categories },
+    channels: resolvedChannels,
+    categories: resolvedCategories,
+    category_channels: resolveCategoryChannels(resolvedChannels, resolvedCategories, stored.category_channels),
     events: { ...DEFAULT_EVENT_POLICIES, ...stored.events },
     reminders: { ...DEFAULT_REMINDER_POLICIES, ...stored.reminders },
     guardians: {
@@ -204,13 +256,55 @@ export function defaultPolicy(settings: unknown): Policy {
   return resolveEffectivePolicy(defaultStoredPolicy(settings));
 }
 
-export function mergePolicy(old: Policy, changes: z.infer<typeof settingsPatch>, replaceReminders: boolean) {
-  return policySchema.parse({
+function mergeCategoryChannels(
+  oldOverrides: CategoryChannelsStored | undefined,
+  changes: z.infer<typeof categoryChannelsPatch> | undefined,
+): CategoryChannelsStored {
+  const next: CategoryChannelsStored = {};
+  for (const cat of category.options) {
+    const existing = oldOverrides?.[cat];
+    if (existing && Object.keys(existing).length > 0) {
+      next[cat] = { ...existing };
+    }
+  }
+  if (!changes) return next;
+  for (const [catKey, catPatch] of Object.entries(changes)) {
+    const cat = catKey as Category;
+    if (!catPatch) continue;
+    const entry: Partial<Record<Channel, boolean>> = { ...next[cat] };
+    for (const [chKey, value] of Object.entries(catPatch)) {
+      const ch = chKey as Channel;
+      if (value === null) delete entry[ch];
+      else if (typeof value === 'boolean') entry[ch] = value;
+    }
+    if (Object.keys(entry).length > 0) next[cat] = entry;
+    else delete next[cat];
+  }
+  return next;
+}
+
+function mergeEvents(
+  oldEvents: StoredPolicy['events'],
+  changes: z.infer<typeof eventsPatch> | undefined,
+): StoredPolicy['events'] {
+  const next: StoredPolicy['events'] = { ...oldEvents };
+  if (!changes) return next;
+  for (const [key, value] of Object.entries(changes)) {
+    const eventKey = key as Configurable;
+    if (value === null) delete next[eventKey];
+    else if (value) next[eventKey] = value;
+  }
+  return next;
+}
+
+export function mergePolicy(old: StoredPolicy, changes: z.infer<typeof settingsPatch>, replaceReminders: boolean): StoredPolicy {
+  return storedPolicySchema.parse({
     channels: { ...old.channels, ...changes.channels },
     categories: { ...old.categories, ...changes.categories },
+    category_channels: mergeCategoryChannels(old.category_channels, changes.category_channels),
     quiet_hours: { ...old.quiet_hours, ...changes.quiet_hours },
     guardians: { ...old.guardians, ...changes.guardians },
-    events: { ...old.events, ...changes.events },
+    events: mergeEvents(old.events, changes.events),
     reminders: replaceReminders ? changes.reminders : { ...old.reminders, ...changes.reminders },
   });
 }

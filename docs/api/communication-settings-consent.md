@@ -16,6 +16,8 @@ Returns the effective policy for the institute. Institutes without a persisted `
 Default policy (effective settings returned dynamically when no row or key is stored; missing settings never require backfill):
 - `channels`: `{ "in_app": true, "email": legacy ?? false, "sms": legacy ?? false, "whatsapp": legacy ?? false }` (reads optional legacy flags from `institutes.settings.communication`).
 - `categories`: all 9 approved categories enabled (`announcement`, `enquiry`, `student`, `fees`, `attendance`, `academic`, `exam`, `website`, `communication`).
+- `category_channels`: effective 9×4 boolean matrix (`global channel AND category enabled AND (explicit override ?? global channel)`). Unset category overrides inherit global `channels.<ch>`, so unconfigured institutes receive `in_app: true` and `email`/`sms`/`whatsapp: false` while legacy institutes with global external flags remain compatible.
+- `overrides`: `{ category_channels, events, reminders }` containing only persisted overrides so callers can distinguish inherited defaults from explicit customizations (COM-BE-34 / `DEC-2026-069`).
 - `events`: all 23 currently implemented COM-BE-19 through COM-BE-22 in-app events enabled with `channels: ["in_app"]` only (`enquiry.created`, `student.admission_confirmed`, `student.batch_assignment_changed`, `fees.payment_confirmed`, `fees.receipt_available`, `fees.adjustment_applied`, `fees.refund_processed`, `attendance.absence_finalized`, `attendance.corrected`, `academic.lecture_rescheduled`, `academic.lecture_cancelled`, `academic.holiday_changed`, `academic.material_published`, `academic.assignment_published`, `academic.assignment_deadline_changed`, `academic.assignment_evaluated`, `exam.scheduled`, `exam.schedule_changed`, `exam.cancelled`, `exam.results_published`, `exam.results_corrected`, `website.publication_changed`, `communication.purchase_confirmed`). Unknown, unimplemented, and reminder events remain disabled unless explicitly configured.
 - `reminders`: default-enabled reminder schedules (`enquiry_follow_up: { enabled: true, recipients: ["member"], channels: ["in_app"], at_due: true }`, `fee_upcoming: { enabled: true, recipients: ["student"], channels: ["in_app"], days_before: [3, 0] }`, `fee_overdue: { enabled: true, recipients: ["student"], channels: ["in_app"], days_after: [3, 6, 9, 12, 15] }`, `assignment_deadline: { enabled: true, recipients: ["student"], channels: ["in_app"], hours_before: [24] }`, `exam_schedule: { enabled: true, recipients: ["student"], channels: ["in_app"], hours_before: 24 }`). `subscription_expiry` remains disabled until a subsequent task (COM-BE-30 / COM-BE-31 / `DEC-2026-065` / `DEC-2026-066`).
 - `guardians`: `{ "enabled": false, "targeting": "primary" }`.
@@ -29,7 +31,8 @@ Request body fields (strict object; at least one section besides `expected_versi
 - `expected_version` (integer `0..2147483646`, required)
 - `channels`: partial map of `{ in_app, email, sms, whatsapp }` → boolean
 - `categories`: partial map of approved categories → boolean
-- `events`: partial map of configurable `OUTBOX_EVENT_TYPES` (excludes `auth.*` and `platform.*`) → `{ enabled, recipients, channels }`
+- `category_channels`: partial map of approved categories → partial map of `{ in_app, email, sms, whatsapp }` → `boolean | null` (`null` resets to inherited global channel)
+- `events`: partial map of configurable `OUTBOX_EVENT_TYPES` (excludes `auth.*` and `platform.*`) → `{ enabled, recipients, channels } | null` (`null` resets to system default)
 - `reminders`: partial map of approved reminder policies
 - `guardians`: partial `{ enabled: boolean, targeting: 'primary' | 'all' }`
 - `quiet_hours`: partial `{ enabled: boolean, start: 'HH:MM', end: 'HH:MM' }` (`start !== end`)
@@ -135,7 +138,7 @@ Requires `communication.consent.manage` and branch access (owner, `all` branch a
 - `{ status: 'eligible', reason: 'ELIGIBLE' }`
 - `{ status: 'deferred', reason: 'QUIET_HOURS', next_eligible_at }`
 - `{ status: 'invalid', reason: 'RECIPIENT_UNAVAILABLE' | 'CONTACT_UNAVAILABLE' | 'CONTACT_CHANGED' }`
-- `{ status: 'suppressed', reason: 'CHANNEL_DISABLED' | 'CATEGORY_DISABLED' | 'POLICY_DISABLED' | 'TARGET_DISABLED' | 'PREFERENCE_DISABLED' | 'GUARDIAN_DISABLED' | 'CONSENT_MISSING' | 'CONSENT_REVOKED' | 'OPTED_OUT' | 'EXTERNAL_POLICY_PENDING' }`
+- `{ status: 'suppressed', reason: 'CHANNEL_DISABLED' | 'CATEGORY_DISABLED' | 'CATEGORY_CHANNEL_DISABLED' | 'POLICY_DISABLED' | 'TARGET_DISABLED' | 'PREFERENCE_DISABLED' | 'GUARDIAN_DISABLED' | 'CONSENT_MISSING' | 'CONSENT_REVOKED' | 'OPTED_OUT' | 'EXTERNAL_POLICY_PENDING' }`
 
 External channels intentionally fail closed with `EXTERNAL_POLICY_PENDING` after consent verification until regulatory, provider and billing policies are finalized.
 

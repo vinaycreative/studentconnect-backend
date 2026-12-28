@@ -2,13 +2,13 @@ import { z } from 'zod';
 import { adminDb, type DbClient } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import {
-  channel, defaultStoredPolicy, mergePolicy, policySchema, preferencesSchema, resolveEffectivePolicy,
+  channel, defaultStoredPolicy, mergePolicy, preferencesSchema, resolveEffectivePolicy, storedPolicySchema,
   type preferencesPatch, type settingsPatch,
 } from './policy.js';
 
 export const databaseError = () => new AppError(500, 'COMMUNICATION_DATABASE_ERROR', 'Unable to access communication policy');
 const conflict = () => new AppError(409, 'VERSION_CONFLICT', 'Communication policy changed. Reload and retry.');
-const columns = 'version,updated_at,updated_by_member_id,channels,categories,events,reminders,quiet_hours,guardians' as const;
+const columns = 'version,updated_at,updated_by_member_id,channels,categories,category_channels,events,reminders,quiet_hours,guardians' as const;
 
 export async function loadSettings(instituteId: string, db: DbClient = adminDb()) {
   const [institute, settings] = await Promise.all([
@@ -24,17 +24,32 @@ export async function loadSettings(instituteId: string, db: DbClient = adminDb()
     return { ...base, policy: resolveEffectivePolicy(storedPolicy), storedPolicy, version: 0, updated_at: null, updated_by_member_id: null };
   }
   const { version, updated_at, updated_by_member_id, ...value } = row;
-  const parsed = policySchema.safeParse(value);
+  const parsed = storedPolicySchema.safeParse(value);
   if (!parsed.success) throw databaseError();
   return { ...base, policy: resolveEffectivePolicy(parsed.data), storedPolicy: parsed.data, version, updated_at, updated_by_member_id };
+}
+
+function formatSettingsResponse(
+  storedPolicy: ReturnType<typeof defaultStoredPolicy>,
+  meta: { timezone: string; version: number; updated_at: string | null; updated_by_member_id: string | null },
+) {
+  return {
+    ...resolveEffectivePolicy(storedPolicy),
+    overrides: {
+      category_channels: storedPolicy.category_channels,
+      events: storedPolicy.events,
+      reminders: storedPolicy.reminders,
+    },
+    ...meta,
+  };
 }
 
 export async function manageSettings(db: DbClient, instituteId: string, memberId: string,
   changes?: z.infer<typeof settingsPatch>, replaceReminders = false) {
   const current = await loadSettings(instituteId, db);
   if (!current || current.status !== 'active') throw new AppError(403, 'INSTITUTE_UNAVAILABLE', 'Active institute required');
-  const { timezone, version, policy, storedPolicy, updated_at, updated_by_member_id } = current;
-  if (!changes) return { ...policy, timezone, version, updated_at, updated_by_member_id };
+  const { timezone, version, storedPolicy, updated_at, updated_by_member_id } = current;
+  if (!changes) return formatSettingsResponse(storedPolicy, { timezone, version, updated_at, updated_by_member_id });
   if (changes.expected_version !== version) throw conflict();
   // Merge against persisted overrides only so untouched default event policies are never frozen into DB rows.
   const values = { ...mergePolicy(storedPolicy, changes, replaceReminders), updated_by_member_id: memberId, version: version + 1 };
@@ -45,15 +60,14 @@ export async function manageSettings(db: DbClient, instituteId: string, memberId
   if (error?.code === '23505' || (!error && !data)) throw conflict();
   if (error || !data) throw databaseError();
   const { version: nextVersion, updated_at: nextUpdatedAt, updated_by_member_id: nextUpdatedBy, ...rawPolicy } = data;
-  const parsed = policySchema.safeParse(rawPolicy);
+  const parsed = storedPolicySchema.safeParse(rawPolicy);
   if (!parsed.success) throw databaseError();
-  return {
-    ...resolveEffectivePolicy(parsed.data),
+  return formatSettingsResponse(parsed.data, {
     version: nextVersion,
     updated_at: nextUpdatedAt,
     updated_by_member_id: nextUpdatedBy,
     timezone,
-  };
+  });
 }
 
 export type Subject = { instituteId: string; id: string; kind: 'student' | 'member' };

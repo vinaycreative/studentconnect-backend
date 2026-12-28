@@ -88,3 +88,7 @@ Keep only current progress, active blockers and the next actionable task. Histor
 ## M05-ENV-01 update
 
 Environment-aware website URL configuration is implemented on `feat/websites`: local `.localhost` defaults, production HTTPS validation, and backend-authoritative default/effective URL response fields. Backend typecheck, lint, and build pass. Local Supabase was not reset. See `docs/features/m05-env-01-environment-aware-website-configuration.md`.
+
+## COM-BE-34 update
+
+Category-based communication & channel preferences (`category_channels` on `public.communication_settings`) are implemented on `feat/com-be-34-category-channel-preferences` (migrations `20261228040000`, `20261228041000`, `DEC-2026-069`). Strict top-down precedence is unified across TypeScript policy/eligibility/targeting/recipient services, all 4 SQL notification handlers, and all reminder candidate/revalidation RPCs; `GET/PATCH /communication/settings` returns effective `category_channels` plus `overrides` and supports `null` resets without creating DB rows on read. Verified with `typecheck`, `lint`, `build`, unit tests (62/62 files, 321/321 tests), and live COM-BE-27..29 & COM-BE-31..34 integration suites. See `docs/features/com-be-34-category-channel-preferences.md`.
