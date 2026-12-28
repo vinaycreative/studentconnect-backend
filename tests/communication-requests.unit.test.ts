@@ -8,6 +8,7 @@ import {
   maskPhone,
   submitCommunicationRequestSchema,
 } from '../src/modules/communication/requests/contracts.js';
+import { assertTargetsRemainWithinContext } from '../src/modules/communication/requests/contextual-context.service.js';
 
 const UUID_1 = '11111111-1111-4111-8111-111111111111';
 const UUID_2 = '22222222-2222-4222-8222-222222222222';
@@ -26,6 +27,44 @@ describe('COM-BE-09 communication requests unit contracts', () => {
       { audience_type: 'member', member_id: UUID_2 },
     ]);
     expect(deduped).toHaveLength(2);
+  });
+
+  it('accepts only a typed contextual source reference and binds it into the request hash', () => {
+    const base = {
+      request_type: 'individual', category: 'fees', channels: ['in_app'],
+      recipient_categories: ['student'], targets: [{ audience_type: 'student', student_id: UUID_1 }],
+      composition: { mode: 'custom', title: 'Fee reminder', content: 'A fee is due.' },
+    } as const;
+    const contextual = communicationPreviewSchema.parse({
+      ...base, source_reference: { resource_type: 'fee_installment', resource_id: UUID_2 },
+    });
+    expect(contextual.source_reference).toEqual({ resource_type: 'fee_installment', resource_id: UUID_2 });
+    expect(communicationPreviewSchema.safeParse({
+      ...base, source_reference: { resource_type: 'fee_agreement', resource_id: UUID_2 },
+    }).success).toBe(false);
+    expect(computeRequestHash({ ...base, source_reference: null }))
+      .not.toBe(computeRequestHash({ ...base, source_reference: { resource_type: 'fee_installment', resource_id: UUID_2 } }));
+    const automaticTemplate = communicationPreviewSchema.parse({
+      request_type: 'individual', category: 'fees', channels: ['in_app'], recipient_categories: [], targets: [],
+      source_reference: { resource_type: 'fee_installment', resource_id: UUID_2 },
+      composition: { mode: 'template', variables: {} },
+    });
+    expect(automaticTemplate.targets).toEqual([]);
+    expect(automaticTemplate.recipient_categories).toEqual([]);
+    expect(communicationPreviewSchema.safeParse({
+      request_type: 'individual', category: 'student', channels: ['in_app'], recipient_categories: [], targets: [],
+      composition: { mode: 'template', variables: {} },
+    }).success).toBe(false);
+  });
+
+  it('prevents contextual target expansion outside the resolved business audience', () => {
+    const context = {
+      category: 'fees' as const,
+      targets: [{ audience_type: 'student' as const, student_id: UUID_1 }],
+      variables: { outstanding_amount: 42 },
+    };
+    expect(() => assertTargetsRemainWithinContext(context, [{ audience_type: 'student', student_id: UUID_1 }])).not.toThrow();
+    expect(() => assertTargetsRemainWithinContext(context, [{ audience_type: 'student', student_id: UUID_2 }])).toThrow();
   });
 
   it('rejects unsafe custom markup, header injection and invalid idempotency keys', () => {

@@ -16,19 +16,22 @@ import { calculateGrossEstimateMicroPaise, resolveCommunicationPrice } from '../
 import { getReadOnlyAccountingEstimate } from '../accounting/accounting.service.js';
 import {
   computeRequestHash,
+  sourceReferenceSchema,
   type communicationPreviewSchema,
   type listRecipientsQuerySchema,
   type listRequestsQuerySchema,
   type submitCommunicationRequestSchema,
 } from './contracts.js';
 import { resolveManualAudience, type ManualAudienceActor, type ResolvedManualRecipient } from './targeting.js';
+import { assertTargetsRemainWithinContext, resolveContextualContext } from './contextual-context.service.js';
 
 type PreviewInput = z.infer<typeof communicationPreviewSchema>;
 type SubmitInput = z.infer<typeof submitCommunicationRequestSchema>;
 
-const AUTHORITATIVE_VARS = new Set(['institute_name', 'student_name', 'guardian_name', 'enquiry_name']);
+const AUTHORITATIVE_VARS = new Set(['institute_name', 'student_name', 'guardian_name', 'enquiry_name', 'enquiry_source', 'followup_at', 'course_name', 'batch_name', 'outstanding_amount', 'due_date', 'installment_name', 'lecture_date', 'lecture_time', 'holiday_name', 'holiday_start_date', 'holiday_end_date', 'assignment_title', 'due_at', 'exam_name', 'exam_date']);
 const REQUEST_COLUMNS =
   'id,institute_id,announcement_id,request_type,category,composition_mode,status,scheduled_at,schedule_revision,executed_at,deferred_until,title,subject,channels,attachments,template_id,template_key,template_language,template_version,recipient_count,student_count,member_count,guardian_count,eligible_in_app_count,deferred_count,suppressed_count,invalid_count,processed_count,failed_count,provider_summary,external_simulation_only,created_by_member_id,submitted_at,published_at,cancelled_at,cancelled_by_member_id,cancellation_reason,created_at,updated_at' as const;
+const REQUEST_CONTEXT_COLUMNS = `${REQUEST_COLUMNS},audience_criteria` as const;
 const RECIPIENT_COLUMNS =
   'id,request_id,recipient_type,student_id,member_id,guardian_slot,enquiry_id,destination_masked,in_app_eligible,eligibility_status,eligibility_reason,channel_summary,template_id,processing_status,processing_reason,processed_at,notification_id,created_at' as const;
 
@@ -41,6 +44,20 @@ function sanitizeClientVariables(vars: Record<string, string | number>): Record<
     if (!AUTHORITATIVE_VARS.has(k)) clean[k] = v;
   }
   return clean;
+}
+
+function addContextReference<T extends { audience_criteria?: unknown }>(row: T) {
+  const criteria = row.audience_criteria && typeof row.audience_criteria === 'object'
+    ? row.audience_criteria as Record<string, unknown>
+    : {};
+  const { audience_criteria: _criteria, ...safe } = row;
+  return { ...safe, source_reference: criteria.source_reference ?? null };
+}
+
+function resolveRecipientCategories(input: PreviewInput, contextual: Awaited<ReturnType<typeof resolveContextualContext>> | undefined): PreviewInput['recipient_categories'] {
+  if (input.recipient_categories.length) return input.recipient_categories;
+  if (!contextual) throw new AppError(400, 'RECIPIENT_CATEGORIES_REQUIRED', 'Recipient categories are required without contextual communication');
+  return contextual.targets.some((target) => target.audience_type === 'enquiry') ? ['enquiry'] : ['student'];
 }
 
 type ChannelStackResolution = {
@@ -66,6 +83,8 @@ async function resolveChannelStack(
   instituteId: string,
   input: PreviewInput,
   timezone: string,
+  contextualVariables: Record<string, string | number> = {},
+  contextualTemplateKey?: string,
 ): Promise<Record<string, ChannelStackResolution>> {
   const out: Record<string, ChannelStackResolution> = {};
   const clientVars = input.composition.mode === 'template' ? sanitizeClientVariables(input.composition.variables) : {};
@@ -113,9 +132,13 @@ async function resolveChannelStack(
     }
 
     if (input.composition.mode === 'template') {
+      const templateKey = input.composition.template_key ?? contextualTemplateKey;
+      if (!input.composition.template_id && !templateKey) {
+        throw new AppError(400, 'TEMPLATE_REFERENCE_REQUIRED', 'template_id or template_key is required without a contextual system template');
+      }
       const tpl = await resolveTemplate({
         instituteId,
-        templateKey: input.composition.template_key ?? 'custom',
+        templateKey: templateKey ?? 'custom',
         templateIdOverride: input.composition.template_id,
         channel: via,
         language: input.composition.language,
@@ -154,6 +177,7 @@ async function resolveChannelStack(
               student_name: 'Sample Student',
               guardian_name: 'Sample Guardian',
               enquiry_name: 'Sample Enquiry',
+              ...contextualVariables,
               ...clientVars,
             },
             timezone,
@@ -175,16 +199,25 @@ async function resolveChannelStack(
 
 /** Side-effect-free price estimate. It never reserves funds, creates deliveries, or sends provider traffic. */
 export async function estimateCommunicationCost(actor: ManualAudienceActor, input: PreviewInput) {
+  const contextual = input.source_reference
+    ? await resolveContextualContext(actor, input.source_reference, input.targets)
+    : undefined;
+  if (contextual) assertTargetsRemainWithinContext(contextual, input.targets);
+  if (contextual && contextual.category !== input.category) throw new AppError(400, 'CONTEXT_CATEGORY_MISMATCH', 'Communication category does not match the contextual resource');
+  const effectiveTargets = input.targets.length ? input.targets : contextual?.targets ?? [];
+  if (!effectiveTargets.length) throw new AppError(400, 'TARGETS_REQUIRED', 'Select an audience or provide a supported contextual resource');
+  const effectiveRecipientCategories = resolveRecipientCategories(input, contextual);
   const { recipients, summary, timezone } = await resolveManualAudience({
     actor,
     requestType: input.request_type,
-    targets: input.targets,
-    recipientCategories: input.recipient_categories,
+    targets: effectiveTargets,
+    recipientCategories: effectiveRecipientCategories,
     channels: input.channels,
     category: input.category,
     personalizedForStudent: input.composition.mode === 'template',
   });
-  const stacks = await resolveChannelStack(actor.instituteId, input, timezone);
+  if (contextual) for (const recipient of recipients) Object.assign(recipient.variables, contextual.variables);
+  const stacks = await resolveChannelStack(actor.instituteId, input, timezone, contextual?.variables, contextual?.template_key);
   const entitlements = await resolveCommunicationEntitlements(actor.instituteId);
   const accounting = await getReadOnlyAccountingEstimate(actor.instituteId, entitlements);
   const channelEstimates: Record<string, unknown> = {};
@@ -347,6 +380,7 @@ export async function estimateCommunicationCost(actor: ManualAudienceActor, inpu
   return {
     estimate_at: new Date().toISOString(),
     request_type: input.request_type,
+    context: contextual ? { source_reference: input.source_reference, category: contextual.category, variables: contextual.variables } : null,
     channels: input.channels,
     intended_recipient_count: summary.recipient_count,
     eligible_in_app_recipient_count: summary.eligible_in_app_count,
@@ -376,17 +410,25 @@ function isPersonalized(input: PreviewInput, stacks: Record<string, ChannelStack
 
 /** Side-effect-free individual/bulk communication preview (no pricing, no credits, no notifications). */
 export async function previewCommunication(actor: ManualAudienceActor, input: PreviewInput) {
+  const contextual = input.source_reference
+    ? await resolveContextualContext(actor, input.source_reference, input.targets)
+    : undefined;
+  if (contextual) assertTargetsRemainWithinContext(contextual, input.targets);
+  if (contextual && contextual.category !== input.category) throw new AppError(400, 'CONTEXT_CATEGORY_MISMATCH', 'Communication category does not match the contextual resource');
+  const effectiveTargets = input.targets.length ? input.targets : contextual?.targets ?? [];
+  if (!effectiveTargets.length) throw new AppError(400, 'TARGETS_REQUIRED', 'Select an audience or provide a supported contextual resource');
+  const effectiveRecipientCategories = resolveRecipientCategories(input, contextual);
   await validateAndNormalizeAttachments(actor.instituteId, input.attachments);
   const { recipients, summary, timezone } = await resolveManualAudience({
     actor,
     requestType: input.request_type,
-    targets: input.targets,
-    recipientCategories: input.recipient_categories,
+    targets: effectiveTargets,
+    recipientCategories: effectiveRecipientCategories,
     channels: input.channels,
     category: input.category,
     personalizedForStudent: input.composition.mode === 'template',
   });
-  const stacks = await resolveChannelStack(actor.instituteId, input, timezone);
+  const stacks = await resolveChannelStack(actor.instituteId, input, timezone, contextual?.variables, contextual?.template_key);
   const entitlements = await resolveCommunicationEntitlements(actor.instituteId);
 
   return {
@@ -394,6 +436,7 @@ export async function previewCommunication(actor: ManualAudienceActor, input: Pr
     category: input.category,
     channels: input.channels,
     composition_mode: input.composition.mode,
+    context: contextual ? { source_reference: input.source_reference, category: contextual.category, variables: contextual.variables } : null,
     ...summary,
     channel_readiness: Object.fromEntries(Object.entries(stacks).map(([ch, st]) => [
       ch,
@@ -428,6 +471,14 @@ export async function previewCommunication(actor: ManualAudienceActor, input: Pr
 
 /** Transactional, idempotent individual or bulk communication request submission. */
 export async function submitCommunicationRequest(actor: ManualAudienceActor, input: SubmitInput) {
+  const contextual = input.source_reference
+    ? await resolveContextualContext(actor, input.source_reference, input.targets)
+    : undefined;
+  if (contextual) assertTargetsRemainWithinContext(contextual, input.targets);
+  if (contextual && contextual.category !== input.category) throw new AppError(400, 'CONTEXT_CATEGORY_MISMATCH', 'Communication category does not match the contextual resource');
+  const effectiveTargets = input.targets.length ? input.targets : contextual?.targets ?? [];
+  if (!effectiveTargets.length) throw new AppError(400, 'TARGETS_REQUIRED', 'Select an audience or provide a supported contextual resource');
+  const effectiveRecipientCategories = resolveRecipientCategories(input, contextual);
   const hasExternal = input.channels.some((c) => c !== 'in_app');
   const hasInApp = input.channels.includes('in_app');
 
@@ -449,13 +500,13 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
   const resolvedBase = await resolveManualAudience({
     actor,
     requestType: input.request_type,
-    targets: input.targets,
-    recipientCategories: input.recipient_categories,
+    targets: effectiveTargets,
+    recipientCategories: effectiveRecipientCategories,
     channels: input.channels,
     category: input.category,
     personalizedForStudent: input.composition.mode === 'template',
   });
-  const stacks = await resolveChannelStack(actor.instituteId, input, resolvedBase.timezone);
+  const stacks = await resolveChannelStack(actor.instituteId, input, resolvedBase.timezone, contextual?.variables, contextual?.template_key);
 
   // Re-resolve when non-personalized so shared guardian destinations deduplicate accurately.
   const personalized = isPersonalized(input, stacks);
@@ -464,12 +515,13 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
     : await resolveManualAudience({
       actor,
       requestType: input.request_type,
-      targets: input.targets,
-      recipientCategories: input.recipient_categories,
+      targets: effectiveTargets,
+      recipientCategories: effectiveRecipientCategories,
       channels: input.channels,
       category: input.category,
       personalizedForStudent: false,
     });
+  if (contextual) for (const recipient of recipients) Object.assign(recipient.variables, contextual.variables);
 
   if (recipients.length === 0) {
     throw new AppError(400, 'EMPTY_AUDIENCE', 'No recipients matched the selected criteria');
@@ -586,8 +638,9 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
   const requestHash = computeRequestHash({
     request_type: input.request_type,
     category: input.category,
+    source_reference: input.source_reference ?? null,
     channels: [...input.channels].sort(),
-    recipient_categories: [...input.recipient_categories].sort(),
+    recipient_categories: [...effectiveRecipientCategories].sort(),
     targets: input.targets,
     composition: input.composition,
     attachments: input.attachments,
@@ -621,8 +674,9 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
       template_language: primaryTemplate?.language ?? null,
       template_version: primaryTemplate?.version ?? null,
       audience_criteria: {
-        targets: input.targets,
-        recipient_categories: input.recipient_categories,
+        targets: effectiveTargets,
+        source_reference: input.source_reference ?? null,
+        recipient_categories: effectiveRecipientCategories,
         personalized: personalized,
         client_variables: clientVars,
       },
@@ -667,6 +721,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
 
   return {
     ...result,
+    source_reference: input.source_reference ?? null,
     external_simulation_only: externalSimulationOnly,
     external_delivery_enabled: false,
   };
@@ -676,7 +731,7 @@ export async function listCommunicationRequests(
   instituteId: string,
   query: z.infer<typeof listRequestsQuerySchema>,
 ) {
-  let req = adminDb().from('communication_requests').select(REQUEST_COLUMNS, { count: 'exact' })
+  let req = adminDb().from('communication_requests').select(REQUEST_CONTEXT_COLUMNS, { count: 'exact' })
     .eq('institute_id', instituteId);
   if (query.request_type) req = req.eq('request_type', query.request_type);
   if (query.category) req = req.eq('category', query.category);
@@ -689,15 +744,15 @@ export async function listCommunicationRequests(
     .order('id', { ascending: false })
     .range(query.offset, query.offset + query.limit - 1);
   if (error) throw dbError();
-  return { requests: data ?? [], total: count ?? 0, limit: query.limit, offset: query.offset };
+  return { requests: (data ?? []).map((row) => addContextReference(row)), total: count ?? 0, limit: query.limit, offset: query.offset };
 }
 
 export async function getCommunicationRequestById(instituteId: string, requestId: string) {
-  const { data, error } = await adminDb().from('communication_requests').select(REQUEST_COLUMNS)
+  const { data, error } = await adminDb().from('communication_requests').select(REQUEST_CONTEXT_COLUMNS)
     .eq('institute_id', instituteId).eq('id', requestId).maybeSingle();
   if (error) throw dbError();
   if (!data) throw new AppError(404, 'NOT_FOUND', 'Communication request not found');
-  return data;
+  return addContextReference(data);
 }
 
 export async function listRequestRecipients(
@@ -839,18 +894,32 @@ export async function buildRequestSnapshotForExecution(
   const clientVars = (criteria.client_variables && typeof criteria.client_variables === 'object'
     ? criteria.client_variables
     : {}) as Record<string, string | number>;
+  const parsedReference = sourceReferenceSchema.safeParse(criteria.source_reference);
+  if (criteria.source_reference !== null && criteria.source_reference !== undefined && !parsedReference.success) {
+    throw new AppError(409, 'CONTEXT_REFERENCE_INVALID', 'Scheduled communication context is invalid');
+  }
+  const contextual = parsedReference.success
+    ? await resolveContextualContext(actor, parsedReference.data, targets)
+    : undefined;
+  if (contextual) assertTargetsRemainWithinContext(contextual, targets);
+  if (contextual && contextual.category !== row.category) {
+    throw new AppError(409, 'CONTEXT_CATEGORY_MISMATCH', 'Scheduled communication context no longer matches its category');
+  }
+  const effectiveTargets = targets.length ? targets : contextual?.targets ?? [];
+  if (!effectiveTargets.length) throw new AppError(409, 'CONTEXT_TARGETS_UNAVAILABLE', 'Scheduled communication has no eligible contextual audience');
   const hasInApp = row.channels.includes('in_app');
 
   const resolved = await resolveManualAudience({
     actor,
     requestType: row.request_type,
-    targets,
+    targets: effectiveTargets,
     recipientCategories,
     channels: row.channels,
     category: row.category,
     personalizedForStudent: personalized,
     now,
   });
+  if (contextual) for (const recipient of resolved.recipients) Object.assign(recipient.variables, contextual.variables);
 
   // Preserve pinned template_id when template mode was scheduled (do not silently swap versions!).
   let pinnedTemplate: { content: Record<string, unknown>; variableSchema: string[]; id: string } | undefined;

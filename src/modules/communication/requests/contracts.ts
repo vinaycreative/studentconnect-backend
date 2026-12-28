@@ -75,6 +75,13 @@ export type ManualTargetInput = z.infer<typeof manualTargetSchema>;
 
 export const attachmentRefSchema = z.strictObject({ file_id: z.uuid() });
 
+/** A tenant-local business resource used to resolve authoritative context. */
+export const sourceReferenceSchema = z.strictObject({
+  resource_type: z.enum(['enquiry', 'student', 'fee_installment', 'batch', 'attendance_absence', 'lecture', 'holiday', 'assignment', 'examination', 'published_result']),
+  resource_id: z.uuid(),
+});
+export type ContextualReference = z.infer<typeof sourceReferenceSchema>;
+
 const compositionSchema = z.discriminatedUnion('mode', [
   z.strictObject({
     mode: z.literal('custom'),
@@ -88,30 +95,43 @@ const compositionSchema = z.discriminatedUnion('mode', [
     template_key: templateKeySchema.optional(),
     language: languageSchema.default('en'),
     variables: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
-  }).refine((v) => Boolean(v.template_id || v.template_key), {
-    message: 'template_id or template_key is required for template composition',
   }),
 ]);
 
-export const communicationPreviewSchema = z.strictObject({
+const communicationPreviewBaseSchema = z.strictObject({
   request_type: z.enum(['individual', 'bulk']),
   category,
   channels: z.array(channel).min(1).max(4).refine(unique, 'Duplicate channels are not allowed'),
-  recipient_categories: z.array(z.enum(MANUAL_RECIPIENT_TYPES)).min(1).max(4)
+  recipient_categories: z.array(z.enum(MANUAL_RECIPIENT_TYPES)).max(4).default([])
     .refine(unique, 'Duplicate recipient categories are not allowed'),
-  targets: z.array(manualTargetSchema).min(1).max(MAX_TARGETS_PER_REQUEST),
+  targets: z.array(manualTargetSchema).max(MAX_TARGETS_PER_REQUEST).default([]),
+  source_reference: sourceReferenceSchema.optional(),
   composition: compositionSchema,
   attachments: z.array(attachmentRefSchema).max(10)
     .refine((items) => unique(items.map((i) => i.file_id)), 'Duplicate attachment file IDs are not allowed')
     .default([]),
 });
 
-export const submitCommunicationRequestSchema = communicationPreviewSchema.extend({
+const validatePreviewContract = (value: z.infer<typeof communicationPreviewBaseSchema>, ctx: z.RefinementCtx) => {
+  if (!value.source_reference && value.targets.length === 0) {
+    ctx.addIssue({ code: 'custom', path: ['targets'], message: 'targets or source_reference is required' });
+  }
+  if (!value.source_reference && value.recipient_categories.length === 0) {
+    ctx.addIssue({ code: 'custom', path: ['recipient_categories'], message: 'recipient_categories is required without contextual communication' });
+  }
+  if (value.composition.mode === 'template' && !value.composition.template_id && !value.composition.template_key && !value.source_reference) {
+    ctx.addIssue({ code: 'custom', path: ['composition'], message: 'template_id or template_key is required without contextual communication' });
+  }
+};
+
+export const communicationPreviewSchema = communicationPreviewBaseSchema.superRefine(validatePreviewContract);
+
+export const submitCommunicationRequestSchema = communicationPreviewBaseSchema.extend({
   idempotency_key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/),
   scheduled_at: z.iso.datetime({ offset: true }).optional(),
   simulate_external: z.boolean().default(false),
   allow_partial_channels: z.boolean().default(false),
-});
+}).superRefine(validatePreviewContract);
 
 export const rescheduleRequestSchema = z.strictObject({
   scheduled_at: z.iso.datetime({ offset: true }),
