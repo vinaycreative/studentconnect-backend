@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-25 final backend integration verification is in progress on `feat/com-be-25-communication-integration-verification`, based on `features/notification-module`. Audit verdict is NOT READY: the current full test suite has onboarding-flow and worker-fixture failures, and several M06 tasks remain explicitly partial. Real external dispatch and payment processing remain disabled.
+Milestone 06 — COM-BE-39 communication policy backward compatibility & scheduler recovery is complete on `feat/com-be-39-policy-backward-compatibility` (branched from `features/notification-module` at `fe7429a`). All `180/180` local `communication_settings` rows resolve cleanly (`174` pre-`com_be_36` rows missing `categories.subscription` inherit the enabled default without DB mutation), all 5 previously failing endpoints return HTTP `200`, and the reminder scheduler runs with `0` errors. **COM-BE-38 remains undocumented / unverified** (no report or branch exists in `docs/features/` or git history). Real external dispatch and payment processing remain disabled.
 
 ## Completed
 

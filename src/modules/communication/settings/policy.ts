@@ -85,8 +85,10 @@ export const policySchema = z.strictObject({
   category_channels: categoryChannelsResolved,
   events, reminders, guardians, quiet_hours: quiet.refine(q => q.start !== q.end),
 });
+// Stored policies use partial records so introducing a new channel or category never
+// invalidates older persisted rows; resolveEffectivePolicy() fills missing keys from defaults.
 export const storedPolicySchema = z.strictObject({
-  channels: z.record(channel, z.boolean()), categories: z.record(category, z.boolean()),
+  channels: z.partialRecord(channel, z.boolean()), categories: z.partialRecord(category, z.boolean()),
   category_channels: categoryChannelsStored.default({}),
   events, reminders, guardians, quiet_hours: quiet.refine(q => q.start !== q.end),
 });

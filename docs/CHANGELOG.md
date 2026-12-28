@@ -2,6 +2,10 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+# 2026-12-28
+
+- Fixed COM-BE-39 communication policy backward compatibility & scheduler recovery on `feat/com-be-39-policy-backward-compatibility`: changed `storedPolicySchema.channels` and `storedPolicySchema.categories` in `src/modules/communication/settings/policy.ts` from exhaustive `z.record(...)` to `z.partialRecord(...)` (matching `category_channels`, `events`, `reminders`, and `preferencesSchema`) while keeping `policySchema` strict so resolved effective policy responses always contain every supported channel and category. Updated `policyRestriction()` parameter type in `eligibility.service.ts` to `Policy | StoredPolicy` and added per-resource `try/catch` error isolation (`logger.warn`) in `CommunicationScheduler.executeTick()` reminder evaluation so one invalid institute policy cannot abort unrelated institutes. No migration or DB backfill required; introducing new categories/channels now safely inherits defaults from `resolveEffectivePolicy()`. Verified `180/180` local `communication_settings` rows resolve (up from `6/180`; `174` lacked `categories.subscription`), all 5 previously failing endpoints return HTTP `200`, `ERROR_COUNT=0` across 3 scheduler ticks, live `subscription_expiry` occurrence dispatched and `fee_installment_reminder` delivered, and website enquiry E2E regression passes (`201` → `enquiry_created`). Unit tests (`38/38`), `typecheck`, `build`, and focused ESLint pass.
+
 # 2026-12-27
 
 - Audited COM-BE-01–24 for COM-BE-25 and regenerated Supabase database types from the local schema, refreshing relationship metadata and accurate nullable RPC inputs. Published the evidence matrix, frontend handoff and production activation checklist. Backend acceptance remains NOT READY: the full suite has onboarding setup-flow failures, the default local worker tests are not isolated from pending events, and COM-BE-17–23 retain documented implementation gaps. No existing database reset, hosted database operation, real provider send or live payment was performed.

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { contacts, latestDecision, loadRecipient } from './consent.service.js';
 import { DEFAULT_EVENT_POLICIES, DEFAULT_REMINDER_POLICIES, channel, category, configurableEvents, eventCategory, permits, recipient, reminder, reminderCategory,
-  type Policy, type Preferences } from './policy.js';
+  type Policy, type Preferences, type StoredPolicy } from './policy.js';
 import { loadSettings, readPreferences, type Subject } from './settings.service.js';
 
 const inputSchema = z.strictObject({
@@ -36,15 +36,7 @@ export function quietUntil(now: Date, timezone: string, quiet: Policy['quiet_hou
   return new Date(next).toISOString();
 }
 
-export function policyRestriction(input: EligibilityInput, policy: Policy | {
-  channels: Policy['channels'];
-  categories: Policy['categories'];
-  category_channels?: Partial<Record<z.infer<typeof category>, Partial<Record<z.infer<typeof channel>, boolean>>>>;
-  events: Policy['events'];
-  reminders: Policy['reminders'];
-  guardians: Policy['guardians'];
-  quiet_hours: Policy['quiet_hours'];
-}, prefs: Preferences) {
+export function policyRestriction(input: EligibilityInput, policy: Policy | StoredPolicy, prefs: Preferences) {
   const { purpose, recipient_type: kind, channel: via } = input;
   const group = 'event' in purpose ? eventCategory(purpose.event)
     : 'reminder' in purpose ? reminderCategory(purpose.reminder) : purpose.category;
