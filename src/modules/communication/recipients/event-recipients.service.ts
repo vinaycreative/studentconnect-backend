@@ -72,6 +72,9 @@ async function evaluateExternal(input: {
 }): Promise<ChannelEligibility> {
   if (!input.policy.channels[input.channel]) return { status: 'suppressed', reason: 'CHANNEL_DISABLED' };
   if (!input.policy.categories[input.category]) return { status: 'suppressed', reason: 'CATEGORY_DISABLED' };
+  if (input.policy.category_channels[input.category][input.channel] === false) {
+    return { status: 'suppressed', reason: 'CATEGORY_CHANNEL_DISABLED' };
+  }
   if (input.recipientType === 'guardian' && !input.policy.guardians.enabled) {
     return { status: 'suppressed', reason: 'GUARDIAN_DISABLED' };
   }
@@ -226,6 +229,7 @@ export async function resolveBusinessEventRecipients(input: {
         if (!s.auth_id) { inAppEligible = false; inAppReason = 'RECIPIENT_UNAVAILABLE'; }
         else if (!policy.channels.in_app) { inAppEligible = false; inAppReason = 'CHANNEL_DISABLED'; }
         else if (!policy.categories[category]) { inAppEligible = false; inAppReason = 'CATEGORY_DISABLED'; }
+        else if (policy.category_channels[category].in_app === false) { inAppEligible = false; inAppReason = 'CATEGORY_CHANNEL_DISABLED'; }
         else if (policy.events[input.eventType]?.enabled === false) { inAppEligible = false; inAppReason = 'POLICY_DISABLED'; }
         else if (prefs.channels.in_app === false || prefs.categories[category] === false) {
           inAppEligible = false; inAppReason = 'PREFERENCE_DISABLED';
@@ -294,6 +298,7 @@ export async function resolveBusinessEventRecipients(input: {
       if (!m.auth_id) { inAppEligible = false; inAppReason = 'RECIPIENT_UNAVAILABLE'; }
       else if (!policy.channels.in_app) { inAppEligible = false; inAppReason = 'CHANNEL_DISABLED'; }
       else if (!policy.categories[category]) { inAppEligible = false; inAppReason = 'CATEGORY_DISABLED'; }
+      else if (policy.category_channels[category].in_app === false) { inAppEligible = false; inAppReason = 'CATEGORY_CHANNEL_DISABLED'; }
       else if (policy.events[input.eventType]?.enabled === false) { inAppEligible = false; inAppReason = 'POLICY_DISABLED'; }
       else if (prefs.channels.in_app === false || prefs.categories[category] === false) {
         inAppEligible = false; inAppReason = 'PREFERENCE_DISABLED';

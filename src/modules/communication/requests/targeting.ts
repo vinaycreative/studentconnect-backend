@@ -544,6 +544,10 @@ export async function resolveManualAudience(input: {
           channelResults.in_app = { status: 'invalid', reason: 'UNSUPPORTED_RECIPIENT_CHANNEL' };
         } else if (!settings.policy.channels[via]) {
           channelResults[via] = { status: 'suppressed', reason: 'CHANNEL_DISABLED' };
+        } else if (!settings.policy.categories[input.category]) {
+          channelResults[via] = { status: 'suppressed', reason: 'CATEGORY_DISABLED' };
+        } else if (settings.policy.category_channels[input.category][via] === false) {
+          channelResults[via] = { status: 'suppressed', reason: 'CATEGORY_CHANNEL_DISABLED' };
         } else if (via === 'email' ? !e.email : !e.phone) {
           channelResults[via] = { status: 'invalid', reason: 'CONTACT_UNAVAILABLE' };
         } else {

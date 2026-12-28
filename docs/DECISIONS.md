@@ -666,3 +666,17 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
   4. Wire all 4 SQL automatic notification handlers to resolve and render templates with authoritative DB variables while keeping external channels disabled and unapproved.
 - **Consequences:** Institutes automatically get baseline system templates and can customize any supported template key without code changes; draft/disabled or broken templates never leak raw placeholders; external delivery remains gated on approvals and COM-BE-37.
 - **Affected files:** `src/modules/communication/templates/variables.ts`, `supabase/migrations/20261228030000_com_be_33_system_templates_rendering.sql`.
+
+---
+
+## DEC-2026-069 — Category-Level Channel Preferences & Strict Top-Down Precedence
+
+- **Status:** Accepted (COM-BE-34, 2026-12-28)
+- **Context:** Institutes needed independent channel control per business category (e.g., fees email, enquiry in-app only) without creating new tables, breaking existing institutes that enabled global external flags before category channels existed, or allowing event/reminder overrides to bypass disabled higher layers.
+- **Decision:**
+  1. Add `category_channels jsonb NOT NULL DEFAULT '{}'::jsonb` to `public.communication_settings` with immutable validator `private.is_valid_category_channels(jsonb)` (`GRANT EXECUTE` to `service_role` only).
+  2. Enforce strict top-down precedence across both TypeScript (`resolveCategoryChannels`, `policyRestriction`, `targeting.ts`, `event-recipients.service.ts`) and PostgreSQL (`private.effective_category_channel_enabled`, `private.is_in_app_recipient_eligible`, all 4 SQL notification handlers, and all reminder candidate/revalidation RPCs): `global channel AND category enabled AND (explicit category override ?? global channel)`.
+  3. Unset category overrides inherit the global channel so unconfigured institutes stay `in_app`-only and legacy global external flags remain compatible.
+  4. Expose effective `category_channels` alongside `overrides: { category_channels, events, reminders }` in `GET/PATCH /communication/settings`, and allow `null` to reset individual `category_channels` or `events` overrides back to inherited defaults.
+- **Consequences:** Category preferences customize delivery cleanly without activating paid external channels, creating new tables, backfilling existing rows, or replaying suppressed history.
+- **Affected files:** `src/modules/communication/settings/policy.ts`, `src/modules/communication/settings/settings.service.ts`, `src/modules/communication/settings/eligibility.service.ts`, `src/modules/communication/requests/targeting.ts`, `src/modules/communication/recipients/event-recipients.service.ts`, `src/types/supabase.ts`, `supabase/migrations/20261228040000_com_be_34_category_channel_preferences.sql`, `supabase/migrations/20261228041000_com_be_34_category_channels_grant_fix.sql`.
