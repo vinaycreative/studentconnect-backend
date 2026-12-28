@@ -3,7 +3,7 @@ import { OUTBOX_EVENT_TYPES, type OutboxEvent } from '../outbox/contracts.js';
 
 export const channel = z.enum(['in_app', 'email', 'sms', 'whatsapp']);
 export const external = channel.exclude(['in_app']);
-export const category = z.enum(['announcement', 'enquiry', 'student', 'fees', 'attendance', 'academic', 'exam', 'website', 'communication']);
+export const category = z.enum(['announcement', 'enquiry', 'student', 'fees', 'attendance', 'academic', 'exam', 'website', 'communication', 'subscription']);
 export const recipient = z.enum(['student', 'member', 'guardian']);
 export type Channel = z.infer<typeof channel>;
 export type Category = z.infer<typeof category>;
@@ -17,7 +17,7 @@ export function eventCategory(key: Configurable): Category {
 }
 
 const audiences: Record<Category, Recipient[]> = {
-  enquiry: ['member'], website: ['member'], communication: ['member'],
+  enquiry: ['member'], website: ['member'], communication: ['member'], subscription: ['member'],
   announcement: ['student', 'member'],
   academic: ['student', 'member', 'guardian'],
   exam: ['student', 'member', 'guardian'],
@@ -48,7 +48,7 @@ const categoryChannelsPatch = z.partialRecord(
 );
 const reminderCategories = {
   enquiry_follow_up: 'enquiry', fee_upcoming: 'fees', fee_overdue: 'fees',
-  assignment_deadline: 'academic', exam_schedule: 'exam',
+  assignment_deadline: 'academic', exam_schedule: 'exam', subscription_expiry: 'subscription',
 } as const;
 export const reminder = z.enum(reminderCategoriesKeys());
 function reminderCategoriesKeys() {
@@ -62,6 +62,7 @@ const reminders = z.strictObject({
   fee_overdue: targetPolicy.extend({ days_after: offsets(1, 90) }),
   assignment_deadline: targetPolicy.extend({ hours_before: offsets(1, 168) }),
   exam_schedule: targetPolicy.extend({ hours_before: z.number().int().min(1).max(168) }),
+  subscription_expiry: targetPolicy.extend({ days_before: offsets(1, 90) }),
 }).partial().refine(entries => reminder.options.every(key => {
   const policy = entries[key];
   return !policy || validTargets(reminderCategory(key), policy);
@@ -94,13 +95,14 @@ export type StoredPolicy = z.infer<typeof storedPolicySchema>;
 export const version = z.number().int().min(0).max(2147483646);
 export const settingsPatch = z.strictObject({
   ...flags,
+  low_credit_threshold_micro_paise: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
   category_channels: categoryChannelsPatch,
   events: eventsPatch,
   reminders,
   guardians: guardians.partial(),
   quiet_hours: quiet.partial(),
 }).partial().extend({ expected_version: version }).refine(value =>
-  Object.entries(value).some(([k, v]) => k !== 'expected_version' && Object.keys(v).length > 0));
+  Object.entries(value).some(([k, v]) => k !== 'expected_version' && (v === null || typeof v === 'number' || Object.keys(v).length > 0)));
 export const eventPatch = z.strictObject({ expected_version: version, events: eventsPatch.refine(e => Object.keys(e).length > 0) });
 export const reminderPut = z.strictObject({ expected_version: version, reminders });
 
@@ -168,6 +170,15 @@ export const DEFAULT_EVENT_POLICIES: Readonly<Partial<Record<Configurable, Targe
   // COM-BE-22 — website publication & communication credit purchases
   'website.publication_changed': { enabled: true, recipients: ['member'], channels: ['in_app'] },
   'communication.purchase_confirmed': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'subscription.trial_started': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'subscription.expiring': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'subscription.expired': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'subscription.renewed': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'communication.credits_low': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'communication.credits_depleted': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'communication.manual_credit_adjusted': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'communication.provider_config_status_changed': { enabled: true, recipients: ['member'], channels: ['in_app'] },
+  'communication.delivery_terminal_failure': { enabled: true, recipients: ['member'], channels: ['in_app'] },
 };
 
 const defaultCategories = () => Object.fromEntries(category.options.map(key => [key, true])) as Record<Category, boolean>;
@@ -216,7 +227,7 @@ export function defaultStoredPolicy(settings: unknown): StoredPolicy {
 
 /**
  * Approved default reminder schedules (COM-BE-30 / COM-BE-31 / DEC-2026-062).
- * subscription_expiry remains for subsequent tasks.
+ * Subscription reminders use the same offset model as fee reminders.
  */
 export const DEFAULT_REMINDER_POLICIES: Readonly<z.infer<typeof reminders>> = {
   enquiry_follow_up: { enabled: true, recipients: ['member'], channels: ['in_app'], at_due: true },
@@ -224,6 +235,7 @@ export const DEFAULT_REMINDER_POLICIES: Readonly<z.infer<typeof reminders>> = {
   fee_overdue: { enabled: true, recipients: ['student'], channels: ['in_app'], days_after: [3, 6, 9, 12, 15] },
   assignment_deadline: { enabled: true, recipients: ['student'], channels: ['in_app'], hours_before: [24] },
   exam_schedule: { enabled: true, recipients: ['student'], channels: ['in_app'], hours_before: 24 },
+  subscription_expiry: { enabled: true, recipients: ['member'], channels: ['in_app'], days_before: [7, 1] },
 };
 
 export function resolveEffectivePolicy(stored: StoredPolicy): Policy {

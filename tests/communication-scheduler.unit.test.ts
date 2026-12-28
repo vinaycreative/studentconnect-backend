@@ -12,6 +12,19 @@ const INST = '11111111-1111-4111-8111-111111111111';
 const RES = '22222222-2222-4222-8222-222222222222';
 
 describe('COM-BE-10 scheduler & reminder framework unit tests', () => {
+  it('uses explicit subscription offsets and changes occurrence keys when expiry changes', () => {
+    const policy = { subscription_expiry: DEFAULT_REMINDER_POLICIES.subscription_expiry };
+    const input = { instituteId: INST, category: 'subscription_expiry' as const,
+      resourceType: 'platform_subscription', resourceId: RES, deadlineRevision: '1',
+      deadline: new Date('2027-01-08T08:00:00Z'), now: new Date('2027-01-01T08:00:00Z'), remindersPolicy: policy };
+    const occurrences = calculateReminderOccurrences(input);
+    expect(occurrences.map(o => o.intervalKey)).toEqual(['before_7d', 'before_1d']);
+    expect(calculateReminderOccurrences({ ...input, remindersPolicy: {
+      subscription_expiry: { ...policy.subscription_expiry!, enabled: false },
+    } })).toEqual([]);
+    expect(calculateReminderOccurrences({ ...input, deadlineRevision: '2' })[0]?.occurrenceKey)
+      .not.toBe(occurrences[0]?.occurrenceKey);
+  });
   it('calculates before, on-due, and after-deadline reminder occurrences deterministically and bounded', () => {
     const now = new Date('2026-12-26T08:00:00Z');
     const deadline = new Date('2026-12-30T08:00:00Z');

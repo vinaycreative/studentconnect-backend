@@ -279,7 +279,12 @@ export class CommunicationScheduler {
       }
     }
 
-    // 3. Domain reminder framework evaluation (no artificial production handlers registered)
+    // Close due subscription periods through the existing owner lifecycle before evaluating notices.
+    const lifecycle = await db.rpc('service_sync_due_subscription_lifecycles' as never,
+      { p_batch_size: this.config.batchSize } as never);
+    if (lifecycle.error) throw new Error(`Subscription lifecycle sync failed (${lifecycle.error.code ?? 'DB_ERROR'})`);
+
+    // 3. Domain reminder framework evaluation
     for (const category of this.reminderRegistry.listCategories()) {
       const handler = this.reminderRegistry.get(category)!;
       const resources = await handler.listDueResources({ now, limit: this.config.batchSize });
