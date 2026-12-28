@@ -4168,6 +4168,7 @@ export type Database = {
       };
       communication_settings: {
         Row: {
+          low_credit_threshold_micro_paise: number | null;
           categories: NonNullable<Json>;
           category_channels: NonNullable<Json>;
           channels: NonNullable<Json>;
@@ -4186,6 +4187,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          low_credit_threshold_micro_paise?: number | null;
           categories: NonNullable<Json>;
           category_channels?: NonNullable<Json>;
           channels: NonNullable<Json>;
@@ -4203,6 +4205,7 @@ export type Database = {
           whatsapp_provider_config_id?: string | null;
         };
         Update: {
+          low_credit_threshold_micro_paise?: number | null;
           categories?: NonNullable<Json>;
           category_channels?: NonNullable<Json>;
           channels?: NonNullable<Json>;

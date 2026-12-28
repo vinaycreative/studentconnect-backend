@@ -118,6 +118,9 @@ describe('COM-BE-27 default policy registry', () => {
       'exam.scheduled', 'exam.schedule_changed', 'exam.cancelled', 'exam.results_published', 'exam.results_corrected',
       'ranking.published', 'reward.status_changed',
       'website.publication_changed', 'communication.purchase_confirmed',
+      'subscription.trial_started', 'subscription.expiring', 'subscription.expired', 'subscription.renewed',
+      'communication.credits_low', 'communication.credits_depleted', 'communication.manual_credit_adjusted',
+      'communication.provider_config_status_changed', 'communication.delivery_terminal_failure',
     ] as const;
     expect(Object.keys(DEFAULT_EVENT_POLICIES).sort()).toEqual([...expected].sort());
     expect(base.reminders).toEqual(DEFAULT_REMINDER_POLICIES);
@@ -130,6 +133,11 @@ describe('COM-BE-27 default policy registry', () => {
     expect(base.events['academic.lecture_rescheduled']?.recipients).toEqual(['student', 'member']);
     expect(base.events['academic.lecture_cancelled']?.recipients).toEqual(['student', 'member']);
     expect(base.events['academic.holiday_changed']?.recipients).toEqual(['student', 'member']);
+    expect(base.reminders.subscription_expiry?.days_before).toEqual([7, 1]);
+    expect(base.category_channels.subscription).toEqual({ in_app: true, email: false, sms: false, whatsapp: false });
+    expect(settingsPatch.safeParse({ expected_version: 0, low_credit_threshold_micro_paise: null }).success).toBe(true);
+    expect(settingsPatch.safeParse({ expected_version: 0, low_credit_threshold_micro_paise: 0 }).success).toBe(false);
+    expect(settingsPatch.safeParse({ expected_version: 0, low_credit_threshold_micro_paise: 500000000 }).success).toBe(true);
     expect(permits('academic', 'guardian')).toBe(true);
     expect(permits('exam', 'guardian')).toBe(true);
     expect(permits('announcement', 'guardian')).toBe(false);

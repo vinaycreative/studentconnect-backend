@@ -134,6 +134,12 @@ export function calculateReminderOccurrences(input: {
     const rule = input.remindersPolicy.exam_schedule;
     if (!rule?.enabled) return [];
     candidates.push({ intervalKey: `before_${rule.hours_before}h`, atMs: deadlineMs - rule.hours_before * HOUR_MS });
+  } else if (input.category === 'subscription_expiry') {
+    const rule = input.remindersPolicy.subscription_expiry;
+    if (!rule?.enabled) return [];
+    for (const days of rule.days_before) {
+      candidates.push({ intervalKey: `before_${days}d`, atMs: deadlineMs - days * DAY_MS });
+    }
   } else {
     // Categories without an approved COM-BE-04 policy rule do not auto-generate occurrences.
     return [];

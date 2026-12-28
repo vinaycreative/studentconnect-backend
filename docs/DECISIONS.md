@@ -680,3 +680,18 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
   4. Expose effective `category_channels` alongside `overrides: { category_channels, events, reminders }` in `GET/PATCH /communication/settings`, and allow `null` to reset individual `category_channels` or `events` overrides back to inherited defaults.
 - **Consequences:** Category preferences customize delivery cleanly without activating paid external channels, creating new tables, backfilling existing rows, or replaying suppressed history.
 - **Affected files:** `src/modules/communication/settings/policy.ts`, `src/modules/communication/settings/settings.service.ts`, `src/modules/communication/settings/eligibility.service.ts`, `src/modules/communication/requests/targeting.ts`, `src/modules/communication/recipients/event-recipients.service.ts`, `src/types/supabase.ts`, `supabase/migrations/20261228040000_com_be_34_category_channel_preferences.sql`, `supabase/migrations/20261228041000_com_be_34_category_channels_grant_fix.sql`.
+
+---
+
+## DEC-2026-070 — Subscription & Operational Notifications, Opt-In Low-Credit Threshold & Expiry Sync
+
+- **Status:** Accepted (COM-BE-36, 2026-12-28)
+- **Context:** Subscription trial/expiry/renewal transitions, credit balance crossings, manual adjustments, provider invalidations, and terminal delivery failures lacked cohesive in-app notifications through the centralized communication engine.
+- **Decision:**
+  1. Add canonical `subscription` category (member-only, in-app default on, external off) and `subscription_expiry` reminder default (`days_before: [7, 1]`).
+  2. Reuse `private.sync_owner_subscription_lifecycle()` via `service_sync_due_subscription_lifecycles()` in `CommunicationScheduler` rather than inventing a second status engine.
+  3. Keep `low_credit_threshold_micro_paise` opt-in (`null` by default), serialize balance-crossing checks via `pg_advisory_xact_lock`, ignore `is_test = true` ledger entries, and expose only the ledger UUID on manual credit adjustments.
+  4. Notify owners + `communication.settings.manage` admins only on operational→`invalid` provider transitions (new transition key per recovery cycle), and emit one request-level summary only after all deliveries reach terminal state with at least one actionable failure.
+  5. Document that `subscription.payment_confirmed` has no independent subscription payment table in the current domain; Razorpay payments cover communication credit purchases only (COM-BE-18).
+- **Consequences:** Subscription and operational alerts operate purely in-app (zero credits, no recursion loops, readable post-expiry via `requireSubscription: false`). Delivery reservation/settlement/release accounting remains in COM-BE-37.
+- **Affected files:** `src/modules/communication/notifications/subscription-operational.handler.ts`, `src/modules/communication/reminders/subscription-expiry-reminders.ts`, `src/modules/communication/outbox/contracts.ts`, `src/modules/communication/scheduler/reminder-engine.ts`, `src/modules/communication/scheduler/scheduler.ts`, `src/modules/communication/settings/policy.ts`, `src/modules/communication/settings/settings.service.ts`, `src/modules/communication/templates/variables.ts`, `src/modules/communication/worker/main.ts`, `src/types/supabase.ts`, `supabase/migrations/20261228042000..20261228046000`.
