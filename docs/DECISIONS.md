@@ -695,3 +695,13 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
   5. Document that `subscription.payment_confirmed` has no independent subscription payment table in the current domain; Razorpay payments cover communication credit purchases only (COM-BE-18).
 - **Consequences:** Subscription and operational alerts operate purely in-app (zero credits, no recursion loops, readable post-expiry via `requireSubscription: false`). Delivery reservation/settlement/release accounting remains in COM-BE-37.
 - **Affected files:** `src/modules/communication/notifications/subscription-operational.handler.ts`, `src/modules/communication/reminders/subscription-expiry-reminders.ts`, `src/modules/communication/outbox/contracts.ts`, `src/modules/communication/scheduler/reminder-engine.ts`, `src/modules/communication/scheduler/scheduler.ts`, `src/modules/communication/settings/policy.ts`, `src/modules/communication/settings/settings.service.ts`, `src/modules/communication/templates/variables.ts`, `src/modules/communication/worker/main.ts`, `src/types/supabase.ts`, `supabase/migrations/20261228042000..20261228046000`.
+
+---
+
+## DEC-2026-070 — Keep External Provider Dispatch Disabled Until Delivery Accounting Is Connected
+
+- **Status:** Accepted for COM-BE-37 implementation safety (2026-12-28)
+- **Context:** Provider adapters and COM-BE-17 accounting RPCs exist, but request delivery generation and the delivery worker do not connect price snapshots, reservations, settlements or releases. Institute provider billing behavior is also not established.
+- **Decision:** Keep real external provider dispatch disabled. Do not infer billable outcomes or release rules. Fail closed when a request recipient lacks the existing keyed consent destination hash. Simulated delivery remains available through its separate test path.
+- **Consequences:** No real message can be sent without the missing accounting lifecycle and explicit provider-specific billing behavior. External automatic notifications remain unavailable while in-app notifications continue.
+- **Affected files:** `src/modules/communication/deliveries/delivery-generation.service.ts`, `src/modules/communication/deliveries/delivery-worker.ts`, `src/modules/communication/accounting/accounting.service.ts`, `src/modules/communication/settings/consent.service.ts`.

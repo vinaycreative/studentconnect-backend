@@ -97,6 +97,7 @@ describe('COM-BE-10 scheduler & reminder framework unit tests', () => {
     const cfg = parseCommunicationSchedulerConfig({});
     expect(cfg.enabled).toBe(false);
     expect(cfg.batchSize).toBe(20);
+    expect(parseCommunicationSchedulerConfig({ batchSize: '', intervalMs: '' })).toMatchObject({ batchSize: 20, intervalMs: 15000 });
 
     const registry = new ReminderHandlerRegistry();
     const dummy = {

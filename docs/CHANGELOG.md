@@ -168,3 +168,10 @@ Track meaningful *completed* user-visible features and notable architectural cha
 - Reused existing audience targeting, request metadata, template resolution, eligibility and scheduler paths. Contextual variables override client input; domain permissions and target containment are checked.
 - No migration or frontend changes. Multi-installment bulk context, complete resource integration coverage and local PostgreSQL verification remain open; see `features/com-be-35-contextual-communication-api.md`.
 - Verification: typecheck, build, lint, and all 62 unit files / 323 tests pass. No local integration suite or database reset was run.
+
+## 2026-12-28 — COM-BE-37 external delivery and accounting review (partial)
+
+- Confirmed delivery generation and worker are not connected to existing price/reservation/settlement/release RPCs; real dispatch remains blocked.
+- Removed the unkeyed delivery destination hash fallback and aligned validation with consent contact normalization.
+- Blank optional worker/scheduler/delivery numeric settings now fall back to defaults; invalid configured values remain rejected.
+- Documented provider billing, automatic external notification, enquiry consent and local fixture blockers in `features/com-be-37-external-delivery-accounting-security.md`.

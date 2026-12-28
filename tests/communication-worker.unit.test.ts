@@ -86,6 +86,7 @@ describe('communication worker', () => {
       shutdownTimeoutMs: 10000,
     });
     expect(parseCommunicationWorkerConfig({ enabled: 'true', concurrency: '8' })).toMatchObject({ enabled: true, concurrency: 8 });
+    expect(parseCommunicationWorkerConfig({ batchSize: '', pollIntervalMs: '' })).toMatchObject({ batchSize: 10, pollIntervalMs: 2000 });
     expect(() => parseCommunicationWorkerConfig({ retryBaseDelayMs: '5000', retryMaxDelayMs: '1000' })).toThrow();
   });
 
