@@ -652,3 +652,17 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
   3. Intentionally retain no producer for `auth.member_invitation_issued` because `create_institute_member_invitation` forbids `auth_id IS NOT NULL` (unlinked invitees cannot read in-app notifications prior to acceptance), while authentication invitation emails continue delivering independently.
 - **Consequences:** All ordinary student/academic/fee/ranking/reward/holiday notifications now flow through the transactional outbox, effective policy engine, and personal preferences with zero duplicate old+new emission.
 - **Affected files:** `src/modules/communication/outbox/contracts.ts`, `src/modules/communication/settings/policy.ts`, `src/modules/communication/notifications/fee-communication.handler.ts`, `src/modules/communication/notifications/academic-communication.handler.ts`, `supabase/migrations/20261228020000_com_be_32_missing_events_legacy_migration.sql`.
+
+---
+
+## DEC-2026-068 — System Template Catalog Completion & Authoritative SQL Template Rendering
+
+- **Status:** Accepted (COM-BE-33, 2026-12-28)
+- **Context:** Automatic notification handlers still constructed hardcoded titles/messages, 4 active `in_app` events lacked baseline system templates, student/guardian external channels had templates only for admission/fee reminder, and `TEMPLATE_VARIABLES` omitted canonical variables already used in DB templates (`due_at`, `reward_name`, etc.).
+- **Decision:**
+  1. Idempotently seed the 4 missing `in_app` templates plus baseline `email` (`use_layout: true`), `sms`, and `whatsapp` (`category: 'utility'`) templates for student/guardian communication without fabricating provider or DLT approval IDs.
+  2. Sync `TEMPLATE_VARIABLES` with all seeded/canonical variables so customization and preview work cleanly.
+  3. Add one small, deterministic PostgreSQL helper (`private.resolve_and_render_in_app_template()`) matching `resolver.service.ts` precedence (`institute` active → `system` active → safe default) and `renderer.ts` placeholder syntax, rejecting unresolved `{{`/`}}` placeholders and preserving immutability of activated versions and historical notifications.
+  4. Wire all 4 SQL automatic notification handlers to resolve and render templates with authoritative DB variables while keeping external channels disabled and unapproved.
+- **Consequences:** Institutes automatically get baseline system templates and can customize any supported template key without code changes; draft/disabled or broken templates never leak raw placeholders; external delivery remains gated on approvals and COM-BE-37.
+- **Affected files:** `src/modules/communication/templates/variables.ts`, `supabase/migrations/20261228030000_com_be_33_system_templates_rendering.sql`.
