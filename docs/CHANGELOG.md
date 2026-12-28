@@ -160,3 +160,11 @@ Track meaningful *completed* user-visible features and notable architectural cha
 # 2026-12-27
 
 - Added `scripts/activate-local-test-subscription.mjs` and `npm run local:activate-test-subscription` for reusable loopback-only paid-tier testing. It creates/reuses a higher local monthly plan, applies active feature entitlements, and activates through the existing service RPC using a clearly synthetic no-charge reference. Verified institute `ae022b7e-092d-4258-8221-0ec764b77153` is active on that plan through 2027-01-27 with 27 enabled features (13 communication features); rerunning returned `already_active`. No real payment/provider was called and no database reset or hosted operation occurred.
+
+## 2026-12-28 — COM-BE-35 contextual communication API (partial)
+
+- Added a typed contextual `source_reference` contract to shared communication preview and submission.
+- Added tenant-scoped contextual resolution for enquiry, student, fee installment, batch, finalized absence, lecture, holiday, assignment, scheduled examination and published result records.
+- Reused existing audience targeting, request metadata, template resolution, eligibility and scheduler paths. Contextual variables override client input; domain permissions and target containment are checked.
+- No migration or frontend changes. Multi-installment bulk context, complete resource integration coverage and local PostgreSQL verification remain open; see `features/com-be-35-contextual-communication-api.md`.
+- Verification: typecheck, build, lint, and all 62 unit files / 323 tests pass. No local integration suite or database reset was run.

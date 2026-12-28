@@ -43,6 +43,7 @@ const actorFrom = async (req: Request): Promise<ManualAudienceActor> => {
     branchAccessType: ctx.branchAccessType,
     accessibleBranchIds: branchAccess.allowedBranchIds,
     canReadEnquiries,
+    permissions: rbac.permissions,
   };
 };
 

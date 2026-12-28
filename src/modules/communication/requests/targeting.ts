@@ -16,6 +16,7 @@ import {
 
 export type ManualAudienceActor = AudienceActor & {
   canReadEnquiries: boolean;
+  permissions?: string[];
 };
 
 export type ResolvedManualRecipient = {

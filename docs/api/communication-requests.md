@@ -51,3 +51,88 @@ Bulk limit: **500 base recipients** per request (`BULK_LIMIT_EXCEEDED`).
 `draft`, `submitted`, `queued`, `scheduled`, `published`, `processing`, `completed`, `partially_completed`, `failed`, `cancelled`.
 
 Worker handler `service_handle_communication_request_submitted` revalidates active status, `auth_id`, institute channel/category settings, and recipient `communication_v1` preferences before creating `institute_notifications` rows with `communication_request_id` and stable `event_key = 'communication_request:<request_id>'`.
+
+## Contextual source references (COM-BE-35)
+
+`POST /communication/preview` and `POST /communication/requests` accept an optional `source_reference`:
+
+```json
+{"source_reference":{"resource_type":"fee_installment","resource_id":"<uuid>"}}
+```
+
+Supported resource types are `enquiry`, `student`, `fee_installment`, `batch`, `attendance_absence`, `lecture`, `holiday`, `assignment`, `examination`, and `published_result`. The reference is resolved inside the active institute, requires the matching domain read permission (or institute ownership), and is persisted in the existing `audience_criteria` JSON. No new table or generic polymorphic reference is used.
+
+When `targets` is empty, the backend derives the resource audience using existing audience selectors. When targets are supplied, each must stay within the referenced resource audience. The contextual resource determines the category; a mismatching request category is rejected. With a contextual reference, an omitted `recipient_categories` defaults to `enquiry` for an enquiry and `student` for other resources. Guardian recipients still need explicit selection and an eligible external channel.
+
+Contextual lookups provide server authoritative template variables. Client-supplied values for those variables are discarded. In template mode, omission of both `template_id` and `template_key` selects the resource’s current system template when one is mapped; a context without a mapped default still requires a template key. Explicit template selections retain existing compatibility and approval checks.
+
+Example single installment preview (fee amount and due date are resolved from current database state):
+
+```json
+{
+  "request_type": "individual",
+  "category": "fees",
+  "channels": ["in_app"],
+  "targets": [],
+  "recipient_categories": [],
+  "source_reference": {"resource_type": "fee_installment", "resource_id": "<installment-uuid>"},
+  "composition": {"mode": "template", "variables": {}}
+}
+```
+
+Example batch request preview:
+
+```json
+{
+  "request_type": "bulk",
+  "category": "student",
+  "channels": ["in_app"],
+  "targets": [],
+  "recipient_categories": [],
+  "source_reference": {"resource_type": "batch", "resource_id": "<batch-uuid>"},
+  "composition": {"mode": "custom", "title": "Batch update", "content": "A message for your batch."}
+}
+```
+
+The preview remains side-effect free and returns a `context` object containing the validated source reference, category, and resolved message variables. Submission repeats context resolution; scheduled requests resolve the same source reference and audience again at execution time. A settled/superseded fee installment, cancelled lecture/exam, removed holiday, unpublished result, or otherwise unavailable source fails closed.
+
+Current limits: one source reference is accepted per request, so bulk fee reminders spanning multiple installment IDs do not yet get per-installment authoritative variables. Enquiry recipients remain external-only and fail closed under current consent policy; this integration does not infer consent from the enquiry record. Contextual requests do not yet expose an automatic-versus-manual communication history comparison.
+
+Additional contextual references use the same preview/submission endpoint and common request envelope:
+
+- Enquiry follow-up: `{"category":"enquiry","source_reference":{"resource_type":"enquiry","resource_id":"<enquiry-uuid>"},"targets":[],"recipient_categories":[],"channels":["email"],"request_type":"individual","composition":{"mode":"template","variables":{}}}`. This can preview the contact, but current enquiry consent/provider guards keep external delivery unavailable; an in-app enquiry contact is unsupported.
+- Holiday notice: `{"category":"academic","source_reference":{"resource_type":"holiday","resource_id":"<holiday-uuid>"},"targets":[],"recipient_categories":[],"channels":["in_app"],"request_type":"bulk","composition":{"mode":"template","variables":{}}}`. Audience derives from the holiday branch or institute-wide scope.
+- Examination reminder: `{"category":"exam","source_reference":{"resource_type":"examination","resource_id":"<exam-uuid>"},"targets":[],"recipient_categories":[],"channels":["in_app"],"request_type":"bulk","composition":{"mode":"template","variables":{}}}`. Audience derives from the examination’s participating batches.
+- Attendance absence: use `resource_type: "attendance_absence"` and the existing attendance record ID with category `attendance`.
+- Lecture schedule: use `resource_type: "lecture"` and the existing lecture ID with category `academic`.
+- Assignment deadline: use `resource_type: "assignment"` and the published assignment ID with category `academic`.
+- Published result: use `resource_type: "published_result"` and a result record ID with category `exam`; the exam must already be published.
+
+Submission adds `idempotency_key` and may add `scheduled_at`; for example, the fee preview body above becomes a request body by adding `"idempotency_key":"fee-reminder-<unique-key>"`. The response includes the request ID/status and `source_reference`. Scheduled requests revalidate source state and audience at execution.
+
+Illustrative single-installment preview response shape (IDs and values are placeholders, not a captured local test result):
+
+```json
+{
+  "data": {
+    "request_type": "individual",
+    "category": "fees",
+    "channels": ["in_app"],
+    "composition_mode": "template",
+    "context": {
+      "source_reference": {"resource_type": "fee_installment", "resource_id": "<installment-uuid>"},
+      "category": "fees",
+      "variables": {"outstanding_amount": 7500, "due_date": "2027-01-15"}
+    },
+    "recipient_count": 1,
+    "student_count": 1,
+    "eligible_count": 1,
+    "eligible_in_app_count": 1,
+    "exclusion_reasons": {},
+    "channel_readiness": {"in_app": {"template": {"available": true, "template_key": "fees.installment_reminder_due"}}},
+    "sample_recipients": [{"recipient_type": "student", "destination_masked": "********1234", "eligibility_status": "eligible", "eligibility_reason": "ELIGIBLE"}],
+    "informational_only": true,
+    "external_delivery_enabled": false
+  }
+}
+```
