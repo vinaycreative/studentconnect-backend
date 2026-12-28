@@ -72,4 +72,9 @@ describe('COM-BE-11 delivery processing unit tests', () => {
     });
     expect(res.kind).toBe('config_failed');
   });
+
+  it('uses defaults for blank optional numbers and rejects invalid configured numbers', () => {
+    expect(parseDeliveryWorkerConfig({ batchSize: '', pollIntervalMs: '' })).toMatchObject({ batchSize: 20, pollIntervalMs: 2000 });
+    expect(() => parseDeliveryWorkerConfig({ batchSize: 'not-a-number' })).toThrow();
+  });
 });

@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import { adminDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import type { Json } from '../../../types/supabase.js';
 import type { ExternalChannel, OwnershipModel, ProviderId } from '../providers/registry.js';
 import { isSimulatedProvidersAllowed } from '../providers/registry.js';
 import { maskEmail, maskPhone } from '../requests/contracts.js';
+import { emailSchema, phoneSchema } from '../../../utils/validation.js';
 
 export type GenerateDeliveriesInput = {
   instituteId: string;
@@ -20,9 +20,6 @@ export type GenerateDeliveriesInput = {
   maxAttempts?: number;
   simulationScenario?: string;
 };
-
-const hashDest = (instituteId: string, channel: ExternalChannel, normalized: string) =>
-  createHash('sha256').update(`${instituteId}:${channel}:${normalized.trim().toLowerCase()}`).digest('hex');
 
 /**
  * Idempotently generates durable logical external delivery records for a communication request.
@@ -104,8 +101,17 @@ export async function generateDeliveriesForRequest(input: GenerateDeliveriesInpu
       continue;
     }
 
-    const normalized = rawDest.trim().toLowerCase();
-    const destHash = r.destination_hash ?? hashDest(input.instituteId, input.channel, normalized);
+    const parsedDestination = input.channel === 'email'
+      ? emailSchema.safeParse(rawDest)
+      : phoneSchema.safeParse(rawDest);
+    if (!parsedDestination.success || !r.destination_hash) {
+      // Request targeting owns contact normalization and keyed consent hashing.
+      // Never substitute an unkeyed hash or persist an unverified destination.
+      skipped += 1;
+      continue;
+    }
+    const normalized = parsedDestination.data;
+    const destHash = r.destination_hash;
     const destMasked = r.destination_masked ?? (input.channel === 'email' ? maskEmail(normalized) : maskPhone(normalized)) ?? '***';
     const idemKey = `delivery:${input.requestId}:${r.id}:${input.channel}`;
 

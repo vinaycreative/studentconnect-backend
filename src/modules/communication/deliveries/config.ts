@@ -6,6 +6,10 @@ const booleanEnv = z.preprocess(
   z.union([z.boolean(), z.enum(['true', 'false', '1', '0'])]).transform((value) =>
     typeof value === 'boolean' ? value : value === 'true' || value === '1'),
 );
+const optionalNumber = (schema: z.ZodType<number>, fallback: number) => z.preprocess(
+  (value) => value === '' || value === undefined ? undefined : value,
+  z.union([schema, z.undefined()]),
+).transform((value) => value ?? fallback);
 
 export type DeliveryWorkerConfig = {
   enabled: boolean;
@@ -22,14 +26,14 @@ export type DeliveryWorkerConfig = {
 
 const schema = z.object({
   enabled: booleanEnv,
-  pollIntervalMs: z.coerce.number().int().min(100).max(300_000).default(2_000),
-  batchSize: z.coerce.number().int().min(1).max(200).default(20),
-  concurrency: z.coerce.number().int().min(1).max(50).default(4),
-  leaseSeconds: z.coerce.number().int().min(10).max(600).default(60),
-  maxAttempts: z.coerce.number().int().min(1).max(10).default(3),
-  retryBaseDelayMs: z.coerce.number().int().min(100).max(3_600_000).default(1_000),
-  retryMaxDelayMs: z.coerce.number().int().min(100).max(86_400_000).default(60_000),
-  providerTimeoutMs: z.coerce.number().int().min(500).max(60_000).default(10_000),
+  pollIntervalMs: optionalNumber(z.coerce.number().int().min(100).max(300_000), 2_000),
+  batchSize: optionalNumber(z.coerce.number().int().min(1).max(200), 20),
+  concurrency: optionalNumber(z.coerce.number().int().min(1).max(50), 4),
+  leaseSeconds: optionalNumber(z.coerce.number().int().min(10).max(600), 60),
+  maxAttempts: optionalNumber(z.coerce.number().int().min(1).max(10), 3),
+  retryBaseDelayMs: optionalNumber(z.coerce.number().int().min(100).max(3_600_000), 1_000),
+  retryMaxDelayMs: optionalNumber(z.coerce.number().int().min(100).max(86_400_000), 60_000),
+  providerTimeoutMs: optionalNumber(z.coerce.number().int().min(500).max(60_000), 10_000),
   onlySimulated: z.boolean().default(true),
 }).refine((c) => c.retryMaxDelayMs >= c.retryBaseDelayMs, {
   message: 'retryMaxDelayMs must be at least retryBaseDelayMs',
