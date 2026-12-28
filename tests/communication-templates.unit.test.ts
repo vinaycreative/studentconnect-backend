@@ -85,4 +85,32 @@ describe('COM-BE-08 template validation and safe rendering', () => {
     expect(String(preview.rendered.body)).toContain('Aarav Sharma');
     expect(String(preview.rendered.body)).not.toContain('{{');
   });
+
+  it('supports COM-BE-33 canonical variables across validation and preview rendering', () => {
+    const vars = [
+      'due_at', 'reward_name', 'website_name', 'subject_name', 'followup_at',
+      'holiday_start_date', 'holiday_end_date', 'payment_date', 'refund_amount',
+      'enquiry_source', 'credits_count', 'purchase_reference',
+    ];
+    const check = validateTemplateContentAndVariables({
+      channel: 'in_app',
+      content: {
+        title: '{{reward_name}} — {{subject_name}}',
+        message: 'Site {{website_name}}, source {{enquiry_source}}, due {{due_at}}, followup {{followup_at}}, holiday {{holiday_start_date}} to {{holiday_end_date}}, paid {{payment_date}}, refund {{refund_amount}}, credits {{credits_count}}, ref {{purchase_reference}}.',
+      },
+      allowedVariables: vars,
+      mandatoryVariables: ['reward_name'],
+    });
+    expect(check.ok).toBe(true);
+    const preview = previewTemplateContent({
+      channel: 'in_app',
+      content: {
+        title: '{{reward_name}}',
+        message: 'Holiday {{holiday_start_date}} to {{holiday_end_date}}, refund {{refund_amount}}, ref {{purchase_reference}}.',
+      },
+      variableSchema: ['reward_name', 'holiday_start_date', 'holiday_end_date', 'refund_amount', 'purchase_reference'],
+    });
+    expect(String(preview.rendered.title)).toBe('Gold Medal');
+    expect(String(preview.rendered.message)).not.toContain('{{');
+  });
 });

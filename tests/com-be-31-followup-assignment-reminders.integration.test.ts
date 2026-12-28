@@ -260,7 +260,7 @@ describeLive('COM-BE-31 enquiry follow-up & assignment deadline reminders', () =
       .contains('action_data', { resource_id: enqDue }).throwOnError();
     expect(dueNotices.data).toHaveLength(1);
     expect(dueNotices.data[0]!.member_id).toBe(counselor.memberId);
-    expect(dueNotices.data[0]!.title).toBe('Enquiry follow-up due');
+    expect(dueNotices.data[0]!.title).toBe('Follow-up due: Riya Sharma');
     expect(dueNotices.data[0]!.message).toContain('Riya Sharma');
     expect(dueNotices.data[0]!.action_data).toEqual({ resource_type: 'enquiry', resource_id: enqDue, action: 'view' });
 
