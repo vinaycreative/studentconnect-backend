@@ -289,72 +289,83 @@ export class CommunicationScheduler {
       const handler = this.reminderRegistry.get(category)!;
       const resources = await handler.listDueResources({ now, limit: this.config.batchSize });
       for (const res of resources) {
-        const settings = await loadSettings(res.instituteId);
-        if (!settings || settings.status !== 'active') continue;
-        const occurrences = calculateReminderOccurrences({
-          instituteId: res.instituteId,
-          category,
-          resourceType: res.resourceType,
-          resourceId: res.resourceId,
-          deadline: res.deadline,
-          deadlineRevision: res.deadlineRevision,
-          remindersPolicy: settings.policy.reminders,
-          now,
-          timezone: settings.timezone,
-          maxWindowMs: category === 'fee_upcoming' || category === 'fee_overdue' ? 120 * 24 * 60 * 60 * 1000 : undefined,
-        });
-        for (const occ of occurrences) {
-          if (occ.scheduledFor.getTime() > now.getTime()) continue;
-          summary.remindersEvaluated += 1;
-          // Insert occurrence idempotently first (dedup across concurrent schedulers).
-          const { data: existing } = await db.from('communication_reminder_occurrences')
-            .select('id,status').eq('institute_id', occ.instituteId).eq('occurrence_key', occ.occurrenceKey).maybeSingle();
-          if (existing && existing.status !== 'deferred') continue;
+        try {
+          const settings = await loadSettings(res.instituteId);
+          if (!settings || settings.status !== 'active') continue;
+          const occurrences = calculateReminderOccurrences({
+            instituteId: res.instituteId,
+            category,
+            resourceType: res.resourceType,
+            resourceId: res.resourceId,
+            deadline: res.deadline,
+            deadlineRevision: res.deadlineRevision,
+            remindersPolicy: settings.policy.reminders,
+            now,
+            timezone: settings.timezone,
+            maxWindowMs: category === 'fee_upcoming' || category === 'fee_overdue' ? 120 * 24 * 60 * 60 * 1000 : undefined,
+          });
+          for (const occ of occurrences) {
+            if (occ.scheduledFor.getTime() > now.getTime()) continue;
+            summary.remindersEvaluated += 1;
+            // Insert occurrence idempotently first (dedup across concurrent schedulers).
+            const { data: existing } = await db.from('communication_reminder_occurrences')
+              .select('id,status').eq('institute_id', occ.instituteId).eq('occurrence_key', occ.occurrenceKey).maybeSingle();
+            if (existing && existing.status !== 'deferred') continue;
 
-          const reval = await handler.revalidate({ occurrence: occ, now });
-          if (!reval.relevant) {
+            const reval = await handler.revalidate({ occurrence: occ, now });
+            if (!reval.relevant) {
+              await db.from('communication_reminder_occurrences').upsert({
+                institute_id: occ.instituteId, reminder_category: occ.category,
+                resource_type: occ.resourceType, resource_id: occ.resourceId,
+                deadline_revision: occ.deadlineRevision, interval_key: occ.intervalKey,
+                occurrence_key: occ.occurrenceKey, scheduled_for: occ.scheduledFor.toISOString(),
+                status: 'suppressed', reason_code: reval.reasonCode,
+              }, { onConflict: 'institute_id,occurrence_key' });
+              summary.remindersSuppressed += 1;
+              continue;
+            }
+
+            // Quiet hours apply to external channels only, never in-app-only reminders (COM-BE-27).
+            const quietNext = reval.channels.some((c) => c !== 'in_app')
+              ? quietUntil(now, settings.timezone, settings.policy.quiet_hours)
+              : null;
+            if (quietNext) {
+              await db.from('communication_reminder_occurrences').upsert({
+                institute_id: occ.instituteId, reminder_category: occ.category,
+                resource_type: occ.resourceType, resource_id: occ.resourceId,
+                deadline_revision: occ.deadlineRevision, interval_key: occ.intervalKey,
+                occurrence_key: occ.occurrenceKey, scheduled_for: occ.scheduledFor.toISOString(),
+                status: 'deferred', reason_code: 'QUIET_HOURS', deferred_until: quietNext,
+              }, { onConflict: 'institute_id,occurrence_key' });
+              summary.remindersDeferred += 1;
+              continue;
+            }
+
+            if (handler.recordOccurrence) {
+              const recorded = await handler.recordOccurrence({ occurrence: occ });
+              if (recorded) summary.remindersRecorded += 1;
+              else summary.remindersSuppressed += 1;
+              continue;
+            }
+
             await db.from('communication_reminder_occurrences').upsert({
               institute_id: occ.instituteId, reminder_category: occ.category,
               resource_type: occ.resourceType, resource_id: occ.resourceId,
               deadline_revision: occ.deadlineRevision, interval_key: occ.intervalKey,
               occurrence_key: occ.occurrenceKey, scheduled_for: occ.scheduledFor.toISOString(),
-              status: 'suppressed', reason_code: reval.reasonCode,
+              status: 'queued', reason_code: 'READY_FOR_DISPATCH', deferred_until: null,
             }, { onConflict: 'institute_id,occurrence_key' });
-            summary.remindersSuppressed += 1;
-            continue;
+            summary.remindersRecorded += 1;
           }
-
-          // Quiet hours apply to external channels only, never in-app-only reminders (COM-BE-27).
-          const quietNext = reval.channels.some((c) => c !== 'in_app')
-            ? quietUntil(now, settings.timezone, settings.policy.quiet_hours)
-            : null;
-          if (quietNext) {
-            await db.from('communication_reminder_occurrences').upsert({
-              institute_id: occ.instituteId, reminder_category: occ.category,
-              resource_type: occ.resourceType, resource_id: occ.resourceId,
-              deadline_revision: occ.deadlineRevision, interval_key: occ.intervalKey,
-              occurrence_key: occ.occurrenceKey, scheduled_for: occ.scheduledFor.toISOString(),
-              status: 'deferred', reason_code: 'QUIET_HOURS', deferred_until: quietNext,
-            }, { onConflict: 'institute_id,occurrence_key' });
-            summary.remindersDeferred += 1;
-            continue;
-          }
-
-          if (handler.recordOccurrence) {
-            const recorded = await handler.recordOccurrence({ occurrence: occ });
-            if (recorded) summary.remindersRecorded += 1;
-            else summary.remindersSuppressed += 1;
-            continue;
-          }
-
-          await db.from('communication_reminder_occurrences').upsert({
-            institute_id: occ.instituteId, reminder_category: occ.category,
-            resource_type: occ.resourceType, resource_id: occ.resourceId,
-            deadline_revision: occ.deadlineRevision, interval_key: occ.intervalKey,
-            occurrence_key: occ.occurrenceKey, scheduled_for: occ.scheduledFor.toISOString(),
-            status: 'queued', reason_code: 'READY_FOR_DISPATCH', deferred_until: null,
-          }, { onConflict: 'institute_id,occurrence_key' });
-          summary.remindersRecorded += 1;
+        } catch (err) {
+          logger.warn({
+            schedulerId: this.schedulerId,
+            instituteId: res.instituteId,
+            category,
+            resourceType: res.resourceType,
+            resourceId: res.resourceId,
+            error: err instanceof Error ? err.message : 'REMINDER_EVALUATION_FAILED',
+          }, 'Reminder evaluation failed for institute resource');
         }
       }
     }

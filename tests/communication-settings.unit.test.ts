@@ -3,14 +3,18 @@ import {
   DEFAULT_EVENT_POLICIES,
   DEFAULT_EVENT_RECIPIENT_INTENT,
   DEFAULT_REMINDER_POLICIES,
+  category,
+  channel,
   configurableEvents,
   defaultPolicy,
   defaultStoredPolicy,
   eventCategory,
   mergePolicy,
   permits,
+  policySchema,
   resolveEffectivePolicy,
   settingsPatch,
+  storedPolicySchema,
 } from '../src/modules/communication/settings/policy.js';
 import { policyRestriction, quietUntil } from '../src/modules/communication/settings/eligibility.service.js';
 import { readPreferences } from '../src/modules/communication/settings/settings.service.js';
@@ -261,5 +265,100 @@ describe('COM-BE-34 category-level channel preferences & precedence', () => {
     expect(settingsPatch.safeParse({ expected_version: 0, category_channels: { fees: { push: true } } }).success).toBe(false);
     expect(settingsPatch.safeParse({ expected_version: 0, category_channels: { fees: {} } }).success).toBe(false);
     expect(settingsPatch.safeParse({ expected_version: 0, category_channels: { fees: { email: 'yes' } } }).success).toBe(false);
+  });
+});
+
+describe('COM-BE-39 backward-compatible stored policy resolution', () => {
+  const legacyBase = {
+    channels: { in_app: true, email: false, sms: false, whatsapp: false },
+    categories: {
+      announcement: true,
+      enquiry: true,
+      student: true,
+      fees: false,
+      attendance: true,
+      academic: true,
+      exam: true,
+      website: true,
+      communication: true,
+    },
+    category_channels: {},
+    events: {},
+    reminders: {},
+    guardians: { enabled: false, targeting: 'primary' as const },
+    quiet_hours: { enabled: true, start: '21:00', end: '08:00' },
+  };
+
+  it('parses legacy policies missing subscription and fills defaults in effective policy', () => {
+    const parsed = storedPolicySchema.safeParse(legacyBase);
+    expect(parsed.success).toBe(true);
+    const effective = resolveEffectivePolicy(parsed.data!);
+    expect(policySchema.safeParse(effective).success).toBe(true);
+    expect(Object.keys(effective.categories).sort()).toEqual([...category.options].sort());
+    expect(effective.categories.subscription).toBe(true);
+    expect(effective.categories.fees).toBe(false);
+    expect(effective.channels).toEqual({ in_app: true, email: false, sms: false, whatsapp: false });
+    expect(effective.category_channels.subscription).toEqual({ in_app: true, email: false, sms: false, whatsapp: false });
+    expect(effective.category_channels.fees).toEqual({ in_app: false, email: false, sms: false, whatsapp: false });
+  });
+
+  it('parses legacy policies missing multiple categories and empty category/channel maps', () => {
+    const multiMissing = storedPolicySchema.parse({
+      ...legacyBase,
+      channels: { in_app: true },
+      categories: { enquiry: false },
+    });
+    const effective = resolveEffectivePolicy(multiMissing);
+    expect(Object.keys(effective.channels).sort()).toEqual([...channel.options].sort());
+    expect(Object.keys(effective.categories).sort()).toEqual([...category.options].sort());
+    expect(effective.categories.enquiry).toBe(false);
+    expect(effective.categories.subscription).toBe(true);
+    expect(effective.categories.fees).toBe(true);
+    expect(effective.channels).toEqual({ in_app: true, email: false, sms: false, whatsapp: false });
+
+    const emptyMaps = storedPolicySchema.parse({ ...legacyBase, channels: {}, categories: {} });
+    const emptyEffective = resolveEffectivePolicy(emptyMaps);
+    expect(emptyEffective.channels).toEqual({ in_app: true, email: false, sms: false, whatsapp: false });
+    expect(category.options.every(c => emptyEffective.categories[c] === true)).toBe(true);
+  });
+
+  it('preserves explicit subscription=false, custom reminders, category_channels, and explicit external channels', () => {
+    const stored = storedPolicySchema.parse({
+      ...legacyBase,
+      channels: { in_app: true, email: true, sms: false, whatsapp: false },
+      categories: { ...legacyBase.categories, subscription: false },
+      category_channels: { fees: { email: false } },
+      reminders: { fee_upcoming: { enabled: true, recipients: ['student'], channels: ['in_app'], days_before: [5, 1] } },
+    });
+    const effective = resolveEffectivePolicy(stored);
+    expect(effective.categories.subscription).toBe(false);
+    expect(effective.categories.fees).toBe(false);
+    expect(effective.channels.email).toBe(true);
+    expect(effective.channels.sms).toBe(false);
+    expect(effective.category_channels.fees.email).toBe(false);
+    expect(effective.reminders.fee_upcoming?.days_before).toEqual([5, 1]);
+    expect(policyRestriction({
+      institute_id: 'a', recipient_id: 'b', recipient_type: 'member',
+      channel: 'in_app', purpose: { event: 'subscription.expiring' },
+    }, effective, readPreferences({}))).toBe('CATEGORY_DISABLED');
+  });
+
+  it('rejects invalid stored category value types and unknown categories', () => {
+    expect(storedPolicySchema.safeParse({ ...legacyBase, categories: { ...legacyBase.categories, fees: 'yes' } }).success).toBe(false);
+    expect(storedPolicySchema.safeParse({ ...legacyBase, categories: { ...legacyBase.categories, unknown_cat: true } }).success).toBe(false);
+    expect(storedPolicySchema.safeParse({ ...legacyBase, channels: { ...legacyBase.channels, push: true } }).success).toBe(false);
+    expect(storedPolicySchema.safeParse({ ...legacyBase, channels: { ...legacyBase.channels, email: 1 } }).success).toBe(false);
+  });
+
+  it('preserves legacy missing keys during partial updates without freezing defaults', () => {
+    const legacyStored = storedPolicySchema.parse(legacyBase);
+    const updated = mergePolicy(legacyStored, settingsPatch.parse({
+      expected_version: 2,
+      quiet_hours: { enabled: false },
+    }), false);
+    expect('subscription' in updated.categories).toBe(false);
+    expect(updated.categories.fees).toBe(false);
+    expect(updated.quiet_hours.enabled).toBe(false);
+    expect(resolveEffectivePolicy(updated).categories.subscription).toBe(true);
   });
 });
