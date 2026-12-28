@@ -56,7 +56,7 @@ Milestone 06 — COM-BE-39 communication policy backward compatibility & schedul
 
 ## Current Task
 
-COM-BE-25 audit is complete on `feat/com-be-25-communication-integration-verification`, based on `features/notification-module`, with verdict NOT READY. No existing development database reset, hosted database operation, provider send, or live payment was performed. The audit matrix, API handoff and production activation checklist are synchronized. Full regression tests and incomplete M06 task gates remain to resolve.
+COM-QA-01 backend communication regression and readiness audit is complete on `features/notification-module`, with verdict PARTIAL. Typecheck, lint, build, unit tests (330/330), and the read-only database catalog regression passed. The full suite failed (56 failed, 389 passed, 14 skipped); the selected communication integration run failed (7 failed, 35 passed, 14 skipped), primarily due to stale activation/setup fixtures and worker test claims consuming unrelated local outbox rows. A focused COM-BE-30 reminder test also failed to find its expected due event; root cause remains unresolved. External dispatch is simulated-only and delivery accounting reservation/settlement/release remains unwired. COM-BE-38 is still undocumented/unverified. See `features/com-qa-01-backend-communication-regression-readiness.md`.
 
 Local paid-tier testing now has a reusable `npm run local:activate-test-subscription -- <institute-uuid>` helper. The requested institute has an active monthly local test plan with 27 enabled features, including all 13 active communication features; the payment reference is synthetic and no provider or payment service was called. See `LOCAL_DEVELOPMENT.md`.
 
@@ -72,7 +72,7 @@ Local paid-tier testing now has a reusable `npm run local:activate-test-subscrip
 
 ## Next Action
 
-Resolve the full suite’s stale activation/setup integration fixtures, add clean member-notification fixtures, finish COM-BE-17 reservation/settlement wiring and close documented COM-BE-18–23 gaps. Keep external dispatch disabled until the accounting and production approval gates are complete.
+Resolve stale activation/setup fixtures and isolate worker integration claims from unrelated pending outbox events; investigate the missing COM-BE-30 reminder event; then rerun regression suites. Document or verify COM-BE-38. Keep external dispatch disabled until COM-BE-17 accounting is connected to delivery and production approval gates are complete.
 
 ## Blockers
 
