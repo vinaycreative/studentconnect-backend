@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-39 communication policy backward compatibility & scheduler recovery is complete on `feat/com-be-39-policy-backward-compatibility` (branched from `features/notification-module` at `fe7429a`). All `180/180` local `communication_settings` rows resolve cleanly (`174` pre-`com_be_36` rows missing `categories.subscription` inherit the enabled default without DB mutation), all 5 previously failing endpoints return HTTP `200`, and the reminder scheduler runs with `0` errors. **COM-BE-38 remains undocumented / unverified** (no report or branch exists in `docs/features/` or git history). Real external dispatch and payment processing remain disabled.
+Milestone 06 — COM-BE-40 Student Notification Category Compatibility Fix is complete on `feat/com-be-40-student-notification-category-compatibility`. The canonical and legacy Fee Reminder filters now match both stored types, and response categories normalize at the API boundary. Unit tests (333/333), lint, typecheck and build pass. The authenticated route integration suite is blocked by pre-existing institute setup fixture conflicts (HTTP 409 before notification assertions); no database reset was run. Real external dispatch and payment processing remain disabled.
 
 ## Completed
 
@@ -72,7 +72,7 @@ Local paid-tier testing now has a reusable `npm run local:activate-test-subscrip
 
 ## Next Action
 
-Address the independent Student Portal Fee Reminder alias defect. Before any dispatch implementation, obtain product approval for Resend billability and isolated provider-test accounting, then connect existing COM-BE-17 reservation/settlement/release contracts to delivery generation and the provider-aware worker. Keep real external dispatch disabled until the required focused database tests and activation gates pass.
+Resolve the existing student-auth integration fixture setup conflict, then rerun the COM-BE-40 route assertions against local Supabase. Before any dispatch implementation, obtain product approval for Resend billability and isolated provider-test accounting, then connect existing COM-BE-17 reservation/settlement/release contracts to delivery generation and the provider-aware worker. Keep real external dispatch disabled until the required focused database tests and activation gates pass.
 
 ## Blockers
 

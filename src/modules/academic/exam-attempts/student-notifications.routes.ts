@@ -24,8 +24,20 @@ const academicTypes = [
   'exam_schedule_changed', 'exam_cancelled', 'ranking_published', 'reward_updated',
 ];
 const financialTypes = ['fee_agreement_available', 'installment_due_date_changed', 'payment_confirmed', 'receipt_available', 'fee_adjustment_applied', 'fee_refund_processed'];
+const canonicalFeeReminderCategory = 'installment_reminder_due';
+const feeReminderNotificationTypes = ['fee_installment_reminder', canonicalFeeReminderCategory] as const;
 type NotificationScope = { instituteId: string; studentId: string; academicEnabled: boolean; feesEnabled: boolean };
 type NotificationRow = { id: string; institute_id: string; student_id: string | null; notification_type: string; title: string; message: string; action_data: Record<string, unknown>; read_at: string | null; created_at: string; expires_at: string | null };
+
+export const normalizeStudentNotificationCategory = (notificationType: string): string =>
+  feeReminderNotificationTypes.includes(notificationType as (typeof feeReminderNotificationTypes)[number])
+    ? canonicalFeeReminderCategory
+    : notificationType;
+
+export const resolveStudentNotificationTypeFilter = (category: string): readonly string[] =>
+  feeReminderNotificationTypes.includes(category as (typeof feeReminderNotificationTypes)[number])
+    ? feeReminderNotificationTypes
+    : [category];
 
 const notificationEntitlement = (type: string): 'academic' | 'fees' | null => {
   if (academicTypes.includes(type) || /^(academic|exam|practice|assignment|lecture|material|ranking|reward|student_achievement)_/.test(type)) return 'academic';
@@ -66,7 +78,12 @@ export const createStudentNotificationsRouter = () => {
   const applyCommonFilters = (query: ReturnType<ReturnType<typeof userDb>['from']>, scope: NotificationScope, filters: { category?: string; read_status?: 'all' | 'read' | 'unread'; unread_only?: 'true' | 'false' }) => {
     let result = query.eq('institute_id', scope.instituteId).eq('student_id', scope.studentId)
       .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
-    if (filters.category) result = result.eq('notification_type', filters.category);
+    if (filters.category) {
+      const notificationTypes = resolveStudentNotificationTypeFilter(filters.category);
+      result = notificationTypes.length === 1
+        ? result.eq('notification_type', notificationTypes[0])
+        : result.in('notification_type', notificationTypes);
+    }
     if (filters.read_status === 'read') result = result.not('read_at', 'is', null);
     if (filters.read_status === 'unread' || filters.unread_only === 'true') result = result.is('read_at', null);
     return result;
@@ -88,7 +105,7 @@ export const createStudentNotificationsRouter = () => {
     }));
     const rows = pages.flatMap((page) => page.rows).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
     const selected = rows.slice(filters.offset, filters.offset + filters.limit);
-    return res.status(200).json({ data: { notifications: selected.map(({ student_id: _studentId, ...row }) => ({ ...row, category: row.notification_type })) },
+    return res.status(200).json({ data: { notifications: selected.map(({ student_id: _studentId, ...row }) => ({ ...row, category: normalizeStudentNotificationCategory(row.notification_type) })) },
       pagination: { total: pages.reduce((sum, page) => sum + page.count, 0), limit: filters.limit, offset: filters.offset } });
   });
 
@@ -99,7 +116,12 @@ export const createStudentNotificationsRouter = () => {
     const counts = await Promise.all(scopes.map(async (scope) => {
       if (query.category && !canReadType(scope, query.category)) return { institute_id: scope.instituteId, unread_count: 0 };
       let request = db.from('institute_notifications').select('id', { count: 'exact', head: true }).eq('institute_id', scope.instituteId).eq('student_id', scope.studentId).is('read_at', null).or(`expires_at.is.null,expires_at.gt.${now}`);
-      if (query.category) request = request.eq('notification_type', query.category);
+      if (query.category) {
+        const notificationTypes = resolveStudentNotificationTypeFilter(query.category);
+        request = notificationTypes.length === 1
+          ? request.eq('notification_type', notificationTypes[0]!)
+          : request.in('notification_type', [...notificationTypes]);
+      }
       const disabled = [...(!scope.academicEnabled ? academicTypes : []), ...(!scope.feesEnabled ? financialTypes : [])];
       if (disabled.length && !query.category) request = request.not('notification_type', 'in', `(${disabled.join(',')})`);
       const { count, error } = await request;

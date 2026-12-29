@@ -28,6 +28,8 @@ The Student Portal notification center remains at `/v1/student/notifications`; t
 
 The read-state endpoints remain idempotent and scoped to the authenticated student’s active institute profiles. List sorting remains deterministic by `created_at DESC, id DESC`; expired records and academic/fee categories unavailable under current entitlements are omitted. Unknown historical notification types remain readable when not covered by those entitlement rules. Existing `action_data` is preserved; consumers must continue resolving only known internal destinations and treat unavailable resources as unavailable.
 
+Fee Reminder category compatibility is normalized at the Student Portal API boundary. `category=installment_reminder_due` is the canonical category and matches rows stored with either `notification_type=fee_installment_reminder` (legacy producer value) or `notification_type=installment_reminder_due`. The legacy filter `category=fee_installment_reminder` remains supported and matches both stored values. List and unread-count filters use the same matching rules. In list responses, `category` is always `installment_reminder_due` for either stored value; the original `notification_type` and event identifiers remain unchanged. All other category filters retain exact `notification_type` matching.
+
 ### Announcements
 
 All endpoints require student authentication and a valid active institute context. Visibility requires the student to be active and present in the publication-time `communication_request_recipients` snapshot. Draft, scheduled, withdrawn, archived and expired announcements are not returned. Notification preference changes affect notification creation, not announcement visibility.
