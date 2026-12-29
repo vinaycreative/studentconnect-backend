@@ -2,7 +2,9 @@
 
 Centralized external communication delivery processing uses `institute_notification_deliveries` (durable per-destination/channel send queue) and `communication_delivery_attempts` (append-only provider attempt history).
 
-Resend, SMTP, MSG91 SMS, Meta WhatsApp and MSG91 WhatsApp adapter foundations exist. Manual requests can now prepare StudentConnect-managed Resend email delivery rows after provider, sender, policy, contact and consent checks. Preparation persists `is_simulated = false` rows in the existing `queued` state; it does not reserve pricing/credits or call Resend. The worker remains simulated-only, and the execution billing guard rejects managed rows without a reservation, so prepared rows are not claimable or executable. COM-BE-17 accounting and real worker integration remain prerequisites. Only simulated provider execution (`is_simulated = true` outside production) is currently permitted.
+Resend, SMTP, MSG91 SMS, Meta WhatsApp and MSG91 WhatsApp adapter foundations exist. Immediate manual requests may prepare StudentConnect-managed Resend email rows after provider, sender, policy, contact and consent checks. The backend then resolves the active `email` / `resend` / `managed` / `GLOBAL` / `standard` / `email_recipient` selling price and reserves one unit per delivery through COM-BE-17. The reservation RPC snapshots the price ID/version and exact INR micro-paise amount, applies the institute-month allowance first, and reserves eligible prepaid credits for the remainder in one atomic batch. No client estimate or submitted price is used.
+
+Request creation, delivery generation and reservation remain separate commits. On a price, entitlement, allowance-period or credit failure, generated rows stay queued and unreserved, the request response and persisted email preparation summary report `blocked` with a safe reason, and delivery read APIs report `accounting_reservation_status: "unreserved"`. Retrying the same idempotent request reuses delivery rows and can complete reservation. Existing active reservations are reused; a failed batch creates no partial reservations. In-app processing remains independent. The delivery worker remains simulated-only, and the execution guard still rejects real external delivery. A successful reservation does not enable provider execution or call Resend.
 
 ## Permissions
 
@@ -13,8 +15,8 @@ Direct `authenticated` table reads on `institute_notification_deliveries` and `c
 
 ## Endpoints (`/v1/institutes/:instituteId/communication/deliveries`)
 
-- `GET /` (`read`) — Paginated delivery listing (`request_id`, `channel`, `provider`, `status`, `recipient_type`, `from`, `to`, `limit`, `offset`).
-- `GET /:deliveryId` (`read`) — Safe delivery details (masked destination, status, timestamps, provider message ID, latest error classification, simulated flag).
+- `GET /` (`read`) — Paginated delivery listing (`request_id`, `channel`, `provider`, `status`, `recipient_type`, `from`, `to`, `limit`, `offset`). Includes safe `accounting_reservation_status` (`unreserved`, `reserved`, `uncertain`, `settled`, `released`, or `not_applicable`).
+- `GET /:deliveryId` (`read`) — Safe delivery details (masked destination, status, accounting reservation status, timestamps, provider message ID, latest error classification, simulated flag).
 - `GET /:deliveryId/attempts` (`read`) — Ordered append-only attempt history (`attempt_number`, `status`, `request_correlation_id`, `provider_message_id`, `safe_response_meta`, `error_code`, `retryable`, `uncertain`, `next_retry_at`, `is_simulated`).
 - `GET /:deliveryId/events` (`read`) — Safe authenticated provider event history for this delivery; omits raw callback data and recipient addresses.
 - `POST /:deliveryId/reconcile` (`manage`) — Request evidence-based recovery for an `uncertain` delivery (`{ reason }`, 10–500 characters). Requeues only matching unmatched/failed provider events and never retries/resends the delivery itself.

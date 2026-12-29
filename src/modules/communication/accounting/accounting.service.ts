@@ -1,6 +1,7 @@
 import { adminDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
-import { resolveCommunicationEntitlements } from '../pricing/entitlements.service.js';
+import { isCommunicationEntitled, resolveCommunicationEntitlements } from '../pricing/entitlements.service.js';
+import { resolveCommunicationPrice } from '../pricing/prices.service.js';
 
 /* Supabase generated types are synchronized at the end of this task; service-only RPCs are kept local to this module meanwhile. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -71,6 +72,65 @@ export async function reserveCommunicationDeliveries(input: {
     throw new AppError(409, code ?? 'COMMUNICATION_RESERVATION_REJECTED', 'Communication delivery reservation was rejected; no batch entries were committed');
   }
   return data;
+}
+
+/** Resolve server-owned managed email pricing and reserve any unreserved prepared rows. */
+export async function reserveManagedEmailDeliveries(input: {
+  instituteId: string;
+  deliveryIds: string[];
+}) {
+  if (input.deliveryIds.length < 1 || input.deliveryIds.length > 500) {
+    throw new AppError(400, 'COMMUNICATION_RESERVATION_BATCH_INVALID', 'Reservation batch must contain between 1 and 500 deliveries');
+  }
+  const db = adminDb() as any;
+  const { data: deliveries, error: deliveryError } = await db.from('institute_notification_deliveries')
+    .select('id,channel,provider,provider_ownership_model,is_simulated,usage_reservation_id')
+    .eq('institute_id', input.instituteId).in('id', input.deliveryIds);
+  if (deliveryError) throw new AppError(500, 'COMMUNICATION_RESERVATION_READ_FAILED', 'Prepared deliveries could not be verified');
+  if (!Array.isArray(deliveries) || deliveries.length !== new Set(input.deliveryIds).size
+    || deliveries.some((delivery: Record<string, unknown>) => delivery.channel !== 'email'
+      || delivery.provider !== 'resend' || delivery.provider_ownership_model !== 'managed' || delivery.is_simulated !== false)) {
+    throw new AppError(409, 'COMMUNICATION_DELIVERY_NOT_RESERVABLE', 'Only prepared StudentConnect-managed Resend email deliveries can be reserved');
+  }
+
+  const linkedReservationIds = deliveries.map((delivery: Record<string, unknown>) => delivery.usage_reservation_id).filter((id): id is string => typeof id === 'string');
+  const reservations = linkedReservationIds.length
+    ? await db.from('communication_usage_reservations').select('id,delivery_id,status,is_test')
+      .eq('institute_id', input.instituteId).in('id', linkedReservationIds)
+    : { data: [], error: null };
+  if (reservations.error) throw new AppError(500, 'COMMUNICATION_RESERVATION_READ_FAILED', 'Existing delivery reservations could not be verified');
+  const reservationById = new Map<string, Record<string, unknown>>((reservations.data ?? []).map((row: Record<string, unknown>) => [String(row.id), row]));
+  const unreserved = deliveries.filter((delivery: Record<string, unknown>) => {
+    if (typeof delivery.usage_reservation_id !== 'string') return true;
+    const reservation = reservationById.get(delivery.usage_reservation_id);
+    if (!reservation || reservation.delivery_id !== delivery.id || reservation.status !== 'reserved' || reservation.is_test !== false) {
+      throw new AppError(409, 'COMMUNICATION_RESERVATION_NOT_ACTIVE', 'A prepared delivery has no active production-scope reservation');
+    }
+    return false;
+  });
+  if (!unreserved.length) return { reserved: 0, reused: deliveries.length };
+
+  const entitlements = await resolveCommunicationEntitlements(input.instituteId);
+  if (!isCommunicationEntitled(entitlements, 'email', 'managed')) {
+    throw new AppError(403, 'EMAIL_ENTITLEMENT_DISABLED', 'Managed email preparation is not enabled for this institute');
+  }
+  const resolved = await resolveCommunicationPrice({
+    channel: 'email', provider: 'resend', ownership: 'managed',
+    category: 'standard', billableUnit: 'email_recipient',
+  });
+  if (!resolved.available || !resolved.price || resolved.price.selling_price_micro_paise === null) {
+    throw new AppError(409, 'COMMUNICATION_PRICE_NOT_CONFIGURED', 'An effective managed Resend email price is unavailable');
+  }
+  const result = await reserveCommunicationDeliveries({
+    instituteId: input.instituteId,
+    isTest: false,
+    deliveries: unreserved.map((delivery: Record<string, unknown>) => ({
+      deliveryId: String(delivery.id), channel: 'email', priceId: resolved.price!.id,
+      billableUnit: 'email_recipient', estimatedUnits: 1,
+    })),
+  });
+  const newlyReserved = Array.isArray(result) ? result.filter((row: Record<string, unknown>) => row.already_reserved !== true).length : unreserved.length;
+  return { reserved: newlyReserved, reused: deliveries.length - newlyReserved, priceId: resolved.price.id, priceVersion: resolved.price.version };
 }
 
 export async function getReadOnlyAccountingEstimate(instituteId: string, entitlements: Awaited<ReturnType<typeof resolveCommunicationEntitlements>>) {

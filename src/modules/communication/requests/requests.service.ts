@@ -13,7 +13,7 @@ import { renderTemplate } from '../templates/renderer.js';
 import { resolveTemplate } from '../templates/resolver.service.js';
 import { resolveCommunicationEntitlements, isCommunicationEntitled } from '../pricing/entitlements.service.js';
 import { calculateGrossEstimateMicroPaise, resolveCommunicationPrice } from '../pricing/prices.service.js';
-import { getReadOnlyAccountingEstimate } from '../accounting/accounting.service.js';
+import { getReadOnlyAccountingEstimate, reserveManagedEmailDeliveries } from '../accounting/accounting.service.js';
 import { deliveryRecipientKey, generateDeliveriesForRequest, type DeliveryRecipientRendering } from '../deliveries/delivery-generation.service.js';
 import {
   computeRequestHash,
@@ -37,6 +37,21 @@ const RECIPIENT_COLUMNS =
   'id,request_id,recipient_type,student_id,member_id,guardian_slot,enquiry_id,destination_masked,in_app_eligible,eligibility_status,eligibility_reason,channel_summary,template_id,processing_status,processing_reason,processed_at,notification_id,created_at' as const;
 
 const dbError = () => new AppError(500, 'COMMUNICATION_REQUEST_DB_ERROR', 'Unable to access communication requests');
+
+async function persistEmailPreparation(instituteId: string, requestId: string, preparation: Record<string, unknown>) {
+  const db = adminDb();
+  const { data: requestRow, error: readError } = await db.from('communication_requests')
+    .select('provider_summary').eq('institute_id', instituteId).eq('id', requestId).maybeSingle();
+  if (readError || !requestRow) throw dbError();
+  const summary = requestRow.provider_summary && typeof requestRow.provider_summary === 'object'
+    ? requestRow.provider_summary as Record<string, unknown>
+    : {};
+  const email = summary.email && typeof summary.email === 'object' ? summary.email as Record<string, unknown> : {};
+  const { error } = await db.from('communication_requests').update({
+    provider_summary: { ...summary, email: { ...email, preparation } } as unknown as Exclude<Json, null>,
+  }).eq('institute_id', instituteId).eq('id', requestId);
+  if (error) throw dbError();
+}
 
 function sanitizeClientVariables(vars: Record<string, string | number>): Record<string, string | number> {
   const clean: Record<string, string | number> = {};
@@ -758,12 +773,14 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
   }
 
   const result = data as { already_exists: boolean; request_id: string; status: string; recipient_count: number; outbox_event_id?: string };
-  let externalPreparation: { status: 'not_requested' | 'prepared' | 'blocked'; channel: 'email' | null; generated: number; existing: number; skipped: number; reason?: string } = {
+  let externalPreparation: { status: 'not_requested' | 'prepared' | 'blocked'; channel: 'email' | null; generated: number; existing: number; skipped: number; reserved: number; reused_reservations: number; reason?: string } = {
     status: hasEmail && input.simulate_external ? 'not_requested' : hasEmail ? 'blocked' : 'not_requested',
     channel: hasEmail && !input.simulate_external ? 'email' : null,
     generated: 0,
     existing: 0,
     skipped: 0,
+    reserved: 0,
+    reused_reservations: 0,
     ...(!hasEmail || input.simulate_external ? {} : { reason: emailPreparationAvailable ? 'NO_ELIGIBLE_EMAIL_RECIPIENTS' : emailBlockedReason ?? 'PROVIDER_OR_SENDER_UNAVAILABLE' }),
   };
   if (externalEmailPreparationRequested) {
@@ -808,14 +825,41 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
       isSimulated: false,
       recipientRenderings: [...recipientRenderingByKey.values()],
     });
-    externalPreparation = {
-      status: generated.generated + generated.existing > 0 ? 'prepared' : 'blocked',
-      channel: 'email',
-      generated: generated.generated,
-      existing: generated.existing,
-      skipped: generated.skipped,
-      ...(generated.generated + generated.existing === 0 ? { reason: 'NO_ELIGIBLE_EMAIL_RECIPIENTS' } : {}),
-    };
+    if (generated.deliveryIds.length === 0) {
+      externalPreparation = {
+        status: 'blocked', channel: 'email', generated: generated.generated,
+        existing: generated.existing, skipped: generated.skipped, reserved: 0, reused_reservations: 0,
+        reason: 'NO_ELIGIBLE_EMAIL_RECIPIENTS',
+      };
+    } else {
+      try {
+        const reservation = await reserveManagedEmailDeliveries({ instituteId: actor.instituteId, deliveryIds: generated.deliveryIds });
+        externalPreparation = {
+          status: 'prepared', channel: 'email', generated: generated.generated,
+          existing: generated.existing, skipped: generated.skipped,
+          reserved: reservation.reserved, reused_reservations: reservation.reused,
+        };
+      } catch (error) {
+        if (!(error instanceof AppError) || error.status >= 500) throw error;
+        externalPreparation = {
+          status: 'blocked', channel: 'email', generated: generated.generated,
+          existing: generated.existing, skipped: generated.skipped, reserved: 0, reused_reservations: 0,
+          reason: error.code,
+        };
+      }
+    }
+  }
+  if (hasEmail && !input.simulate_external) {
+    await persistEmailPreparation(actor.instituteId, result.request_id, {
+      status: externalPreparation.status,
+      generated: externalPreparation.generated,
+      existing: externalPreparation.existing,
+      skipped: externalPreparation.skipped,
+      reserved: externalPreparation.reserved,
+      reused_reservations: externalPreparation.reused_reservations,
+      ...(externalPreparation.reason ? { reason: externalPreparation.reason } : {}),
+      recorded_at: new Date().toISOString(),
+    });
   }
   logger.info({
     instituteId: actor.instituteId,

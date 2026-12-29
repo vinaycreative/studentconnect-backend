@@ -28,11 +28,18 @@ export const cancelDeliverySchema = z.strictObject({
 
 // Explicitly exclude destination_snapshot & credentials from all API projections.
 const DELIVERY_COLUMNS =
-  'id,institute_id,request_id,request_recipient_id,announcement_id,recipient_type,student_id,member_id,guardian_slot,enquiry_id,channel,destination_masked,provider_config_id,provider,provider_ownership_model,sender_identity_id,template_id,template_approval_id,rendered_subject,is_simulated,status,next_attempt_at,attempt_count,max_attempts,provider_message_id,last_error_code,last_error_message,accepted_at,delivered_at,read_at,cancelled_at,cancelled_by_member_id,cancellation_reason,created_at,updated_at' as const;
+  'id,institute_id,request_id,request_recipient_id,announcement_id,recipient_type,student_id,member_id,guardian_slot,enquiry_id,channel,destination_masked,provider_config_id,provider,provider_ownership_model,sender_identity_id,template_id,template_approval_id,rendered_subject,is_simulated,status,reservation_status,next_attempt_at,attempt_count,max_attempts,provider_message_id,last_error_code,last_error_message,accepted_at,delivered_at,read_at,cancelled_at,cancelled_by_member_id,cancellation_reason,created_at,updated_at' as const;
 const ATTEMPT_COLUMNS =
   'id,delivery_id,attempt_number,provider_config_id,provider,status,started_at,completed_at,request_correlation_id,provider_message_id,safe_response_meta,error_code,error_message,retryable,uncertain,next_retry_at,is_simulated' as const;
 
 const dbError = () => new AppError(500, 'DELIVERY_DB_ERROR', 'Unable to access deliveries');
+
+const withAccountingStatus = <T extends { provider_ownership_model: string; is_simulated: boolean; reservation_status: string | null }>(delivery: T) => ({
+  ...delivery,
+  accounting_reservation_status: delivery.provider_ownership_model === 'managed' && !delivery.is_simulated
+    ? delivery.reservation_status ?? 'unreserved'
+    : 'not_applicable',
+});
 
 export async function listDeliveries(
   instituteId: string,
@@ -52,7 +59,7 @@ export async function listDeliveries(
     .order('id', { ascending: false })
     .range(query.offset, query.offset + query.limit - 1);
   if (error) throw dbError();
-  return { deliveries: data ?? [], total: count ?? 0, limit: query.limit, offset: query.offset };
+  return { deliveries: (data ?? []).map(withAccountingStatus), total: count ?? 0, limit: query.limit, offset: query.offset };
 }
 
 export async function getDeliveryById(instituteId: string, deliveryId: string) {
@@ -60,7 +67,7 @@ export async function getDeliveryById(instituteId: string, deliveryId: string) {
     .eq('institute_id', instituteId).eq('id', deliveryId).maybeSingle();
   if (error) throw dbError();
   if (!data) throw new AppError(404, 'NOT_FOUND', 'Delivery not found');
-  return data;
+  return withAccountingStatus(data);
 }
 
 const PROVIDER_EVENT_COLUMNS = 'id,provider,channel,provider_config_id,provider_event_id,provider_message_id,provider_request_id,event_type,normalized_status,occurred_at,received_at,safe_payload,billing_evidence,processing_status,processing_attempt_count,last_error_code,processed_at,created_at' as const;
