@@ -36,12 +36,16 @@ function throwDatabaseError(error: { code?: string | null } | null): never {
   throw new WorkerDatabaseError(safeCode(error?.code));
 }
 
-export const workerRepository: WorkerRepository = {
+export function createWorkerRepository(options: { claimEventIds?: string[] } = {}): WorkerRepository {
+  const eventIds = options.claimEventIds;
+  if (eventIds && (!eventIds.length || eventIds.length > 500)) throw new Error('Scoped outbox test fixture requires 1-500 event ids');
+  return {
   async recoverExpired(batchSize, maxAttempts, signal) {
-    const request = adminDb().rpc('service_recover_expired_shared_outbox_events', {
-      p_batch_size: batchSize,
-      p_max_attempts: maxAttempts,
-    });
+    const request = eventIds
+      ? adminDb().rpc('service_recover_expired_shared_outbox_events_scoped', {
+        p_batch_size: batchSize, p_max_attempts: maxAttempts, p_event_ids: eventIds,
+      })
+      : adminDb().rpc('service_recover_expired_shared_outbox_events', { p_batch_size: batchSize, p_max_attempts: maxAttempts });
     const { data, error } = await (signal ? request.abortSignal(signal) : request);
     if (error) throwDatabaseError(error);
     const result = recoveryResultSchema.safeParse(data);
@@ -50,12 +54,14 @@ export const workerRepository: WorkerRepository = {
   },
 
   async claim(workerId, batchSize, leaseSeconds, maxAttempts, signal) {
-    const request = adminDb().rpc('service_claim_shared_outbox_events', {
-      p_worker_id: workerId,
-      p_batch_size: batchSize,
-      p_lease_seconds: leaseSeconds,
-      p_max_attempts: maxAttempts,
-    });
+    const request = eventIds
+      ? adminDb().rpc('service_claim_shared_outbox_events_scoped', {
+        p_worker_id: workerId, p_batch_size: batchSize, p_lease_seconds: leaseSeconds,
+        p_max_attempts: maxAttempts, p_event_ids: eventIds,
+      })
+      : adminDb().rpc('service_claim_shared_outbox_events', {
+        p_worker_id: workerId, p_batch_size: batchSize, p_lease_seconds: leaseSeconds, p_max_attempts: maxAttempts,
+      });
     const { data, error } = await (signal ? request.abortSignal(signal) : request);
     if (error) throwDatabaseError(error);
     if (!Array.isArray(data)) throw new WorkerDatabaseError('INVALID_RESPONSE');
@@ -105,4 +111,7 @@ export const workerRepository: WorkerRepository = {
     if (data === 'pending' || data === 'failed') return data;
     throw new WorkerDatabaseError('INVALID_RESPONSE');
   },
-};
+  };
+}
+
+export const workerRepository: WorkerRepository = createWorkerRepository();

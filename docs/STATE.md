@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-43 Resend Provider-Aware Delivery Worker is in progress. Managed email pricing and reservation integration from COM-BE-42 remains in place. This change adds strict adapter scope validation and an explicit default-off dispatch gate; production still claims simulated deliveries only and the execution guard blocks real deliveries. Runtime provider/sender/credential, reservation, and full current eligibility checks are not connected. The claim RPC cannot safely distinguish eligible reserved managed Resend deliveries from other real deliveries; no migration or real dispatch was authorized. See [`features/com-be-43-resend-provider-aware-delivery-worker.md`](features/com-be-43-resend-provider-aware-delivery-worker.md).
+Milestone 06 — COM-BE-43A safe managed Resend worker path is complete behind the hardcoded-off production gate. The scoped claim, runtime eligibility/provider/sender/reservation checks and atomic attempt start are implemented; COM-BE-44 settlement/release/reconciliation remains outstanding. See [`features/com-be-43-resend-provider-aware-delivery-worker.md`](features/com-be-43-resend-provider-aware-delivery-worker.md).
 
 ## Completed
 
@@ -58,7 +58,7 @@ Milestone 06 — COM-BE-43 Resend Provider-Aware Delivery Worker is in progress.
 
 ## Current Task
 
-COM-BE-42 implementation is complete with partial full-suite verification: managed email pricing and atomic reservation are connected and isolated local PostgreSQL accounting tests pass. Remaining external email execution prerequisites are COM-BE-43 provider-aware worker execution and COM-BE-44 delivery/accounting reconciliation. See [`features/com-be-42-managed-delivery-pricing-credit-reservation.md`](features/com-be-42-managed-delivery-pricing-credit-reservation.md).
+COM-BE-43A is complete on `feat/com-be-43a-safe-resend-worker`. The internal worker path supports narrowly scoped manual managed Resend email execution behind a default-off gate, with atomic reservation/lease attempt creation and current eligibility/provider/sender revalidation. Production dispatch remains hardcoded off. Local verification: unit suite 342/342, COM-BE-43A claim integration 2/2, COM-BE-02 worker integration 6/6, lint/typecheck/build pass. Full `npm test` is partial (91/134 files and 418/474 tests passed; 43 files and 55 tests failed, 1 skipped), mainly due existing institute setup fixture conflicts. COM-BE-11/12/13 delivery-generation fixture failures remain unresolved. See [`features/com-be-43-resend-provider-aware-delivery-worker.md`](features/com-be-43-resend-provider-aware-delivery-worker.md).
 
 Local paid-tier testing now has a reusable `npm run local:activate-test-subscription -- <institute-uuid>` helper. The requested institute has an active monthly local test plan with 27 enabled features, including all 13 active communication features; the payment reference is synthetic and no provider or payment service was called. See `LOCAL_DEVELOPMENT.md`.
 
@@ -74,7 +74,7 @@ Local paid-tier testing now has a reusable `npm run local:activate-test-subscrip
 
 ## Next Action
 
-Implement COM-BE-43 provider-aware worker execution only behind explicit activation gates, using the persisted reservation checks. Keep real external dispatch disabled until worker and settlement/release gates pass. Track remaining communication fixture failures separately; no database reset is authorized.
+Implement COM-BE-44 delivery accounting settlement/release and evidence reconciliation. Keep real external dispatch disabled until COM-BE-44 and separate release approval pass. Track COM-BE-11/12/13 delivery-generation fixture failures separately; no database reset is authorized.
 
 ## Blockers
 

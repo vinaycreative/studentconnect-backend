@@ -117,7 +117,7 @@ describeLive('COM-BE-12 Resend provider config, sender, template & simulated del
     const worker = new DeliveryWorker({
       enabled: true, pollIntervalMs: 1000, batchSize: 10, concurrency: 2, leaseSeconds: 60,
       maxAttempts: 3, retryBaseDelayMs: 100, retryMaxDelayMs: 500, providerTimeoutMs: 5000, onlySimulated: true, realDispatchEnabled: false,
-    }, new SimulatedProviderAdapter());
+    }, new SimulatedProviderAdapter(), () => new Date(), { claimInstituteId: a.instituteId });
     const tick = await worker.runOnce();
     expect(tick.accepted).toBe(1);
 

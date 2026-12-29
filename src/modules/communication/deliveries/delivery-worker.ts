@@ -7,8 +7,18 @@ import { quietUntil } from '../settings/eligibility.service.js';
 import { loadSettings } from '../settings/settings.service.js';
 import { evaluateExecutionBillingGuard, selectDeliveryAdapter, type ProviderDeliveryAdapter } from './adapter.js';
 import type { DeliveryWorkerConfig } from './config.js';
+import { ResendEmailAdapter } from './email/resend-adapter.js';
+import { resolveManagedResendExecution, type ManagedResendDeliveryContext, type ManagedResendResolution } from './managed-resend-execution.service.js';
 import { classifyDeliveryOutcome } from './retry-policy.js';
 import { SimulatedProviderAdapter } from './simulated-adapter.js';
+
+type ResendWorkerAdapter = Pick<ResendEmailAdapter, 'send'>;
+type DeliveryWorkerDependencies = {
+  resolveManagedResend?: (delivery: ManagedResendDeliveryContext) => Promise<ManagedResendResolution>;
+  resendAdapter?: ResendWorkerAdapter;
+  /** Integration tests can scope claims to their own institute; production omits this. */
+  claimInstituteId?: string;
+};
 
 export type DeliveryWorkerTickSummary = {
   claimed: number;
@@ -28,7 +38,7 @@ export type DeliveryWorkerTickSummary = {
  * Durable external delivery worker executing strict attempt boundaries:
  *   claim -> revalidate eligibility & cancellation -> adapter scope -> billing guard ->
  *   commit 'started' attempt -> call adapter outside DB tx -> fenced finish.
- * Real external dispatch remains blocked until COM-BE-12..17.
+ * Managed Resend execution is behind the default-off COM-BE-44 release gate.
  */
 export class DeliveryWorker {
   readonly workerId: string;
@@ -42,6 +52,7 @@ export class DeliveryWorker {
     private readonly config: DeliveryWorkerConfig,
     private readonly simulatedAdapter: ProviderDeliveryAdapter = new SimulatedProviderAdapter(),
     private readonly clock: () => Date = () => new Date(),
+    private readonly dependencies: DeliveryWorkerDependencies = {},
   ) {
     this.workerId = `delivery-worker-${randomUUID()}`;
   }
@@ -96,9 +107,13 @@ export class DeliveryWorker {
     };
 
     // 1. Recover expired leases (safe: started attempts move to 'uncertain', never blind retry!).
-    const { data: rec } = await db.rpc('service_recover_stale_deliveries', {
-      p_batch_size: this.config.batchSize,
-    });
+    const { data: rec, error: recoveryError } = this.dependencies.claimInstituteId
+      ? await db.rpc('service_recover_stale_deliveries_scoped', {
+        p_batch_size: this.config.batchSize,
+        p_institute_id: this.dependencies.claimInstituteId,
+      })
+      : await db.rpc('service_recover_stale_deliveries', { p_batch_size: this.config.batchSize });
+    if (recoveryError) throw new Error(`Delivery lease recovery failed (${recoveryError.code ?? 'DB_ERROR'})`);
     if (rec && typeof rec === 'object') {
       const r = rec as { requeued?: number; marked_uncertain?: number };
       summary.recoveredRequeued = r.requeued ?? 0;
@@ -106,12 +121,14 @@ export class DeliveryWorker {
     }
 
     // 2. Atomically claim bounded batch of due deliveries.
-    const { data: claimed } = await db.rpc('service_claim_due_deliveries', {
+    const { data: claimed, error: claimError } = await db.rpc('service_claim_due_deliveries_scoped', {
       p_worker_id: this.workerId,
       p_batch_size: this.config.batchSize,
       p_lease_seconds: this.config.leaseSeconds,
-      p_only_simulated: this.config.onlySimulated,
+      p_claim_scope: this.config.realDispatchEnabled ? 'managed_resend_email' : 'simulated',
+      p_institute_id: this.dependencies.claimInstituteId ?? null,
     });
+    if (claimError) throw new Error(`Delivery claim failed (${claimError.code ?? 'DB_ERROR'})`);
     if (!claimed || claimed.length === 0) return summary;
     summary.claimed = claimed.length;
 
@@ -149,6 +166,10 @@ export class DeliveryWorker {
       id: string;
       institute_id: string;
       request_id: string | null;
+      request_recipient_id: string | null;
+      request_type: string | null;
+      request_status: string | null;
+      request_category: string | null;
       channel: string;
       provider: string;
       provider_config_id: string | null;
@@ -159,10 +180,23 @@ export class DeliveryWorker {
       recipient_type: string;
       student_id: string | null;
       member_id: string | null;
+      guardian_slot: number | null;
       destination_snapshot: string;
+      destination_hash: string;
       rendered_subject: string | null;
       rendered_content: unknown;
       is_simulated: boolean;
+      usage_reservation_id: string | null;
+      reservation_status: string | null;
+      reserved_allowance_units: number | null;
+      reserved_credit_micro_paise: number | null;
+      price_id: string | null;
+      price_version: number | null;
+      price_micro_paise: number | null;
+      estimated_amount_micro_paise: number | null;
+      currency: string | null;
+      billable_unit: string | null;
+      estimated_units: number | null;
       attempt_count: number;
       max_attempts: number;
       fencing_token: number;
@@ -226,7 +260,6 @@ export class DeliveryWorker {
       }
     }
 
-    // Mandatory billing & real-dispatch safeguard.
     const adapterSelection = selectDeliveryAdapter({
       channel: del.channel,
       provider: del.provider,
@@ -237,9 +270,60 @@ export class DeliveryWorker {
       await deferOrSuppress('suppressed', adapterSelection.code);
       return;
     }
+    let resend: Extract<ManagedResendResolution, { ok: true }> | undefined;
+    if (adapterSelection.adapter === 'managed_resend') {
+      if (!this.config.realDispatchEnabled) {
+        await deferOrSuppress('suppressed', 'REAL_DELIVERY_DISABLED');
+        return;
+      }
+      const resolution = await (this.dependencies.resolveManagedResend ?? resolveManagedResendExecution)({
+        id: del.id,
+        institute_id: del.institute_id,
+        request_id: del.request_id,
+        request_recipient_id: del.request_recipient_id,
+        request_type: del.request_type,
+        request_status: del.request_status,
+        request_category: del.request_category,
+        channel: del.channel,
+        provider: del.provider,
+        provider_config_id: del.provider_config_id,
+        provider_ownership_model: del.provider_ownership_model,
+        sender_identity_id: del.sender_identity_id,
+        recipient_type: del.recipient_type,
+        student_id: del.student_id,
+        member_id: del.member_id,
+        guardian_slot: del.guardian_slot,
+        destination_hash: del.destination_hash,
+        destination_snapshot: del.destination_snapshot,
+        usage_reservation_id: del.usage_reservation_id,
+        reservation_status: del.reservation_status,
+        reserved_allowance_units: del.reserved_allowance_units,
+        reserved_credit_micro_paise: del.reserved_credit_micro_paise,
+        price_id: del.price_id,
+        price_version: del.price_version,
+        price_micro_paise: del.price_micro_paise,
+        estimated_amount_micro_paise: del.estimated_amount_micro_paise,
+        currency: del.currency,
+        billable_unit: del.billable_unit,
+        estimated_units: del.estimated_units,
+        is_simulated: del.is_simulated,
+      });
+      if (!resolution.ok) {
+        await deferOrSuppress(resolution.status, resolution.reason);
+        return;
+      }
+      resend = resolution;
+    }
+
+    // Atomic SQL recheck also locks the reservation through attempt creation.
     const guard = evaluateExecutionBillingGuard({
       isSimulated: del.is_simulated,
       ownershipModel: del.provider_ownership_model as OwnershipModel,
+      usageReservationId: del.usage_reservation_id,
+      realDispatchEnabled: this.config.realDispatchEnabled,
+      channel: del.channel,
+      provider: del.provider,
+      reservationValid: Boolean(resend),
     });
     if (!guard.allowed) {
       await deferOrSuppress('suppressed', guard.code);
@@ -248,18 +332,29 @@ export class DeliveryWorker {
 
     // Commit durable 'started' attempt record BEFORE calling adapter!
     const correlationId = `corr_${randomUUID()}`;
-    const { data: startData } = await db.rpc('service_start_delivery_attempt', {
-      p_delivery_id: del.id,
-      p_worker_id: this.workerId,
-      p_fencing_token: del.fencing_token,
-      p_correlation_id: correlationId,
-      p_is_simulated: del.is_simulated,
-    });
+    const { data: startData } = resend
+      ? await db.rpc('service_start_managed_resend_delivery_attempt', {
+        p_delivery_id: del.id,
+        p_worker_id: this.workerId,
+        p_fencing_token: del.fencing_token,
+        p_correlation_id: correlationId,
+      })
+      : await db.rpc('service_start_delivery_attempt', {
+        p_delivery_id: del.id,
+        p_worker_id: this.workerId,
+        p_fencing_token: del.fencing_token,
+        p_correlation_id: correlationId,
+        p_is_simulated: del.is_simulated,
+      });
     const started = startData as { started?: boolean; attempt_id?: string; attempt_number?: number } | null;
-    if (!started?.started || !started.attempt_id || !started.attempt_number) return;
+    if (!started?.started || !started.attempt_id || !started.attempt_number) {
+      const reason = (startData as { reason?: string } | null)?.reason;
+      if (reason && reason !== 'STALE_DELIVERY_LEASE') await deferOrSuppress('suppressed', reason);
+      return;
+    }
 
     // Execute adapter strictly OUTSIDE any database transaction/lock.
-    const rawOutcome = await this.simulatedAdapter.send({
+    const sendRequest = {
       deliveryId: del.id,
       instituteId: del.institute_id,
       channel: del.channel as ExternalChannel,
@@ -276,7 +371,13 @@ export class DeliveryWorker {
       correlationId,
       idempotencyKey: del.idempotency_key,
       timeoutMs: this.config.providerTimeoutMs,
-    });
+    };
+    const rawOutcome = resend
+      ? await (this.dependencies.resendAdapter ?? new ResendEmailAdapter()).send({
+        ...sendRequest,
+        credentials: resend.credentials,
+      }, resend.sender)
+      : await this.simulatedAdapter.send(sendRequest);
 
     const classified = classifyDeliveryOutcome({
       outcome: rawOutcome,

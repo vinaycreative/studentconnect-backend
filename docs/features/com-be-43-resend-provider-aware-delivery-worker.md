@@ -1,33 +1,28 @@
-# COM-BE-43 — Resend Provider-Aware Delivery Worker
+# COM-BE-43A — Complete Resend Worker Execution & Safe Delivery Claim Integration
 
 ## Status
 
-**PARTIAL — production dispatch remains safely disabled.** This change adds adapter scope validation and an explicit default-off internal gate. It does not connect runtime provider resolution, decrypted credentials, sender validation, reservation verification, or current consent revalidation to the worker. Those are required before this feature can be considered implemented.
+**PASS for the gated worker path. Real provider dispatch remains disabled by default.** The internal worker can claim only fully reserved, immediate manual managed Resend email deliveries when its explicit runtime gate is enabled. It revalidates current eligibility and provider/sender configuration before an atomic reservation and lease check starts an attempt. Tests use an injected Resend transport; no real provider request was made.
 
-## Implemented in this change
+## Implementation
 
-- The worker rejects inconsistent provider/channel/ownership/simulation scopes before starting an attempt. A mismatch cannot fall through to the simulated adapter.
-- The recognized real adapter scope is limited to StudentConnect-managed `email`/`resend`.
-- `realDispatchEnabled` defaults to false. The production worker config sets it to false directly and derives `onlySimulated` from that value. Existing worker enablement cannot turn on real dispatch.
-- The existing execution guard still rejects all real deliveries. The Resend adapter remains a separate implementation and is not called by the delivery worker.
-- No credentials are decrypted and no provider network requests are made.
+- Migration `20261228047000_com_be_43a_safe_resend_claims.sql` adds a scope-aware claim RPC with `simulated` and `managed_resend_email` scopes. The managed scope filters before applying the batch limit and requires an immediate `individual`/`bulk` request, eligible request recipient, active remotely verified managed Resend config, assigned active remotely verified sender, and exact non-test active reservation/price snapshots. Claims retain bounded batches, `FOR UPDATE SKIP LOCKED`, leases and fencing tokens.
+- The legacy boolean claim RPC retains its signature and now accepts simulated-only work; `p_only_simulated=false` fails closed with `UNRESTRICTED_REAL_DELIVERY_CLAIM_DISABLED`.
+- Worker revalidation checks current manual request state, contact hash and destination, current settings/policy/preferences and consent, email entitlement, exact provider/sender assignment, sender domain, and encrypted credential validity. Credentials are decrypted after provider and sender scope checks.
+- `service_start_managed_resend_delivery_attempt` locks request, reservation and delivery in that order, then verifies the active lease/fence and accounting/provider/sender snapshots before writing the durable started attempt. Provider I/O occurs after the transaction and completion remains lease/fence protected.
+- Test-only worker repositories scope shared outbox claims/recovery to event IDs; delivery integration workers scope lease recovery and claims to their fixture institute.
+- The production config in `delivery/config.ts` hardcodes `realDispatchEnabled: false`. COM-BE-44 settlement/release and evidence reconciliation are still required before any activation decision.
 
-## Exact blockers to complete runtime execution
+## Migration safety and rollback
 
-1. `service_claim_due_deliveries(p_only_simulated)` has two modes: simulated-only, or all due deliveries. The non-simulated mode does not join to active accounting reservations, provider ownership/configuration, sender eligibility, or policy/consent state. It can claim arbitrary real deliveries and can consume the bounded batch ahead of eligible records. Do not enable that mode or add a migration without approval. A safe claim contract needs to select only fully eligible managed Resend deliveries, or otherwise isolate their claim path while retaining the existing lease and fencing semantics.
-2. The worker claim result does not contain the COM-BE-17 reservation status/scope and complete price snapshot needed to verify active reservation, institute/delivery references, units, and authoritative price before attempt creation.
-3. The worker lacks a durable category/purpose/contact-reference tuple for every delivery type. A request row can supply some manual request context, but event and announcement rows need their own authoritative context. Current preferences, contact fingerprint, channel-specific consent and policy cannot therefore be revalidated consistently for every claimed delivery using the present claim payload.
-4. COM-BE-44 settlement/release and provider evidence reconciliation remain outstanding. Even with the above checks, production dispatch must stay disabled until COM-BE-44 is implemented and approved.
-
-## Required completion sequence
-
-- Approve and implement the narrowly scoped claim/payload contract after the accounting and consent fields are agreed.
-- Add runtime provider resolution tied to the exact delivery snapshot; decrypt only after confirming the managed provider config is active, remotely verified, correctly assigned and `email`/`resend`.
-- Validate the selected active, remotely verified managed sender and sending-domain match without substitution.
-- Verify active reservation and immutable price snapshot plus current entitlement, policy, recipient, contact fingerprint, preferences and consent before `service_start_delivery_attempt`.
-- Run isolated worker tests whose fixture queue cannot claim shared pending deliveries; intercept all Resend transport.
-- Keep dispatch gated until COM-BE-44 and separate release approval.
+The migration is additive apart from the fail-closed replacement of the legacy claim function. It creates no delivery/request/reservation columns and does not update historical records. Existing COM-BE-17 reservations and price snapshots are read as-is. Rollback must keep the legacy claim simulated-only; do not restore its former unrestricted real-delivery mode. If application code is rolled back, it must call the legacy RPC with `p_only_simulated=true` until a replacement safe claim path is deployed. The scoped functions can be retired later by a forward migration after their callers are removed.
 
 ## Verification
 
-The unit regression covers simulated selection, recognized managed Resend scope, unsupported channel/provider, ownership mismatch, simulation-scope mismatch, default disabled configuration, and the existing real-delivery guard. These checks do not prove live worker integration or provider resolution. Test, lint, typecheck and build results are recorded in the task completion report.
+- Unit: 65 files, 342 tests passed.
+- COM-BE-43A live local PostgreSQL claim tests: 2/2 passed, including blocked-row exclusion, mocked Resend acceptance, concurrent `SKIP LOCKED` claims, atomic attempt start and legacy unrestricted-claim rejection.
+- COM-BE-02 worker integration: 6/6 passed.
+- Lint, typecheck and production build passed.
+- Wider focused communication integration run: 2 files / 8 tests passed; COM-BE-11/12/13 delivery-generation fixtures failed before worker assertions (3 failures, zero generated rows).
+- Full `npm test`: 91/134 files passed, 43 failed; 418/474 tests passed, 55 failed, 1 skipped. Most failures are existing institute setup fixture conflicts (HTTP 409); reminder expectation and delivery-generation fixture failures also remain. The COM-BE-43A claim tests passed in the full run.
+- No local database reset, real email, remote migration, production mutation or Git operation was performed.
