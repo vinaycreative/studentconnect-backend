@@ -105,6 +105,9 @@ export class ResendEmailAdapter implements ProviderDeliveryAdapter {
       headers: {
         'X-StudentConnect-Delivery-Id': request.deliveryId,
       },
+      // Resend includes tags in webhook payloads, so events can still be
+      // correlated if the provider response arrives before attempt persistence.
+      tags: [{ name: 'studentconnect_delivery_id', value: request.deliveryId }],
     };
 
     const client = resendClient(apiKey, { fetchImpl: this.fetchImpl, endpoint: this.endpoint });

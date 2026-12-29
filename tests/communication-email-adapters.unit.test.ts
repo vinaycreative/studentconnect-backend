@@ -54,6 +54,8 @@ describe('COM-BE-12 email adapters (Resend & SMTP)', () => {
 
     const ok = await adapter.send(req, { fromAddress: 'no-reply@studentconnect.in', fromName: 'Apex Academy', replyTo: 'help@apex.in' });
     expect(ok).toMatchObject({ kind: 'accepted', providerMessageId: 're_msg_abc123' });
+    const payload = JSON.parse(String((mockFetch.mock.calls[0]?.[1] as RequestInit).body)) as { tags: Array<{ name: string; value: string }> };
+    expect(payload.tags).toEqual([{ name: 'studentconnect_delivery_id', value: req.deliveryId }]);
     expect(seenHeaders[0]!.get('idempotency-key')).toBe(buildResendIdempotencyKey(req.providerConfigId, req.deliveryId, req.idempotencyKey));
     expect(seenHeaders[0]!.get('authorization')).toBe('Bearer re_test_secret_key_123456');
 

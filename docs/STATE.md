@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-43A safe managed Resend worker path is complete behind the hardcoded-off production gate. The scoped claim, runtime eligibility/provider/sender/reservation checks and atomic attempt start are implemented; COM-BE-44 settlement/release/reconciliation remains outstanding. See [`features/com-be-43-resend-provider-aware-delivery-worker.md`](features/com-be-43-resend-provider-aware-delivery-worker.md).
+Milestone 06 — COM-BE-44 managed Resend accounting reconciliation is implemented behind the hardcoded-off production gate. Reservation settlement/release reuses COM-BE-17, and attempt/webhook outcome processing uses durable shared-outbox recovery. Full regression remains partial against the documented COM-BE-43A baseline; see [`features/com-be-44-delivery-outcome-accounting-reconciliation.md`](features/com-be-44-delivery-outcome-accounting-reconciliation.md).
 
 ## Completed
 
@@ -58,7 +58,7 @@ Milestone 06 — COM-BE-43A safe managed Resend worker path is complete behind t
 
 ## Current Task
 
-COM-BE-43A is complete on `feat/com-be-43a-safe-resend-worker`. The internal worker path supports narrowly scoped manual managed Resend email execution behind a default-off gate, with atomic reservation/lease attempt creation and current eligibility/provider/sender revalidation. Production dispatch remains hardcoded off. Local verification: unit suite 342/342, COM-BE-43A claim integration 2/2, COM-BE-02 worker integration 6/6, lint/typecheck/build pass. Full `npm test` is partial (91/134 files and 418/474 tests passed; 43 files and 55 tests failed, 1 skipped), mainly due existing institute setup fixture conflicts. COM-BE-11/12/13 delivery-generation fixture failures remain unresolved. See [`features/com-be-43-resend-provider-aware-delivery-worker.md`](features/com-be-43-resend-provider-aware-delivery-worker.md).
+COM-BE-44 is implemented on `feat/com-be-44-delivery-accounting-reconciliation`. Managed Resend attempt completion and stale-attempt uncertainty enqueue durable accounting reconciliation; pre-execution cancellation/suppression enqueues safe release reconciliation. The existing COM-BE-17 resolver settles/releases exactly one reserved unit after evidence validation; verified webhook events can correlate by provider config, recipient, message and delivery tag. Local migration replay passes. Focused accounting/adapter/webhook tests pass (13/13); lint, typecheck and build pass. Full communication suite: 26 files pass, 4 delivery/request fixture files fail. Full backend suite: 91/134 files pass; 418/474 tests pass, 55 fail, 1 skipped, matching the COM-BE-43A baseline. No real provider call. See [`features/com-be-44-delivery-outcome-accounting-reconciliation.md`](features/com-be-44-delivery-outcome-accounting-reconciliation.md).
 
 Local paid-tier testing now has a reusable `npm run local:activate-test-subscription -- <institute-uuid>` helper. The requested institute has an active monthly local test plan with 27 enabled features, including all 13 active communication features; the payment reference is synthetic and no provider or payment service was called. See `LOCAL_DEVELOPMENT.md`.
 
@@ -68,13 +68,13 @@ Local paid-tier testing now has a reusable `npm run local:activate-test-subscrip
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 implementation includes COM-BE-17 settlement/release integration, incomplete COM-BE-18–23 financial/domain/platform workflows, domain reminder/event gaps, and COM-BE-24 student self-service consent policy. Production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup, commercial/compliance/retention policies, worker deployment and broader isolated PostgreSQL workflow verification also remain; see DEC-2026-060 and the COM-BE-25 report.
+- Remaining M06 implementation includes incomplete COM-BE-18–23 financial/domain/platform workflows, domain reminder/event gaps, and COM-BE-24 student self-service consent policy. Production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup, commercial/compliance/retention policies, worker deployment and broader isolated PostgreSQL workflow verification also remain; see DEC-2026-060 and the COM-BE-25 report.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Implement COM-BE-44 delivery accounting settlement/release and evidence reconciliation. Keep real external dispatch disabled until COM-BE-44 and separate release approval pass. Track COM-BE-11/12/13 delivery-generation fixture failures separately; no database reset is authorized.
+Address the existing full-suite integration fixture failures and add end-to-end provider-event reconciliation coverage before any separate real-dispatch release review. Keep real external dispatch disabled. No database reset is authorized.
 
 ## Blockers
 

@@ -36,9 +36,10 @@ describe('COM-BE-15 provider webhook contracts', () => {
   it('normalizes Resend delivery events with provider message and exact recipient correlation', () => {
     expect(normalizeResendEvent({
       type: 'email.delivered', created_at: '2026-12-25T10:00:00Z',
-      data: { email_id: 'email_123', to: ['Student@Example.com'] },
+      data: { email_id: 'email_123', to: ['Student@Example.com'], tags: { studentconnect_delivery_id: '11111111-1111-4111-8111-111111111111' } },
     }, 'msg_12345678')).toEqual([expect.objectContaining({
       eventKey: 'msg_12345678', providerMessageId: 'email_123', normalizedStatus: 'delivered', recipient: 'student@example.com',
+      safePayload: { studentconnect_delivery_id: '11111111-1111-4111-8111-111111111111' },
     })]);
   });
 

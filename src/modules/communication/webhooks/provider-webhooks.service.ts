@@ -130,6 +130,9 @@ export function normalizeResendEvent(payload: unknown, webhookEventId: string): 
     occurredAt: timestamp(root.created_at) ?? timestamp(data.created_at),
     ...(to.length === 1 ? { recipient: to[0]!.trim().toLowerCase() } : {}),
     safePayload: {
+      ...(string(object(data.tags)?.studentconnect_delivery_id, 36)
+        ? { studentconnect_delivery_id: string(object(data.tags)?.studentconnect_delivery_id, 36) }
+        : {}),
       ...(string(bounce?.type, 32) ? { bounce_type: string(bounce?.type, 32) } : {}),
       ...(string(bounce?.subType, 64) ? { bounce_subtype: string(bounce?.subType, 64) } : {}),
     },

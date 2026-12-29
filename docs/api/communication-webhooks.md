@@ -18,7 +18,9 @@ Successful callback response is `200 { "received": true }`. Invalid credentials 
 
 Verified events are inserted through a service-only database function, with a shared outbox event created in the same transaction. Provider event identity is unique within a provider configuration. Provider retries are idempotent; conflicting content for the same identity is rejected. The event table stores a payload digest and normalized allowlisted fields rather than the raw callback body.
 
-Events are handled by the existing communication worker. Unknown or ambiguous delivery correlations remain unmatched; delivery status is not changed unless a unique provider/account/channel/message/request and recipient match is found. `read` advances WhatsApp delivery to delivered and records `read_at`; older status callbacks cannot regress delivered state. Bounces and complaints remain evidence only until a suppression model is approved.
+Events are handled by the existing communication worker. Unknown or ambiguous delivery correlations remain unmatched; delivery status is not changed unless a unique provider/account/channel/message/request and recipient match is found. For managed Resend email, the request includes a `studentconnect_delivery_id` tag, which Resend returns in webhook data. The worker uses that UUID only with an exact provider configuration and recipient match to persist the provider message ID before normal event reconciliation. Verified `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced` and `email.complained` events establish acceptance for COM-BE-17 settlement. `email.failed` and `email.suppressed` do not by themselves settle; generic failure evidence does not authorize release. Out-of-order or unmatched events cannot mutate accounting. Duplicate accepted events reuse the same idempotent reservation settlement. Bounces and complaints after acceptance do not reverse the charge.
+
+For WhatsApp, `read` advances delivery to delivered and records `read_at`; older status callbacks cannot regress delivered state. Existing Meta billing evidence remains independent from the Resend acceptance policy.
 
 ## Provider setup
 
@@ -28,6 +30,7 @@ Provider documentation:
 
 - [Resend webhook introduction](https://resend.com/docs/webhooks/introduction)
 - [Resend webhook retries](https://resend.com/docs/webhooks/retries-and-replays)
+- [Resend email tags included in webhook events](https://resend.com/changelog/tags-for-batch-and-scheduled-emails)
 - [Meta Graph API webhooks setup](https://developers.facebook.com/docs/graph-api/webhooks/getting-started)
 - [MSG91 SMS delivery reports](https://msg91.com/help/webhook-new/how-to-receive-sms-delivery-reports-via-webhook-new)
 - [MSG91 WhatsApp delivery reports](https://msg91.com/help/webhook-new/how-to-receive-whatsapp-delivery-reports-via-webhook-new)

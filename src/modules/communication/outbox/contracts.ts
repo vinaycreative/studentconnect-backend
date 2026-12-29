@@ -41,6 +41,7 @@ export const OUTBOX_EVENT_TYPES = [
   'reward.status_changed',
   'website.publication_changed',
   'communication.delivery_terminal_failure',
+  'communication.delivery_accounting_reconcile',
   'communication.credits_low',
   'communication.credits_depleted',
   'communication.purchase_confirmed',
