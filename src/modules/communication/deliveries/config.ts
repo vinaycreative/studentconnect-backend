@@ -22,6 +22,7 @@ export type DeliveryWorkerConfig = {
   retryMaxDelayMs: number;
   providerTimeoutMs: number;
   onlySimulated: boolean;
+  realDispatchEnabled: boolean;
 };
 
 const schema = z.object({
@@ -34,10 +35,12 @@ const schema = z.object({
   retryBaseDelayMs: optionalNumber(z.coerce.number().int().min(100).max(3_600_000), 1_000),
   retryMaxDelayMs: optionalNumber(z.coerce.number().int().min(100).max(86_400_000), 60_000),
   providerTimeoutMs: optionalNumber(z.coerce.number().int().min(500).max(60_000), 10_000),
-  onlySimulated: z.boolean().default(true),
+  // This is an internal release gate. The production entrypoint keeps it false
+  // until COM-BE-44 is implemented and the external activation is approved.
+  realDispatchEnabled: z.boolean().default(false),
 }).refine((c) => c.retryMaxDelayMs >= c.retryBaseDelayMs, {
   message: 'retryMaxDelayMs must be at least retryBaseDelayMs',
-});
+}).transform((config) => ({ ...config, onlySimulated: !config.realDispatchEnabled }));
 
 export function parseDeliveryWorkerConfig(input: Record<string, unknown>): DeliveryWorkerConfig {
   return schema.parse(input);
@@ -53,5 +56,5 @@ export const deliveryWorkerConfig = parseDeliveryWorkerConfig({
   retryBaseDelayMs: env.COMMUNICATION_DELIVERY_RETRY_BASE_DELAY_MS,
   retryMaxDelayMs: env.COMMUNICATION_DELIVERY_RETRY_MAX_DELAY_MS,
   providerTimeoutMs: env.COMMUNICATION_DELIVERY_PROVIDER_TIMEOUT_MS,
-  onlySimulated: true, // Real external dispatch remains disabled until COM-BE-12..17.
+  realDispatchEnabled: false,
 });

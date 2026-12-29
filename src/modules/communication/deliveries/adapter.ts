@@ -86,6 +86,35 @@ export type BillingGuardResult =
   | { allowed: true; mode: 'simulated' }
   | { allowed: false; code: 'SIMULATED_DISABLED' | 'REAL_DELIVERY_DISABLED' | 'BILLING_ENFORCEMENT_NOT_READY' };
 
+export type DeliveryAdapterSelection =
+  | { allowed: true; adapter: 'simulated' | 'managed_resend' }
+  | { allowed: false; code: 'SIMULATION_SCOPE_MISMATCH' | 'PROVIDER_OWNERSHIP_MISMATCH' | 'UNSUPPORTED_DELIVERY_PROVIDER' };
+
+/** Select only an adapter whose provider and simulation scope match the durable delivery. */
+export function selectDeliveryAdapter(input: {
+  channel: string;
+  provider: string;
+  ownershipModel: string;
+  isSimulated: boolean;
+  providerIsSimulated?: boolean;
+}): DeliveryAdapterSelection {
+  if (input.providerIsSimulated !== undefined && input.providerIsSimulated !== input.isSimulated) {
+    return { allowed: false, code: 'SIMULATION_SCOPE_MISMATCH' };
+  }
+  if (input.isSimulated) {
+    return input.ownershipModel === 'managed' || input.ownershipModel === 'institute'
+      ? { allowed: true, adapter: 'simulated' }
+      : { allowed: false, code: 'PROVIDER_OWNERSHIP_MISMATCH' };
+  }
+  if (input.channel === 'email' && input.provider === 'resend' && input.ownershipModel === 'managed') {
+    return { allowed: true, adapter: 'managed_resend' };
+  }
+  if (input.provider === 'resend' && input.ownershipModel !== 'managed') {
+    return { allowed: false, code: 'PROVIDER_OWNERSHIP_MISMATCH' };
+  }
+  return { allowed: false, code: 'UNSUPPORTED_DELIVERY_PROVIDER' };
+}
+
 /**
  * Mandatory execution safeguard preventing real external delivery before billing,
  * allowance, and credit enforcement are implemented in COM-BE-16/17.

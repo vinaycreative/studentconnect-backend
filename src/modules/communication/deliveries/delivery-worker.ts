@@ -5,7 +5,7 @@ import type { Json } from '../../../types/supabase.js';
 import type { ExternalChannel, OwnershipModel, ProviderId } from '../providers/registry.js';
 import { quietUntil } from '../settings/eligibility.service.js';
 import { loadSettings } from '../settings/settings.service.js';
-import { evaluateExecutionBillingGuard, type ProviderDeliveryAdapter } from './adapter.js';
+import { evaluateExecutionBillingGuard, selectDeliveryAdapter, type ProviderDeliveryAdapter } from './adapter.js';
 import type { DeliveryWorkerConfig } from './config.js';
 import { classifyDeliveryOutcome } from './retry-policy.js';
 import { SimulatedProviderAdapter } from './simulated-adapter.js';
@@ -26,7 +26,7 @@ export type DeliveryWorkerTickSummary = {
 
 /**
  * Durable external delivery worker executing strict attempt boundaries:
- *   claim -> revalidate eligibility & cancellation -> billing guard ->
+ *   claim -> revalidate eligibility & cancellation -> adapter scope -> billing guard ->
  *   commit 'started' attempt -> call adapter outside DB tx -> fenced finish.
  * Real external dispatch remains blocked until COM-BE-12..17.
  */
@@ -227,6 +227,16 @@ export class DeliveryWorker {
     }
 
     // Mandatory billing & real-dispatch safeguard.
+    const adapterSelection = selectDeliveryAdapter({
+      channel: del.channel,
+      provider: del.provider,
+      ownershipModel: del.provider_ownership_model,
+      isSimulated: del.is_simulated,
+    });
+    if (!adapterSelection.allowed) {
+      await deferOrSuppress('suppressed', adapterSelection.code);
+      return;
+    }
     const guard = evaluateExecutionBillingGuard({
       isSimulated: del.is_simulated,
       ownershipModel: del.provider_ownership_model as OwnershipModel,
