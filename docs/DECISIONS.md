@@ -705,3 +705,13 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Decision:** Keep real external provider dispatch disabled. Do not infer billable outcomes or release rules. Fail closed when a request recipient lacks the existing keyed consent destination hash. Simulated delivery remains available through its separate test path.
 - **Consequences:** No real message can be sent without the missing accounting lifecycle and explicit provider-specific billing behavior. External automatic notifications remain unavailable while in-app notifications continue.
 - **Affected files:** `src/modules/communication/deliveries/delivery-generation.service.ts`, `src/modules/communication/deliveries/delivery-worker.ts`, `src/modules/communication/accounting/accounting.service.ts`, `src/modules/communication/settings/consent.service.ts`.
+
+---
+
+## DEC-2026-071 — Prepare Managed Resend Email Without Enabling Dispatch
+
+- **Status:** Accepted for COM-BE-41 (2026-12-28)
+- **Context:** Manual communication requests need durable external email delivery records before COM-BE-42 pricing/reservation and COM-BE-43 provider-aware execution are complete. Existing delivery rows and the simulated-only worker can represent prepared but non-executable managed Resend deliveries.
+- **Decision:** Permit manual request preparation only for StudentConnect-managed Resend email with an active remotely verified configured provider, active remotely verified assigned managed sender, enabled institute/channel/category policy, current valid contact and matching channel consent. Keep `available` dispatch status false, keep automatic external eligibility fail-closed, and keep all other non-simulated external channels unavailable. Create idempotent queued non-simulated delivery rows without price snapshots or reservations. Do not change the delivery worker or execution guard.
+- **Consequences:** Prepared rows are not claimable by the simulated-only worker and managed rows without a usage reservation remain blocked by the execution guard. `external_delivery_enabled` stays false; provider billing/accounting and real dispatch remain pending COM-BE-42/43/44.
+- **Affected files:** `src/modules/communication/requests/requests.service.ts`, `src/modules/communication/requests/targeting.ts`, `src/modules/communication/providers/resolver.service.ts`, `src/modules/communication/senders/resolver.service.ts`, `src/modules/communication/deliveries/delivery-generation.service.ts`.

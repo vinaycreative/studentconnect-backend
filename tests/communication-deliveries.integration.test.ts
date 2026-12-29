@@ -131,6 +131,7 @@ describeLive('COM-BE-11 delivery processing, attempts & retries', () => {
       provider: 'ses', providerOwnershipModel: 'institute', senderIdentityId: senderId, isSimulated: true,
     });
     expect(g2.generated).toBe(0);
+    expect(g2.existing).toBe(1);
     expect(g2.skipped).toBe(1);
     const delAcceptId = g1.deliveryIds[0]!;
 

@@ -17,6 +17,8 @@ export type SenderResolutionReason =
 
 export type ResolvedSenderIdentityResult = {
   available: false;
+  /** Sender is valid for durable email preparation only; it is not dispatch-ready. */
+  preparation_available?: boolean;
   simulated_available: boolean;
   reason: SenderResolutionReason;
   channel: ExternalChannel;
@@ -32,6 +34,20 @@ export type ResolvedSenderIdentityResult = {
   is_simulated?: boolean;
 };
 
+export function canPrepareManagedResendEmailSender(input: {
+  providerPreparationAvailable: boolean;
+  channel: ExternalChannel;
+  ownershipModel: string;
+  isSimulated: boolean;
+  verificationMode: string | null;
+  verificationStatus: string;
+  activationStatus: string;
+}): boolean {
+  return input.providerPreparationAvailable && input.channel === 'email' && input.ownershipModel === 'managed'
+    && !input.isSimulated && input.verificationMode === 'remote'
+    && input.verificationStatus === 'verified' && input.activationStatus === 'active';
+}
+
 /**
  * Reusable internal sender identity resolver.
  * Never exposes provider credentials, never sends messages, never falls back silently
@@ -46,6 +62,7 @@ export async function resolveSenderIdentity(input: {
   const db = adminDb();
   let providerConfigId = input.providerConfigId;
   let providerSimulated = false;
+  let managedResendProvider = false;
 
   if (!providerConfigId) {
     const provider = await resolveInstituteChannelProvider(input.instituteId, input.channel);
@@ -60,10 +77,11 @@ export async function resolveSenderIdentity(input: {
     }
     providerConfigId = provider.provider_config_id;
     providerSimulated = Boolean(provider.is_simulated);
+    managedResendProvider = provider.preparation_available === true;
   } else {
     const { data: cfg, error: cfgErr } = await db
       .from('communication_provider_configs')
-      .select('id,ownership_model,institute_id,channel,status,is_simulated,verification_mode')
+      .select('id,ownership_model,institute_id,channel,provider,status,is_simulated,verification_mode')
       .eq('id', providerConfigId)
       .maybeSingle();
     if (cfgErr) throw new AppError(500, 'SENDER_DATABASE_ERROR', 'Unable to validate provider configuration');
@@ -80,6 +98,9 @@ export async function resolveSenderIdentity(input: {
       return { available: false, simulated_available: false, reason: 'CHANNEL_MISMATCH', channel: input.channel, provider_config_id: providerConfigId };
     }
     providerSimulated = cfg.is_simulated;
+    managedResendProvider = input.channel === 'email' && cfg.provider === 'resend'
+      && cfg.ownership_model === 'managed' && !cfg.is_simulated
+      && cfg.verification_mode === 'remote' && cfg.status === 'active';
   }
 
   let senderId = input.senderIdentityId;
@@ -161,5 +182,14 @@ export async function resolveSenderIdentity(input: {
   if (sender.verification_mode !== 'remote') {
     return { ...base, available: false, simulated_available: false, reason: 'SENDER_NOT_VERIFIED' };
   }
-  return { ...base, available: false, simulated_available: false, reason: 'INTEGRATION_UNAVAILABLE' };
+  const preparationAvailable = canPrepareManagedResendEmailSender({
+    providerPreparationAvailable: managedResendProvider,
+    channel: input.channel,
+    ownershipModel: sender.ownership_model,
+    isSimulated: sender.is_simulated,
+    verificationMode: sender.verification_mode,
+    verificationStatus: sender.verification_status,
+    activationStatus: sender.activation_status,
+  });
+  return { ...base, available: false, simulated_available: false, preparation_available: preparationAvailable, reason: 'INTEGRATION_UNAVAILABLE' };
 }
