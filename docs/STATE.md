@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-41 External Email Request & Delivery Orchestration is implemented on `feat/com-be-41-email-delivery-preparation`. Immediate manual email requests can create idempotent, non-simulated queued rows for configured managed Resend only; external dispatch remains disabled. Full unit tests (338/338), lint, typecheck and build pass. Local communication integration suites are blocked by institute setup fixtures returning HTTP 409 before communication assertions. Scheduled email and attachment preparation remain unsupported; no database reset or provider call was made.
+Milestone 06 — COM-BE-42 Managed Delivery Pricing & Credit Reservation Integration is in progress on `dev`. Immediate manual managed Resend email preparation now resolves the authoritative standard/global price and calls the existing COM-BE-17 atomic allowance/credit reservation RPC. Blocked preparation is persisted in the request email summary; delivery APIs distinguish unreserved rows. Real provider execution remains disabled. Local communication fixture setup no longer repeats the setup step after activation. Test-scope PostgreSQL reservation rollback/idempotency/concurrency coverage passes; broader communication suites still expose pre-existing delivery eligibility and shared worker-event isolation failures. No local database reset or provider call was made.
 
 ## Completed
 
@@ -30,6 +30,8 @@ Milestone 06 — COM-BE-41 External Email Request & Delivery Orchestration is im
 
 ## Implementation Status
 
+- COM-BE-42 is in progress: immediate StudentConnect-managed Resend email preparation now resolves the effective `email`/`resend`/`managed`/`GLOBAL`/`standard`/`email_recipient` price and calls COM-BE-17's `service_reserve_communication_usage_batch`. Prepared records reuse existing rows/reservations on retry; reservation failure leaves rows unreserved and records a safe blocked reason, while in-app processing remains independent. The PostgreSQL integration test uses `is_test=true` synthetic pricing and confirms atomic batch rollback, price snapshot persistence, and concurrent duplicate reservation reuse. Real dispatch remains disabled. See `features/com-be-42-managed-delivery-pricing-credit-reservation.md`.
+
 - COM-BE-19 currently adds transactional outbox producers for enquiry creation, admission confirmation, and batch assignment changes, plus policy-gated in-app consumers for assigned staff and linked student accounts. External lifecycle request orchestration and follow-up reminder dispatch remain incomplete: COM-BE-10 records reminder occurrences but does not enqueue communication requests or lifecycle outbox events. See the implementation matrix and gaps in `features/m06-communication-architecture.md`.
 - COM-BE-20 currently publishes payment, receipt, adjustment and refund events transactionally, preserves existing student notification keys through outbox consumers, and registers fee upcoming/overdue reminders with COM-BE-10. Reminder balances use signed allocation state, and effective installments are revalidated before student in-app notices. External delivery, guardians, staff alerts, event template rendering and full PostgreSQL workflow tests remain incomplete. Migration `20261227130000` is applied locally without reset. See `features/com-be-20-fee-management-communication.md`.
 - COM-BE-21 is in progress: finalized absences/corrections, materials, assignments, lecture changes, holidays, examination schedule/results, published-result corrections, and configured exam reminders now publish through the shared outbox. Existing direct academic notification producers were migrated while preserving legacy event keys. Student in-app handling is implemented. Guardian/faculty targeting, external request orchestration, lecture reminder settings, low-attendance policy, and full PostgreSQL workflow integration tests remain incomplete. Migration `20261227140000` is applied locally without reset. See `features/com-be-21-academic-examination-events.md`.
@@ -56,7 +58,7 @@ Milestone 06 — COM-BE-41 External Email Request & Delivery Orchestration is im
 
 ## Current Task
 
-COM-BE-41 implementation is complete. The remaining external email execution prerequisites are COM-BE-42 managed pricing/reservation, COM-BE-43 provider-aware worker execution, and COM-BE-44 delivery/accounting reconciliation. See [`features/com-be-41-external-email-request-delivery-preparation.md`](features/com-be-41-external-email-request-delivery-preparation.md).
+COM-BE-42 implementation is complete with partial full-suite verification: managed email pricing and atomic reservation are connected and isolated local PostgreSQL accounting tests pass. Remaining external email execution prerequisites are COM-BE-43 provider-aware worker execution and COM-BE-44 delivery/accounting reconciliation. See [`features/com-be-42-managed-delivery-pricing-credit-reservation.md`](features/com-be-42-managed-delivery-pricing-credit-reservation.md).
 
 Local paid-tier testing now has a reusable `npm run local:activate-test-subscription -- <institute-uuid>` helper. The requested institute has an active monthly local test plan with 27 enabled features, including all 13 active communication features; the payment reference is synthetic and no provider or payment service was called. See `LOCAL_DEVELOPMENT.md`.
 
@@ -66,13 +68,13 @@ Local paid-tier testing now has a reusable `npm run local:activate-test-subscrip
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
 - Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
-- Remaining M06 implementation includes COM-BE-17 delivery reservation/settlement wiring; incomplete COM-BE-18–23 financial, domain and platform workflows; domain reminder/event gaps; and COM-BE-24 student self-service consent policy. Production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup, commercial/compliance/retention policies, worker deployment and full isolated PostgreSQL verification also remain; see DEC-2026-060 and the COM-BE-25 report.
+- Remaining M06 implementation includes COM-BE-17 settlement/release integration, incomplete COM-BE-18–23 financial/domain/platform workflows, domain reminder/event gaps, and COM-BE-24 student self-service consent policy. Production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup, commercial/compliance/retention policies, worker deployment and broader isolated PostgreSQL workflow verification also remain; see DEC-2026-060 and the COM-BE-25 report.
 - Development execution planning in Linear.
 - Student profile duplicate policy, shared file provider/retention policy and asynchronous import/export job execution remain future decisions outside BE-02.
 
 ## Next Action
 
-Resolve the existing institute setup integration fixture conflict and verify managed Resend email preparation against isolated local fixtures. Then implement COM-BE-42 authoritative pricing and reservation before any worker can claim managed deliveries. Keep real external dispatch disabled until COM-BE-42 through COM-BE-44 gates pass.
+Implement COM-BE-43 provider-aware worker execution only behind explicit activation gates, using the persisted reservation checks. Keep real external dispatch disabled until worker and settlement/release gates pass. Track remaining communication fixture failures separately; no database reset is authorized.
 
 ## Blockers
 

@@ -40,7 +40,6 @@ describeLive('COM-BE-10 scheduled communication & reminders', () => {
     }).expect(200);
     const token = activation.body.data.access_token as string;
     const base = `/v1/institutes/${refs.instituteId}`;
-    await request(app).post(`${base}/setup`).set(bearer(token)).send({}).expect(200);
     return { ...refs, token, base, headers: bearer(token) };
   }
 

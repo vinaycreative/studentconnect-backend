@@ -29,7 +29,7 @@ Add monthly channel usage periods, immutable managed-credit ledger, idempotent r
 | --- | --- | --- | --- |
 | AC-01 | Timezone-aware monthly periods and channel allowance counters | Applied SQL resolver; IANA boundary integration test | Partial |
 | AC-02 | Immutable credit ledger and exact derived balances | Applied append-only ledger schema and reconciliation RPC | Partial |
-| AC-03 | Atomic allowance-first individual/bulk reservations | Applied locked PostgreSQL batch RPC; not yet wired to delivery generation | Partial |
+| AC-03 | Atomic allowance-first individual/bulk reservations | COM-BE-42 wires managed Resend email to authoritative price resolution and the locked batch RPC; local test-scope rollback and concurrent idempotency integration test passes | Implemented for immediate managed email |
 | AC-04 | Idempotent settlement, release, uncertainty and reconciliation | Applied settlement RPC; webhook hook handles explicit `billable` evidence | Partial |
 | AC-05 | Tenant-authorized usage, balance, ledger and estimate APIs | Read APIs and estimate integration implemented; route integration verification pending | Partial |
 | AC-06 | Existing dispatch guard and core operations remain safe | Regression suite | Pending |
@@ -39,4 +39,4 @@ Add monthly channel usage periods, immutable managed-credit ledger, idempotent r
 
 Provider-specific billability rules are not approved for Resend or MSG91, and provider cost evidence is not the institute selling price. Their reservations remain unresolved without explicit evidence. Mid-period entitlement changes and institute timezone changes have no product policy; the implementation preserves the period snapshot and rejects new reservations when the numeric allowance changes. Settlement above the reserved estimate has no approved funding exception and is rejected. Razorpay verification, purchase persistence, tax/refunds/invoices and production enablement remain COM-BE-18 or commercial-policy work.
 
-The current branch has an internal atomic reservation orchestrator but does not yet connect it to request delivery generation. No authorized test-funding workflow or full financial concurrency/rollback integration suite is present. These gaps prevent COM-BE-17 completion and must be closed before merge. The local period boundary and service-role access tests pass; full typecheck/lint/build and existing regression results are tracked in the implementation report.
+COM-BE-42 connects immediate managed Resend email preparation to price resolution and the atomic reservation orchestrator. Local PostgreSQL tests exercise rollback, price snapshot persistence and concurrent duplicate calls using `is_test=true` allowance fixtures, without production credit funding. The remaining COM-BE-17 work is settlement/release verification, provider-evidence policy, comprehensive isolated test-funding/concurrency coverage, and real provider execution readiness; no real external execution is enabled.

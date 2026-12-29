@@ -12,6 +12,9 @@ describe('COM-BE-11 delivery processing unit tests', () => {
     expect(evaluateExecutionBillingGuard({ isSimulated: false, ownershipModel: 'managed' })).toEqual({
       allowed: false, code: 'BILLING_ENFORCEMENT_NOT_READY',
     });
+    expect(evaluateExecutionBillingGuard({ isSimulated: false, ownershipModel: 'managed', usageReservationId: 'reserved-test-row' })).toEqual({
+      allowed: false, code: 'REAL_DELIVERY_DISABLED',
+    });
     expect(evaluateExecutionBillingGuard({ isSimulated: false, ownershipModel: 'institute' })).toEqual({
       allowed: false, code: 'REAL_DELIVERY_DISABLED',
     });
