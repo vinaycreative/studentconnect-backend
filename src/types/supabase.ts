@@ -11409,6 +11409,62 @@ export type Database = {
           template_id: string;
         }[];
       };
+      service_claim_due_deliveries_scoped: {
+        Args: {
+          p_batch_size: number;
+          p_claim_scope: string;
+          p_institute_id?: string | null;
+          p_lease_seconds: number;
+          p_worker_id: string;
+        };
+        Returns: {
+          attempt_count: number;
+          billable_unit: string | null;
+          channel: string;
+          currency: string | null;
+          destination_hash: string;
+          destination_masked: string;
+          destination_snapshot: string;
+          enquiry_id: string | null;
+          estimated_amount_micro_paise: number | null;
+          estimated_units: number | null;
+          fencing_token: number;
+          guardian_slot: number | null;
+          id: string;
+          idempotency_key: string;
+          institute_id: string;
+          is_simulated: boolean;
+          max_attempts: number;
+          member_id: string | null;
+          price_id: string | null;
+          price_micro_paise: number | null;
+          price_version: number | null;
+          provider: string;
+          provider_config_id: string | null;
+          provider_ownership_model: string;
+          recipient_type: string;
+          rendered_content: Json;
+          rendered_subject: string | null;
+          request_category: string | null;
+          request_id: string | null;
+          request_recipient_id: string | null;
+          request_status: string | null;
+          request_type: string | null;
+          reservation_status: string | null;
+          reserved_allowance_units: number | null;
+          reserved_credit_micro_paise: number | null;
+          sender_identity_id: string | null;
+          student_id: string | null;
+          template_approval_id: string | null;
+          template_id: string | null;
+          usage_reservation_id: string | null;
+        }[];
+      };
+      service_recover_stale_deliveries_scoped: { Args: { p_batch_size: number; p_institute_id: string }; Returns: Json };
+      service_start_managed_resend_delivery_attempt: {
+        Args: { p_correlation_id: string; p_delivery_id: string; p_fencing_token: number; p_worker_id: string };
+        Returns: Json;
+      };
       service_claim_due_scheduled_announcements: {
         Args: { p_batch_size?: number; p_lease_seconds?: number; p_scheduler_id: string };
         Returns: {
@@ -11466,6 +11522,29 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      service_claim_shared_outbox_events_scoped: {
+        Args: { p_batch_size: number; p_event_ids: string[]; p_lease_seconds: number; p_max_attempts: number; p_worker_id: string };
+        Returns: {
+          aggregate_id: string;
+          aggregate_type: string;
+          attempt_count: number;
+          available_at: string;
+          created_at: string;
+          event_type: string;
+          event_version: number;
+          fencing_token: number;
+          id: string;
+          idempotency_key: string;
+          institute_id: string | null;
+          last_error: string | null;
+          locked_by: string | null;
+          locked_until: string | null;
+          payload: NonNullable<Json>;
+          processed_at: string | null;
+          status: string;
+        }[];
+        SetofOptions: { from: '*'; to: 'shared_outbox_events'; isOneToOne: false; isSetofReturn: true };
       };
       service_communication_usage_period_bounds: {
         Args: { p_at: string; p_timezone: string };
@@ -11976,6 +12055,10 @@ export type Database = {
       };
       service_recover_expired_shared_outbox_events: {
         Args: { p_batch_size: number; p_max_attempts: number };
+        Returns: Json;
+      };
+      service_recover_expired_shared_outbox_events_scoped: {
+        Args: { p_batch_size: number; p_event_ids: string[]; p_max_attempts: number };
         Returns: Json;
       };
       service_recover_stale_deliveries: { Args: { p_batch_size?: number }; Returns: Json };

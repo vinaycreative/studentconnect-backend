@@ -7,7 +7,7 @@ import { env } from '../src/config/env.js';
 import { publishOutboxEvent } from '../src/modules/communication/outbox/index.js';
 import { CommunicationHandlerRegistry } from '../src/modules/communication/worker/handler-registry.js';
 import { CommunicationWorker } from '../src/modules/communication/worker/worker.js';
-import { workerRepository } from '../src/modules/communication/worker/worker.repository.js';
+import { createWorkerRepository } from '../src/modules/communication/worker/worker.repository.js';
 import { describeLive } from './helpers/live-supabase.js';
 
 const live = describeLive;
@@ -38,24 +38,26 @@ live('COM-BE-02 PostgreSQL communication worker integration', () => {
     const firstId = await createEvent('eligible-1');
     const secondId = await createEvent('eligible-2');
     const deferredId = await createEvent('future', new Date(Date.now() + 60_000).toISOString());
+    const repository = createWorkerRepository({ claimEventIds: [firstId, secondId, deferredId] });
 
-    const firstBatch = await workerRepository.claim(`batch-a-${suffix}`, 1, 60, 5);
+    const firstBatch = await repository.claim(`batch-a-${suffix}`, 1, 60, 5);
     expect(firstBatch).toHaveLength(1);
     expect([firstId, secondId]).toContain(firstBatch[0]?.id);
-    const secondBatch = await workerRepository.claim(`batch-b-${suffix}`, 10, 60, 5);
+    const secondBatch = await repository.claim(`batch-b-${suffix}`, 10, 60, 5);
     expect(secondBatch).toHaveLength(1);
     expect([firstId, secondId]).toContain(secondBatch[0]?.id);
     expect(firstBatch[0]?.id).not.toBe(secondBatch[0]?.id);
     expect([...firstBatch, ...secondBatch].some((event) => event.id === deferredId)).toBe(false);
-    const deferred = await workerRepository.claim(`batch-c-${suffix}`, 10, 60, 5);
+    const deferred = await repository.claim(`batch-c-${suffix}`, 10, 60, 5);
     expect(deferred).toHaveLength(0);
   });
 
   it('uses SKIP LOCKED claims so concurrent workers receive disjoint event sets', async () => {
     const ids = await Promise.all(Array.from({ length: 6 }, (_, index) => createEvent(`parallel-${index}`)));
+    const repository = createWorkerRepository({ claimEventIds: ids });
     const [left, right] = await Promise.all([
-      workerRepository.claim(`parallel-a-${suffix}`, 3, 60, 5),
-      workerRepository.claim(`parallel-b-${suffix}`, 3, 60, 5),
+      repository.claim(`parallel-a-${suffix}`, 3, 60, 5),
+      repository.claim(`parallel-b-${suffix}`, 3, 60, 5),
     ]);
     const claimed = [...left, ...right].map((event) => event.id);
     expect(left).toHaveLength(3);
@@ -68,19 +70,20 @@ live('COM-BE-02 PostgreSQL communication worker integration', () => {
 
   it('recovers expired leases, increments the fence on re-claim, and rejects stale updates', async () => {
     const id = await createEvent('lease-recovery');
-    const oldClaim = await workerRepository.claim(`lease-old-${suffix}`, 1, 1, 3);
+    const repository = createWorkerRepository({ claimEventIds: [id] });
+    const oldClaim = await repository.claim(`lease-old-${suffix}`, 1, 1, 3);
     expect(oldClaim).toHaveLength(1);
     expect(oldClaim[0]?.id).toBe(id);
 
     await new Promise((resolve) => setTimeout(resolve, 1100));
-    await expect(workerRepository.recoverExpired(10, 3)).resolves.toMatchObject({ requeuedCount: 1, failedCount: 0 });
-    const newClaim = await workerRepository.claim(`lease-new-${suffix}`, 1, 60, 3);
+    await expect(repository.recoverExpired(10, 3)).resolves.toMatchObject({ requeuedCount: 1, failedCount: 0 });
+    const newClaim = await repository.claim(`lease-new-${suffix}`, 1, 60, 3);
     expect(newClaim).toHaveLength(1);
     expect(newClaim[0]?.fencing_token).toBe((oldClaim[0]?.fencing_token ?? 0) + 1);
 
-    await expect(workerRepository.renew(id, `lease-old-${suffix}`, oldClaim[0]!.fencing_token, 60)).resolves.toBe(false);
-    await expect(workerRepository.complete(id, `lease-old-${suffix}`, oldClaim[0]!.fencing_token)).resolves.toBe(false);
-    await expect(workerRepository.fail({
+    await expect(repository.renew(id, `lease-old-${suffix}`, oldClaim[0]!.fencing_token, 60)).resolves.toBe(false);
+    await expect(repository.complete(id, `lease-old-${suffix}`, oldClaim[0]!.fencing_token)).resolves.toBe(false);
+    await expect(repository.fail({
       eventId: id,
       workerId: `lease-old-${suffix}`,
       fencingToken: oldClaim[0]!.fencing_token,
@@ -89,27 +92,29 @@ live('COM-BE-02 PostgreSQL communication worker integration', () => {
       retryDelayMs: 1000,
       errorCode: 'STALE_TEST',
     })).resolves.toBeNull();
-    await expect(workerRepository.complete(id, `lease-new-${suffix}`, newClaim[0]!.fencing_token)).resolves.toBe(true);
+    await expect(repository.complete(id, `lease-new-${suffix}`, newClaim[0]!.fencing_token)).resolves.toBe(true);
   });
 
   it('renews a valid lease and prevents premature recovery', async () => {
     const id = await createEvent('lease-renewal');
-    const claim = await workerRepository.claim(`renew-worker-${suffix}`, 1, 1, 3);
+    const repository = createWorkerRepository({ claimEventIds: [id] });
+    const claim = await repository.claim(`renew-worker-${suffix}`, 1, 1, 3);
     expect(claim[0]?.id).toBe(id);
     await new Promise((resolve) => setTimeout(resolve, 600));
-    await expect(workerRepository.renew(id, `renew-worker-${suffix}`, claim[0]!.fencing_token, 1)).resolves.toBe(true);
+    await expect(repository.renew(id, `renew-worker-${suffix}`, claim[0]!.fencing_token, 1)).resolves.toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 600));
     const { data: row } = await adminDb().from('shared_outbox_events').select('status,locked_by,locked_until').eq('id', id).single();
     expect(row?.status).toBe('processing');
     expect(row?.locked_by).toBe(`renew-worker-${suffix}`);
-    await expect(workerRepository.complete(id, `renew-worker-${suffix}`, claim[0]!.fencing_token)).resolves.toBe(true);
+    await expect(repository.complete(id, `renew-worker-${suffix}`, claim[0]!.fencing_token)).resolves.toBe(true);
   });
 
   it('records retry scheduling, retry exhaustion, and denies client worker RPC access', async () => {
     const retryId = await createEvent('retry');
-    const retryClaim = await workerRepository.claim(`retry-worker-${suffix}`, 1, 60, 3);
+    const retryRepo = createWorkerRepository({ claimEventIds: [retryId] });
+    const retryClaim = await retryRepo.claim(`retry-worker-${suffix}`, 1, 60, 3);
     expect(retryClaim[0]?.id).toBe(retryId);
-    await expect(workerRepository.fail({
+    await expect(retryRepo.fail({
       eventId: retryId,
       workerId: `retry-worker-${suffix}`,
       fencingToken: retryClaim[0]!.fencing_token,
@@ -124,9 +129,10 @@ live('COM-BE-02 PostgreSQL communication worker integration', () => {
     expect(deferred?.last_error).toBe('TEMPORARY_FAILURE');
 
     const terminalId = await createEvent('exhausted');
-    const terminalClaim = await workerRepository.claim(`terminal-worker-${suffix}`, 1, 60, 1);
+    const terminalRepo = createWorkerRepository({ claimEventIds: [terminalId] });
+    const terminalClaim = await terminalRepo.claim(`terminal-worker-${suffix}`, 1, 60, 1);
     expect(terminalClaim[0]?.id).toBe(terminalId);
-    await expect(workerRepository.fail({
+    await expect(terminalRepo.fail({
       eventId: terminalId,
       workerId: `terminal-worker-${suffix}`,
       fencingToken: terminalClaim[0]!.fencing_token,
@@ -151,6 +157,7 @@ live('COM-BE-02 PostgreSQL communication worker integration', () => {
 
   it('processes a controlled handler against the real outbox and fails invalid handler payloads terminally', async () => {
     const completedId = await createEvent('worker-success');
+    const repository = createWorkerRepository({ claimEventIds: [completedId] });
     const registry = new CommunicationHandlerRegistry();
     const handler = vi.fn().mockResolvedValue({ kind: 'success' as const });
     registry.register('platform.subscription.expired', 1, z.object({}).strict(), handler);
@@ -164,7 +171,7 @@ live('COM-BE-02 PostgreSQL communication worker integration', () => {
       retryBaseDelayMs: 100,
       retryMaxDelayMs: 1000,
       shutdownTimeoutMs: 1000,
-    }, workerRepository, registry, { info: vi.fn(), warn: vi.fn(), error: vi.fn() }, `controlled-${suffix}`);
+    }, repository, registry, { info: vi.fn(), warn: vi.fn(), error: vi.fn() }, `controlled-${suffix}`);
     const running = worker.run();
     await vi.waitFor(async () => {
       const { data } = await adminDb().from('shared_outbox_events').select('status,processed_at').eq('id', completedId).single();
@@ -186,6 +193,7 @@ live('COM-BE-02 PostgreSQL communication worker integration', () => {
       eventKeys.push(`com-be-02.${suffix}:invalid-handler-payload`);
       return result.event_id;
     });
+    const invalidRepository = createWorkerRepository({ claimEventIds: [invalidId] });
     const invalidRegistry = new CommunicationHandlerRegistry();
     const invalidHandler = vi.fn();
     invalidRegistry.register('platform.subscription.expired', 1, z.object({ source: z.literal('api') }).strict(), invalidHandler);
@@ -199,7 +207,7 @@ live('COM-BE-02 PostgreSQL communication worker integration', () => {
       retryBaseDelayMs: 100,
       retryMaxDelayMs: 1000,
       shutdownTimeoutMs: 1000,
-    }, workerRepository, invalidRegistry, { info: vi.fn(), warn: vi.fn(), error: vi.fn() }, `invalid-${suffix}`);
+    }, invalidRepository, invalidRegistry, { info: vi.fn(), warn: vi.fn(), error: vi.fn() }, `invalid-${suffix}`);
     const validationRun = validationWorker.run();
     await vi.waitFor(async () => {
       const { data } = await adminDb().from('shared_outbox_events').select('status,last_error').eq('id', invalidId).single();

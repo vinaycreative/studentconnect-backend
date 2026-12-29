@@ -83,7 +83,7 @@ export interface ProviderDeliveryAdapter {
 }
 
 export type BillingGuardResult =
-  | { allowed: true; mode: 'simulated' }
+  | { allowed: true; mode: 'simulated' | 'managed_resend' }
   | { allowed: false; code: 'SIMULATED_DISABLED' | 'REAL_DELIVERY_DISABLED' | 'BILLING_ENFORCEMENT_NOT_READY' };
 
 export type DeliveryAdapterSelection =
@@ -115,22 +115,24 @@ export function selectDeliveryAdapter(input: {
   return { allowed: false, code: 'UNSUPPORTED_DELIVERY_PROVIDER' };
 }
 
-/**
- * Mandatory execution safeguard preventing real external delivery before billing,
- * allowance, and credit enforcement are implemented in COM-BE-16/17.
- */
+/** A managed Resend row can pass only with the explicit runtime gate and a verified reservation. */
 export function evaluateExecutionBillingGuard(input: {
   isSimulated: boolean;
   ownershipModel: OwnershipModel;
   usageReservationId?: string | null;
+  realDispatchEnabled?: boolean;
+  channel?: string;
+  provider?: string;
+  reservationValid?: boolean;
 }): BillingGuardResult {
   if (input.isSimulated) {
     if (!isSimulatedProvidersAllowed()) return { allowed: false, code: 'SIMULATED_DISABLED' };
     return { allowed: true, mode: 'simulated' };
   }
-  if (input.ownershipModel === 'managed' && !input.usageReservationId) {
+  if (input.ownershipModel === 'managed' && (!input.usageReservationId || input.reservationValid !== true)) {
     return { allowed: false, code: 'BILLING_ENFORCEMENT_NOT_READY' };
   }
-  // Real SMTP/SES/MSG91/Meta adapters belong to COM-BE-12..14; fail closed here.
-  return { allowed: false, code: 'REAL_DELIVERY_DISABLED' };
+  if (!input.realDispatchEnabled || input.channel !== 'email' || input.provider !== 'resend'
+    || input.ownershipModel !== 'managed') return { allowed: false, code: 'REAL_DELIVERY_DISABLED' };
+  return { allowed: true, mode: 'managed_resend' };
 }

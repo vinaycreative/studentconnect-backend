@@ -253,7 +253,7 @@ describeLive('COM-BE-13 MSG91 SMS config, sender, template, preview & simulated 
     sim.setScenarios(gen.deliveryIds[0]!, ['accept']);
     sim.setScenarios(gen.deliveryIds[1]!, ['deliver']);
 
-    const worker = new DeliveryWorker(workerCfg, sim);
+    const worker = new DeliveryWorker(workerCfg, sim, () => new Date(), { claimInstituteId: a.instituteId });
     const tick = await worker.runOnce();
     expect(tick.accepted).toBe(1);
     expect(tick.delivered).toBe(1);

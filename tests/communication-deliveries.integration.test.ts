@@ -136,8 +136,9 @@ describeLive('COM-BE-11 delivery processing, attempts & retries', () => {
 
     // 2 concurrent workers race -> exactly one claim & attempt!
     const adapter = new SimulatedProviderAdapter();
-    const w1 = new DeliveryWorker(workerCfg, adapter);
-    const w2 = new DeliveryWorker(workerCfg, adapter);
+    const scopedWorker = () => new DeliveryWorker(workerCfg, adapter, () => new Date(), { claimInstituteId: a.instituteId });
+    const w1 = scopedWorker();
+    const w2 = scopedWorker();
     const [r1, r2] = await Promise.all([w1.runOnce(), w2.runOnce()]);
     expect(r1.accepted + r2.accepted).toBe(1);
 
