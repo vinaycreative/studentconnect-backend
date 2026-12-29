@@ -83,6 +83,11 @@ export async function evaluateCommunicationEligibility(value: EligibilityInput, 
     if (state === 'opt_out') return { status: 'suppressed', reason: 'OPTED_OUT' };
     if (state === 'revoke') return { status: 'suppressed', reason: 'CONSENT_REVOKED' };
     if (state !== 'consent') return { status: 'suppressed', reason: 'CONSENT_MISSING' };
+    // COM-BE-45A: only the explicitly configured fee reminder event may pass
+    // automatic managed-email eligibility. All other external purposes remain gated.
+    if (via === 'email' && 'event' in purpose && purpose.event === 'fees.installment_reminder_due') {
+      return { status: 'eligible', reason: 'ELIGIBLE' };
+    }
     return { status: 'suppressed', reason: 'EXTERNAL_POLICY_PENDING' };
   }
   // Quiet hours apply to external communication only, never in-app notifications (COM-BE-27).

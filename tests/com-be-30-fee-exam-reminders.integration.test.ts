@@ -268,6 +268,11 @@ describeLive('COM-BE-30 automatic fee & examination reminders', () => {
     expect(notices.data.some((n) => n.title === 'Fee installment due today' && n.message.includes('600.00'))).toBe(true);
     expect(notices.data.filter((n) => n.title === 'Overdue fee installment')).toHaveLength(2);
 
+    // Automatic email has an explicit event opt-in and must stay absent by default.
+    const automaticRequests = await db.from('communication_requests').select('id')
+      .eq('institute_id', a.instituteId).eq('request_type', 'automated').throwOnError();
+    expect(automaticRequests.data).toHaveLength(0);
+
     // Guardian recipient intent resolves without activating external delivery.
     const resolved = await resolveBusinessEventRecipients({
       instituteId: a.instituteId, eventType: 'fees.installment_reminder_due', studentIds: [stu.studentId],
@@ -285,7 +290,10 @@ describeLive('COM-BE-30 automatic fee & examination reminders', () => {
 
     // Zero communication credit ledger rows written; Institute B isolated.
     expect((await db.from('communication_credit_ledger').select('id').eq('institute_id', a.instituteId).throwOnError()).data).toHaveLength(0);
-    expect((await db.from('institute_notifications').select('id').eq('institute_id', b.instituteId).throwOnError()).data).toHaveLength(0);
+    // Institute activation may create unrelated onboarding notifications. The isolation
+    // assertion is specifically that A's fee reminder workflow produced none for B.
+    expect((await db.from('institute_notifications').select('id').eq('institute_id', b.instituteId)
+      .eq('notification_type', 'fee_installment_reminder').throwOnError()).data).toHaveLength(0);
   });
 
   it('revalidates and suppresses settled, adjusted, rescheduled, superseded, and cancelled fee reminders', async () => {

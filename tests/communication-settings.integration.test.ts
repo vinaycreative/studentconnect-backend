@@ -192,6 +192,49 @@ describeLive('COM-BE-04 institute communication policies', () => {
     expect((await evaluate(student)).reason).toBe('RECIPIENT_UNAVAILABLE');
   });
 
+  it('allows fee reminder email eligibility only after explicit institute opt-in and valid student consent', async () => {
+    const db = adminDb();
+    await db.from('students').update({ status: 'active', email: 'fee-reminder@example.test' })
+      .eq('id', studentId).throwOnError();
+    const filter = { category: 'fees', channel: 'email' } as const;
+    const input = { institute_id: a.instituteId, recipient_id: studentId, recipient_type: 'student',
+      channel: 'email', purpose: { event: 'fees.installment_reminder_due' } } as const;
+    expect((await evaluate(input)).reason).toBe('POLICY_DISABLED');
+
+    const current = (await request(app).get(settings).set(a.headers).expect(200)).body.data;
+    const configured = await request(app).patch(settings).set(a.headers).send({
+      expected_version: current.version,
+      channels: { email: true },
+      category_channels: { fees: { email: true } },
+    }).expect(200);
+    const eventsPath = a.base + '/communication/events';
+    const eventPolicy = { enabled: true, channels: ['email'], recipients: ['student'] };
+    await request(app).patch(eventsPath).set(a.headers).send({
+      expected_version: configured.body.data.version,
+      events: { 'fees.installment_reminder_due': eventPolicy },
+    }).expect(200);
+
+    const contact = (await request(app).get(consent).set(a.headers).query(filter).expect(200)).body.data.contacts[0];
+    const file = await db.from('shared_files').insert({ institute_id: a.instituteId, storage_provider: 'test-private',
+      storage_key: randomUUID(), original_filename: 'fee-email-consent.pdf', mime_type: 'application/pdf', size_bytes: 50,
+      visibility: 'private', status: 'available', uploaded_by_member_id: a.ownerMemberId }).select('id').single().throwOnError();
+    const doc = await db.from('student_documents').insert({ institute_id: a.instituteId, student_id: studentId,
+      file_id: file.data.id, document_type: 'communication_consent', name: 'Email consent', verification_status: 'verified',
+      verified_by: a.ownerMemberId, verified_at: new Date().toISOString(), uploaded_by: a.ownerMemberId })
+      .select('id').single().throwOnError();
+    await request(app).patch(consent).set(a.headers).send({ ...filter, contact_ref: contact.contact_ref,
+      action: 'consent', evidence_document_id: doc.data.id }).expect(200);
+
+    expect(await evaluate(input)).toEqual({ status: 'eligible', reason: 'ELIGIBLE' });
+    expect((await evaluate({ ...input, purpose: { event: 'fees.payment_confirmed' } })).reason)
+      .toBe('TARGET_DISABLED');
+    await request(app).patch(eventsPath).set(a.headers).send({
+      expected_version: (await request(app).get(settings).set(a.headers).expect(200)).body.data.version,
+      events: { 'fees.installment_reminder_due': null },
+    }).expect(200);
+    expect((await evaluate(input)).reason).toBe('POLICY_DISABLED');
+  });
+
   it('denies cross-tenant and branch-restricted access even with a consent role', async () => {
     const db = adminDb();
     const permission = await db.from('institute_permissions').select('id').eq('key', 'communication.consent.manage').single().throwOnError();

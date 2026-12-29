@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { adminDb } from '../../../config/db.js';
 import { CommunicationHandlerRegistry } from '../worker/handler-registry.js';
 import type { ClaimedOutboxEvent, HandlerContext, HandlerOutcome } from '../worker/types.js';
+import { prepareFeeReminderEmail } from '../reminders/fee-installment-email.js';
+import { logger } from '../../../shared/logger.js';
 
 const apiPayload = z.object({ source: z.literal('api') }).strict();
 const apiRevisionPayload = z.object({ source: z.literal('api'), revision: z.number().int().min(0).max(2_147_483_647) }).strict();
@@ -9,6 +11,12 @@ const reminderPayload = z.object({ source: z.literal('system') }).strict();
 
 export function registerFeeCommunicationHandlers(registry: CommunicationHandlerRegistry): void {
   const execute = async (event: ClaimedOutboxEvent, context: HandlerContext): Promise<HandlerOutcome> => {
+    if (event.event_type === 'fees.installment_reminder_due') {
+      const email = await prepareFeeReminderEmail(event);
+      if (email.status === 'blocked') {
+        logger.info({ instituteId: event.institute_id, eventId: event.id, reason: email.reason }, 'Automatic fee reminder email not prepared');
+      }
+    }
     const { data, error } = await adminDb().rpc('service_handle_fee_communication_event', {
       p_event_id: event.id,
       p_worker_id: context.workerId,

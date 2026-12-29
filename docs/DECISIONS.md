@@ -730,3 +730,18 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
   5. Keep simulation ledger scope separate, keep institute-owned providers/in-app/authentication mail outside this policy, and keep real dispatch hardcoded off.
 - **Consequences:** Accounting retries do not re-execute provider I/O. A failed settlement remains retryable from durable attempt/webhook evidence. Provider acceptance is distinct from inbox delivery; excess provider costs are not automatically charged.
 - **Affected files:** `supabase/migrations/20261228048000_com_be_44_delivery_accounting_reconciliation.sql`, `src/modules/communication/deliveries/email/resend-adapter.ts`, `src/modules/communication/webhooks/provider-webhooks.service.ts`, `src/modules/communication/webhooks/provider-event.handler.ts`, `src/modules/communication/outbox/contracts.ts`, `src/modules/communication/deliveries/delivery-worker.ts`.
+
+---
+
+## DEC-2026-073 — Opt-In Automatic Fee Reminder Email
+
+- **Status:** Accepted and implemented locally for COM-BE-45A (2026-12-29)
+- **Context:** Existing fee reminder occurrences already have stable identity and transactional in-app dispatch. Automatic email additionally needs an event-level institute opt-in and a durable handoff to existing managed request, delivery, reservation and worker records.
+- **Decision:**
+  1. Support automatic managed email only for `fees.installment_reminder_due` in COM-BE-45A. Keep it off by default; require the existing institute event policy to explicitly enable `email` for `student`, along with existing global/category policy, managed entitlement, contact, preference and consent checks.
+  2. Reuse the existing `communication_requests` row (`request_type = automated`), `audience_criteria.automatic_source`, existing occurrence and outbox identifiers, recipient snapshots, delivery idempotency, reservation and COM-BE-44 reconciliation. Derive the request key as `auto:fees.installment_reminder_due:<occurrence_key>`; repeated event processing reuses the same request and downstream delivery/reservation identities.
+  3. Prepare the automatic request before the existing fee in-app handler. The two operations remain separate transactions: a retry reuses prepared email records, while the existing SQL handler remains responsible for atomic notification creation and occurrence/outbox completion. Email preparation failures do not roll back or duplicate the in-app notification; transient infrastructure errors remain retryable and policy/eligibility blocks are terminal for that attempt.
+  4. Extend managed claim and attempt-start SQL guards only for automated requests whose source metadata matches the tenant's fee reminder outbox event and current occurrence. Revalidate current reminder relevance and all current email eligibility before provider execution.
+  5. Keep real external dispatch hardcoded off. All other event emails, SMS and WhatsApp remain blocked pending COM-BE-45B.
+- **Consequences:** No new request, queue, ledger or source table is needed. Migration `20261228049000` adds only a private source-validation helper and narrows the existing managed claim/attempt-start predicates. Existing fee schedules and in-app behavior remain authoritative.
+- **Affected files:** `src/modules/communication/reminders/fee-installment-email.ts`, `src/modules/communication/notifications/fee-communication.handler.ts`, `src/modules/communication/requests/requests.service.ts`, `src/modules/communication/settings/eligibility.service.ts`, `src/modules/communication/deliveries/managed-resend-execution.service.ts`, `supabase/migrations/20261228049000_com_be_45a_automatic_fee_reminder_email.sql`.

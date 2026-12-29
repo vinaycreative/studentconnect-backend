@@ -77,8 +77,9 @@ Both default to `false` in `src/modules/communication/worker/config.ts` and `src
 ## External Delivery & Guardian Limitations
 
 - `DEFAULT_EVENT_RECIPIENT_INTENT` resolves guardian intent for `fees.installment_reminder_due` and `exam.approaching`.
-- External channels remain disabled by default; `onlySimulated`, `EXTERNAL_POLICY_PENDING`, consent checks, and credit safeguards remain unchanged.
-- Actual external guardian delivery remains pending COM-BE-37 (orchestration and accounting integration).
+- External channels remain disabled by default; existing guardian delivery remains outside the COM-BE-45A student-only scope.
+- COM-BE-45A adds opt-in managed email for `fees.installment_reminder_due` only, reuses reminder occurrence identity and current fee revalidation, and leaves fee reminder schedules and the in-app path unchanged. See [`com-be-45a-automatic-fee-reminder-email.md`](com-be-45a-automatic-fee-reminder-email.md).
+
 
 ## Migrations
 

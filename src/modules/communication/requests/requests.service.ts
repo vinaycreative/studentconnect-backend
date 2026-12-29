@@ -29,6 +29,16 @@ import { assertTargetsRemainWithinContext, resolveContextualContext } from './co
 type PreviewInput = z.infer<typeof communicationPreviewSchema>;
 type SubmitInput = z.infer<typeof submitCommunicationRequestSchema>;
 
+export type AutomaticFeeReminderSource = {
+  event_type: 'fees.installment_reminder_due';
+  event_id: string;
+  occurrence_key: string;
+  reminder_category: 'fee_upcoming' | 'fee_overdue';
+  resource_id: string;
+  deadline_revision: string;
+  interval_key: string;
+};
+
 const AUTHORITATIVE_VARS = new Set(['institute_name', 'student_name', 'guardian_name', 'enquiry_name', 'enquiry_source', 'followup_at', 'course_name', 'batch_name', 'outstanding_amount', 'due_date', 'installment_name', 'lecture_date', 'lecture_time', 'holiday_name', 'holiday_start_date', 'holiday_end_date', 'assignment_title', 'due_at', 'exam_name', 'exam_date']);
 const REQUEST_COLUMNS =
   'id,institute_id,announcement_id,request_type,category,composition_mode,status,scheduled_at,schedule_revision,executed_at,deferred_until,title,subject,channels,attachments,template_id,template_key,template_language,template_version,recipient_count,student_count,member_count,guardian_count,eligible_in_app_count,deferred_count,suppressed_count,invalid_count,processed_count,failed_count,provider_summary,external_simulation_only,created_by_member_id,submitted_at,published_at,cancelled_at,cancelled_by_member_id,cancellation_reason,created_at,updated_at' as const;
@@ -497,7 +507,7 @@ export async function previewCommunication(actor: ManualAudienceActor, input: Pr
 }
 
 /** Idempotent individual or bulk request submission; request rows/outbox enqueue atomically, delivery preparation follows idempotently. */
-export async function submitCommunicationRequest(actor: ManualAudienceActor, input: SubmitInput) {
+export async function submitCommunicationRequest(actor: ManualAudienceActor, input: SubmitInput, automaticSource?: AutomaticFeeReminderSource) {
   const contextual = input.source_reference
     ? await resolveContextualContext(actor, input.source_reference, input.targets)
     : undefined;
@@ -526,6 +536,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
   const stacks = await resolveChannelStack(actor.instituteId, input, resolvedBase.timezone, contextual?.variables, contextual?.template_key);
 
   const hasEmail = input.channels.includes('email');
+  const requestType = automaticSource ? 'automated' : input.request_type;
   const emailEntitlements = hasEmail && !input.simulate_external
     ? await resolveCommunicationEntitlements(actor.instituteId)
     : undefined;
@@ -689,7 +700,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
   const enqueueOutbox = !isScheduled && pendingInAppCount > 0;
   const externalSimulationOnly = hasExternal && input.simulate_external && pendingInAppCount === 0;
   const externalEmailPreparationRequested = !isScheduled && !input.simulate_external && emailPreparationAvailable;
-  const initialStatus = isScheduled
+  const initialStatus = automaticSource ? 'published' : isScheduled
     ? 'scheduled'
     : enqueueOutbox
       ? 'queued'
@@ -701,6 +712,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
 
   const requestHash = computeRequestHash({
     request_type: input.request_type,
+    automatic_source: automaticSource ?? null,
     category: input.category,
     source_reference: input.source_reference ?? null,
     channels: [...input.channels].sort(),
@@ -723,7 +735,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
     p_actor_member_id: actor.memberId,
     p_enqueue_outbox: enqueueOutbox,
     p_request: {
-      request_type: input.request_type,
+      request_type: requestType,
       category: input.category,
       composition_mode: input.composition.mode,
       status: initialStatus,
@@ -740,6 +752,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
       audience_criteria: {
         targets: effectiveTargets,
         source_reference: input.source_reference ?? null,
+        ...(automaticSource ? { automatic_source: automaticSource } : {}),
         recipient_categories: effectiveRecipientCategories,
         personalized: personalized,
         client_variables: clientVars,
@@ -864,7 +877,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
   logger.info({
     instituteId: actor.instituteId,
     requestId: result.request_id,
-    requestType: input.request_type,
+    requestType,
     channels: input.channels,
     recipientCount: result.recipient_count,
     alreadyExists: result.already_exists,

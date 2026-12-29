@@ -1,7 +1,7 @@
 import { adminDb } from '../../../config/db.js';
 import { contacts, latestDecision, loadRecipient } from '../settings/consent.service.js';
 import { loadSettings, readPreferences, type Subject } from '../settings/settings.service.js';
-import { policyRestriction } from '../settings/eligibility.service.js';
+import { evaluateCommunicationEligibility, policyRestriction } from '../settings/eligibility.service.js';
 import { resolveInstituteChannelProvider } from '../providers/resolver.service.js';
 import { resolveSenderIdentity } from '../senders/resolver.service.js';
 import { lookupProvider, validateProviderConfig, validateProviderCredentials } from '../providers/registry.js';
@@ -94,14 +94,64 @@ export async function resolveManagedResendExecution(delivery: ManagedResendDeliv
 
     const db = adminDb();
     const { data: request, error: requestError } = await db.from('communication_requests')
-      .select('request_type,status,scheduled_at,category,channels')
+      .select('request_type,status,scheduled_at,category,channels,idempotency_key,audience_criteria')
       .eq('institute_id', delivery.institute_id).eq('id', delivery.request_id).maybeSingle();
     if (requestError) return blocked('REQUEST_CONTEXT_UNAVAILABLE', 'failed');
     const parsedCategory = category.safeParse(request?.category);
-    if (!request || !['individual', 'bulk'].includes(request.request_type)
+    const criteria = request?.audience_criteria && typeof request.audience_criteria === 'object'
+      ? request.audience_criteria as Record<string, unknown> : {};
+    const source = criteria.automatic_source && typeof criteria.automatic_source === 'object'
+      ? criteria.automatic_source as Record<string, unknown> : null;
+    const isAutomaticFeeReminder = request?.request_type === 'automated'
+      && source?.event_type === 'fees.installment_reminder_due'
+      && typeof source.event_id === 'string' && typeof source.occurrence_key === 'string'
+      && typeof source.resource_id === 'string';
+    const isManualRequest = Boolean(request && ['individual', 'bulk'].includes(request.request_type));
+    if (!request || (!isManualRequest && !isAutomaticFeeReminder)
       || !['published', 'processing'].includes(request.status) || request.scheduled_at
       || !Array.isArray(request.channels) || !request.channels.includes('email') || !parsedCategory.success) {
       return blocked('REQUEST_NOT_ELIGIBLE');
+    }
+
+    if (isAutomaticFeeReminder && source) {
+      const sourceReference = criteria.source_reference && typeof criteria.source_reference === 'object'
+        ? criteria.source_reference as Record<string, unknown> : {};
+      if (sourceReference.resource_type !== 'fee_installment' || typeof source.event_id !== 'string'
+        || typeof source.occurrence_key !== 'string' || typeof source.resource_id !== 'string'
+        || source.resource_id !== sourceReference.resource_id || source.resource_id.length === 0
+        || !['fee_upcoming', 'fee_overdue'].includes(String(source.reminder_category))
+        || typeof source.deadline_revision !== 'string' || typeof source.interval_key !== 'string'
+        || request.idempotency_key !== `auto:fees.installment_reminder_due:${source.occurrence_key}`) {
+        return blocked('AUTOMATIC_EVENT_CONTEXT_INVALID');
+      }
+      const { data: eventRow, error: eventError } = await db.from('shared_outbox_events')
+        .select('event_type,event_version,aggregate_type,aggregate_id,idempotency_key,institute_id')
+        .eq('institute_id', delivery.institute_id).eq('id', source.event_id).maybeSingle();
+      if (eventError) return blocked('AUTOMATIC_EVENT_CONTEXT_UNAVAILABLE', 'failed');
+      if (!eventRow || eventRow.institute_id !== delivery.institute_id
+        || eventRow.event_type !== 'fees.installment_reminder_due' || eventRow.event_version !== 1
+        || eventRow.aggregate_type !== 'student_fee_installment' || eventRow.aggregate_id !== source.resource_id
+        || eventRow.idempotency_key !== `fee_reminder:${source.occurrence_key}`) return blocked('AUTOMATIC_EVENT_CONTEXT_INVALID');
+
+      const { data: occurrence, error: occurrenceError } = await db.from('communication_reminder_occurrences')
+        .select('reminder_category,resource_id,deadline_revision,interval_key,status')
+        .eq('institute_id', delivery.institute_id).eq('occurrence_key', source.occurrence_key).maybeSingle();
+      if (occurrenceError) return blocked('REMINDER_CONTEXT_UNAVAILABLE', 'failed');
+      if (!occurrence || !['queued', 'dispatched'].includes(occurrence.status)
+        || occurrence.resource_id !== source.resource_id || occurrence.reminder_category !== source.reminder_category
+        || occurrence.deadline_revision !== source.deadline_revision || occurrence.interval_key !== source.interval_key) {
+        return blocked('REQUEST_NOT_ELIGIBLE');
+      }
+      const { data: revalidated, error: revalidationError } = await db.rpc('service_revalidate_fee_installment_reminder' as never, {
+        p_institute_id: delivery.institute_id, p_installment_id: source.resource_id,
+        p_category: source.reminder_category, p_deadline_revision: source.deadline_revision,
+        p_interval_key: source.interval_key,
+      } as never);
+      if (revalidationError) return blocked('REMINDER_REVALIDATION_FAILED', 'failed');
+      const relevance = revalidated as unknown as { relevant?: boolean; reason_code?: string | null } | null;
+      // COM-BE-44's approved pre-execution release allowlist uses this terminal
+      // request-level reason; no attempt has started, so the reservation is non-billable.
+      if (!relevance?.relevant) return blocked('REQUEST_NOT_ELIGIBLE');
     }
 
     const { data: target, error: targetError } = await db.from('communication_request_recipients')
@@ -128,12 +178,20 @@ export async function resolveManagedResendExecution(delivery: ManagedResendDeliv
     };
     const [settings, profile] = await Promise.all([loadSettings(delivery.institute_id), loadRecipient(subject)]);
     if (!settings || settings.status !== 'active' || !profile || profile.status !== 'active') return blocked('RECIPIENT_UNAVAILABLE');
-    const purpose = { category: parsedCategory.data };
-    const policyReason = policyRestriction({
-      institute_id: delivery.institute_id, recipient_id: subject.id,
-      recipient_type: kind, channel: 'email', purpose,
-    }, settings.policy, readPreferences(profile.notification_preferences));
-    if (policyReason) return blocked(policyReason);
+    if (isAutomaticFeeReminder) {
+      const eventEligibility = await evaluateCommunicationEligibility({
+        institute_id: delivery.institute_id, recipient_id: subject.id,
+        recipient_type: kind, channel: 'email', purpose: { event: 'fees.installment_reminder_due' },
+      });
+      if (eventEligibility.status !== 'eligible') return blocked(eventEligibility.reason);
+    } else {
+      const purpose = { category: parsedCategory.data };
+      const policyReason = policyRestriction({
+        institute_id: delivery.institute_id, recipient_id: subject.id,
+        recipient_type: kind, channel: 'email', purpose,
+      }, settings.policy, readPreferences(profile.notification_preferences));
+      if (policyReason) return blocked(policyReason);
+    }
     if (kind === 'guardian' && !settings.policy.guardians.enabled) return blocked('GUARDIAN_DISABLED');
 
     const targetContact = contacts(subject, profile, 'email').find((contact) =>

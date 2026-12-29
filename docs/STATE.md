@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-44 managed Resend accounting reconciliation is implemented behind the hardcoded-off production gate. Reservation settlement/release reuses COM-BE-17, and attempt/webhook outcome processing uses durable shared-outbox recovery. Full regression remains partial against the documented COM-BE-43A baseline; see [`features/com-be-44-delivery-outcome-accounting-reconciliation.md`](features/com-be-44-delivery-outcome-accounting-reconciliation.md).
+Milestone 06 — COM-BE-45A implements opt-in automatic managed email for `fees.installment_reminder_due`, using existing request, accounting and worker infrastructure. Local PostgreSQL verification now covers successful allowance- and prepaid-funded acceptance/settlement plus insufficient-funding suppression. Broader interruption recovery and worker-time negative scenarios remain unverified. Other automatic events remain blocked and production real dispatch remains hardcoded off. See [`features/com-be-45a-automatic-fee-reminder-email.md`](features/com-be-45a-automatic-fee-reminder-email.md).
 
 ## Completed
 
@@ -58,7 +58,7 @@ Milestone 06 — COM-BE-44 managed Resend accounting reconciliation is implement
 
 ## Current Task
 
-COM-BE-44 is implemented on `feat/com-be-44-delivery-accounting-reconciliation`. Managed Resend attempt completion and stale-attempt uncertainty enqueue durable accounting reconciliation; pre-execution cancellation/suppression enqueues safe release reconciliation. The existing COM-BE-17 resolver settles/releases exactly one reserved unit after evidence validation; verified webhook events can correlate by provider config, recipient, message and delivery tag. Local migration replay passes. Focused accounting/adapter/webhook tests pass (13/13); lint, typecheck and build pass. Full communication suite: 26 files pass, 4 delivery/request fixture files fail. Full backend suite: 91/134 files pass; 418/474 tests pass, 55 fail, 1 skipped, matching the COM-BE-43A baseline. No real provider call. See [`features/com-be-44-delivery-outcome-accounting-reconciliation.md`](features/com-be-44-delivery-outcome-accounting-reconciliation.md).
+COM-BE-45A adds an explicitly enabled student email path for fee reminder occurrences. Stable request identity is `auto:fees.installment_reminder_due:<occurrence_key>`; request, recipient, delivery and reservation records use existing idempotency contracts. Claim and attempt-start require a source match to the tenant's outbox event and current reminder occurrence. Stale reminders map to the existing non-billable pre-execution release path. Migration `20261228049000` was applied locally without reset. COM-BE-45A-V now verifies local PostgreSQL request/delivery persistence, allowance and prepaid reservations, mocked provider acceptance, settlement, idempotent replay, and insufficient-funding suppression. Worker-time paid/policy/consent/contact negatives and crash-boundary recovery remain open. Lint, typecheck and build pass. The full suite remains partial; current counts are in the feature record. See [`features/com-be-45a-automatic-fee-reminder-email.md`](features/com-be-45a-automatic-fee-reminder-email.md).
 
 Local paid-tier testing now has a reusable `npm run local:activate-test-subscription -- <institute-uuid>` helper. The requested institute has an active monthly local test plan with 27 enabled features, including all 13 active communication features; the payment reference is synthetic and no provider or payment service was called. See `LOCAL_DEVELOPMENT.md`.
 
@@ -74,7 +74,7 @@ Local paid-tier testing now has a reusable `npm run local:activate-test-subscrip
 
 ## Next Action
 
-Address the existing full-suite integration fixture failures and add end-to-end provider-event reconciliation coverage before any separate real-dispatch release review. Keep real external dispatch disabled. No database reset is authorized.
+Use the COM-BE-45A shared automatic request/recovery flow to evaluate and implement separately approved events in COM-BE-45B. Keep real external dispatch disabled. No database reset is authorized.
 
 ## Blockers
 

@@ -103,11 +103,11 @@ describeLive('COM-BE-43A scoped managed Resend delivery claim', () => {
     if (platformAuthId) await db.from('platform_auth').update({ status: 'inactive' }).eq('id', platformAuthId);
   });
 
-  async function createDelivery(label: string, reserve: boolean) {
+  async function createDelivery(label: string, reserve: boolean, requestType: 'individual' | 'automated' = 'individual') {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = adminDb() as any;
     const { data: requestRow } = await db.from('communication_requests').insert({
-      institute_id: instituteId, request_type: 'individual', status: 'published', category: 'student',
+      institute_id: instituteId, request_type: requestType, status: 'published', category: 'student',
       title: `COM-BE-43A ${label}`, content: 'Mocked provider test', channels: ['email'],
       idempotency_key: `be43a-request-${randomUUID()}`,
     }).select('id').single().throwOnError();
@@ -190,5 +190,22 @@ describeLive('COM-BE-43A scoped managed Resend delivery claim', () => {
       p_worker_id: 'be43a-legacy', p_batch_size: 1, p_lease_seconds: 60, p_only_simulated: false,
     });
     expect(legacyUnsafeClaim.error?.message).toContain('UNRESTRICTED_REAL_DELIVERY_CLAIM_DISABLED');
+  }, 30_000);
+
+  it('does not claim an automated request without matching fee reminder source identity', async () => {
+    // A valid managed provider, sender and reservation are insufficient for an
+    // automated request: the SQL claim guard also requires the approved event source.
+    const deliveryId = await createDelivery('automated-without-source', true, 'automated');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = adminDb() as any;
+    const result = await db.rpc('service_claim_due_deliveries_scoped', {
+      p_worker_id: 'be43a-source-guard', p_batch_size: 10, p_lease_seconds: 60,
+      p_claim_scope: 'managed_resend_email', p_institute_id: instituteId,
+    });
+    expect(result.error).toBeNull();
+    expect(result.data).toEqual([]);
+    const { data } = await db.from('institute_notification_deliveries')
+      .select('status,attempt_count').eq('id', deliveryId).single();
+    expect(data).toMatchObject({ status: 'queued', attempt_count: 0 });
   }, 30_000);
 });
