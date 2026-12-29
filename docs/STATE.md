@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-39 communication policy backward compatibility & scheduler recovery is complete on `feat/com-be-39-policy-backward-compatibility` (branched from `features/notification-module` at `fe7429a`). All `180/180` local `communication_settings` rows resolve cleanly (`174` pre-`com_be_36` rows missing `categories.subscription` inherit the enabled default without DB mutation), all 5 previously failing endpoints return HTTP `200`, and the reminder scheduler runs with `0` errors. **COM-BE-38 remains undocumented / unverified** (no report or branch exists in `docs/features/` or git history). Real external dispatch and payment processing remain disabled.
+Milestone 06 — COM-BE-41 External Email Request & Delivery Orchestration is implemented on `feat/com-be-41-email-delivery-preparation`. Immediate manual email requests can create idempotent, non-simulated queued rows for configured managed Resend only; external dispatch remains disabled. Full unit tests (338/338), lint, typecheck and build pass. Local communication integration suites are blocked by institute setup fixtures returning HTTP 409 before communication assertions. Scheduled email and attachment preparation remain unsupported; no database reset or provider call was made.
 
 ## Completed
 
@@ -56,7 +56,7 @@ Milestone 06 — COM-BE-39 communication policy backward compatibility & schedul
 
 ## Current Task
 
-COM-QA-04A external dispatch and communication accounting readiness investigation is complete with verdict **BLOCKED**. No application behavior, accounting balances, provider configuration, or database records were changed. Focused provider/request/delivery/pricing/webhook unit tests passed (28/28); read-only COM-BE-17 accounting integration tests passed (2/2). Real Resend dispatch remains disabled because request-to-delivery orchestration, managed reservation wiring, real provider worker selection, and Resend billing-evidence/settlement policy are incomplete. A backend Fee Reminder category mismatch is confirmed (`fee_installment_reminder` stored vs `installment_reminder_due` filter). See [`features/com-qa-04a-external-dispatch-accounting-readiness.md`](features/com-qa-04a-external-dispatch-accounting-readiness.md).
+COM-BE-41 implementation is complete. The remaining external email execution prerequisites are COM-BE-42 managed pricing/reservation, COM-BE-43 provider-aware worker execution, and COM-BE-44 delivery/accounting reconciliation. See [`features/com-be-41-external-email-request-delivery-preparation.md`](features/com-be-41-external-email-request-delivery-preparation.md).
 
 Local paid-tier testing now has a reusable `npm run local:activate-test-subscription -- <institute-uuid>` helper. The requested institute has an active monthly local test plan with 27 enabled features, including all 13 active communication features; the payment reference is synthetic and no provider or payment service was called. See `LOCAL_DEVELOPMENT.md`.
 
@@ -72,7 +72,7 @@ Local paid-tier testing now has a reusable `npm run local:activate-test-subscrip
 
 ## Next Action
 
-Address the independent Student Portal Fee Reminder alias defect. Before any dispatch implementation, obtain product approval for Resend billability and isolated provider-test accounting, then connect existing COM-BE-17 reservation/settlement/release contracts to delivery generation and the provider-aware worker. Keep real external dispatch disabled until the required focused database tests and activation gates pass.
+Resolve the existing institute setup integration fixture conflict and verify managed Resend email preparation against isolated local fixtures. Then implement COM-BE-42 authoritative pricing and reservation before any worker can claim managed deliveries. Keep real external dispatch disabled until COM-BE-42 through COM-BE-44 gates pass.
 
 ## Blockers
 

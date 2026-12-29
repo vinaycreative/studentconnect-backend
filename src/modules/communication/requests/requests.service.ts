@@ -14,6 +14,7 @@ import { resolveTemplate } from '../templates/resolver.service.js';
 import { resolveCommunicationEntitlements, isCommunicationEntitled } from '../pricing/entitlements.service.js';
 import { calculateGrossEstimateMicroPaise, resolveCommunicationPrice } from '../pricing/prices.service.js';
 import { getReadOnlyAccountingEstimate } from '../accounting/accounting.service.js';
+import { deliveryRecipientKey, generateDeliveriesForRequest, type DeliveryRecipientRendering } from '../deliveries/delivery-generation.service.js';
 import {
   computeRequestHash,
   sourceReferenceSchema,
@@ -76,7 +77,15 @@ type ChannelStackResolution = {
     content: Record<string, unknown>;
     variableSchema: string[];
     providerCategory?: string | null;
+    approvalId?: string | null;
   };
+};
+
+const canPrepareManagedResendEmail = (stack: ChannelStackResolution | undefined): boolean => {
+  const provider = stack?.provider as { preparation_available?: boolean; provider?: string; ownership_model?: string } | undefined;
+  const sender = stack?.sender as { preparation_available?: boolean } | undefined;
+  return provider?.provider === 'resend' && provider.ownership_model === 'managed'
+    && provider.preparation_available === true && sender?.preparation_available === true;
 };
 
 async function resolveChannelStack(
@@ -104,6 +113,7 @@ async function resolveChannelStack(
       const prov = await resolveInstituteChannelProvider(instituteId, via as ExternalChannel);
       entry.provider = {
         available: prov.available,
+        preparation_available: prov.preparation_available ?? false,
         simulated_available: prov.simulated_available,
         reason: prov.reason,
         provider_config_id: prov.provider_config_id ?? null,
@@ -121,6 +131,7 @@ async function resolveChannelStack(
       });
       entry.sender = {
         available: sender.available,
+        preparation_available: sender.preparation_available ?? false,
         simulated_available: sender.simulated_available,
         reason: sender.reason,
         sender_identity_id: sender.sender_identity_id ?? null,
@@ -166,6 +177,7 @@ async function resolveChannelStack(
           content: tpl.content,
           variableSchema: tpl.variable_schema ?? [],
           providerCategory: tpl.provider_template_category ?? null,
+          approvalId: tpl.approval_id ?? null,
         };
         try {
           entry.renderedSample = renderTemplate({
@@ -469,7 +481,7 @@ export async function previewCommunication(actor: ManualAudienceActor, input: Pr
   };
 }
 
-/** Transactional, idempotent individual or bulk communication request submission. */
+/** Idempotent individual or bulk request submission; request rows/outbox enqueue atomically, delivery preparation follows idempotently. */
 export async function submitCommunicationRequest(actor: ManualAudienceActor, input: SubmitInput) {
   const contextual = input.source_reference
     ? await resolveContextualContext(actor, input.source_reference, input.targets)
@@ -485,16 +497,6 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
   if (hasExternal && input.simulate_external && !isSimulatedProvidersAllowed()) {
     throw new AppError(403, 'SIMULATED_DISABLED', 'Simulated external communication is disabled in production');
   }
-  if (hasExternal && !input.simulate_external && !input.allow_partial_channels) {
-    throw new AppError(
-      422,
-      'EXTERNAL_DELIVERY_UNAVAILABLE',
-      'External message delivery is not yet enabled. Use preview, simulate_external (non-production), or allow_partial_channels with in_app.',
-    );
-  }
-  if (hasExternal && !hasInApp && !input.simulate_external && input.allow_partial_channels) {
-    throw new AppError(422, 'NO_EXECUTABLE_CHANNEL', 'No currently deliverable channel selected');
-  }
 
   const normalizedAttachments = await validateAndNormalizeAttachments(actor.instituteId, input.attachments);
   const resolvedBase = await resolveManualAudience({
@@ -507,6 +509,35 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
     personalizedForStudent: input.composition.mode === 'template',
   });
   const stacks = await resolveChannelStack(actor.instituteId, input, resolvedBase.timezone, contextual?.variables, contextual?.template_key);
+
+  const hasEmail = input.channels.includes('email');
+  const emailEntitlements = hasEmail && !input.simulate_external
+    ? await resolveCommunicationEntitlements(actor.instituteId)
+    : undefined;
+  const emailProviderReady = hasEmail && canPrepareManagedResendEmail(stacks.email)
+    && Boolean(emailEntitlements && isCommunicationEntitled(emailEntitlements, 'email', 'managed'));
+  const emailPreparationAvailable = emailProviderReady && normalizedAttachments.length === 0 && !input.scheduled_at;
+  const emailBlockedReason = hasEmail && !input.simulate_external
+    ? Boolean(input.scheduled_at) && emailProviderReady
+      ? 'SCHEDULED_EMAIL_PREPARATION_UNAVAILABLE'
+      : normalizedAttachments.length > 0 && emailProviderReady
+      ? 'EMAIL_ATTACHMENTS_UNSUPPORTED'
+      : !emailEntitlements || !isCommunicationEntitled(emailEntitlements, 'email', 'managed')
+      ? 'EMAIL_ENTITLEMENT_DISABLED'
+      : !emailProviderReady ? 'PROVIDER_OR_SENDER_UNAVAILABLE' : undefined
+    : undefined;
+  const unsupportedRealChannels = input.channels.filter((channel) => channel !== 'in_app' && channel !== 'email');
+  const requestedExternalUnavailable = (hasEmail && !emailPreparationAvailable) || unsupportedRealChannels.length > 0;
+  if (hasExternal && !input.simulate_external && requestedExternalUnavailable && (!input.allow_partial_channels || !hasInApp)) {
+    throw new AppError(
+      422,
+      'EXTERNAL_DELIVERY_UNAVAILABLE',
+      'The selected external channel is not configured for safe delivery preparation. Managed Resend email preparation requires an active, remotely verified provider and assigned sender.',
+    );
+  }
+  if (hasExternal && !input.simulate_external && !hasInApp && !emailPreparationAvailable) {
+    throw new AppError(422, 'NO_EXECUTABLE_CHANNEL', 'No external channel is available for preparation');
+  }
 
   // Re-resolve when non-personalized so shared guardian destinations deduplicate accurately.
   const personalized = isPersonalized(input, stacks);
@@ -521,6 +552,18 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
       category: input.category,
       personalizedForStudent: false,
     });
+  if (hasEmail && emailPreparationAvailable && !input.simulate_external && !input.allow_partial_channels
+    && recipients.some((recipient) => recipient.channel_summary.email?.status !== 'eligible')) {
+    throw new AppError(422, 'EMAIL_RECIPIENT_INELIGIBLE', 'Every selected recipient must have an eligible current email contact and consent');
+  }
+  if (hasExternal && hasInApp && !input.simulate_external && !input.allow_partial_channels
+    && recipients.some((recipient) => input.channels.some((channel) => recipient.channel_summary[channel]?.status !== 'eligible'))) {
+    throw new AppError(422, 'REQUEST_CHANNEL_INELIGIBLE', 'Every selected recipient must be eligible for every selected channel');
+  }
+  if (!hasInApp && hasEmail && emailPreparationAvailable && !input.simulate_external
+    && !recipients.some((recipient) => recipient.channel_summary.email?.status === 'eligible')) {
+    throw new AppError(422, 'NO_ELIGIBLE_EMAIL_RECIPIENTS', 'No selected recipient has an eligible current email contact and consent');
+  }
   if (contextual) for (const recipient of recipients) Object.assign(recipient.variables, contextual.variables);
 
   if (recipients.length === 0) {
@@ -585,6 +628,9 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
     } else if (hasExternal && input.simulate_external && r.recipient_type !== 'enquiry') {
       processingStatus = 'simulated';
       processingReason = 'SIMULATED_ONLY';
+    } else if (hasEmail && emailPreparationAvailable && !input.simulate_external && r.channel_summary.email?.status === 'eligible') {
+      processingStatus = hasInApp ? 'suppressed' : 'pending';
+      processingReason = hasInApp ? 'IN_APP_UNAVAILABLE' : 'EXTERNAL_EMAIL_PREPARED';
     } else if (r.eligibility_status === 'invalid') {
       processingStatus = 'invalid';
       processingReason = r.eligibility_reason;
@@ -624,13 +670,16 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
     throw new AppError(400, 'INVALID_SCHEDULE', 'Scheduled execution time must be in the future');
   }
 
-  const pendingInAppCount = snapshotRecipients.filter((r) => r.processing_status === 'pending').length;
+  const pendingInAppCount = snapshotRecipients.filter((r) => r.processing_status === 'pending' && r.in_app_eligible).length;
   const enqueueOutbox = !isScheduled && pendingInAppCount > 0;
   const externalSimulationOnly = hasExternal && input.simulate_external && pendingInAppCount === 0;
+  const externalEmailPreparationRequested = !isScheduled && !input.simulate_external && emailPreparationAvailable;
   const initialStatus = isScheduled
     ? 'scheduled'
     : enqueueOutbox
       ? 'queued'
+        : externalEmailPreparationRequested
+          ? 'submitted'
       : externalSimulationOnly
         ? 'submitted'
         : 'failed';
@@ -709,6 +758,65 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
   }
 
   const result = data as { already_exists: boolean; request_id: string; status: string; recipient_count: number; outbox_event_id?: string };
+  let externalPreparation: { status: 'not_requested' | 'prepared' | 'blocked'; channel: 'email' | null; generated: number; existing: number; skipped: number; reason?: string } = {
+    status: hasEmail && input.simulate_external ? 'not_requested' : hasEmail ? 'blocked' : 'not_requested',
+    channel: hasEmail && !input.simulate_external ? 'email' : null,
+    generated: 0,
+    existing: 0,
+    skipped: 0,
+    ...(!hasEmail || input.simulate_external ? {} : { reason: emailPreparationAvailable ? 'NO_ELIGIBLE_EMAIL_RECIPIENTS' : emailBlockedReason ?? 'PROVIDER_OR_SENDER_UNAVAILABLE' }),
+  };
+  if (externalEmailPreparationRequested) {
+    const provider = stacks.email!.provider as { provider_config_id?: string; provider?: import('../providers/registry.js').ProviderId; ownership_model?: import('../providers/registry.js').OwnershipModel };
+    const sender = stacks.email!.sender as { sender_identity_id?: string };
+    const emailTemplate = stacks.email!.resolvedTemplate;
+    const recipientRenderings: DeliveryRecipientRendering[] = recipients
+      .filter((recipient) => recipient.channel_summary.email?.status === 'eligible')
+      .map((recipient) => {
+        const rendered = emailTemplate
+          ? renderTemplate({
+            channel: 'email',
+            content: emailTemplate.content,
+            variableSchema: emailTemplate.variableSchema,
+            variables: { ...clientVars, ...recipient.variables },
+            timezone,
+          })
+          : { subject: input.composition.mode === 'custom' ? input.composition.subject ?? input.composition.title : reqSubject ?? reqTitle, text: input.composition.mode === 'custom' ? input.composition.content : reqContent };
+        return {
+          recipient_type: recipient.recipient_type,
+          student_id: recipient.student_id,
+          member_id: recipient.member_id,
+          guardian_slot: recipient.guardian_slot,
+          enquiry_id: recipient.enquiry_id,
+          subject: String(rendered.subject ?? reqSubject ?? reqTitle),
+          text: String(rendered.text ?? rendered.body ?? reqContent),
+          ...(typeof rendered.html === 'string' ? { html: rendered.html } : {}),
+        };
+      });
+    // Ensure the same stable recipient identity is used on retries after the request RPC has committed.
+    const recipientRenderingByKey = new Map(recipientRenderings.map((rendering) => [deliveryRecipientKey(rendering), rendering]));
+    const generated = await generateDeliveriesForRequest({
+      instituteId: actor.instituteId,
+      requestId: result.request_id,
+      channel: 'email',
+      providerConfigId: provider.provider_config_id!,
+      provider: provider.provider!,
+      providerOwnershipModel: provider.ownership_model!,
+      senderIdentityId: sender.sender_identity_id,
+      templateId: stacks.email!.resolvedTemplate?.id ?? null,
+      templateApprovalId: stacks.email!.resolvedTemplate?.approvalId ?? null,
+      isSimulated: false,
+      recipientRenderings: [...recipientRenderingByKey.values()],
+    });
+    externalPreparation = {
+      status: generated.generated + generated.existing > 0 ? 'prepared' : 'blocked',
+      channel: 'email',
+      generated: generated.generated,
+      existing: generated.existing,
+      skipped: generated.skipped,
+      ...(generated.generated + generated.existing === 0 ? { reason: 'NO_ELIGIBLE_EMAIL_RECIPIENTS' } : {}),
+    };
+  }
   logger.info({
     instituteId: actor.instituteId,
     requestId: result.request_id,
@@ -724,6 +832,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
     source_reference: input.source_reference ?? null,
     external_simulation_only: externalSimulationOnly,
     external_delivery_enabled: false,
+    external_preparation: externalPreparation,
   };
 }
 

@@ -2,7 +2,7 @@ import { adminDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 import type { AudienceActor } from '../announcements/audience.service.js';
 import { contacts } from '../settings/consent.service.js';
-import { policyRestriction } from '../settings/eligibility.service.js';
+import { policyRestriction, quietUntil } from '../settings/eligibility.service.js';
 import { permits, type Category, type Channel, type Recipient } from '../settings/policy.js';
 import { loadSettings, readPreferences } from '../settings/settings.service.js';
 import {
@@ -49,6 +49,21 @@ export type ManualAudienceSummary = {
   channel_summary: Record<string, { eligible: number; deferred: number; suppressed: number; invalid: number }>;
   exclusion_reasons: Record<string, number>;
 };
+
+export function resolveManualExternalConsentStatus(input: {
+  channel: Channel;
+  action?: string;
+  guardianMatchesCurrentContact: boolean;
+}): { status: 'eligible' | 'suppressed'; reason: string } {
+  if (!input.action || (input.action === 'consent' && !input.guardianMatchesCurrentContact)) {
+    return { status: 'suppressed', reason: 'CONSENT_MISSING' };
+  }
+  if (input.action === 'opt_out') return { status: 'suppressed', reason: 'OPTED_OUT' };
+  if (input.action === 'revoke') return { status: 'suppressed', reason: 'CONSENT_REVOKED' };
+  if (input.action !== 'consent') return { status: 'suppressed', reason: 'CONSENT_MISSING' };
+  if (input.channel !== 'email') return { status: 'suppressed', reason: 'EXTERNAL_POLICY_PENDING' };
+  return { status: 'eligible', reason: 'PREPARATION_ELIGIBLE' };
+}
 
 type StudentRow = {
   id: string;
@@ -412,7 +427,7 @@ export async function resolveManualAudience(input: {
     via: Channel,
     consents: Map<string, { action: string; guardian_key: string | null }>,
     targetContact?: { hash: string; key?: string },
-  ): { status: 'eligible' | 'deferred' | 'suppressed' | 'invalid'; reason: string; next_eligible_at?: string } => {
+  ): { status: 'eligible' | 'deferred' | 'suppressed' | 'invalid'; reason: string; next_eligible_at?: string; destination_hash?: string } => {
     const prefs = readPreferences(profile.notification_preferences);
     if (via === 'in_app' && !profile.auth_id) return { status: 'invalid', reason: 'RECIPIENT_UNAVAILABLE' };
     const restricted = policyRestriction({
@@ -429,20 +444,30 @@ export async function resolveManualAudience(input: {
     ).find((c) => c.kind === kind);
     if (!contact) return { status: 'invalid', reason: 'CONTACT_UNAVAILABLE' };
     const decision = consents.get(`${subjectId}:${kind}:${via}:${contact.hash}`);
-    if (!decision || (decision.action === 'consent' && decision.guardian_key !== (contact.key ?? null))) {
-      return { status: 'suppressed', reason: 'CONSENT_MISSING' };
+    // COM-BE-41 permits verified consented email to enter the managed Resend
+    // preparation path. Other external channels and automatic eligibility stay fail-closed.
+    const consent = resolveManualExternalConsentStatus({
+      channel: via,
+      action: decision?.action,
+      guardianMatchesCurrentContact: decision?.guardian_key === (contact.key ?? null),
+    });
+    if (consent.status !== 'eligible') return consent;
+    if (via === 'email') {
+      const nextEligibleAt = quietUntil(input.now ?? new Date(), settings.timezone, settings.policy.quiet_hours);
+      if (nextEligibleAt) return { status: 'deferred', reason: 'QUIET_HOURS', next_eligible_at: nextEligibleAt, destination_hash: contact.hash };
     }
-    if (decision.action === 'opt_out') return { status: 'suppressed', reason: 'OPTED_OUT' };
-    if (decision.action === 'revoke') return { status: 'suppressed', reason: 'CONSENT_REVOKED' };
-    return { status: 'suppressed', reason: 'EXTERNAL_POLICY_PENDING' };
+    return { ...consent, destination_hash: contact.hash };
   };
 
   if (includeStudents) {
     for (const s of students) {
       const channelResults: ResolvedManualRecipient['channel_summary'] = {};
+      let destinationHash: string | null = null;
       for (const via of input.channels) {
         const res = evalPersonChannel('student', s.id, s, via, studentConsents);
-        channelResults[via] = res;
+        const { destination_hash: contactHash, ...summaryResult } = res;
+        channelResults[via] = summaryResult;
+        if (via === 'email' && contactHash) destinationHash = contactHash;
         recordChannel(summary.channel_summary, via, res.status);
       }
       const inApp = channelResults.in_app;
@@ -458,7 +483,7 @@ export async function resolveManualAudience(input: {
       const masked = input.channels.includes('email') ? maskEmail(s.email) : maskPhone(s.phone);
       recipients.push({
         recipient_type: 'student', student_id: s.id, member_id: null, guardian_slot: null, enquiry_id: null,
-        destination_hash: null, destination_masked: masked, in_app_eligible: inAppEligible,
+        destination_hash: destinationHash, destination_masked: masked, in_app_eligible: inAppEligible,
         eligibility_status: primary.status as ResolvedManualRecipient['eligibility_status'],
         eligibility_reason: primary.reason, channel_summary: channelResults,
         variables: { institute_name: inst.name, student_name: fullName(s.first_name, s.last_name) },
@@ -469,9 +494,12 @@ export async function resolveManualAudience(input: {
   if (includeMembers) {
     for (const m of members) {
       const channelResults: ResolvedManualRecipient['channel_summary'] = {};
+      let destinationHash: string | null = null;
       for (const via of input.channels) {
         const res = evalPersonChannel('member', m.id, m, via, memberConsents);
-        channelResults[via] = res;
+        const { destination_hash: contactHash, ...summaryResult } = res;
+        channelResults[via] = summaryResult;
+        if (via === 'email' && contactHash) destinationHash = contactHash;
         recordChannel(summary.channel_summary, via, res.status);
       }
       const inApp = channelResults.in_app;
@@ -487,7 +515,7 @@ export async function resolveManualAudience(input: {
       const masked = input.channels.includes('email') ? maskEmail(m.email) : maskPhone(m.phone);
       recipients.push({
         recipient_type: 'member', student_id: null, member_id: m.id, guardian_slot: null, enquiry_id: null,
-        destination_hash: null, destination_masked: masked, in_app_eligible: inAppEligible,
+        destination_hash: destinationHash, destination_masked: masked, in_app_eligible: inAppEligible,
         eligibility_status: primary.status as ResolvedManualRecipient['eligibility_status'],
         eligibility_reason: primary.reason, channel_summary: channelResults,
         variables: { institute_name: inst.name, student_name: fullName(m.first_name, m.last_name) },

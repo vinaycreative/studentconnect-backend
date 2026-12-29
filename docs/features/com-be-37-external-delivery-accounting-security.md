@@ -6,7 +6,7 @@
 ## Verified implementation
 
 - Existing provider adapters cover Resend, SMTP, MSG91 SMS, Meta Cloud API, MSG91 WhatsApp and simulated providers.
-- External eligibility is fail closed in `evaluateCommunicationEligibility`; external delivery still returns `EXTERNAL_POLICY_PENDING` after policy, preference, contact and consent checks.
+- Automatic external eligibility remains fail-closed in `evaluateCommunicationEligibility`; COM-BE-41 separately permits only eligible manual email requests to prepare managed Resend rows without making them executable.
 - Consent contact fingerprints use HMAC-SHA256 with `COMMUNICATION_CONSENT_KEY`; local-only development can use the local Supabase service key. Provider credential envelopes use AES-256-GCM and require a configured 256-bit encryption key.
 - Delivery recovery already marks started attempts uncertain rather than blindly retrying them. Provider webhook reconciliation has monotonic-state checks and event deduplication.
 - Pricing, reservation, settlement and release RPCs exist, including atomic batch reservation and idempotent reservation resolution. The request submission and delivery worker paths do not call them. Delivery generation does not persist price snapshots or reservations. The worker is hardwired to the simulated adapter and keeps real delivery disabled.

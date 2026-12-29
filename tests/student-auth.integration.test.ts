@@ -314,6 +314,59 @@ suite('student authentication API (local Supabase integration)', () => {
     expect((await request(app).post(`/v1/student/notifications/read-all?institute_id=${ownerA.instituteId}`).set('authorization',`Bearer ${sharedAccess}`).expect(200)).body.data.updated_count).toBe(1);
     expect((await request(app).get(`/v1/student/notifications/unread-count?institute_id=${ownerA.instituteId}`).set('authorization',`Bearer ${sharedAccess}`).expect(200)).body.data.unread_count).toBe(0);
     await adminDb().from('institute_notifications').update({read_at:null}).in('id',notificationIds);
+
+    const { data: feeCategoryRows, error: feeCategoryError } = await adminDb().from('institute_notifications').insert([
+      { institute_id: ownerA.instituteId, student_id: noEmailId, notification_type: 'fee_installment_reminder', title: 'Legacy fee reminder', message: 'Legacy', event_key: `spbe40:${suffix}:legacy-a` },
+      { institute_id: ownerA.instituteId, student_id: noEmailId, notification_type: 'installment_reminder_due', title: 'Canonical fee reminder', message: 'Canonical', event_key: `spbe40:${suffix}:canonical-a` },
+      { institute_id: ownerB.instituteId, student_id: sharedProfileId, notification_type: 'fee_installment_reminder', title: 'Other institute fee reminder', message: 'Other institute', event_key: `spbe40:${suffix}:legacy-b` },
+      { institute_id: ownerA.instituteId, student_id: studentId, notification_type: 'installment_reminder_due', title: 'Other student fee reminder', message: 'Other student', event_key: `spbe40:${suffix}:other-student` },
+      { institute_id: ownerA.instituteId, student_id: noEmailId, notification_type: 'payment_confirmed', title: 'Payment notification', message: 'Payment', event_key: `spbe40:${suffix}:payment` },
+    ]).select('id,institute_id,student_id,notification_type');
+    expect(feeCategoryError).toBeNull();
+    notificationIds.push(...(feeCategoryRows ?? []).map((row) => row.id));
+
+    const originalResolveEntitlements = subscriptionsService.resolveEffectiveForInstitute.bind(subscriptionsService);
+    const feeEntitlementSpy = vi.spyOn(subscriptionsService, 'resolveEffectiveForInstitute').mockImplementation(async (instituteId) => {
+      const snapshot = await originalResolveEntitlements(instituteId);
+      if (!snapshot || ![ownerA.instituteId, ownerB.instituteId].includes(instituteId)) return snapshot;
+      return {
+        ...snapshot,
+        entitlements: [
+          ...snapshot.entitlements.filter((item) => item.feature_key !== 'fees.enabled'),
+          {
+            feature_id: randomUUID(), feature_key: 'fees.enabled', feature_name: 'Fees', feature_type: 'boolean',
+            entitlement_scope: 'institute', unit: null, is_enabled: true, limit_value: null, unlimited: true, source: 'plan',
+          },
+        ],
+      };
+    });
+    try {
+      const canonicalFiltered = await request(app).get('/v1/student/notifications?category=installment_reminder_due').set('authorization', `Bearer ${sharedAccess}`).expect(200);
+      expect(canonicalFiltered.body.pagination.total).toBe(3);
+      expect(canonicalFiltered.body.data.notifications.map((row: { notification_type: string; category: string }) => row.notification_type).sort()).toEqual(['fee_installment_reminder', 'fee_installment_reminder', 'installment_reminder_due']);
+      expect(canonicalFiltered.body.data.notifications.every((row: { category: string }) => row.category === 'installment_reminder_due')).toBe(true);
+
+      const instituteFiltered = await request(app).get(`/v1/student/notifications?institute_id=${ownerA.instituteId}&category=installment_reminder_due`).set('authorization', `Bearer ${sharedAccess}`).expect(200);
+      expect(instituteFiltered.body.pagination.total).toBe(2);
+      expect(instituteFiltered.body.data.notifications.map((row: { category: string }) => row.category)).toEqual(['installment_reminder_due', 'installment_reminder_due']);
+      expect((await request(app).get(`/v1/student/notifications?institute_id=${ownerA.instituteId}&category=fee_installment_reminder`).set('authorization', `Bearer ${sharedAccess}`).expect(200)).body.pagination.total).toBe(2);
+
+      const unfilteredA = await request(app).get(`/v1/student/notifications?institute_id=${ownerA.instituteId}`).set('authorization', `Bearer ${sharedAccess}`).expect(200);
+      expect(unfilteredA.body.data.notifications.map((row: { id: string }) => row.id)).toEqual(expect.arrayContaining((feeCategoryRows ?? []).filter((row) => row.institute_id === ownerA.instituteId && row.student_id === noEmailId).map((row) => row.id)));
+      const paymentFiltered = await request(app).get(`/v1/student/notifications?institute_id=${ownerA.instituteId}&category=payment_confirmed`).set('authorization', `Bearer ${sharedAccess}`).expect(200);
+      expect(paymentFiltered.body.data.notifications).toEqual([expect.objectContaining({ notification_type: 'payment_confirmed', category: 'payment_confirmed' })]);
+
+      expect((await request(app).get('/v1/student/notifications/unread-count?category=installment_reminder_due').set('authorization', `Bearer ${sharedAccess}`).expect(200)).body.data.unread_count).toBe(3);
+      const legacyRow = (feeCategoryRows ?? []).find((row) => row.notification_type === 'fee_installment_reminder' && row.institute_id === ownerA.instituteId)!;
+      await adminDb().from('institute_notifications').update({ read_at: new Date().toISOString() }).eq('id', legacyRow.id);
+      const unreadFiltered = await request(app).get(`/v1/student/notifications?institute_id=${ownerA.instituteId}&category=installment_reminder_due&read_status=unread`).set('authorization', `Bearer ${sharedAccess}`).expect(200);
+      expect(unreadFiltered.body.pagination.total).toBe(1);
+      expect(unreadFiltered.body.data.notifications[0]).toMatchObject({ notification_type: 'installment_reminder_due', category: 'installment_reminder_due' });
+      expect((await request(app).get(`/v1/student/notifications/unread-count?institute_id=${ownerA.instituteId}&category=fee_installment_reminder`).set('authorization', `Bearer ${sharedAccess}`).expect(200)).body.data.unread_count).toBe(1);
+    } finally {
+      feeEntitlementSpy.mockRestore();
+    }
+
     await adminDb().from('students').update({status:'inactive'}).eq('id',sharedProfileId);
     const directWhileRestricted=await userDb(sharedAccess).from('institute_notifications').select('id').in('id',primaryNotificationIds);expect(directWhileRestricted.error).toBeNull();expect(directWhileRestricted.data?.map(row=>row.id)).toEqual([notificationIds[0]]);
     const apiWhileRestricted=await request(app).get('/v1/student/notifications').set('authorization',`Bearer ${sharedAccess}`).expect(200);expect(apiWhileRestricted.body.data.notifications.map((row:{id:string})=>row.id)).toEqual([notificationIds[0]]);

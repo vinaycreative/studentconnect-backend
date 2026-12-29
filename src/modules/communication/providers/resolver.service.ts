@@ -20,6 +20,8 @@ export type ProviderResolutionReason =
 
 export type ResolvedProviderResult = {
   available: false;
+  /** Provider is valid for durable email preparation only; it is not dispatch-ready. */
+  preparation_available?: boolean;
   simulated_available: boolean;
   reason: ProviderResolutionReason;
   channel: ExternalChannel;
@@ -33,6 +35,20 @@ export type ResolvedProviderResult = {
   supports_templates?: boolean;
   config?: Record<string, unknown>;
 };
+
+export function canPrepareManagedResendEmailProvider(input: {
+  channel: ExternalChannel;
+  provider: ProviderId;
+  ownershipModel: OwnershipModel;
+  isSimulated: boolean;
+  verificationMode: string | null;
+  status: string;
+  credentialsConfigured: boolean;
+}): boolean {
+  return input.channel === 'email' && input.provider === 'resend' && input.ownershipModel === 'managed'
+    && !input.isSimulated && input.verificationMode === 'remote' && input.status === 'active'
+    && input.credentialsConfigured;
+}
 
 /**
  * Reusable internal provider configuration resolver.
@@ -102,6 +118,15 @@ export async function resolveInstituteChannelProvider(
     supports_callbacks: entry?.supportsCallbacks ?? false,
     supports_templates: entry?.supportsTemplates ?? false,
     config: (cfg.config && typeof cfg.config === 'object' ? cfg.config : {}) as Record<string, unknown>,
+    preparation_available: canPrepareManagedResendEmailProvider({
+      channel,
+      provider: cfg.provider as ProviderId,
+      ownershipModel: cfg.ownership_model as OwnershipModel,
+      isSimulated: cfg.is_simulated,
+      verificationMode: cfg.verification_mode,
+      status: cfg.status,
+      credentialsConfigured: cfg.credentials_configured,
+    }),
   };
 
   if (cfg.status === 'invalid' || !cfg.credentials_configured || !entry) {
