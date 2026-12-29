@@ -105,7 +105,7 @@ describeLive('COM-BE-11 delivery processing, attempts & retries', () => {
   const workerCfg = {
     enabled: true, pollIntervalMs: 1000, batchSize: 20, concurrency: 4,
     leaseSeconds: 60, maxAttempts: 3, retryBaseDelayMs: 100, retryMaxDelayMs: 500,
-    providerTimeoutMs: 5000, onlySimulated: true,
+    providerTimeoutMs: 5000, onlySimulated: true, realDispatchEnabled: false,
   };
 
   it('covers idempotent generation, accept vs deliver, retries, exhaustion, uncertainty, crash recovery, immutability, cancel and isolation', async () => {

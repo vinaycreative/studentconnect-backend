@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-42 Managed Delivery Pricing & Credit Reservation Integration is in progress on `dev`. Immediate manual managed Resend email preparation now resolves the authoritative standard/global price and calls the existing COM-BE-17 atomic allowance/credit reservation RPC. Blocked preparation is persisted in the request email summary; delivery APIs distinguish unreserved rows. Real provider execution remains disabled. Local communication fixture setup no longer repeats the setup step after activation. Test-scope PostgreSQL reservation rollback/idempotency/concurrency coverage passes; broader communication suites still expose pre-existing delivery eligibility and shared worker-event isolation failures. No local database reset or provider call was made.
+Milestone 06 — COM-BE-43 Resend Provider-Aware Delivery Worker is in progress. Managed email pricing and reservation integration from COM-BE-42 remains in place. This change adds strict adapter scope validation and an explicit default-off dispatch gate; production still claims simulated deliveries only and the execution guard blocks real deliveries. Runtime provider/sender/credential, reservation, and full current eligibility checks are not connected. The claim RPC cannot safely distinguish eligible reserved managed Resend deliveries from other real deliveries; no migration or real dispatch was authorized. See [`features/com-be-43-resend-provider-aware-delivery-worker.md`](features/com-be-43-resend-provider-aware-delivery-worker.md).
 
 ## Completed
 

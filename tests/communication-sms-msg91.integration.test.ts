@@ -247,7 +247,7 @@ describeLive('COM-BE-13 MSG91 SMS config, sender, template, preview & simulated 
 
     const workerCfg = {
       enabled: true, pollIntervalMs: 1000, batchSize: 10, concurrency: 2, leaseSeconds: 60,
-      maxAttempts: 3, retryBaseDelayMs: 100, retryMaxDelayMs: 500, providerTimeoutMs: 5000, onlySimulated: true,
+      maxAttempts: 3, retryBaseDelayMs: 100, retryMaxDelayMs: 500, providerTimeoutMs: 5000, onlySimulated: true, realDispatchEnabled: false,
     };
     const sim = new SimulatedProviderAdapter();
     sim.setScenarios(gen.deliveryIds[0]!, ['accept']);

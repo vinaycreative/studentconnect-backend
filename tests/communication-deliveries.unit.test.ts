@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateExecutionBillingGuard } from '../src/modules/communication/deliveries/adapter.js';
+import { evaluateExecutionBillingGuard, selectDeliveryAdapter } from '../src/modules/communication/deliveries/adapter.js';
 import { parseDeliveryWorkerConfig } from '../src/modules/communication/deliveries/config.js';
 import { classifyDeliveryOutcome, computeRetryDelayMs } from '../src/modules/communication/deliveries/retry-policy.js';
 import { SimulatedProviderAdapter } from '../src/modules/communication/deliveries/simulated-adapter.js';
@@ -18,6 +18,19 @@ describe('COM-BE-11 delivery processing unit tests', () => {
     expect(evaluateExecutionBillingGuard({ isSimulated: false, ownershipModel: 'institute' })).toEqual({
       allowed: false, code: 'REAL_DELIVERY_DISABLED',
     });
+  });
+
+  it('selects adapters only for supported provider ownership and matching simulation scope', () => {
+    expect(selectDeliveryAdapter({ channel: 'email', provider: 'resend', ownershipModel: 'managed', isSimulated: true }))
+      .toEqual({ allowed: true, adapter: 'simulated' });
+    expect(selectDeliveryAdapter({ channel: 'email', provider: 'resend', ownershipModel: 'managed', isSimulated: false }))
+      .toEqual({ allowed: true, adapter: 'managed_resend' });
+    expect(selectDeliveryAdapter({ channel: 'email', provider: 'resend', ownershipModel: 'institute', isSimulated: false }))
+      .toEqual({ allowed: false, code: 'PROVIDER_OWNERSHIP_MISMATCH' });
+    expect(selectDeliveryAdapter({ channel: 'sms', provider: 'resend', ownershipModel: 'managed', isSimulated: false }))
+      .toEqual({ allowed: false, code: 'UNSUPPORTED_DELIVERY_PROVIDER' });
+    expect(selectDeliveryAdapter({ channel: 'email', provider: 'resend', ownershipModel: 'managed', isSimulated: false, providerIsSimulated: true }))
+      .toEqual({ allowed: false, code: 'SIMULATION_SCOPE_MISMATCH' });
   });
 
   it('classifies provider acceptance vs delivery, retries, exhaustion, permanent failures and uncertainty', () => {
@@ -65,6 +78,8 @@ describe('COM-BE-11 delivery processing unit tests', () => {
     const cfg = parseDeliveryWorkerConfig({});
     expect(cfg.enabled).toBe(false);
     expect(cfg.onlySimulated).toBe(true);
+    expect(cfg.realDispatchEnabled).toBe(false);
+    expect(parseDeliveryWorkerConfig({ realDispatchEnabled: true }).onlySimulated).toBe(false);
 
     const adapter = new SimulatedProviderAdapter();
     const res = await adapter.send({
