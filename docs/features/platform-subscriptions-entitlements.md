@@ -1,5 +1,7 @@
 # Feature: platform-subscriptions-entitlements
 
+> **Policy authority:** This is the historical implementation record for DEC-2026-011. Its initial 14-day trial and monthly commercial policy are superseded by [SUB-BE-01](sub-be-01-approved-subscription-specification.md) and DEC-2026-074. Reusable architecture and verified implementation details remain valid unless the approved specification identifies a behavior gap.
+
 - **Status:** Complete
 - **Branch:** feat/platform-subscriptions-entitlements
 - **Owner/session:** Task 07 — Owner-Level Subscription Management and Entitlement Enforcement

@@ -58,15 +58,14 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-COM-BE-46 allows scheduled individual/bulk requests with email to prepare only after due execution, then reserve current authoritative pricing before worker claims. Recovery is idempotent, and SQL claim/attempt-start fences preserve fee reminder source validation. Private attachment refs are carried to Resend after tenant/file metadata revalidation and bounded private storage retrieval. Local migrations `20261228050000` and `20261228050001` were applied without reset. One explicitly authorized direct Resend acceptance test succeeded; no SMTP message or full institute pipeline test occurred. The latest full suite reports 424 passed, 54 failed and 1 skipped; most failures are old integration fixtures replaying one-time setup after activation. COM-BE-46 remains partial pending authenticated managed-provider/sender setup, automatic event integrations and positive scheduled/attachment PostgreSQL coverage. See [`features/com-be-45a-automatic-fee-reminder-email.md`](features/com-be-45a-automatic-fee-reminder-email.md).
+SUB-BE-01 is complete as a documentation-only alignment. Product-approved pricing, resource capacities, feature access, communication allowances, trial and paid lifecycle, expired access, reusable architecture, implementation gaps and unresolved counting/financial policies are recorded in [`features/sub-be-01-approved-subscription-specification.md`](features/sub-be-01-approved-subscription-specification.md) and DEC-2026-074. No runtime code, migration or database/customer data changed. Existing 14-day trial configuration and broad expired-subscription blocking remain unaligned implementation behavior. Next: SUB-BE-02 — Commercial Plan Catalog & Yearly Pricing. Keep implementation scoped to approved catalog configuration; do not start quota, billing or access enforcement work in that task.
 
 Local paid-tier testing now has a reusable `npm run local:activate-test-subscription -- <institute-uuid>` helper. The requested institute has an active monthly local test plan with 27 enabled features, including all 13 active communication features; the payment reference is synthetic and no provider or payment service was called. See `LOCAL_DEVELOPMENT.md`.
-
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
-- Unresolved subscription transition edge cases requiring commercial approval: immediate mid-cycle upgrades/proration, ownership transfer quota validation, institute deactivation cooldowns, and downgrade over-quota operational restriction policy.
+- Subscription implementation blockers after SUB-BE-01: upgrade proration formula/rounding/tax treatment, downgrade over-quota resolution, ownership-transfer quota validation, institute deactivation cooldowns, new-resource counting semantics, and trial-to-paid scheduling. Approved policy is in `features/sub-be-01-approved-subscription-specification.md`.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
 - Remaining M06 implementation includes incomplete COM-BE-18–23 financial/domain/platform workflows, domain reminder/event gaps, and COM-BE-24 student self-service consent policy. Production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup, commercial/compliance/retention policies, worker deployment and broader isolated PostgreSQL workflow verification also remain; see DEC-2026-060 and the COM-BE-25 report.
 - Development execution planning in Linear.
@@ -74,11 +73,10 @@ Local paid-tier testing now has a reusable `npm run local:activate-test-subscrip
 
 ## Next Action
 
-Rerun the full backend suite after the worker fixture correction and investigate the remaining reproducible fixture failures. Add scheduled manual email and private attachment PostgreSQL integration coverage before calling COM-BE-46 complete. Keep real dispatch disabled; owner configuration is required for live Resend verification. No database reset is authorized.
-
+Proceed to SUB-BE-02 — Commercial Plan Catalog & Yearly Pricing, using `features/sub-be-01-approved-subscription-specification.md`. Keep the scope to catalog and yearly commercial terms; do not implement quota enforcement, billing, lifecycle transitions or expired-access behavior as part of catalog configuration. Existing COM-BE-46 verification gaps remain tracked in its feature record.
 ## Blockers
 
-- Immediate mid-cycle upgrades/proration, ownership transfer quota rules, downgrade over-quota policies, and SaaS payment provider / taxation policies remain pending commercial decisions (`07-platform.md` §32).
+- Upgrade proration formula/rounding/tax treatment, downgrade over-quota transition details, ownership-transfer quota rules, SaaS invoice/tax calculation requirements, and payment gateway selection remain unresolved under the approved SUB-BE-01 model (`features/sub-be-01-approved-subscription-specification.md`; `07-platform.md` §32).
 - Remote database migrations continue to require explicit approval before execution.
 
 ## Maintenance

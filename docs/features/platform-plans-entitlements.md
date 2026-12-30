@@ -1,5 +1,7 @@
 # Feature: platform-plans-entitlements
 
+> **Policy authority:** This is the historical catalog implementation record for DEC-2026-010. Customer-facing monthly offerings and old catalog policy are superseded by [SUB-BE-01](sub-be-01-approved-subscription-specification.md) and DEC-2026-074. The versioned database catalog and monthly interval representation remain reusable internal architecture.
+
 - **Status:** Complete
 - **Branch:** feat/platform-plans-entitlements
 - **Owner/session:** Task 06 — Subscription Plans, Features and Entitlements

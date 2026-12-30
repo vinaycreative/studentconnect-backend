@@ -2,6 +2,10 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+# 2026-12-30
+
+- Completed SUB-BE-01 as documentation-only subscription alignment. Established the approved yearly commercial catalog, plan capacities, feature access, communication allowances, trial and paid lifecycle, expired access, reusable backend architecture, current behavior gaps and unresolved policy decisions in `docs/features/sub-be-01-approved-subscription-specification.md` and DEC-2026-074. No runtime code, migrations, catalog records, subscriptions or customer data changed. Next: SUB-BE-02 — Commercial Plan Catalog & Yearly Pricing.
+
 # 2026-12-29
 
 - Implemented and verified COM-BE-45A automatic managed email preparation for explicitly opted-in `fees.installment_reminder_due`. Local PostgreSQL fixture verifies scheduler/outbox/in-app behavior, stable request and recipient, rendered template, non-simulated managed delivery, authoritative price, included allowance and prepaid reservations, mocked Resend acceptance, and COM-BE-44 settlement. Concurrent preparation and post-settlement replay created no duplicate records or provider calls. Insufficient funding left no reservation and the worker did not call the provider. Lint, typecheck, build, and the dedicated positive integration (1/1) pass; focused COM-BE-30, settings, claim and accounting coverage passes. Broader full suite and exact negative/recovery gaps are in the feature record; COM-BE-45A-V remains partial. Production real dispatch is hardcoded off. No real provider request or email, purchase, balance mutation, or DB reset. See `features/com-be-45a-automatic-fee-reminder-email.md` and `DECISIONS.md` DEC-2026-073.
