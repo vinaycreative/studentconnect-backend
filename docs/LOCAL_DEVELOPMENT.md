@@ -14,7 +14,7 @@ Requirements: Docker Desktop running, Supabase CLI, Node 22+ and npm dependencie
 
 Development and test processes use separate NODE_ENV values and discover local credentials through `supabase status`; credentials are never committed. Both use the disposable local database: reset clears local development records too. Local JWT signing uses the CLI's HS256 JWT secret, compatible with the application's custom institute/platform tokens and PostgREST.
 
-Existing `.env` remote settings are preserved. Local commands disable `.env` loading and override inherited database credentials. Missing local infrastructure/configuration fails explicitly. Vitest's setup guard runs before test modules and their cleanup hooks.
+Existing `.env` remote settings are preserved. Local commands disable `.env` loading and override inherited database credentials. Missing local infrastructure/configuration fails explicitly. Vitest's setup guard runs before test modules and their cleanup hooks. Each local integration test file archives plans it created after the test run, keeping test offers out of the public catalog while preserving referenced subscription history.
 
 Remote tests are an explicit write operation, including fixture cleanup: `ALLOW_REMOTE_TEST_CLEANUP=I_ACCEPT_REMOTE_TEST_WRITES npm run test:remote`. This loads the existing remote environment. Never run it without authorization for remote fixture writes. No remote reset command is provided.
 
