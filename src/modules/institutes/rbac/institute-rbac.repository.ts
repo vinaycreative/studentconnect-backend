@@ -41,6 +41,20 @@ const mapRbacPgError = (error: { code?: string; message?: string }): never => {
         'An active owner subscription is required to perform this business operation',
       );
     }
+    if (msg.includes('ENTITLEMENT_DISABLED')) {
+      throw new AppError(
+        403,
+        'ENTITLEMENT_DISABLED',
+        'Your active subscription does not include custom_roles.limit',
+      );
+    }
+    if (msg.includes('ENTITLEMENT_LIMIT_EXCEEDED')) {
+      throw new AppError(
+        403,
+        'ENTITLEMENT_LIMIT_EXCEEDED',
+        'Purchased custom role limit reached for this institute',
+      );
+    }
     if (msg.includes('INSTITUTE_NOT_ACTIVE')) {
       throw new AppError(
         409,
