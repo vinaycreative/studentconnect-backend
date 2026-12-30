@@ -26,8 +26,20 @@ type SenderActor =
   | { ownershipModel: 'institute'; instituteId: string; memberId: string };
 
 function mapSenderDbError(error: { code?: string; message?: string }): AppError {
+  const msg = error.message ?? '';
   if (error.code === '23505') return conflict('DUPLICATE_SENDER_IDENTITY', 'A sender identity with this value already exists for the provider');
-  if (error.code === '42501') return new AppError(403, 'PERMISSION_DENIED', 'Sender identity or provider ownership access denied');
+  if (error.code === '42501') {
+    if (msg.includes('ENTITLEMENT_LIMIT_EXCEEDED')) {
+      return new AppError(403, 'ENTITLEMENT_LIMIT_EXCEEDED', 'Purchased communication sender limit reached for this institute');
+    }
+    if (msg.includes('ENTITLEMENT_DISABLED')) {
+      return new AppError(403, 'ENTITLEMENT_DISABLED', 'Your active subscription does not include communication.senders.limit');
+    }
+    if (msg.includes('SUBSCRIPTION_REQUIRED')) {
+      return new AppError(403, 'SUBSCRIPTION_REQUIRED', 'An active subscription is required to perform this business operation');
+    }
+    return new AppError(403, 'PERMISSION_DENIED', 'Sender identity or provider ownership access denied');
+  }
   if (error.code === '23503') return new AppError(400, 'INVALID_REFERENCE', 'Referenced provider, institute, or sender does not exist');
   if (error.code === '23514') {
     const msg = error.message ?? '';
