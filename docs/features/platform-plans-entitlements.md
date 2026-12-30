@@ -22,6 +22,17 @@
 - Out of scope:
   - Subscription purchases, `platform_subscriptions`, `platform_subscription_overrides`, SaaS billing/invoices/payments/refunds, payment gateways, and customer subscription activation.
 
+## SUB-BE-02 — Approved annual commercial catalog
+
+- **Status:** Implemented and locally verified on `feat/sub-be-02-commercial-plan-catalog`
+- **Migration:** `supabase/migrations/20261230100000_sub_be_02_yearly_commercial_plan_catalog.sql` (catalog data only; no schema changes)
+- Provisioned `starter`, `growth`, and `professional` as active plans with published annual v1 terms at INR 14,999.00, 29,999.00, and 59,999.00. Their plan sort orders are 10, 20, and 30. The catalog migration is idempotent, preserves prior published version terms, fails on archived plan identity or a conflicting future annual version, and attributes new versions to the existing platform super-admin account.
+- Each paid plan has 22 configured existing entitlements: `institutes.limit`; `branches.limit`; `students.limit`; `employees.limit`; `academic.enabled`; `fees.enabled`; `student_portal.enabled`; `website.enabled`; `website.custom_domain`; all channel enabled, managed-provider and institute-provider gates; monthly email/SMS/WhatsApp allowance keys; and `communication.prepaid_credits.enabled`. Email allowances are 500/1,000/2,000; SMS and WhatsApp included allowances are zero.
+- The migration did not change the independent `trial` plan, its 14-day published version, nine entitlements, existing claims or customer subscription references. The existing regression suite creates separate local trial fixtures for new test owners. SUB-BE-03 owns the approved 30-day trial work.
+- Public `/v1/plans` and `/v1/plans/:planCode` now allow only `trial`, `starter`, `growth`, and `professional`, and include only published, effective annual versions. Other active or historical plan identities remain platform-admin accessible but are withheld publicly. Public requests filtered to monthly return an empty list; internal platform administration retains monthly version support. Commercial paid plans are ordered Starter, Growth, Professional. The additive `price_includes_gst: false` response field documents that GST is excluded from the stored price.
+- No new quota keys or enforcement were added. Staff accounts, professors, roles, sessions, courses, subjects, batches, classrooms, enquiries, enrollments, assignments, examinations, template/sender counts and storage remain pending definitions/enforcement from SUB-BE-01. Provider entitlement presence does not certify live provider readiness. Catalog publication makes offerings discoverable; checkout, payment processing, SaaS invoices and complete quota enforcement remain unavailable.
+- **Verification:** Local migration applied without reset and replayed once directly to check idempotence. Published catalog and trial preservation verified with read-only SQL. `platform-plans` unit/integration and `platform-subscriptions` unit/integration suites: 13/13 tests pass. `typecheck`, lint and build pass. No remote migration or subscription/customer data update was performed.
+
 ## Contracts (only applicable entries)
 - API:
   - Admin (`/v1/platform/plans` & `/v1/platform/features`): gated by `requirePlatformAuth` + `requirePlatformPermission('plans.manage')` using RLS-enforced `userDb(accessToken)`.

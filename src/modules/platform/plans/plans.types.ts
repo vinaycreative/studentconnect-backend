@@ -78,6 +78,7 @@ export interface PublicPlanVersion {
   billing_interval: BillingInterval;
   price: string;
   currency: string;
+  price_includes_gst: boolean;
   trial_days: number;
   effective_from: string;
   entitlements: PublicPlanEntitlement[];

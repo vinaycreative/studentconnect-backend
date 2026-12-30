@@ -164,11 +164,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
 
     const accessToken = act.body.data.access_token as string;
     await retireTrialForFixture(authId);
-    await request(app)
-      .post(`/v1/institutes/${instituteId}/setup`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({ legal_name: `${instituteName} Pvt Ltd` })
-      .expect(200);
+    // Activation completes onboarding setup atomically; do not replay the one-time setup route.
 
     return { authId, instituteId, accessToken };
   };

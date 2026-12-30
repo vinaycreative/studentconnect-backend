@@ -58,9 +58,11 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-01 is complete as a documentation-only alignment. Product-approved pricing, resource capacities, feature access, communication allowances, trial and paid lifecycle, expired access, reusable architecture, implementation gaps and unresolved counting/financial policies are recorded in [`features/sub-be-01-approved-subscription-specification.md`](features/sub-be-01-approved-subscription-specification.md) and DEC-2026-074. No runtime code, migration or database/customer data changed. Existing 14-day trial configuration and broad expired-subscription blocking remain unaligned implementation behavior. Next: SUB-BE-02 — Commercial Plan Catalog & Yearly Pricing. Keep implementation scoped to approved catalog configuration; do not start quota, billing or access enforcement work in that task.
+SUB-BE-02 is implemented on `feat/sub-be-02-commercial-plan-catalog`. Migration `20261230100000` provisioned active Starter, Growth and Professional annual versions at INR 14,999, 29,999 and 59,999 with approved existing resource and communication entitlements. Public plan APIs exclude monthly versions, preserve the existing trial contract, sort the commercial plans deterministically, and identify GST-exclusive prices. The migration did not change the existing trial plan/version or customer subscription references; subscription regression tests create separate local trial fixtures. No checkout, payment, invoice, new quota key or enforcement was added. Details and pending entitlement work are in `features/platform-plans-entitlements.md` and `docs/api/plans.md`.
 
-Local paid-tier testing now has a reusable `npm run local:activate-test-subscription -- <institute-uuid>` helper. The requested institute has an active monthly local test plan with 27 enabled features, including all 13 active communication features; the payment reference is synthetic and no provider or payment service was called. See `LOCAL_DEVELOPMENT.md`.
+Next: SUB-BE-03 — Independent 30-Day Trial Lifecycle.
+
+Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
