@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { adminDb } from '../../../config/db.js';
 import { requireStudentAuth } from '../../../middleware/student-auth.middleware.js';
-import { requireStudentAcademicContext } from '../../../middleware/student-institute-context.middleware.js';
+import { requireStudentAcademicContext, requireStudentActiveSubscription } from '../../../middleware/student-institute-context.middleware.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 
 const uuid = z.uuid();
@@ -289,7 +289,7 @@ export const createStudentPracticeRouter = () => {
     return [...new Set((roster ?? []).map((row) => row.enrollment_id))];
   };
 
-  router.post('/institutes/:instituteId/practice-tests/:examId/attempts', requireStudentAcademicContext, async (req, res) => {
+  router.post('/institutes/:instituteId/practice-tests/:examId/attempts', requireStudentAcademicContext, requireStudentActiveSubscription, async (req, res) => {
     const instituteId = uuid.parse(req.params.instituteId); const examId = uuid.parse(req.params.examId);
     const input = practiceStartSchema.parse(req.body ?? {}); const studentId = req.studentInstituteContext!.studentId;
     const eligible = await eligibleEnrollments(instituteId, examId, studentId);
@@ -315,7 +315,7 @@ export const createStudentPracticeRouter = () => {
     res.status(200).json({ data: await loadPracticeAttempt(instituteId, examId, attemptId, studentId) });
   });
 
-  router.put('/institutes/:instituteId/practice-tests/:examId/attempts/:attemptId/answers/:questionId', requireStudentAcademicContext, async (req, res) => {
+  router.put('/institutes/:instituteId/practice-tests/:examId/attempts/:attemptId/answers/:questionId', requireStudentAcademicContext, requireStudentActiveSubscription, async (req, res) => {
     const instituteId = uuid.parse(req.params.instituteId); const examId = uuid.parse(req.params.examId);
     const attemptId = uuid.parse(req.params.attemptId); const questionId = uuid.parse(req.params.questionId);
     const input = practiceAnswerSchema.parse(req.body ?? {}); const studentId = req.studentInstituteContext!.studentId;
@@ -336,7 +336,7 @@ export const createStudentPracticeRouter = () => {
     res.status(200).json({ data: saved });
   });
 
-  router.post('/institutes/:instituteId/practice-tests/:examId/attempts/:attemptId/submit', requireStudentAcademicContext, async (req, res) => {
+  router.post('/institutes/:instituteId/practice-tests/:examId/attempts/:attemptId/submit', requireStudentAcademicContext, requireStudentActiveSubscription, async (req, res) => {
     const instituteId = uuid.parse(req.params.instituteId); const examId = uuid.parse(req.params.examId);
     const attemptId = uuid.parse(req.params.attemptId); const studentId = req.studentInstituteContext!.studentId;
     const db = adminDb();

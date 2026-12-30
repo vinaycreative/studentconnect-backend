@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import { z } from 'zod';
 import { adminDb, userDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
-import { requireStudentAcademicContext } from '../../../middleware/student-institute-context.middleware.js';
+import { requireStudentAcademicContext, requireStudentActiveSubscription } from '../../../middleware/student-institute-context.middleware.js';
 import { mapAcademicPgError } from '../../academic/academic.helper.js';
 import { getAvailableAcademicFileSummary, uploadAcademicFile } from '../../academic/files/academic-files.service.js';
 import { studentLocalDateAt } from './student-academic.helpers.js';
@@ -197,7 +197,7 @@ export const createStudentAssignmentsRouter = (): Router => {
     res.json({ data: { submission: { ...data, is_late: Boolean(due.data?.due_at && data.submitted_at > due.data.due_at) } } });
   });
 
-  router.post('/institutes/:instituteId/academic-assignments/:assignmentId/submissions', requireStudentAcademicContext, async (req, res) => {
+  router.post('/institutes/:instituteId/academic-assignments/:assignmentId/submissions', requireStudentAcademicContext, requireStudentActiveSubscription, async (req, res) => {
     const instituteId = uuid.parse(req.params.instituteId); const assignmentId = uuid.parse(req.params.assignmentId);
     const input = submissionBodySchema.parse(req.body ?? {}); const db = userDb(req.studentAuth!.accessToken);
     const { data, error } = await db.rpc('manage_academic_assignment_submission', {
@@ -208,7 +208,7 @@ export const createStudentAssignmentsRouter = (): Router => {
     res.status(201).json({ data });
   });
 
-  router.put('/institutes/:instituteId/academic-assignments/:assignmentId/submission-files', requireStudentAcademicContext,
+  router.put('/institutes/:instituteId/academic-assignments/:assignmentId/submission-files', requireStudentAcademicContext, requireStudentActiveSubscription,
     express.raw({ type: 'application/octet-stream', limit: 20 * 1024 * 1024 }), async (req, res) => {
       const instituteId = uuid.parse(req.params.instituteId); const assignmentId = uuid.parse(req.params.assignmentId);
       const enrollmentId = uuid.parse(req.query.enrollment_id); const db = adminDb();

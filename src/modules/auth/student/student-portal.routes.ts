@@ -57,14 +57,28 @@ export const createStudentPortalRouter = (): Router => {
     const memberships = await Promise.all((profiles ?? []).map(async (profile) => {
       const institute = byId.get(profile.institute_id);
       let portalEligible = false;
+      let accessMode: 'full' | 'read_only' | 'denied' = 'denied';
+      let restrictionReason: 'INSTITUTE_SUBSCRIPTION_EXPIRED' | null = null;
       if (profile.status === 'active' && institute?.status === 'active') {
         try {
           const snapshot = await subscriptionsService.resolveEffectiveForInstitute(profile.institute_id);
-          portalEligible = Boolean(snapshot?.business_operations_enabled && snapshot.entitlements.some((item) => item.feature_key === 'student_portal.enabled' && item.is_enabled));
-        } catch { portalEligible = false; }
+          const resolvedMode = snapshot?.access_mode ?? (snapshot?.business_operations_enabled ? 'full' : 'denied');
+          if (resolvedMode === 'full') {
+            const portalEnabled = Boolean(snapshot?.entitlements.some((item) => item.feature_key === 'student_portal.enabled' && item.is_enabled));
+            portalEligible = portalEnabled;
+            accessMode = portalEnabled ? 'full' : 'denied';
+          } else if (resolvedMode === 'read_only') {
+            portalEligible = true;
+            accessMode = 'read_only';
+            restrictionReason = 'INSTITUTE_SUBSCRIPTION_EXPIRED';
+          }
+        } catch {
+          portalEligible = false;
+          accessMode = 'denied';
+        }
       }
       const branding = brandingView(institute?.branding);
-      return { institute_id: profile.institute_id, institute_name: institute?.name ?? null, logo_url: branding.logo_url ?? null, student_id: profile.id, student_code: profile.student_code, membership_status: profile.status, portal_access_eligible: portalEligible };
+      return { institute_id: profile.institute_id, institute_name: institute?.name ?? null, logo_url: branding.logo_url ?? null, student_id: profile.id, student_code: profile.student_code, membership_status: profile.status, portal_access_eligible: portalEligible, access_mode: accessMode, restriction_reason: restrictionReason };
     }));
     res.json({ data: { institutes: memberships } });
   });
@@ -96,7 +110,9 @@ export const createStudentPortalRouter = (): Router => {
     });
     const branding = brandingView(institute.branding);
     const entitlements = snapshot.entitlements.filter((item) => portalFeatureKeys.has(item.feature_key)).map((item) => ({ feature_key: item.feature_key, is_enabled: item.is_enabled, limit_value: item.limit_value, unlimited: item.unlimited }));
-    res.json({ data: { institute: { id: institute.id, name: institute.name, timezone: institute.timezone, branding }, student: { id: student.id, student_code: student.student_code, first_name: student.first_name, last_name: student.last_name, photo_url: student.photo_url }, enrollments: studentEnrollments, entitlements } });
+    const accessMode = context.accessMode ?? snapshot.access_mode ?? (snapshot.business_operations_enabled ? 'full' : 'denied');
+    const restrictionReason = context.restrictionReason ?? (accessMode === 'read_only' ? 'INSTITUTE_SUBSCRIPTION_EXPIRED' : null);
+    res.json({ data: { institute: { id: institute.id, name: institute.name, timezone: institute.timezone, branding }, student: { id: student.id, student_code: student.student_code, first_name: student.first_name, last_name: student.last_name, photo_url: student.photo_url }, enrollments: studentEnrollments, entitlements, access_mode: accessMode, restriction_reason: restrictionReason } });
   });
 
   router.get('/institutes/:instituteId/profile', requireStudentInstituteContext, async (req, res) => {

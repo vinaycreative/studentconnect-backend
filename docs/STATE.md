@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-12 is implemented on `feat/sub-be-12-subscription-expiration-readonly` (no DB migration required). Added derived `access_mode` (`full` | `read_only` | `denied`) across `/v1/subscriptions/current`, `/v1/institutes/:instituteId/entitlements`, and `/v1/institutes/:instituteId/usage`, distinguished `403 SUBSCRIPTION_READ_ONLY` from `403 SUBSCRIPTION_REQUIRED` in `requireActiveSubscription`, added `requireReadOnlyOrActiveSubscription`, and unblocked `admission-drafts` GET and `website/preview` GET for expired subscriptions while keeping all mutations restricted. See `features/sub-be-12-subscription-expiration-readonly.md`.
+SUB-BE-13 is implemented on `feat/sub-be-13-student-portal-subscription-access` (no DB migration required). Reused the owner-level `access_mode` (`full` | `read_only` | `denied`) from SUB-BE-12 inside `resolveStudentInstituteContext`, added `requireStudentActiveSubscription` across all 8 Student Portal academic/practice mutation routes (`403 SUBSCRIPTION_READ_ONLY` with student-safe message), preserved all authorized Student Portal GET reads and self-service notification preferences, and exposed only `access_mode` and `restriction_reason` on `GET /institutes` and `GET /institutes/:instituteId/context`. See `features/sub-be-13-student-portal-subscription-access.md`.
 
-Next: SUB-BE-13 — Student Portal Subscription Access Control.
+Next: SUB-BE-14 — Public Website Suspension & Access Control.
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending

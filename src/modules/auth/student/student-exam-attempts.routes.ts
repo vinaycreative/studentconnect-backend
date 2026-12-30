@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { adminDb } from '../../../config/db.js';
 import { AppError } from '../../../middleware/error.middleware.js';
-import { requireStudentAcademicContext } from '../../../middleware/student-institute-context.middleware.js';
+import { requireStudentAcademicContext, requireStudentActiveSubscription } from '../../../middleware/student-institute-context.middleware.js';
 import { areAnswersVisible, isResultVisible, type AnswerVisibility, type ResultVisibility } from '../../academic/exam-attempts/visibility.js';
 
 const uuid = z.uuid();
@@ -130,7 +130,7 @@ export const createStudentCompetitiveAttemptRouter = (): Router => {
     if (!data) throw new AppError(404, 'STUDENT_ATTEMPT_NOT_FOUND', 'Competitive examination attempt not found');
   };
 
-  router.post('/institutes/:instituteId/exams/:examId/attempts', requireStudentAcademicContext, async (req, res) => {
+  router.post('/institutes/:instituteId/exams/:examId/attempts', requireStudentAcademicContext, requireStudentActiveSubscription, async (req, res) => {
     const instituteId = uuid.parse(req.params.instituteId); const examId = uuid.parse(req.params.examId);
     const input = startSchema.parse(req.body ?? {}); const studentId = req.studentInstituteContext!.studentId;
     const eligible = await loadEligibleEnrollments(instituteId, examId, studentId);
@@ -172,7 +172,7 @@ export const createStudentCompetitiveAttemptRouter = (): Router => {
     res.status(200).json({ data: payload });
   });
 
-  router.put('/institutes/:instituteId/exams/:examId/attempts/:attemptId/answers/:questionId', requireStudentAcademicContext, async (req, res) => {
+  router.put('/institutes/:instituteId/exams/:examId/attempts/:attemptId/answers/:questionId', requireStudentAcademicContext, requireStudentActiveSubscription, async (req, res) => {
     const instituteId = uuid.parse(req.params.instituteId); const examId = uuid.parse(req.params.examId);
     const attemptId = uuid.parse(req.params.attemptId); const questionId = uuid.parse(req.params.questionId);
     const input = answerSchema.parse(req.body ?? {}); const studentId = req.studentInstituteContext!.studentId;
@@ -189,7 +189,7 @@ export const createStudentCompetitiveAttemptRouter = (): Router => {
     res.status(200).json({ data: saved });
   });
 
-  router.post('/institutes/:instituteId/exams/:examId/attempts/:attemptId/submit', requireStudentAcademicContext, async (req, res) => {
+  router.post('/institutes/:instituteId/exams/:examId/attempts/:attemptId/submit', requireStudentAcademicContext, requireStudentActiveSubscription, async (req, res) => {
     const instituteId = uuid.parse(req.params.instituteId); const examId = uuid.parse(req.params.examId); const attemptId = uuid.parse(req.params.attemptId);
     const studentId = req.studentInstituteContext!.studentId;
     await assertOwnedAttempt(instituteId, examId, attemptId, studentId);
