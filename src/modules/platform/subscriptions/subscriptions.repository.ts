@@ -59,7 +59,7 @@ export const deriveEffectiveStatus = (
 
 const toSubscription = (
   row: SubRow,
-  planMeta?: { id: string; code: string; name: string; version_number: number },
+  planMeta?: { id: string; code: string; name: string; version_number: number; trial_days: number },
 ): PlatformSubscription => ({
   id: row.id,
   owner_auth_id: row.owner_auth_id,
@@ -85,7 +85,14 @@ const toSubscription = (
   created_by: row.created_by,
   created_at: row.created_at,
   updated_at: row.updated_at,
-  ...(planMeta ? { plan: planMeta } : {}),
+  ...(planMeta ? {
+    plan: {
+      id: planMeta.id,
+      code: planMeta.code,
+      name: planMeta.code === 'trial' && planMeta.trial_days === 14 ? '14-Day Trial' : planMeta.name,
+      version_number: planMeta.version_number,
+    },
+  } : {}),
 });
 
 const mapPgError = (error: { code?: string; message?: string }): never => {
@@ -225,14 +232,14 @@ const mapPgError = (error: { code?: string; message?: string }): never => {
 
 const fetchPlanMetaByVersionIds = async (
   versionIds: string[],
-): Promise<Map<string, { id: string; code: string; name: string; version_number: number }>> => {
-  const map = new Map<string, { id: string; code: string; name: string; version_number: number }>();
+): Promise<Map<string, { id: string; code: string; name: string; version_number: number; trial_days: number }>> => {
+  const map = new Map<string, { id: string; code: string; name: string; version_number: number; trial_days: number }>();
   const uniqueIds = [...new Set(versionIds)];
   if (uniqueIds.length === 0) return map;
 
   const { data: versions, error: verErr } = await adminDb()
     .from('platform_plan_versions')
-    .select('id, version_number, platform_plans (id, code, name)')
+    .select('id, version_number, trial_days, platform_plans (id, code, name)')
     .in('id', uniqueIds);
 
   if (verErr) throw verErr;
@@ -240,6 +247,7 @@ const fetchPlanMetaByVersionIds = async (
   for (const row of (versions ?? []) as unknown as Array<{
     id: string;
     version_number: number;
+    trial_days: number;
     platform_plans: { id: string; code: string; name: string } | null;
   }>) {
     if (!row.platform_plans) continue;
@@ -248,6 +256,7 @@ const fetchPlanMetaByVersionIds = async (
       code: row.platform_plans.code,
       name: row.platform_plans.name,
       version_number: row.version_number,
+      trial_days: row.trial_days,
     });
   }
 

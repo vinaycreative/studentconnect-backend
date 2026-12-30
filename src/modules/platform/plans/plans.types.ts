@@ -75,7 +75,8 @@ export interface PublicPlanEntitlement {
 export interface PublicPlanVersion {
   id: string;
   version_number: number;
-  billing_interval: BillingInterval;
+  plan_type: 'trial' | 'paid';
+  billing_interval: BillingInterval | 'trial';
   price: string;
   currency: string;
   price_includes_gst: boolean;

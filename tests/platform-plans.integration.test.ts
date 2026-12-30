@@ -115,8 +115,10 @@ describeLive('platform plans, features & entitlements (live Supabase integration
         price: string;
         currency: string;
         price_includes_gst: boolean;
+        plan_type: string;
         billing_interval: string;
         trial_days: number;
+        entitlements: Array<{ feature_key: string; is_enabled: boolean; limit_value: number | null }>;
       }>;
     }>;
     const commercial = plans.filter((plan) => ['starter', 'growth', 'professional'].includes(plan.code));
@@ -141,13 +143,30 @@ describeLive('platform plans, features & entitlements (live Supabase integration
 
     const trial = plans.find((plan) => plan.code === 'trial');
     expect(trial).toBeDefined();
+    expect(trial!.name).toBe('30-Day Free Trial');
     expect(trial!.versions[0]).toEqual(expect.objectContaining({
-      billing_interval: 'annual',
+      plan_type: 'trial',
+      billing_interval: 'trial',
       price: '0.00',
-      trial_days: 14,
+      trial_days: 30,
     }));
+    const trialEntitlements = new Map(trial!.versions[0]!.entitlements.map((item) => [item.feature_key, item]));
+    expect(trialEntitlements.get('institutes.limit')).toMatchObject({ is_enabled: true, limit_value: 1 });
+    expect(trialEntitlements.get('branches.limit')).toMatchObject({ is_enabled: true, limit_value: 1 });
+    expect(trialEntitlements.get('students.limit')).toMatchObject({ is_enabled: true, limit_value: 100 });
+    expect(trialEntitlements.get('employees.limit')).toMatchObject({ is_enabled: true, limit_value: 3 });
+    for (const key of ['academic.enabled', 'fees.enabled', 'student_portal.enabled', 'website.enabled', 'website.custom_domain']) {
+      expect(trialEntitlements.get(key)).toMatchObject({ is_enabled: true, limit_value: null });
+    }
+    expect(trialEntitlements.has('communication.email.monthly_allowance')).toBe(false);
+    expect(trialEntitlements.get('communication.sms.monthly_allowance')).toMatchObject({ is_enabled: true, limit_value: 0 });
+    expect(trialEntitlements.get('communication.whatsapp.monthly_allowance')).toMatchObject({ is_enabled: true, limit_value: 0 });
+    const trialLookup = await request(app).get('/v1/plans/trial').expect(200);
+    expect(trialLookup.body.data.plan.versions[0]).toEqual(expect.objectContaining({ plan_type: 'trial', billing_interval: 'trial', trial_days: 30 }));
     const monthlyResponse = await request(app).get('/v1/plans?billing_interval=monthly').expect(200);
     expect(monthlyResponse.body.data.plans).toEqual([]);
+    const annualResponse = await request(app).get('/v1/plans?billing_interval=annual').expect(200);
+    expect((annualResponse.body.data.plans as Array<{ code: string }>).some((plan) => plan.code === 'trial')).toBe(false);
   }, 30_000);
 
   it('verifies seeded features/permission, RBAC enforcement, version immutability, public catalog isolation, and RLS', async () => {
@@ -492,8 +511,10 @@ describeLive('platform plans, features & entitlements (live Supabase integration
     const codes = new Set((response.body.data.plans as Array<{ code: string }>).map((plan) => plan.code));
     expect(rows.every((row) => !codes.has(row.code))).toBe(true);
     expect([...codes].every((code) => ['trial', 'starter', 'growth', 'professional'].includes(code))).toBe(true);
-    expect((response.body.data.plans as Array<{ versions: Array<{ billing_interval: string }> }>).every((plan) =>
-      plan.versions.every((version) => version.billing_interval === 'annual'),
+    const publicPlans = response.body.data.plans as Array<{ code: string; versions: Array<{ plan_type: string; billing_interval: string }> }>;
+    expect(publicPlans.filter((plan) => plan.code !== 'trial').every((plan) =>
+      plan.versions.every((version) => version.plan_type === 'paid' && version.billing_interval === 'annual'),
     )).toBe(true);
+    expect(publicPlans.find((plan) => plan.code === 'trial')?.versions[0]).toMatchObject({ plan_type: 'trial', billing_interval: 'trial' });
   }, 30_000);
 });
