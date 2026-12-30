@@ -16,6 +16,7 @@ export async function resolveCommunicationUsagePeriod(instituteId: string, chann
   const limit = channelEntitlement?.included_monthly_allowance.configured
     ? channelEntitlement.included_monthly_allowance.limit
     : 0;
+  const isTrialPeriod = channelEntitlement?.included_monthly_allowance.period === 'trial_period';
   const { data, error } = await db.rpc('service_resolve_communication_usage_period', {
     p_institute_id: instituteId,
     p_channel: channel,
@@ -24,6 +25,9 @@ export async function resolveCommunicationUsagePeriod(instituteId: string, chann
     p_subscription_id: entitlements.subscription_id,
     p_plan_version_id: entitlements.plan_version_id,
     p_is_test: isTest,
+    p_period_type: isTrialPeriod ? 'trial_period' : 'calendar_month',
+    p_period_start: isTrialPeriod ? entitlements.subscription_starts_at : null,
+    p_period_end: isTrialPeriod ? entitlements.subscription_ends_at : null,
   });
   if (error) {
     if (error.message?.includes('CHANGED_DURING_PERIOD')) {
@@ -143,21 +147,29 @@ export async function getReadOnlyAccountingEstimate(instituteId: string, entitle
   const currentBounds = bounds?.[0];
   if (!currentBounds?.period_start || !currentBounds?.period_end) throw new AppError(500, 'COMMUNICATION_USAGE_PERIOD_FAILED', 'Communication month boundaries could not be resolved');
   const { data: periods, error: periodsError } = await db.from('communication_usage_periods')
-    .select('channel,included_allowance_limit,reserved_units,consumed_units,period_start,period_end,timezone_snapshot,subscription_id,plan_version_id')
+    .select('channel,period_type,included_allowance_limit,reserved_units,consumed_units,period_start,period_end,timezone_snapshot,subscription_id,plan_version_id')
     .eq('institute_id', instituteId).eq('is_test', false)
-    .lt('period_start', currentBounds.period_end).gt('period_end', currentBounds.period_start);
+    .or(`and(period_type.eq.calendar_month,period_start.lt.${currentBounds.period_end},period_end.gt.${currentBounds.period_start})${entitlements.subscription_id ? `,and(period_type.eq.trial_period,subscription_id.eq.${entitlements.subscription_id})` : ''}`);
   failDb(periodsError);
   const { data: balance, error: balanceError } = await db.rpc('service_get_communication_accounting_reconciliation', { p_institute_id: instituteId, p_is_test: false });
   failDb(balanceError);
-  const result: Record<string, { remaining: number | null; limit: number | null; configured: boolean; reserved: number; consumed: number; period_start: string | null; period_end: string | null }> = {};
+  const result: Record<string, { remaining: number | null; limit: number | null; configured: boolean; reserved: number; consumed: number; period_type: 'calendar_month' | 'trial_period'; period_start: string | null; period_end: string | null }> = {};
   for (const entry of entitlements.channels) {
-    const period = (periods ?? []).find((row: Record<string, unknown>) => row.channel === entry.channel);
+    const isTrial = entry.included_monthly_allowance.period === 'trial_period';
+    const expectedType = isTrial ? 'trial_period' : 'calendar_month';
+    const period = (periods ?? []).find((row: Record<string, unknown>) => row.channel === entry.channel && (row.period_type ?? 'calendar_month') === expectedType);
     const configured = entry.included_monthly_allowance.configured;
     const limit = configured ? entry.included_monthly_allowance.limit : 0;
-    if (period && (period.period_start !== currentBounds.period_start || period.period_end !== currentBounds.period_end
-      || period.timezone_snapshot !== institute.timezone || period.included_allowance_limit !== limit
-      || period.subscription_id !== entitlements.subscription_id || period.plan_version_id !== entitlements.plan_version_id)) {
-      throw new AppError(409, 'COMMUNICATION_ALLOWANCE_POLICY_CHANGE_UNRESOLVED', 'The subscription or institute timezone changed during this accounting period');
+    if (period) {
+      if (isTrial) {
+        if (period.included_allowance_limit !== limit || period.plan_version_id !== entitlements.plan_version_id) {
+          throw new AppError(409, 'COMMUNICATION_ALLOWANCE_POLICY_CHANGE_UNRESOLVED', 'The trial allowance changed during this period');
+        }
+      } else if (period.period_start !== currentBounds.period_start || period.period_end !== currentBounds.period_end
+        || period.timezone_snapshot !== institute.timezone || period.included_allowance_limit !== limit
+        || period.subscription_id !== entitlements.subscription_id || period.plan_version_id !== entitlements.plan_version_id) {
+        throw new AppError(409, 'COMMUNICATION_ALLOWANCE_POLICY_CHANGE_UNRESOLVED', 'The subscription or institute timezone changed during this accounting period');
+      }
     }
     const reserved = Number(period?.reserved_units ?? 0);
     const consumed = Number(period?.consumed_units ?? 0);
@@ -167,8 +179,9 @@ export async function getReadOnlyAccountingEstimate(instituteId: string, entitle
       reserved,
       consumed,
       remaining: limit === null ? null : Math.max(0, limit - reserved - consumed),
-      period_start: period?.period_start ?? currentBounds.period_start,
-      period_end: period?.period_end ?? currentBounds.period_end,
+      period_type: expectedType,
+      period_start: period?.period_start ?? (isTrial ? entitlements.subscription_starts_at : currentBounds.period_start),
+      period_end: period?.period_end ?? (isTrial ? entitlements.subscription_ends_at : currentBounds.period_end),
     };
   }
   return { channels: result, available_credit_micro_paise: String((balance as Record<string, unknown> | null)?.available_balance_micro_paise ?? '0') };
