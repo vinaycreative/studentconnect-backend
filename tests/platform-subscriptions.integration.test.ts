@@ -763,7 +763,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
       .post(`/v1/institutes/${ownerC.instituteId}/ops/academics`)
       .set('Authorization', `Bearer ${ownerC.accessToken}`);
     expect(cancelledOps.status).toBe(403);
-    expect(cancelledOps.body.error.code).toBe('SUBSCRIPTION_REQUIRED');
+    expect(cancelledOps.body.error.code).toBe('SUBSCRIPTION_READ_ONLY');
 
     // Trial -> paid renewal remains adjacent and scheduled, without activating early.
     const ownerD = await registerAndSetupOwner(

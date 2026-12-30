@@ -8,6 +8,7 @@ import {
 import {
   requireActiveSubscription,
   requireFeatureEntitlement,
+  requireReadOnlyOrActiveSubscription,
 } from '../../../middleware/subscription.middleware.js';
 import { createAdmissionDraftsController } from './drafts.controller.js';
 import {
@@ -29,14 +30,15 @@ export const createAdmissionDraftsRouter = (options: AdmissionDraftsRouterOption
   const auth = options.authMiddleware ?? requireInstituteAuth;
   const ctx = options.contextMiddleware ?? requireInstituteContext;
   const sub = options.subscriptionMiddleware ?? requireActiveSubscription;
+  const readSub = options.subscriptionMiddleware ?? requireReadOnlyOrActiveSubscription;
   const academic = options.academicFeatureMiddleware ?? requireFeatureEntitlement('academic.enabled');
   const fees = options.feesFeatureMiddleware ?? requireFeatureEntitlement('fees.enabled');
   const read = requireAnyInstitutePermission('student.enrollments.read', 'student.enrollments.manage');
   const manage = requireInstitutePermission('student.enrollments.manage');
   const controller = createAdmissionDraftsController(options.service ?? admissionDraftsService);
 
-  router.get('/', auth, ctx, sub, read, controller.list);
-  router.get('/:draftId', auth, ctx, sub, read, controller.get);
+  router.get('/', auth, ctx, readSub, read, controller.list);
+  router.get('/:draftId', auth, ctx, readSub, read, controller.get);
   router.post('/', auth, ctx, sub, academic, fees, manage, controller.create);
   router.patch('/:draftId', auth, ctx, sub, academic, fees, manage, controller.update);
   router.post('/:draftId/discard', auth, ctx, sub, manage, controller.discard);

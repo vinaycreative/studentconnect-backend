@@ -17,8 +17,24 @@ import type {
   PlatformSubscriptionDetail,
   PlatformSubscriptionOverride,
   ResourceUsageMetric,
+  SubscriptionAccessMode,
   SubscriptionStatus,
 } from './subscriptions.types.js';
+
+export const deriveSubscriptionAccessMode = (params: {
+  businessOperationsEnabled: boolean;
+  instituteStatus: string;
+  subscriptionStatus: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
+}): SubscriptionAccessMode => {
+  if (params.businessOperationsEnabled) return 'full';
+  if (
+    params.instituteStatus === 'active' &&
+    (params.subscriptionStatus === 'expired' || params.subscriptionStatus === 'cancelled')
+  ) {
+    return 'read_only';
+  }
+  return 'denied';
+};
 
 type SubRow = Database['public']['Tables']['platform_subscriptions']['Row'];
 type OverrideRow = Database['public']['Tables']['platform_subscription_overrides']['Row'];
@@ -713,6 +729,11 @@ const resolveOverviewWithClient = async (
   return {
     owner_auth_id: ownerAuthId,
     subscription_status: subscriptionStatus,
+    access_mode: deriveSubscriptionAccessMode({
+      businessOperationsEnabled: Boolean(current),
+      instituteStatus: 'active',
+      subscriptionStatus,
+    }),
     current_subscription: current,
     upcoming_subscriptions: upcoming,
     latest_subscription: latest,
@@ -822,6 +843,11 @@ const formatInstituteSnapshot = (
     institute_id: raw.institute_id,
     institute_status: raw.institute_status,
     subscription_status: raw.subscription_status,
+    access_mode: deriveSubscriptionAccessMode({
+      businessOperationsEnabled: raw.business_operations_enabled,
+      instituteStatus: raw.institute_status,
+      subscriptionStatus: raw.subscription_status,
+    }),
     is_effective: raw.is_effective,
     business_operations_enabled: raw.business_operations_enabled,
     subscription: raw.subscription,

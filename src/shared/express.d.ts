@@ -73,6 +73,7 @@ export interface SubscriptionMiddlewareContext {
   instituteId: string;
   subscriptionStatus: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
   subscriptionId: string | null;
+  accessMode?: 'full' | 'read_only' | 'denied';
 }
 
 declare global {

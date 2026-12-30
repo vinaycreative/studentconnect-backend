@@ -80,6 +80,7 @@ export const createSubscriptionMiddleware = (
         instituteId,
         subscriptionStatus: 'active',
         subscriptionId: null,
+        accessMode: 'full',
       };
       next();
       return;
@@ -87,12 +88,17 @@ export const createSubscriptionMiddleware = (
 
     const snapshot = await subscriptionsService.resolveEffectiveForInstitute(instituteId);
     if (!snapshot || !snapshot.business_operations_enabled) {
+      if (snapshot?.access_mode === 'read_only') {
+        throw new AppError(
+          403,
+          'SUBSCRIPTION_READ_ONLY',
+          'Your owner subscription has expired; the workspace is in read-only mode until renewed',
+        );
+      }
       throw new AppError(
         403,
         'SUBSCRIPTION_REQUIRED',
-        snapshot?.subscription_status === 'expired'
-          ? 'Your owner subscription has expired; renew to resume paid business operations'
-          : 'An active subscription is required to perform this business operation',
+        'An active subscription is required to perform this business operation',
       );
     }
 
@@ -100,6 +106,34 @@ export const createSubscriptionMiddleware = (
       instituteId,
       subscriptionStatus: snapshot.subscription_status,
       subscriptionId: snapshot.subscription?.id ?? null,
+      accessMode: snapshot.access_mode,
+    };
+
+    next();
+  };
+};
+
+/**
+ * Allows authorized read-only access for expired/ended subscriptions while still
+ * rejecting unsubscribed or deactivated institutes.
+ */
+export const createReadAccessSubscriptionMiddleware = () => {
+  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    const instituteId = resolveInstituteIdForSubscription(req);
+    const snapshot = await subscriptionsService.resolveEffectiveForInstitute(instituteId);
+    if (!snapshot || snapshot.access_mode === 'denied') {
+      throw new AppError(
+        403,
+        'SUBSCRIPTION_REQUIRED',
+        'An active or expired subscription is required to access this workspace',
+      );
+    }
+
+    req.subscriptionContext = {
+      instituteId,
+      subscriptionStatus: snapshot.subscription_status,
+      subscriptionId: snapshot.subscription?.id ?? null,
+      accessMode: snapshot.access_mode,
     };
 
     next();
@@ -140,5 +174,6 @@ export const createFeatureEntitlementMiddleware = (
 };
 
 export const requireActiveSubscription = createSubscriptionMiddleware();
+export const requireReadOnlyOrActiveSubscription = createReadAccessSubscriptionMiddleware();
 export const requireFeatureEntitlement = (featureKey: string) =>
   createFeatureEntitlementMiddleware(featureKey);
