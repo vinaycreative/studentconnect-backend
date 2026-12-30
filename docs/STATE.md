@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-15 is implemented on `feat/sub-be-15-subscription-entitlement-usage-apis` (no DB migration required). Added unambiguous `subscription_type` (`trial` | `paid`), `is_trial`, and `remaining_days` fields on `PlatformSubscription`, and added consistent `access_mode` (`full` | `read_only` | `denied`) on `GET /v1/subscriptions/entitlements` and `GET /v1/subscriptions/usage`. See `features/sub-be-15-subscription-entitlement-usage-apis.md`.
+SUB-BE-16 (Phase 02 Backend Subscription Integration Verification) completed on `feat/sub-be-16-phase-02-verification` (documentation/verification only; no DB migration or runtime edits). All checks pass: `typecheck`, `build`, 68/68 unit files (354/354 tests), 8/8 `sub-be-*` live integration files (14/14 tests), and `platform-plans` / `platform-subscriptions` live integration suites (2/2 files, 5/5 tests). Phase 02 is **READY WITH DOCUMENTED NON-BLOCKING LIMITATIONS** for Phase 03 (SaaS Billing & Payments). See `features/sub-be-16-phase-02-verification.md`.
 
-Next: SUB-BE-16 — Backend Subscription Integration Verification.
+Next: Phase 03 — Backend Billing & Payment Management (pending product owner sign-off on deferred counting policies and gateway selection).
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending
