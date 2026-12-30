@@ -58,21 +58,45 @@ Do not change these values silently. The catalog is global, while institute-scop
 
 All plans enable the feature groups below. Map to existing stable gates where possible; do not create a distinct entitlement for every listed user-facing feature when one existing gate/dependency covers the same capability.
 
-| Approved feature groups | Existing mapping | Alignment required |
+| Approved feature group | Existing subscription access control | Existing authorization, dependency and implementation status |
 |---|---|---|
-| Institute management; branch management; employee management; professor management; roles and permissions | Quota keys exist for institutes, branches and employees. No broad group boolean gates. | Keep authorization permissions distinct from subscription entitlements; add gates only where needed to enforce plan feature access. |
-| Enquiry management; student management; admission management | `students.limit` covers active students only. No enquiry, enrollment or admission gate/limit. | Add required quota keys and enforcement; map admission to student/enrollment workflow. |
-| Fee management | `fees.enabled` | Enable in each approved plan; existing route gate remains reusable. |
-| Expense management | No corresponding plan gate identified. | Add/reuse gate after inventorying expense routes. |
-| Academic management; attendance; learning materials; assignments; examinations and results | `academic.enabled` | Reuse this gate where it already covers the module; define quota keys for the separately limited resources. |
-| Reports and analytics | No corresponding plan gate identified. | Add/reuse gate after route inventory. |
-| Student portal | `student_portal.enabled` | Enable in every plan. |
-| Institute website; custom website domain | `website.enabled`, `website.custom_domain` | Enable in every plan. |
-| In-app notifications; announcements | No separate entitlement needed for the approved complete application access; announcements use existing application workflows. | Ensure no plan configuration unintentionally disables these capabilities. |
-| Email, SMS, WhatsApp communication | `communication.email.enabled`, `.sms.enabled`, `.whatsapp.enabled` | Enabled in every plan, including SMS/WhatsApp with zero included allowance. Entitlement means access, not funding or production readiness. |
-| Communication templates; bulk communication; scheduled communication; automated reminders | No separate catalog keys identified; existing communication APIs/policies govern availability. | Keep common communication gate/dependencies; decide whether any further plan-specific gate is needed during implementation inventory. |
-| Managed and institute-owned email/SMS/WhatsApp providers | Existing `.managed_provider` and `.institute_provider` boolean keys for each channel | Enable both ownership-model entitlements in all plans, subject to provider setup, consent, policy and delivery readiness. |
-| Prepaid communication credits | `communication.prepaid_credits.enabled` | Enable in all plans; prepaid balance/accounting remains separate from SaaS subscription billing. |
+| Institute management | Active owner subscription; no group Boolean | Institute context and `institute.read` / `institute.update`; business mutations retain subscription checks. |
+| Branch management | `branches.limit` | `branches.read` / `branches.manage`, tenant context and branch authorization. |
+| Employee management | `employees.limit` | `employees.read` / `employees.manage`; active subscription for mutations. |
+| Professor management | No dedicated Boolean or professor quota key | `professors.read` / `professors.manage`; professor quota remains unconfigured. |
+| Roles and permissions | No dedicated Boolean | `roles.manage`, member/branch authorization, and scoped RBAC; custom-role count remains unconfigured. |
+| Enquiry management | No dedicated Boolean | `student.enquiries.read` / `student.enquiries.manage`, active subscription and branch scope; enquiry quota remains unconfigured. |
+| Student management | `students.limit` | Student profile/document permissions, tenant context and branch scope. |
+| Admission management | `academic.enabled` and `fees.enabled` on admission creation | `student.enrollments.manage`; academic/fee dependencies are explicit. Enrollment quota remains unconfigured. |
+| Fee management | `fees.enabled` | `student.fees.read` / `student.fees.manage`, tenant and resource authorization. |
+| Expense management | Existing `fees.enabled` shared finance gate | `finance.expenses.read` / `finance.expenses.manage`; no duplicate expense Boolean. |
+| Academic management | `academic.enabled` | Module-specific academic read/manage permissions and branch scope. |
+| Attendance management | `academic.enabled` | `academic.attendance.*` / `institute.attendance.*` permissions and branch scope. |
+| Learning materials | `academic.enabled` | `academic.materials.read` / `academic.materials.manage`, plus student enrollment scope where applicable. |
+| Assignments | `academic.enabled` | `academic.assignments.read` / `academic.assignments.manage`; assignment quota remains unconfigured. |
+| Examinations and results | `academic.enabled` | `academic.exams.*` permissions and relevant student/batch scope; examination quota remains unconfigured. |
+| Reports and analytics | No separate Boolean; shared academic reporting permissions | Existing reporting routes authorize with relevant attendance, assignment, exam, course or batch read permissions. They do not currently call `requireActiveSubscription` or `academic.enabled`; keep this lifecycle/read-only classification visible for SUB-BE-12 rather than adding a report-specific entitlement here. |
+| Student portal | `student_portal.enabled` | Student identity, active membership and institute context; academic and fee sections separately require `academic.enabled` and `fees.enabled`. |
+| Institute website | `website.enabled` | `website.*` content, configuration and publication permissions; publication validation remains in force. |
+| Custom website domain | `website.enabled` and `website.custom_domain` | Website management permission, domain ownership proof and provider/HTTPS readiness. |
+| In-app notifications | No separate subscription Boolean | Member-scoped notification APIs and preference/policy checks; no external allowance is consumed. |
+| Announcements | No separate subscription Boolean | `communication.announcements.read` / `.manage` / `.publish`, tenant audience resolution and existing in-app policy. |
+| Email communication | `communication.email.enabled` | Request permission, email policy, verified provider/sender, contact consent and accounting; allowance is separate. |
+| SMS communication | `communication.sms.enabled` | Request permission, SMS policy, provider/sender, consent and accounting; zero included units do not disable access. |
+| WhatsApp communication | `communication.whatsapp.enabled` | Request permission, WhatsApp policy, provider/template readiness, consent and accounting; zero included units do not disable access. |
+| Communication templates | No separate subscription Boolean | `communication.templates.read` / `.manage`; template approval and channel readiness remain separate. |
+| Bulk communication | Channel Boolean(s) for selected channels | `communication.requests.send`, audience permissions/scope, current policy, provider and accounting checks. |
+| Scheduled communication | Channel Boolean(s) for selected channels | Request send permissions and scheduler/worker readiness; due-time eligibility is revalidated. |
+| Automated reminders | Channel Boolean(s) for external sends; no reminder-specific Boolean | Existing event/reminder policies, worker/scheduler readiness and recipient eligibility. In-app reminders do not consume external allowances. |
+| Managed email provider | `communication.email.managed_provider` | Managed provider/sender verification, consent, policy and accounting; production dispatch remains independently controlled. |
+| Managed SMS provider | `communication.sms.managed_provider` | Provider/sender registration, consent, policy and accounting; DLT/provider readiness remains required. |
+| Managed WhatsApp provider | `communication.whatsapp.managed_provider` | Provider, approved template, consent, policy and accounting checks remain required. |
+| Institute-owned email provider | `communication.email.institute_provider` | Tenant-owned provider configuration, verified sender, consent and provider readiness. |
+| Institute-owned SMS provider | `communication.sms.institute_provider` | Tenant-owned provider configuration, sender/DLT readiness, consent and provider readiness. |
+| Institute-owned WhatsApp provider | `communication.whatsapp.institute_provider` | Tenant-owned provider configuration, approved template, consent and provider readiness. |
+| Prepaid communication credits | `communication.prepaid_credits.enabled` | Existing credit purchase, balance, reservation and settlement rules; entitlement does not represent a funded balance. |
+
+The five core Boolean entitlements and ten communication Boolean entitlements are shared across the applicable groups above; they are not one entitlement per row. Existing authorization and subscription middleware remain independent. Missing numeric quota definitions are tracked in the resource enforcement follow-ups. External communications remain subject to operational and accounting readiness even where plan access is enabled.
 
 Feature access approval does not certify incomplete integrations as production-ready. Current external delivery is constrained by the COM-BE-37 accounting/dispatch state and later communication work.
 

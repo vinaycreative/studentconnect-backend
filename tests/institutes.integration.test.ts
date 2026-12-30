@@ -262,6 +262,32 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
       effective_status: 'active',
       plan_version_id: claimedTrial!.plan_version_id,
     });
+    const trialEntitlementResponse = await request(app)
+      .get('/v1/subscriptions/entitlements')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .expect(200);
+    const trialEntitlementByKey = new Map(
+      trialEntitlementResponse.body.data.entitlements.map((item: { feature_key: string; is_enabled: boolean }) => [item.feature_key, item]),
+    );
+    for (const key of [
+      'academic.enabled', 'fees.enabled', 'student_portal.enabled', 'website.enabled', 'website.custom_domain',
+      'communication.email.enabled', 'communication.email.institute_provider', 'communication.email.managed_provider',
+      'communication.sms.enabled', 'communication.sms.institute_provider', 'communication.sms.managed_provider',
+      'communication.whatsapp.enabled', 'communication.whatsapp.institute_provider', 'communication.whatsapp.managed_provider',
+      'communication.prepaid_credits.enabled',
+    ]) {
+      expect(trialEntitlementByKey.get(key)).toMatchObject({ is_enabled: true, source: 'plan' });
+    }
+    expect(trialEntitlementByKey.get('communication.sms.monthly_allowance')).toMatchObject({ is_enabled: true, limit_value: 0 });
+    expect(trialEntitlementByKey.get('communication.whatsapp.monthly_allowance')).toMatchObject({ is_enabled: true, limit_value: 0 });
+
+    const instituteTrialEntitlements = await request(app)
+      .get(`/v1/institutes/${instIdA}/entitlements`)
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .expect(200);
+    expect(instituteTrialEntitlements.body.data.subscription_status).toBe('active');
+    expect(instituteTrialEntitlements.body.data.entitlements.find((item: { feature_key: string }) => item.feature_key === 'academic.enabled'))
+      .toMatchObject({ is_enabled: true, source: 'plan' });
     await retireTrialForFixture(authIdA);
     const refreshTokenA = activateRes.body.data.refresh_token as string;
 

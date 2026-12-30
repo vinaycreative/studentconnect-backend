@@ -15,6 +15,8 @@ import {
 } from '../src/modules/auth/platform/index.js';
 import { signJwt } from '../src/utils/jwt.js';
 import { computeTotpCode } from '../src/utils/totp.js';
+import { resolveEffectiveEntitlements } from '../src/modules/platform/subscriptions/subscriptions.repository.js';
+import type { PlatformSubscription, PlatformSubscriptionOverride } from '../src/modules/platform/subscriptions/subscriptions.types.js';
 
 const hasLiveSupabase = Boolean(
   env.SUPABASE_URL &&
@@ -167,6 +169,103 @@ describeLive('platform plans, features & entitlements (live Supabase integration
     expect(monthlyResponse.body.data.plans).toEqual([]);
     const annualResponse = await request(app).get('/v1/plans?billing_interval=annual').expect(200);
     expect((annualResponse.body.data.plans as Array<{ code: string }>).some((plan) => plan.code === 'trial')).toBe(false);
+  }, 30_000);
+
+  it('resolves shared Boolean access for all current approved plans without changing allowance or override semantics', async () => {
+    const response = await request(app).get('/v1/plans').expect(200);
+    const plans = response.body.data.plans as Array<{
+      code: string;
+      versions: Array<{
+        id: string;
+        entitlements: Array<{ feature_key: string; feature_type: string; entitlement_scope: string; is_enabled: boolean; limit_value: number | null }>;
+      }>;
+    }>;
+    const expectedCodes = ['trial', 'starter', 'growth', 'professional'];
+    expect(plans.map((plan) => plan.code).sort()).toEqual([...expectedCodes].sort());
+
+    const expectedBooleans = [
+      'academic.enabled',
+      'fees.enabled',
+      'student_portal.enabled',
+      'website.enabled',
+      'website.custom_domain',
+      'communication.email.enabled',
+      'communication.email.institute_provider',
+      'communication.email.managed_provider',
+      'communication.sms.enabled',
+      'communication.sms.institute_provider',
+      'communication.sms.managed_provider',
+      'communication.whatsapp.enabled',
+      'communication.whatsapp.institute_provider',
+      'communication.whatsapp.managed_provider',
+      'communication.prepaid_credits.enabled',
+    ];
+    const expectedLimits: Record<string, Record<string, number>> = {
+      trial: { 'institutes.limit': 1, 'branches.limit': 1, 'students.limit': 100, 'employees.limit': 3 },
+      starter: { 'institutes.limit': 1, 'branches.limit': 1, 'students.limit': 200, 'employees.limit': 5 },
+      growth: { 'institutes.limit': 1, 'branches.limit': 2, 'students.limit': 400, 'employees.limit': 10 },
+      professional: { 'institutes.limit': 1, 'branches.limit': 3, 'students.limit': 500, 'employees.limit': 20 },
+    };
+    const expectedMonthlyEmail: Record<string, number> = { starter: 500, growth: 1000, professional: 2000 };
+
+    let trialEntitlements: Awaited<ReturnType<typeof resolveEffectiveEntitlements>> | undefined;
+    for (const plan of plans) {
+      const version = plan.versions[0]!;
+      const entitlementByKey = new Map(version.entitlements.map((item) => [item.feature_key, item]));
+      const enabledBooleanKeys = version.entitlements
+        .filter((item) => item.feature_type === 'boolean' && item.is_enabled)
+        .map((item) => item.feature_key)
+        .sort();
+      expect(enabledBooleanKeys).toEqual([...expectedBooleans].sort());
+      expect(version.entitlements.filter((item) => item.feature_type === 'boolean').every((item) => item.entitlement_scope === 'owner' && item.limit_value === null)).toBe(true);
+      for (const [key, limit] of Object.entries(expectedLimits[plan.code]!)) {
+        expect(entitlementByKey.get(key)).toMatchObject({ feature_type: 'limit', is_enabled: true, limit_value: limit });
+        expect(entitlementByKey.get(key)?.entitlement_scope).toBe(key === 'institutes.limit' ? 'owner' : 'institute');
+      }
+      expect(entitlementByKey.get('communication.sms.monthly_allowance')).toMatchObject({ is_enabled: true, limit_value: 0 });
+      expect(entitlementByKey.get('communication.whatsapp.monthly_allowance')).toMatchObject({ is_enabled: true, limit_value: 0 });
+      expect(entitlementByKey.get('communication.sms.monthly_allowance')?.entitlement_scope).toBe('institute');
+      expect(entitlementByKey.get('communication.whatsapp.monthly_allowance')?.entitlement_scope).toBe('institute');
+      if (plan.code === 'trial') {
+        expect(entitlementByKey.has('communication.email.monthly_allowance')).toBe(false);
+      } else {
+        expect(entitlementByKey.get('communication.email.monthly_allowance')).toMatchObject({
+          is_enabled: true,
+          limit_value: expectedMonthlyEmail[plan.code],
+        });
+      }
+
+      const resolved = await resolveEffectiveEntitlements({
+        plan_version_id: version.id,
+        effective_status: 'active',
+      } as PlatformSubscription, []);
+      for (const key of expectedBooleans) {
+        expect(resolved.find((item) => item.feature_key === key)).toMatchObject({ is_enabled: true, source: 'plan' });
+      }
+      expect(resolved.find((item) => item.feature_key === 'communication.sms.monthly_allowance')).toMatchObject({ is_enabled: true, limit_value: 0 });
+      expect(resolved.find((item) => item.feature_key === 'communication.whatsapp.monthly_allowance')).toMatchObject({ is_enabled: true, limit_value: 0 });
+      if (plan.code === 'trial') trialEntitlements = resolved;
+    }
+
+    const trialEmailAllowance = trialEntitlements!.find((item) => item.feature_key === 'communication.email.monthly_allowance');
+    expect(trialEmailAllowance).toMatchObject({ is_enabled: false, limit_value: null, source: 'default_disabled' });
+
+    const trialWebsite = trialEntitlements!.find((item) => item.feature_key === 'website.enabled')!;
+    const explicitDisable = await resolveEffectiveEntitlements(
+      { plan_version_id: plans.find((plan) => plan.code === 'trial')!.versions[0]!.id, effective_status: 'active' } as PlatformSubscription,
+      [{ feature_id: trialWebsite.feature_id, is_enabled: false, limit_value: null } as PlatformSubscriptionOverride],
+    );
+    expect(explicitDisable.find((item) => item.feature_key === 'website.enabled')).toMatchObject({ is_enabled: false, source: 'override' });
+
+    for (const state of ['expired', 'scheduled'] as const) {
+      const inactive = await resolveEffectiveEntitlements({
+        plan_version_id: plans.find((plan) => plan.code === 'trial')!.versions[0]!.id,
+        effective_status: state,
+      } as PlatformSubscription, []);
+      expect(inactive.every((item) => !item.is_enabled && item.source === 'default_disabled')).toBe(true);
+    }
+    const unsubscribed = await resolveEffectiveEntitlements(null, []);
+    expect(unsubscribed.every((item) => !item.is_enabled && item.source === 'default_disabled')).toBe(true);
   }, 30_000);
 
   it('verifies seeded features/permission, RBAC enforcement, version immutability, public catalog isolation, and RLS', async () => {
