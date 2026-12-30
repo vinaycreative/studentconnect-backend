@@ -117,6 +117,7 @@ export const createSubscriptionsService = () => {
   ): Promise<{
     institute_id: string;
     subscription_status: InstituteEntitlementSnapshot['subscription_status'];
+    access_mode: InstituteEntitlementSnapshot['access_mode'];
     business_operations_enabled: boolean;
     limits: ResourceUsageMetric[];
   }> => {
@@ -124,6 +125,7 @@ export const createSubscriptionsService = () => {
     return {
       institute_id: snapshot.institute_id,
       subscription_status: snapshot.subscription_status,
+      access_mode: snapshot.access_mode,
       business_operations_enabled: snapshot.business_operations_enabled,
       limits: snapshot.usage,
     };

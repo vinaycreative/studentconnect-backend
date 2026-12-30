@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-11 is implemented on `feat/sub-be-11-communication-allowance-trial`. Migration `20261230170000_sub_be_11_communication_trial_allowance.sql` (applied locally without reset) registers `communication.email.trial_allowance` (100 across the entire 30-day trial), publishes a successor Trial version preserving all paid monthly allowances (500/1,000/2,000), extends `communication_usage_periods` with `period_type` (`calendar_month` | `trial_period`), and updates `service_resolve_communication_usage_period`, `resolveCommunicationEntitlements`, and `accounting.service.ts` so trial consumption never resets across month, year, or timezone changes. See `features/sub-be-11-communication-trial-allowance.md`.
+SUB-BE-12 is implemented on `feat/sub-be-12-subscription-expiration-readonly` (no DB migration required). Added derived `access_mode` (`full` | `read_only` | `denied`) across `/v1/subscriptions/current`, `/v1/institutes/:instituteId/entitlements`, and `/v1/institutes/:instituteId/usage`, distinguished `403 SUBSCRIPTION_READ_ONLY` from `403 SUBSCRIPTION_REQUIRED` in `requireActiveSubscription`, added `requireReadOnlyOrActiveSubscription`, and unblocked `admission-drafts` GET and `website/preview` GET for expired subscriptions while keeping all mutations restricted. See `features/sub-be-12-subscription-expiration-readonly.md`.
 
-Next: SUB-BE-12 — Subscription Expiration & Read-Only Access (and resolve `staff_accounts.limit` counting policy from SUB-BE-06 with product).
+Next: SUB-BE-13 — Student Portal Subscription Access Control.
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending

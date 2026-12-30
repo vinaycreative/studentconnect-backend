@@ -6,7 +6,7 @@ import { AppError } from '../../middleware/error.middleware.js';
 import { requireInstituteAuth } from '../../middleware/institute-auth.middleware.js';
 import { requireInstituteContext } from '../../middleware/institute-context.middleware.js';
 import { requireInstitutePermission } from '../../middleware/institute-rbac.middleware.js';
-import { requireActiveSubscription, requireFeatureEntitlement } from '../../middleware/subscription.middleware.js';
+import { requireActiveSubscription, requireFeatureEntitlement, requireReadOnlyOrActiveSubscription } from '../../middleware/subscription.middleware.js';
 import { subscriptionsService } from '../platform/subscriptions/index.js';
 import { previewWebsiteAsset } from './website-assets.service.js';
 import { composeWebsiteSnapshot } from './website-composition.service.js';
@@ -53,7 +53,7 @@ const effectiveAvailability=(website:{status:string;published_config:unknown},in
  return{available:reason===null,reason};
 };
 
-router.get('/preview',...auth,requireInstitutePermission('website.read'),requireInstitutePermission('website.preview'),requireInstitutePermission('website.content.read'),requireActiveSubscription,requireFeatureEntitlement('website.enabled'),async(req,res)=>{
+router.get('/preview',...auth,requireInstitutePermission('website.read'),requireInstitutePermission('website.preview'),requireInstitutePermission('website.content.read'),requireReadOnlyOrActiveSubscription,async(req,res)=>{
  setPrivateHeaders(res);
  const {website,institute}=await websiteFor(req.instituteAuth!.accessToken,req.instituteContext!.instituteId);
  const composed=await composeWebsiteSnapshot({token:req.instituteAuth!.accessToken,website:website as never,institute:institute as unknown as Record<string,unknown>,preview:true});

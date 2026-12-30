@@ -15,6 +15,8 @@ export type SubscriptionStatus =
 
 export type EntitlementSource = 'plan' | 'override' | 'default_disabled';
 
+export type SubscriptionAccessMode = 'full' | 'read_only' | 'denied';
+
 export interface PlatformSubscription {
   id: string;
   owner_auth_id: string;
@@ -107,6 +109,7 @@ export interface OwnerUsageReport {
 export interface OwnerSubscriptionOverview {
   owner_auth_id: string;
   subscription_status: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
+  access_mode: SubscriptionAccessMode;
   current_subscription: PlatformSubscription | null;
   upcoming_subscriptions: PlatformSubscription[];
   latest_subscription: PlatformSubscription | null;
@@ -125,6 +128,7 @@ export interface InstituteEntitlementSnapshot {
   institute_id: string;
   institute_status: string;
   subscription_status: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
+  access_mode: SubscriptionAccessMode;
   is_effective: boolean;
   business_operations_enabled: boolean;
   subscription: {
