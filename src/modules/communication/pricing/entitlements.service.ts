@@ -13,14 +13,25 @@ const channelKey = {
 export async function resolveCommunicationEntitlements(instituteId: string) {
   const snapshot = await subscriptionsService.resolveEffectiveForInstitute(instituteId);
   const { data: version, error } = snapshot?.subscription
-    ? await adminDb().from('platform_subscriptions').select('plan_version_id').eq('id', snapshot.subscription.id).maybeSingle()
+    ? await adminDb()
+        .from('platform_subscriptions')
+        .select('plan_version_id, starts_at, ends_at')
+        .eq('id', snapshot.subscription.id)
+        .maybeSingle()
     : { data: null, error: null };
   if (error) throw error;
   const byKey = new Map((snapshot?.entitlements ?? []).map((entitlement) => [entitlement.feature_key, entitlement]));
   const channels = await Promise.all((['email', 'sms', 'whatsapp'] as const).map(async (channel) => {
     const prefix = channelKey[channel];
     const enabled = byKey.get(`${prefix}.enabled`);
-    const included = byKey.get(`${prefix}.monthly_allowance`);
+    const monthlyIncluded = byKey.get(`${prefix}.monthly_allowance`);
+    const trialIncluded = channel === 'email' ? byKey.get('communication.email.trial_allowance') : undefined;
+    const isTrialEmail =
+      channel === 'email' &&
+      trialIncluded?.is_enabled === true &&
+      monthlyIncluded?.is_enabled !== true;
+    const included = isTrialEmail ? trialIncluded : monthlyIncluded;
+    const period = isTrialEmail ? ('trial_period' as const) : ('institute_calendar_month' as const);
     const managed = byKey.get(`${prefix}.managed_provider`);
     const institute = byKey.get(`${prefix}.institute_provider`);
     const allowed = snapshot?.business_operations_enabled === true && enabled?.is_enabled === true;
@@ -38,7 +49,7 @@ export async function resolveCommunicationEntitlements(instituteId: string) {
         unlimited: allowed && included?.is_enabled === true && included.limit_value === null,
         remaining: null,
         source: allowed && included?.is_enabled ? included.source : 'default_disabled',
-        period: 'institute_calendar_month',
+        period,
       },
       source: allowed && enabled ? enabled.source : 'default_disabled',
       provider_account: {
@@ -59,6 +70,8 @@ export async function resolveCommunicationEntitlements(instituteId: string) {
     subscription_status: snapshot?.subscription_status ?? 'unsubscribed',
     subscription_id: snapshot?.subscription?.id ?? null,
     plan_version_id: version?.plan_version_id ?? null,
+    subscription_starts_at: version?.starts_at ?? null,
+    subscription_ends_at: version?.ends_at ?? null,
     business_operations_enabled: snapshot?.business_operations_enabled ?? false,
     prepaid_credits_eligible: snapshot?.business_operations_enabled === true && prepaid?.is_enabled === true,
     prepaid_credits_source: prepaid?.is_enabled ? prepaid.source : 'default_disabled',

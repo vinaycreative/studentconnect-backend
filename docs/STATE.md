@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-10 is implemented on `feat/sub-be-10-file-storage-quota-management`. Migration `20261230160000_sub_be_10_file_storage_quota.sql` (applied locally without reset) registers institute-scoped `storage.bytes.limit` (decimal GB: 5 GB / 50 GB / 100 GB / 200 GB), publishes immutable successor annual versions, adds concurrency-safe byte-level trigger `trg_shared_files_enforce_storage_limit` using `pending` rows as atomic reservations, adds `service_get_institute_storage_bytes(uuid[])` for DB-side aggregation, and extends `/v1/institutes/:instituteId/usage` and `/v1/subscriptions/usage`. See `features/sub-be-10-file-storage-quota.md`.
+SUB-BE-11 is implemented on `feat/sub-be-11-communication-allowance-trial`. Migration `20261230170000_sub_be_11_communication_trial_allowance.sql` (applied locally without reset) registers `communication.email.trial_allowance` (100 across the entire 30-day trial), publishes a successor Trial version preserving all paid monthly allowances (500/1,000/2,000), extends `communication_usage_periods` with `period_type` (`calendar_month` | `trial_period`), and updates `service_resolve_communication_usage_period`, `resolveCommunicationEntitlements`, and `accounting.service.ts` so trial consumption never resets across month, year, or timezone changes. See `features/sub-be-11-communication-trial-allowance.md`.
 
-Next: SUB-BE-11 — Communication Allowance & Trial Consumption (and resolve `staff_accounts.limit` counting policy from SUB-BE-06 with product).
+Next: SUB-BE-12 — Subscription Expiration & Read-Only Access (and resolve `staff_accounts.limit` counting policy from SUB-BE-06 with product).
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending
