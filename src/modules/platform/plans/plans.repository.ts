@@ -529,10 +529,13 @@ export const listPublicPlans = async (filters: {
         'id, code, name, description, sort_order, created_at, platform_plan_versions!inner(id, plan_id, version_number, billing_interval, price, currency, trial_days, effective_from, status, platform_plan_entitlements(plan_version_id, feature_id, is_enabled, limit_value, platform_features(key, name, feature_type, entitlement_scope, unit, status)))',
       )
       .eq('status', 'active')
+      .in('code', ['trial', 'starter', 'growth', 'professional'])
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
       .eq('platform_plan_versions.status', 'published')
+      // Monthly intervals remain supported internally but are not public commercial offerings.
+      .eq('platform_plan_versions.billing_interval', 'annual')
       .lte('platform_plan_versions.effective_from', nowIso)
       .order('effective_from', { referencedTable: 'platform_plan_versions', ascending: false })
       .order('version_number', { referencedTable: 'platform_plan_versions', ascending: false });
@@ -585,6 +588,7 @@ export const listPublicPlans = async (filters: {
       billing_interval: version.billing_interval as BillingInterval,
       price: Number(version.price).toFixed(2),
       currency: version.currency,
+      price_includes_gst: false,
       trial_days: version.trial_days,
       effective_from: version.effective_from,
       entitlements: version.platform_plan_entitlements.flatMap((entitlement) => {

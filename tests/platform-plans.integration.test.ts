@@ -106,6 +106,50 @@ describeLive('platform plans, features & entitlements (live Supabase integration
     }
   }, 30_000);
 
+  it('serves the approved annual commercial catalog in deterministic order and preserves the trial', async () => {
+    const response = await request(app).get('/v1/plans').expect(200);
+    const plans = response.body.data.plans as Array<{
+      code: string;
+      name: string;
+      versions: Array<{
+        price: string;
+        currency: string;
+        price_includes_gst: boolean;
+        billing_interval: string;
+        trial_days: number;
+      }>;
+    }>;
+    const commercial = plans.filter((plan) => ['starter', 'growth', 'professional'].includes(plan.code));
+
+    expect(commercial.map((plan) => plan.code)).toEqual(['starter', 'growth', 'professional']);
+    expect(commercial.map((plan) => plan.name)).toEqual(['Starter', 'Growth', 'Professional']);
+    expect(commercial.map((plan) => plan.versions[0])).toEqual([
+      expect.objectContaining({ price: '14999.00', currency: 'INR', price_includes_gst: false, billing_interval: 'annual', trial_days: 0 }),
+      expect.objectContaining({ price: '29999.00', currency: 'INR', price_includes_gst: false, billing_interval: 'annual', trial_days: 0 }),
+      expect.objectContaining({ price: '59999.00', currency: 'INR', price_includes_gst: false, billing_interval: 'annual', trial_days: 0 }),
+    ]);
+    expect(commercial.every((plan) => plan.versions.length === 1)).toBe(true);
+    const starterLookup = await request(app).get('/v1/plans/starter').expect(200);
+    expect(starterLookup.body.data.plan.versions[0]).toEqual(expect.objectContaining({
+      price: '14999.00',
+      currency: 'INR',
+      price_includes_gst: false,
+      billing_interval: 'annual',
+      trial_days: 0,
+    }));
+    await request(app).get('/v1/plans/unknown-commercial-plan').expect(404);
+
+    const trial = plans.find((plan) => plan.code === 'trial');
+    expect(trial).toBeDefined();
+    expect(trial!.versions[0]).toEqual(expect.objectContaining({
+      billing_interval: 'annual',
+      price: '0.00',
+      trial_days: 14,
+    }));
+    const monthlyResponse = await request(app).get('/v1/plans?billing_interval=monthly').expect(200);
+    expect(monthlyResponse.body.data.plans).toEqual([]);
+  }, 30_000);
+
   it('verifies seeded features/permission, RBAC enforcement, version immutability, public catalog isolation, and RLS', async () => {
     const suffix = Date.now();
 
@@ -265,16 +309,10 @@ describeLive('platform plans, features & entitlements (live Supabase integration
     expect(pubV1Res.body.data.version.status).toBe('published');
     expect(pubV1Res.body.data.version.price).toBe('2499.00');
 
-    const publicGetV1 = await request(app).get(`/v1/plans/${planCode}`).expect(200);
-    expect(publicGetV1.body.data.plan.versions).toHaveLength(1);
-    expect(publicGetV1.body.data.plan.versions[0].price).toBe('2499.00');
-    expect(publicGetV1.body.data.plan.versions[0].created_by).toBeUndefined();
-    expect(publicGetV1.body.data.plan.versions[0].entitlements).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ feature_key: 'institutes.limit', limit_value: 2 }),
-        expect.objectContaining({ feature_key: 'students.limit', limit_value: null }),
-      ]),
-    );
+    // Monthly terms remain manageable internally but are not public offerings.
+    await request(app).get(`/v1/plans/${planCode}`).expect(404);
+    const monthlyPublicList = await request(app).get('/v1/plans?billing_interval=monthly').expect(200);
+    expect(monthlyPublicList.body.data.plans).toEqual([]);
 
     // Published version commercial terms & entitlements cannot be overwritten
     const mutatePubVersion = await request(app)
@@ -313,14 +351,10 @@ describeLive('platform plans, features & entitlements (live Supabase integration
       .send({ retire_previous: true })
       .expect(200);
 
-    const publicListRes = await request(app).get('/v1/plans').expect(200);
-    const publicMatch = (publicListRes.body.data.plans as Array<{ code: string; versions: Array<{ version_number: number; price: string }> }>).find(
-      (p) => p.code === planCode,
-    );
-    expect(publicMatch).toBeDefined();
-    expect(publicMatch!.versions).toHaveLength(1);
-    expect(publicMatch!.versions[0]!.version_number).toBe(2);
-    expect(publicMatch!.versions[0]!.price).toBe('2999.00');
+    // Publishing a monthly version remains an admin operation and does not expose it publicly.
+    await request(app).get('/v1/plans').expect(200).then((response) => {
+      expect((response.body.data.plans as Array<{ code: string }>).some((plan) => plan.code === planCode)).toBe(false);
+    });
 
     const adminDetailRes = await request(app)
       .get(`/v1/platform/plans/${planId}`)
@@ -412,18 +446,41 @@ describeLive('platform plans, features & entitlements (live Supabase integration
     const allFixtureIds = fixtureIds as string[];
     createdPlanIds.push(...allFixtureIds);
 
-    if (data.length > 0) {
-      const { data: platformActor, error: actorError } = await adminDb().from('platform_auth').select('id').limit(1).single();
-      if (actorError || !platformActor) throw actorError ?? new Error('Platform actor missing for public catalog scale fixtures');
-      const effectiveFrom = new Date(Date.now() - 60_000).toISOString();
-      const versions = data.map((plan) => ({
-        plan_id: plan.id, version_number: 1, billing_interval: 'monthly', price: 100, currency: 'INR',
-        trial_days: 0, effective_from: effectiveFrom, status: 'published', created_by: platformActor.id,
-      }));
-      for (let offset = 0; offset < versions.length; offset += 500) {
-        const result = await adminDb().from('platform_plan_versions').insert(versions.slice(offset, offset + 500));
-        if (result.error) throw result.error;
+    const { data: platformActor, error: actorError } = await adminDb().from('platform_auth').select('id').limit(1).single();
+    if (actorError || !platformActor) throw actorError ?? new Error('Platform actor missing for public catalog scale fixtures');
+    const existingVersions: Array<{ plan_id: string; version_number: number; billing_interval: string }> = [];
+    for (let offset = 0; offset < allFixtureIds.length; offset += 100) {
+      const result = await adminDb()
+        .from('platform_plan_versions')
+        .select('plan_id,version_number,billing_interval')
+        .in('plan_id', allFixtureIds.slice(offset, offset + 100));
+      if (result.error) throw result.error;
+      existingVersions.push(...(result.data ?? []));
+    }
+    const annualPlanIds = new Set(existingVersions
+      .filter((version) => version.billing_interval === 'annual')
+      .map((version) => version.plan_id));
+    const annualVersionNumbers = new Map<string, number>();
+    for (const version of existingVersions) {
+      if (version.billing_interval === 'annual') {
+        annualVersionNumbers.set(version.plan_id, Math.max(annualVersionNumbers.get(version.plan_id) ?? 0, version.version_number));
       }
+    }
+    const effectiveFrom = new Date(Date.now() - 60_000).toISOString();
+    const versions = allFixtureIds.filter((id) => !annualPlanIds.has(id)).map((id) => ({
+      plan_id: id,
+      version_number: (annualVersionNumbers.get(id) ?? 0) + 1,
+      billing_interval: 'annual',
+      price: 100,
+      currency: 'INR',
+      trial_days: 0,
+      effective_from: effectiveFrom,
+      status: 'published',
+      created_by: platformActor.id,
+    }));
+    for (let offset = 0; offset < versions.length; offset += 500) {
+      const result = await adminDb().from('platform_plan_versions').insert(versions.slice(offset, offset + 500));
+      if (result.error) throw result.error;
     }
     for (let offset = 0; offset < allFixtureIds.length; offset += 100) {
       const result = await adminDb().from('platform_plans').update({ status: 'active' }).in('id', allFixtureIds.slice(offset, offset + 100));
@@ -433,6 +490,10 @@ describeLive('platform plans, features & entitlements (live Supabase integration
     const response = await request(app).get('/v1/plans').expect(200);
     expect(response.body.data.plans).toBeInstanceOf(Array);
     const codes = new Set((response.body.data.plans as Array<{ code: string }>).map((plan) => plan.code));
-    expect(rows.every((row) => codes.has(row.code))).toBe(true);
+    expect(rows.every((row) => !codes.has(row.code))).toBe(true);
+    expect([...codes].every((code) => ['trial', 'starter', 'growth', 'professional'].includes(code))).toBe(true);
+    expect((response.body.data.plans as Array<{ versions: Array<{ billing_interval: string }> }>).every((plan) =>
+      plan.versions.every((version) => version.billing_interval === 'annual'),
+    )).toBe(true);
   }, 30_000);
 });
