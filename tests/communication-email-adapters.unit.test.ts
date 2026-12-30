@@ -36,7 +36,7 @@ const baseReq = (provider: 'resend' | 'smtp') => ({
 describe('COM-BE-12 email adapters (Resend & SMTP)', () => {
   it('uses the existing Nodemailer email service only inside the exact local SMTP test scope', async () => {
     const instituteId = '22222222-2222-4222-8222-222222222222';
-    const from = resolveSmtpConfig().from;
+    const from = resolveSmtpConfig({ host: '127.0.0.1', port: 2525, from: 'StudentConnect <no-reply@studentconnect.test>' }).from;
     const fromAddress = from.match(/<([^<>]+)>/)?.[1] ?? from;
     const sendMail = vi.fn().mockResolvedValue({
       messageId: '<smtp-test-acceptance@example.test>', accepted: ['herossix@gmail.com'], rejected: [],

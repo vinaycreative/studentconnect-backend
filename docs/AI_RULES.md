@@ -36,6 +36,8 @@ Obtain explicit approval before:
 ## Verification
 
 - Run applicable tests, type checks and lint checks.
+- Unit tests use `npm run test:unit`; database-backed tests use the guarded isolated Supabase project (`npm run test:db:start`, then `npm run test:integration` or `npm test`). Never target the normal development database with integration fixtures or cleanup.
+- Direct Vitest integration runs require `TEST_MODE=isolated`; config and setup guards verify the dedicated API/database and test-only marker before clients or fixtures load. Do not bypass these guards with manual environment or database-client setup.
 - Verify database-sensitive behavior against an isolated database.
 - Never fabricate test results or implementation status.
 - Report failures, blockers and unresolved requirements.

@@ -1,0 +1,12 @@
+export const TEST_PROJECT_ID: string;
+export const TEST_ENVIRONMENT_ID: string;
+export const TEST_WORKDIR: string;
+export function prepareTestProject(): void;
+export function readTestStatus(): Record<string, string>;
+export function assertTestTarget(status: Record<string, string>, options?: { requireMarker?: boolean }): Record<string, string>;
+export function validateTestTargetIdentity(status: Record<string, string>, developmentStatus: Record<string, string> | null): true;
+export function validateTestEnvironmentMarker(marker: string | null | undefined): true;
+export function startTestProject(): void;
+export function resetTestProject(): void;
+export function stopTestProject(): void;
+export function isolatedVitestEnv(): Record<string, string>;

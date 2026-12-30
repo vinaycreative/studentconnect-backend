@@ -30,6 +30,8 @@
 ## 4. Verify
 
 - Run applicable type checks, lint checks and tests.
+- Run unit tests with `npm run test:unit`. Start the guarded isolated Supabase stack with `npm run test:db:start` before database-backed tests; use `npm run test:integration` or `npm test`. Never point fixtures or cleanup at the normal development database.
+- Direct Vitest integration runs must set `TEST_MODE=isolated`; config and setup guards verify the dedicated API/database and test-only marker before clients or fixtures load.
 - Verify database constraints, authorization and transaction behavior where affected.
 - Check implementation against acceptance criteria.
 - Resolve failures or explicitly document blockers.

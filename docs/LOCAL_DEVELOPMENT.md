@@ -7,16 +7,23 @@ Requirements: Docker Desktop running, Supabase CLI, Node 22+ and npm dependencie
 - `npm run supabase:reset`: recreate the disposable local database from all migrations. Explicitly uses `--local`; extra arguments are rejected.
 - `npm run dev`: run Express on the host with local credentials and development mode.
 - `COMMUNICATION_WORKER_ENABLED=true npm run worker`: run the separate local communication worker process with local Supabase credentials. Worker processing is disabled by default. COM-BE-02 does not register business handlers; do not enable it against events that need processing until the relevant handler task is implemented.
-- `npm run test:unit`: run unit tests without Supabase or remote credentials.
-- `npm run test:integration`: run local integration tests, including milestone E2E.
-- `npm run test:e2e`: run only milestone E2E locally.
-- `npm test`: run the complete local suite sequentially.
+- `npm run test:unit`: run unit tests without database, Auth, Storage or external provider credentials.
+- `npm run test:db:start`: start the separate `studentconnect-backend-integration` Supabase stack on API port 55321 and PostgreSQL port 55322. A new stack gets a guarded clean migration replay and a private database identity marker.
+- `npm run test:db:reset`: destructively reset only the dedicated integration stack after validating its project ID, API/database ports and difference from the development stack. This removes integration fixtures, not development data.
+- `npm run test:integration`: run integration tests against the isolated stack. Start it first; missing stack/marker fails closed.
+- `npm run test:e2e`: run only milestone E2E against the isolated stack.
+- `npm test`: run all unit and integration tests sequentially against the isolated stack.
+- `npm run test:db:stop`: stop the isolated stack while preserving its volumes and data.
 
-Development and test processes use separate NODE_ENV values and discover local credentials through `supabase status`; credentials are never committed. Both use the disposable local database: reset clears local development records too. Local JWT signing uses the CLI's HS256 JWT secret, compatible with the application's custom institute/platform tokens and PostgREST.
+Development keeps its existing `studentconnect-backend` project and ports 54321/54322. The test stack is a separate Supabase CLI project with its own PostgreSQL, Auth, Storage, API and Mailpit services, separate named Docker volumes and non-conflicting ports. Its generated config lives under ignored `.local/integration-supabase`; its migrations are a symlink to the authoritative `supabase/migrations/` directory, so there is no second migration history. Test keys come from that stack's local CLI status and are injected in process memory. No test credentials are copied from development `.env` or committed.
+
+Vitest unit runs require `TEST_MODE=unit`; integration runs require `TEST_MODE=isolated` and verify the dedicated API/database targets plus `private.integration_test_environment` before test modules load. Running Vitest directly without an explicit mode fails during config loading. `localEnv()` remains the development runtime helper and is not used by integration test configuration. Simulated providers use test-only behavior; real Resend, MSG91, Meta, Razorpay and Vercel credentials are blank, payment is disabled and worker processes are off. Auth and Storage requests use the API belonging to the isolated stack.
+
+The first `test:db:start` applies the authoritative migration history and test-only marker seed. To discard integration fixtures and replay migrations, use `npm run test:db:reset`. Do not use `npm run supabase:reset` for integration testing: that command resets the separate development project and still requires explicit confirmation under the repository rules. For manual individual integration files, set `TEST_MODE=isolated`; the config guard independently checks the stack and marker. A command without test mode is rejected before any test client or fixture is initialized.
 
 Existing `.env` remote settings are preserved. Local commands disable `.env` loading and override inherited database credentials. Missing local infrastructure/configuration fails explicitly. Vitest's setup guard runs before test modules and their cleanup hooks.
 
-Remote tests are an explicit write operation, including fixture cleanup: `ALLOW_REMOTE_TEST_CLEANUP=I_ACCEPT_REMOTE_TEST_WRITES npm run test:remote`. This loads the existing remote environment. Never run it without authorization for remote fixture writes. No remote reset command is provided.
+Remote tests remain a separate explicit write operation, including fixture cleanup: `ALLOW_REMOTE_TEST_CLEANUP=I_ACCEPT_REMOTE_TEST_WRITES npm run test:remote`. This loads the existing remote environment. Never run it without authorization for remote fixture writes. No remote reset command is provided.
 
 Express is not containerized. Docker runs Supabase infrastructure only.
 

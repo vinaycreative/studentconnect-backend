@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Milestone 06 — COM-BE-46 connects scheduled manual managed email and private attachment refs to the existing scheduler, delivery worker, Resend adapter and accounting path. A local-only injected SMTP worker scope requires a reserved test accounting row, exact test institute/recipient, live eligibility callback and configured sender; it reuses Nodemailer and resolves only test-scope accounting. Resend environment values load correctly and its read-only account check returned HTTP 200 with zero verified custom domains. After explicit authorization, one direct Resend test to the authorized account recipient was accepted (HTTP 200); this was not an institute workflow or inbox-delivery confirmation. The configured communication credential key ring loads (`v1`) and a synthetic AES-GCM round-trip passes. No managed provider/sender is selected for the test institute; authenticated platform/institute sessions are unavailable. An active platform superadmin exists, so the controlled bootstrap cannot issue a replacement onboarding token. DEC-2026-073 approves broader existing event families, but fee reminder email remains the only automatic email integration currently wired. Production managed Resend dispatch remains hardcoded off. Thirty-four confirmed active simulated SES fixture rows were disabled locally and fixture cleanup now retires new rows. Latest full suite: 424 passed, 54 failed, 1 skipped. Positive PostgreSQL scheduled-email/attachment coverage remains outstanding. See [`features/com-be-45a-automatic-fee-reminder-email.md`](features/com-be-45a-automatic-fee-reminder-email.md).
+SUB-QA-01A established a dedicated Supabase integration project on `feat/sub-qa-01a-isolated-integration-env`. Its API/PostgreSQL use ports 55321/55322 and separate Auth, Storage and volumes; migrations symlink to the canonical repository history. Guarded reset/start/stop scripts and fail-closed Vitest configuration verify the isolated target and private marker. Focused subscription integration suites pass; full suite remains PARTIAL (53 failures, chiefly stale one-time setup fixtures). Development catalog and recorded business counts match their baseline. See [`features/sub-qa-01a-isolated-integration-test-environment.md`](features/sub-qa-01a-isolated-integration-test-environment.md).
 
 ## Completed
 
@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-16 (Phase 02 Backend Subscription Integration Verification) completed on `feat/sub-be-16-phase-02-verification` (documentation/verification only; no DB migration or runtime edits). All checks pass: `typecheck`, `build`, 68/68 unit files (354/354 tests), 8/8 `sub-be-*` live integration files (14/14 tests), and `platform-plans` / `platform-subscriptions` live integration suites (2/2 files, 5/5 tests). Phase 02 is **READY WITH DOCUMENTED NON-BLOCKING LIMITATIONS** for Phase 03 (SaaS Billing & Payments). See `features/sub-be-16-phase-02-verification.md`.
+SUB-QA-01A — Isolated Integration Test Environment & Database Protection is complete with PARTIAL QA results. Dedicated isolated stack migrations replayed; safety guard tests pass; the 10-file / 19-test focused subscription integration group passes. Unit suite passes 70 files / 369 tests, typecheck/lint/build pass. Full suite remains red at 53 failures / 450 passes / 17 skipped. See [`features/sub-qa-01a-isolated-integration-test-environment.md`](features/sub-qa-01a-isolated-integration-test-environment.md).
 
-Next: Phase 03 — Backend Billing & Payment Management (pending product owner sign-off on deferred counting policies and gateway selection).
+Next: SUB-QA-02 — Student Portal API Documentation Synchronization & Subscription Audit. Keep SUB-QA-01 PARTIAL until the stale broader integration fixtures and missing authenticated website/student lifecycle checks are resolved.
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending
@@ -75,7 +75,7 @@ Local paid-tier testing remains available through `npm run local:activate-test-s
 
 ## Next Action
 
-Proceed to SUB-BE-05 — Institute, Branch & Student Quota Enforcement, using `features/sub-be-01-approved-subscription-specification.md` and the verified current catalog. Keep trial-wide communication consumption and other quota domains in their assigned follow-up tasks. Existing COM-BE-46 verification gaps remain tracked in its feature record.
+Proceed with SUB-QA-02 — Student Portal API Documentation Synchronization & Subscription Audit. Isolated database-backed testing is available; keep SUB-QA-01 PARTIAL until the failing broad integration fixtures and authenticated Student Portal/website lifecycle checks are addressed. Preserve the staff account quota limitation pending approved counting policy.
 ## Blockers
 
 - Upgrade proration formula/rounding/tax treatment, downgrade over-quota transition details, ownership-transfer quota rules, SaaS invoice/tax calculation requirements, and payment gateway selection remain unresolved under the approved SUB-BE-01 model (`features/sub-be-01-approved-subscription-specification.md`; `07-platform.md` §32).

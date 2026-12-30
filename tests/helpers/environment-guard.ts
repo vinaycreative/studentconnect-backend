@@ -15,5 +15,8 @@ if (process.env.TEST_MODE !== 'unit') {
       process.env.ALLOW_SHARED_LOCAL_TEST_WRITES !== 'I_ACCEPT_LOCAL_DEV_TEST_WRITES') {
     throw new Error('Shared local development Supabase writes (port 54321) are blocked to prevent immutable fixture pollution; use TEST_MODE=isolated with a dedicated test instance or ALLOW_SHARED_LOCAL_TEST_WRITES=I_ACCEPT_LOCAL_DEV_TEST_WRITES');
   }
+  if (process.env.TEST_MODE === 'isolated' && process.env.INTEGRATION_TEST_ENVIRONMENT_ID !== 'studentconnect-backend-integration-v1') {
+    throw new Error('Isolated integration environment identity is missing or invalid; aborting before test modules are loaded.');
+  }
 }
 export {};
