@@ -194,7 +194,8 @@ export const mapAcademicPgError = (error: { code?: string; message?: string }): 
     matchTable([
       ['BRANCH_ACCESS_DENIED', 403, 'BRANCH_ACCESS_DENIED', 'You do not have access to this branch or scope'],
       ['SUBSCRIPTION_REQUIRED', 403, 'SUBSCRIPTION_REQUIRED', 'An active subscription is required to perform this business operation'],
-      ['ENTITLEMENT_DISABLED', 403, 'ENTITLEMENT_DISABLED', 'Your active subscription does not include academic.enabled'],
+      ['ENTITLEMENT_LIMIT_EXCEEDED', 403, 'ENTITLEMENT_LIMIT_EXCEEDED', 'Subscription academic resource limit reached for this institute'],
+      ['ENTITLEMENT_DISABLED', 403, 'ENTITLEMENT_DISABLED', 'Your active subscription does not include the required academic entitlement'],
       ['INSTITUTE_NOT_ACTIVE', 409, 'INSTITUTE_NOT_ACTIVE', 'Institute must be active to manage academic configuration'],
       ['IMMUTABLE_IDENTIFIER', 403, 'IMMUTABLE_IDENTIFIER', 'Protected academic identifiers cannot be changed'],
       ['PROFESSOR_ASSIGNMENT_REQUIRED', 403, 'PROFESSOR_ASSIGNMENT_REQUIRED', 'Professor must have an active teaching assignment for this batch and subject'],
