@@ -9,6 +9,7 @@ import { decryptStoredProviderCredentials } from '../providers/credentials.servi
 import { isCommunicationEntitled, resolveCommunicationEntitlements } from '../pricing/entitlements.service.js';
 import { category, type Recipient } from '../settings/policy.js';
 import { emailSchema } from '../../../utils/validation.js';
+import { loadAuthorizedResendAttachments, type ResendAttachment } from './email/attachments.js';
 
 export type ManagedResendDeliveryContext = {
   id: string;
@@ -41,10 +42,11 @@ export type ManagedResendDeliveryContext = {
   reserved_allowance_units: number | null;
   reserved_credit_micro_paise: number | null;
   is_simulated: boolean;
+  attachment_refs?: unknown;
 };
 
 export type ManagedResendResolution =
-  | { ok: true; credentials: Record<string, unknown>; sender: { fromAddress: string; fromName?: string; replyTo?: string } }
+  | { ok: true; credentials: Record<string, unknown>; sender: { fromAddress: string; fromName?: string; replyTo?: string }; attachments: ResendAttachment[] }
   | { ok: false; reason: string; status: 'suppressed' | 'failed' };
 
 const blocked = (reason: string, status: 'suppressed' | 'failed' = 'suppressed'): ManagedResendResolution => ({ ok: false, reason, status });
@@ -94,7 +96,7 @@ export async function resolveManagedResendExecution(delivery: ManagedResendDeliv
 
     const db = adminDb();
     const { data: request, error: requestError } = await db.from('communication_requests')
-      .select('request_type,status,scheduled_at,category,channels,idempotency_key,audience_criteria')
+      .select('request_type,status,scheduled_at,executed_at,category,channels,idempotency_key,audience_criteria')
       .eq('institute_id', delivery.institute_id).eq('id', delivery.request_id).maybeSingle();
     if (requestError) return blocked('REQUEST_CONTEXT_UNAVAILABLE', 'failed');
     const parsedCategory = category.safeParse(request?.category);
@@ -107,8 +109,13 @@ export async function resolveManagedResendExecution(delivery: ManagedResendDeliv
       && typeof source.event_id === 'string' && typeof source.occurrence_key === 'string'
       && typeof source.resource_id === 'string';
     const isManualRequest = Boolean(request && ['individual', 'bulk'].includes(request.request_type));
+    const scheduledExecutionComplete = Boolean(request?.scheduled_at && request.executed_at);
+    const requestStatusAllowsDelivery = Boolean(request && (
+      ['published', 'processing', 'partially_completed', 'completed'].includes(request.status)
+      || (request.status === 'queued' && request.executed_at)
+    ));
     if (!request || (!isManualRequest && !isAutomaticFeeReminder)
-      || !['published', 'processing'].includes(request.status) || request.scheduled_at
+      || !requestStatusAllowsDelivery || (request.scheduled_at && !scheduledExecutionComplete)
       || !Array.isArray(request.channels) || !request.channels.includes('email') || !parsedCategory.success) {
       return blocked('REQUEST_NOT_ELIGIBLE');
     }
@@ -231,13 +238,19 @@ export async function resolveManagedResendExecution(delivery: ManagedResendDeliv
     const sendingDomain = providerConfig.data.sending_domain.toLowerCase();
     if (!fromDomain || fromDomain !== sendingDomain) return blocked('SENDER_DOMAIN_MISMATCH');
 
-    // Credentials are decrypted only after the current provider and sender scopes pass.
+    const attachments = await loadAuthorizedResendAttachments({
+      instituteId: delivery.institute_id,
+      requestId: delivery.request_id,
+      attachmentRefs: delivery.attachment_refs ?? [],
+    });
+    // Credentials are decrypted only after provider, sender and private file scopes pass.
     const rawCredentials = await decryptStoredProviderCredentials(delivery.provider_config_id);
     const credentials = validateProviderCredentials(entry, rawCredentials);
     if (!credentials.ok) return blocked('PROVIDER_CREDENTIALS_INVALID', 'failed');
     return {
       ok: true,
       credentials: credentials.data,
+      attachments,
       sender: {
         fromAddress,
         ...(sender.display_name ? { fromName: sender.display_name } : {}),

@@ -1,5 +1,7 @@
 import { isSimulatedProvidersAllowed, type ExternalChannel, type OwnershipModel, type ProviderId } from '../providers/registry.js';
 
+export type ProviderAttachment = { filename: string; content: string; content_type: string };
+
 export interface ProviderCapabilities {
   supportsIdempotencyKey: boolean;
   supportsDeliveryReceipts: boolean;
@@ -19,6 +21,7 @@ export interface ProviderSendRequest {
   destination: string;
   subject: string | null;
   content: Record<string, unknown>;
+  attachments?: ProviderAttachment[];
   senderIdentityId: string | null;
   templateId: string | null;
   templateApprovalId: string | null;

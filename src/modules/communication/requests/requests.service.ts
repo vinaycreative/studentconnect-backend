@@ -542,18 +542,17 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
     : undefined;
   const emailProviderReady = hasEmail && canPrepareManagedResendEmail(stacks.email)
     && Boolean(emailEntitlements && isCommunicationEntitled(emailEntitlements, 'email', 'managed'));
-  const emailPreparationAvailable = emailProviderReady && normalizedAttachments.length === 0 && !input.scheduled_at;
+  const emailPreparationAvailable = emailProviderReady && !input.scheduled_at;
   const emailBlockedReason = hasEmail && !input.simulate_external
     ? Boolean(input.scheduled_at) && emailProviderReady
       ? 'SCHEDULED_EMAIL_PREPARATION_UNAVAILABLE'
-      : normalizedAttachments.length > 0 && emailProviderReady
-      ? 'EMAIL_ATTACHMENTS_UNSUPPORTED'
       : !emailEntitlements || !isCommunicationEntitled(emailEntitlements, 'email', 'managed')
       ? 'EMAIL_ENTITLEMENT_DISABLED'
       : !emailProviderReady ? 'PROVIDER_OR_SENDER_UNAVAILABLE' : undefined
     : undefined;
   const unsupportedRealChannels = input.channels.filter((channel) => channel !== 'in_app' && channel !== 'email');
-  const requestedExternalUnavailable = (hasEmail && !emailPreparationAvailable) || unsupportedRealChannels.length > 0;
+  const emailAvailableForSubmission = input.scheduled_at ? emailProviderReady : emailPreparationAvailable;
+  const requestedExternalUnavailable = (hasEmail && !emailAvailableForSubmission) || unsupportedRealChannels.length > 0;
   if (hasExternal && !input.simulate_external && requestedExternalUnavailable && (!input.allow_partial_channels || !hasInApp)) {
     throw new AppError(
       422,
@@ -561,7 +560,7 @@ export async function submitCommunicationRequest(actor: ManualAudienceActor, inp
       'The selected external channel is not configured for safe delivery preparation. Managed Resend email preparation requires an active, remotely verified provider and assigned sender.',
     );
   }
-  if (hasExternal && !input.simulate_external && !hasInApp && !emailPreparationAvailable) {
+  if (hasExternal && !input.simulate_external && !hasInApp && !emailAvailableForSubmission) {
     throw new AppError(422, 'NO_EXECUTABLE_CHANNEL', 'No external channel is available for preparation');
   }
 
@@ -1025,12 +1024,14 @@ export type RequestExecutionRow = {
   template_language: string | null;
   audience_criteria: Record<string, unknown>;
   external_simulation_only: boolean;
+  attachments: Json;
+  provider_summary: Json;
 };
 
 export async function loadRequestExecutionRow(instituteId: string, requestId: string): Promise<RequestExecutionRow | null> {
   const { data, error } = await adminDb()
     .from('communication_requests')
-    .select('id,institute_id,request_type,category,composition_mode,title,subject,content,channels,template_id,template_key,template_language,audience_criteria,external_simulation_only')
+    .select('id,institute_id,request_type,category,composition_mode,title,subject,content,channels,template_id,template_key,template_language,audience_criteria,external_simulation_only,attachments,provider_summary')
     .eq('institute_id', instituteId)
     .eq('id', requestId)
     .maybeSingle();
@@ -1074,6 +1075,7 @@ export async function buildRequestSnapshotForExecution(
   const effectiveTargets = targets.length ? targets : contextual?.targets ?? [];
   if (!effectiveTargets.length) throw new AppError(409, 'CONTEXT_TARGETS_UNAVAILABLE', 'Scheduled communication has no eligible contextual audience');
   const hasInApp = row.channels.includes('in_app');
+  const hasEmail = row.channels.includes('email') && !row.external_simulation_only;
 
   const resolved = await resolveManualAudience({
     actor,
@@ -1086,6 +1088,79 @@ export async function buildRequestSnapshotForExecution(
     now,
   });
   if (contextual) for (const recipient of resolved.recipients) Object.assign(recipient.variables, contextual.variables);
+
+  let emailDelivery: {
+    providerConfigId: string;
+    provider: import('../providers/registry.js').ProviderId;
+    ownershipModel: import('../providers/registry.js').OwnershipModel;
+    senderIdentityId: string;
+    templateId: string | null;
+    templateApprovalId: string | null;
+    renderings: DeliveryRecipientRendering[];
+  } | null = null;
+  if (hasEmail) {
+    const providerSummary = row.provider_summary && typeof row.provider_summary === 'object'
+      ? row.provider_summary as Record<string, unknown> : {};
+    const savedEmail = providerSummary.email && typeof providerSummary.email === 'object'
+      ? providerSummary.email as Record<string, unknown> : {};
+    const savedTemplate = savedEmail.template && typeof savedEmail.template === 'object'
+      ? savedEmail.template as Record<string, unknown> : {};
+    const savedProvider = savedEmail.provider && typeof savedEmail.provider === 'object'
+      ? savedEmail.provider as Record<string, unknown> : {};
+    const savedSender = savedEmail.sender && typeof savedEmail.sender === 'object'
+      ? savedEmail.sender as Record<string, unknown> : {};
+    const emailTemplateId = typeof savedTemplate.template_id === 'string' ? savedTemplate.template_id : undefined;
+    const emailInput: PreviewInput = {
+      request_type: row.request_type,
+      category: row.category,
+      channels: ['email'],
+      recipient_categories: recipientCategories,
+      targets,
+      ...(parsedReference.success && parsedReference.data ? { source_reference: parsedReference.data } : {}),
+      composition: row.composition_mode === 'custom'
+        ? { mode: 'custom', title: row.title, subject: row.subject ?? undefined, content: row.content }
+        : { mode: 'template', template_id: emailTemplateId, template_key: row.template_key ?? undefined,
+          language: row.template_language ?? 'en', variables: clientVars },
+      attachments: Array.isArray(row.attachments) ? row.attachments.filter((ref): ref is { file_id: string } =>
+        Boolean(ref && typeof ref === 'object' && 'file_id' in ref && typeof ref.file_id === 'string')) : [],
+    };
+    const emailStack = (await resolveChannelStack(actor.instituteId, emailInput, resolved.timezone,
+      contextual?.variables, contextual?.template_key)).email;
+    const provider = emailStack?.provider as { preparation_available?: boolean; provider_config_id?: string; provider?: import('../providers/registry.js').ProviderId; ownership_model?: import('../providers/registry.js').OwnershipModel } | undefined;
+    const sender = emailStack?.sender as { preparation_available?: boolean; sender_identity_id?: string } | undefined;
+    const emailEntitlements = await resolveCommunicationEntitlements(actor.instituteId);
+    if (emailStack && provider?.preparation_available && provider.provider_config_id
+      && provider.provider === 'resend' && provider.ownership_model === 'managed'
+      && sender?.preparation_available && sender.sender_identity_id
+      && isCommunicationEntitled(emailEntitlements, 'email', 'managed')
+      && provider.provider_config_id === savedProvider.provider_config_id
+      && sender.sender_identity_id === savedSender.sender_identity_id
+      && (row.composition_mode !== 'template' || emailStack.resolvedTemplate)) {
+      const renderings = resolved.recipients
+        .filter((recipient) => recipient.channel_summary.email?.status === 'eligible')
+        .map((recipient) => {
+          const rendered = emailStack.resolvedTemplate
+            ? renderTemplate({ channel: 'email', content: emailStack.resolvedTemplate.content,
+              variableSchema: emailStack.resolvedTemplate.variableSchema,
+              variables: { ...clientVars, ...recipient.variables }, timezone: resolved.timezone })
+            : { subject: row.subject ?? row.title, text: row.content };
+          return {
+            recipient_type: recipient.recipient_type, student_id: recipient.student_id,
+            member_id: recipient.member_id, guardian_slot: recipient.guardian_slot,
+            enquiry_id: recipient.enquiry_id,
+            subject: String(rendered.subject ?? row.subject ?? row.title),
+            text: String(rendered.text ?? rendered.body ?? row.content),
+            ...(typeof rendered.html === 'string' ? { html: rendered.html } : {}),
+          };
+        });
+      if (renderings.length > 0) {
+        emailDelivery = { providerConfigId: provider.provider_config_id, provider: provider.provider,
+          ownershipModel: provider.ownership_model, senderIdentityId: sender.sender_identity_id,
+          templateId: emailStack.resolvedTemplate?.id ?? null,
+          templateApprovalId: emailStack.resolvedTemplate?.approvalId ?? null, renderings };
+      }
+    }
+  }
 
   // Preserve pinned template_id when template mode was scheduled (do not silently swap versions!).
   let pinnedTemplate: { content: Record<string, unknown>; variableSchema: string[]; id: string } | undefined;
@@ -1164,6 +1239,7 @@ export async function buildRequestSnapshotForExecution(
 
   return {
     snapshotRecipients,
+    emailDelivery,
     counts: {
       recipient_count: resolved.summary.recipient_count,
       student_count: resolved.summary.student_count,
@@ -1175,4 +1251,37 @@ export async function buildRequestSnapshotForExecution(
       invalid_count: resolved.summary.invalid_count,
     },
   };
+}
+
+/** Idempotently materializes due scheduled managed email and reserves it before worker execution. */
+export async function prepareScheduledManagedEmail(
+  instituteId: string,
+  requestId: string,
+  emailDelivery: NonNullable<Awaited<ReturnType<typeof buildRequestSnapshotForExecution>>['emailDelivery']>,
+) {
+  const generated = await generateDeliveriesForRequest({
+    instituteId,
+    requestId,
+    channel: 'email',
+    providerConfigId: emailDelivery.providerConfigId,
+    provider: emailDelivery.provider,
+    providerOwnershipModel: emailDelivery.ownershipModel,
+    senderIdentityId: emailDelivery.senderIdentityId,
+    templateId: emailDelivery.templateId,
+    templateApprovalId: emailDelivery.templateApprovalId,
+    isSimulated: false,
+    recipientRenderings: emailDelivery.renderings,
+  });
+  if (!generated.deliveryIds.length) return { prepared: false, reason: 'NO_ELIGIBLE_EMAIL_RECIPIENTS' as const, generated };
+  const { data: deliveries, error } = await adminDb().from('institute_notification_deliveries')
+    .select('id,status,reservation_status').eq('institute_id', instituteId).in('id', generated.deliveryIds);
+  if (error) throw dbError();
+  const reservable = (deliveries ?? []).filter((delivery) =>
+    ['queued', 'deferred', 'retry_scheduled'].includes(delivery.status)
+    && !['settled', 'released'].includes(delivery.reservation_status ?? ''));
+  if (!reservable.length) return { prepared: true, generated, reservation: { reserved: 0, reused: 0 } };
+  const reservation = await reserveManagedEmailDeliveries({
+    instituteId, deliveryIds: reservable.map((delivery) => delivery.id),
+  });
+  return { prepared: true, generated, reservation };
 }

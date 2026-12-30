@@ -6,13 +6,14 @@ Approved provider direction:
 - **Amazon SES (`provider = 'ses'`):** **deferred** (existing DB identifiers retained for backward compatibility; rejected by `resolveEmailAdapter('ses')` with `PROVIDER_DEFERRED`).
 - **Platform auth & invitation emails:** remain unchanged on `src/shared/email.service.ts`.
 
-No separate email sending API is introduced; institute email requests use the centralized communication request and delivery pipeline. The Resend and SMTP adapters are implemented, but real dispatch remains disabled by the explicit delivery execution guard. In particular, COM-BE-17 reservation wiring and production credential/provider gates are not complete.
+No separate email sending API is introduced; manual and approved automatic email requests use the centralized communication request and delivery pipeline. Managed Resend email is wired through authoritative pricing and reservation, worker execution, and COM-BE-44 outcome reconciliation. Production real dispatch remains disabled by the hardcoded worker gate. Automatic email is currently approved only for opt-in `fees.installment_reminder_due`; other business events remain blocked under DEC-2026-073 pending event-specific approval.
 
 ## Resend configuration & adapter
 
 - **Config fields** (non-secret): `sending_domain`, optional `account_ref`, optional `daily_quota_limit`, `monthly_quota_limit`, `rate_limit_per_second`.
 - **Credential field** (encrypted via COM-BE-06 AES-256-GCM envelope): `api_key`.
 - **API endpoint:** `POST https://api.resend.com/emails` (Node native `fetch`, bounded timeout, zero extra SDK bloat).
+- **Attachments:** Manual individual/bulk email supports up to 10 tenant-owned private file references, 10 MiB each, from the existing allowed file types. The worker fetches authorized bytes at execution and sends Base64 `content`, `filename`, and `content_type`; the aggregate Base64 attachment payload is limited to 40 MiB. See [Resend send email API](https://resend.com/docs/api-reference/emails/send-email).
 - **Idempotency:** Sends `Idempotency-Key` (`sc-email-<deliveryId>-<sha256>` ≤ 256 chars). Per official Resend docs, retention is **24 hours**; retries after 24h on uncertain outcomes fail closed with `IDEMPOTENCY_WINDOW_EXPIRED`.
 - **Published free-tier reference (account-scoped, not per-institute, not hardcoded):** 3,000 emails/month, 100 emails/day, 3 sending domains, 10 req/s default team rate limit, 1 webhook endpoint.
 - **Error mapping:**
@@ -50,6 +51,10 @@ No separate email sending API is introduced; institute email requests use the ce
 - Enforces TLS (`secure: true` or `requireTLS: true`, `tls: { rejectUnauthorized: true }`); rejects plaintext authentication (`SMTP_TLS_REQUIRED`).
 - SMTP acceptance is strictly `accepted` (never `delivered`). `EAUTH`/`535` → `config_failed`, `ETIMEDOUT`/`ESOCKET` → `uncertain`, `4xx` → `retryable_failed`, `5xx` → `permanent_failed`.
 
-## Optional future real-provider smoke test
+## Local provider configuration and controlled testing
 
-Do **not** execute during automated tests/CI: once COM-BE-15–17 safeguards are live and an explicit test recipient is approved, provision an encrypted Resend config, verify domain DNS manually, send a single test message to the authorized recipient, and inspect `provider_message_id` and webhook event receipt.
+Managed credentials are stored only as encrypted provider configuration records. Configure the active credential key ring, create/validate the managed provider through the supported platform configuration workflow, verify the sending domain in Resend, assign an active remotely verified sender, and configure the webhook signing secret and reachable callback as needed. Do not use a bootstrap domain-inspection key as the runtime send credential.
+
+The local SMTP adapter has an explicit injected test scope that reuses `src/shared/email.service.ts` and its configured Nodemailer transporter. The worker may invoke it only for a claimed `is_simulated` SMTP delivery with a reserved test-scope accounting row, exact injected institute and recipient, a passing live-eligibility callback, and a non-production runtime. It rejects any sender other than the configured SMTP sender. Confirmed SMTP acceptance records provider acceptance and resolves only the `is_test` reservation; terminal rejection releases, retryable rejection keeps the reservation, and ambiguous transport outcomes mark it uncertain. This does not create or fake Resend verification, provider events or delivery confirmation. The production worker does not inject this test dependency, and production managed Resend dispatch remains disabled.
+
+For local automated delivery tests, use a synthetic institute, encrypted synthetic provider credentials and mocked transport, then verify the PostgreSQL delivery attempt and reservation settlement. A real provider smoke test needs an explicitly authorized recipient, valid sending-only key, verified domain/sender, credential encryption key and a narrowly scoped test dispatch path. Production dispatch remains disabled. API acceptance is not proof of inbox delivery; only a matching signed webhook can establish provider delivery status.

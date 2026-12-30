@@ -101,6 +101,7 @@ export class ResendEmailAdapter implements ProviderDeliveryAdapter {
       subject: sanitizeHeader(request.subject ?? 'Notification'),
       text,
       ...(html ? { html } : {}),
+      ...(request.attachments?.length ? { attachments: request.attachments } : {}),
       ...(context?.replyTo ? { reply_to: sanitizeHeader(context.replyTo) } : {}),
       headers: {
         'X-StudentConnect-Delivery-Id': request.deliveryId,

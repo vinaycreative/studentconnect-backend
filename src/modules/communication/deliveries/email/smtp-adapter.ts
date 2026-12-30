@@ -2,6 +2,7 @@ import nodemailer, { type SendMailOptions } from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport/index.js';
 import type { ProviderDeliveryAdapter, ProviderSendOutcome, ProviderSendRequest } from '../adapter.js';
 import { assertSafeSmtpTarget, UnsafeSmtpTargetError, type DnsResolverFn } from './smtp-security.js';
+import { resolveSmtpConfig, type EmailService } from '../../../../shared/email.service.js';
 
 export interface SmtpTransportLike {
   sendMail(mailOptions: SendMailOptions): Promise<Pick<SMTPTransport.SentMessageInfo, 'messageId' | 'accepted' | 'rejected'>>;
@@ -12,9 +13,12 @@ export interface SmtpAdapterOptions {
   allowLocalTestHost?: boolean;
   dnsResolver?: DnsResolverFn;
   transportFactory?: (options: SMTPTransport.Options) => SmtpTransportLike;
+  /** Explicit non-production override using the app's already-configured Nodemailer service. */
+  localTest?: { instituteId: string; recipient: string; emailService: Pick<EmailService, 'sendMail'> };
 }
 
 const stripControlChars = (value: string) => value.replace(/[\r\n\0]+/g, ' ').trim();
+const mailbox = (value: string) => (value.match(/<([^<>]+)>/)?.[1] ?? value).trim().toLowerCase();
 
 /**
  * Institute-owned SMTP email adapter reusing existing 'nodemailer' dependency.
@@ -44,6 +48,50 @@ export class SmtpEmailAdapter implements ProviderDeliveryAdapter {
     }
     if (!context?.host || !context.port || !context.fromAddress) {
       return { kind: 'config_failed', errorCode: 'SMTP_CONFIG_INCOMPLETE', errorMessage: 'SMTP host, port and sender address are required' };
+    }
+
+    const localTest = this.options.localTest;
+    if (localTest) {
+      const destination = request.destination.trim().toLowerCase();
+      const recipient = localTest.recipient.trim().toLowerCase();
+      let configuredSender = '';
+      try { configuredSender = mailbox(resolveSmtpConfig().from); } catch { /* Missing local config fails the scope check. */ }
+      if (process.env.NODE_ENV === 'production' || request.instituteId !== localTest.instituteId
+        || destination !== recipient || !recipient
+        || mailbox(context.fromAddress) !== configuredSender || !configuredSender) {
+        return { kind: 'config_failed', errorCode: 'LOCAL_SMTP_TEST_SCOPE_REJECTED',
+          errorMessage: 'Local SMTP test scope does not authorize this delivery' };
+      }
+      try {
+        const result = await localTest.emailService.sendMail({
+          to: destination,
+          subject: stripControlChars(request.subject ?? 'Notification'),
+          text: typeof request.content.text === 'string' ? request.content.text
+            : typeof request.content.body === 'string' ? request.content.body : '',
+          html: typeof request.content.html === 'string' ? request.content.html : '',
+          from: context.fromName
+            ? `${stripControlChars(context.fromName)} <${stripControlChars(context.fromAddress)}>`
+            : stripControlChars(context.fromAddress),
+          ...(context.replyTo ? { replyTo: stripControlChars(context.replyTo) } : {}),
+          ...(request.attachments?.length ? { attachments: request.attachments } : {}),
+        });
+        const accepted = result.accepted.some((address) => address.trim().toLowerCase() === recipient);
+        const rejected = result.rejected.some((address) => address.trim().toLowerCase() === recipient);
+        if (accepted && !rejected) {
+          return { kind: 'accepted', providerMessageId: result.messageId,
+            safeMeta: { provider: 'smtp', local_test: true, accepted_count: 1 } };
+        }
+        if (rejected) return { kind: 'permanent_failed', errorCode: 'SMTP_RECIPIENT_REJECTED',
+          errorMessage: 'SMTP server rejected the authorized test recipient',
+          safeMeta: { provider: 'smtp', local_test: true, rejected_count: 1 } };
+        return { kind: 'uncertain', errorCode: 'SMTP_ACCEPTANCE_UNKNOWN',
+          errorMessage: 'SMTP transport did not confirm acceptance for the authorized test recipient',
+          safeMeta: { provider: 'smtp', local_test: true } };
+      } catch {
+        return { kind: 'uncertain', errorCode: 'SMTP_TRANSPORT_OUTCOME_UNKNOWN',
+          errorMessage: 'SMTP transport outcome is unknown; reservation must remain held',
+          safeMeta: { provider: 'smtp', local_test: true } };
+      }
     }
 
     const user = typeof request.credentials?.username === 'string' ? request.credentials.username.trim() : '';
@@ -101,6 +149,11 @@ export class SmtpEmailAdapter implements ProviderDeliveryAdapter {
         text,
         ...(html ? { html } : {}),
         ...(context.replyTo ? { replyTo: stripControlChars(context.replyTo) } : {}),
+        ...(request.attachments?.length ? { attachments: request.attachments.map((attachment) => ({
+          filename: attachment.filename,
+          content: Buffer.from(attachment.content, 'base64'),
+          contentType: attachment.content_type,
+        })) } : {}),
       });
 
       const acceptedCount = Array.isArray(info.accepted) ? info.accepted.length : 0;

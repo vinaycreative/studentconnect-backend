@@ -152,6 +152,7 @@ describeLive('COM-BE-43A scoped managed Resend delivery claim', () => {
       resolveManagedResend: async () => ({
         ok: true, credentials: { api_key: 're_be43a_test_secret_1234567890' },
         sender: { fromAddress: 'notices@example.test', fromName: 'BE43A Test Institute' },
+        attachments: [],
       }),
       resendAdapter: new ResendEmailAdapter({ fetchImpl, endpoint: 'https://resend.invalid/emails' }),
     });

@@ -7,6 +7,7 @@ import type { AudienceActor } from '../announcements/audience.service.js';
 import {
   buildRequestSnapshotForExecution,
   loadRequestExecutionRow,
+  prepareScheduledManagedEmail,
 } from '../requests/requests.service.js';
 import type { ManualAudienceActor } from '../requests/targeting.js';
 import { quietUntil } from '../settings/eligibility.service.js';
@@ -251,8 +252,11 @@ export class CommunicationScheduler {
         const hasInApp = (reqRow.channels as Channel[]).includes('in_app');
         const pendingInApp = built.snapshotRecipients.filter((r) => r.processing_status === 'pending').length;
         const enqueueOutbox = hasInApp && pendingInApp > 0;
+        const hasManagedEmail = reqRow.channels.includes('email') && !reqRow.external_simulation_only;
         const nextStatus = enqueueOutbox
           ? 'queued'
+          : hasManagedEmail
+            ? 'published'
           : reqRow.external_simulation_only
             ? 'submitted'
             : 'failed';
@@ -267,7 +271,18 @@ export class CommunicationScheduler {
           p_enqueue_outbox: enqueueOutbox,
         });
         const applied = (fin as { applied?: boolean } | null)?.applied;
-        if (applied) summary.requestsQueued += 1;
+        if (applied) {
+          summary.requestsQueued += 1;
+          if (built.emailDelivery) {
+            try {
+              await prepareScheduledManagedEmail(row.institute_id, row.id, built.emailDelivery);
+            } catch (error) {
+              logger.warn({ schedulerId: this.schedulerId, instituteId: row.institute_id, requestId: row.id,
+                error: error instanceof Error ? error.message : 'SCHEDULED_EMAIL_PREPARATION_FAILED' },
+              'Scheduled managed email preparation deferred for recovery');
+            }
+          }
+        }
       } catch (err) {
         logger.warn({
           schedulerId: this.schedulerId,
@@ -276,6 +291,29 @@ export class CommunicationScheduler {
           error: err instanceof Error ? err.message : 'EXECUTION_FAILED',
         }, 'Scheduled communication request execution failed');
         summary.requestsFailed += 1;
+      }
+    }
+
+    // Recover crashes after request finalization but before email delivery generation/reservation.
+    const { data: pendingScheduledEmails, error: pendingEmailError } = await db.from('communication_requests')
+      .select('id,institute_id,created_by_member_id')
+      .in('status', ['published', 'processing', 'partially_completed', 'completed'])
+      .not('scheduled_at', 'is', null).not('executed_at', 'is', null)
+      .filter('channels', 'cs', '["email"]').eq('external_simulation_only', false)
+      .order('executed_at', { ascending: true }).limit(this.config.batchSize);
+    if (pendingEmailError) throw new Error('Scheduled email recovery lookup failed (' + (pendingEmailError.code ?? 'DB_ERROR') + ')');
+    for (const scheduled of pendingScheduledEmails ?? []) {
+      try {
+        const actor = scheduled.created_by_member_id
+          ? await resolveCurrentMemberActor(scheduled.institute_id, scheduled.created_by_member_id) : null;
+        const reqRow = await loadRequestExecutionRow(scheduled.institute_id, scheduled.id);
+        if (!actor || !reqRow) continue;
+        const built = await buildRequestSnapshotForExecution(actor, reqRow, now);
+        if (built.emailDelivery) await prepareScheduledManagedEmail(scheduled.institute_id, scheduled.id, built.emailDelivery);
+      } catch (error) {
+        logger.warn({ schedulerId: this.schedulerId, instituteId: scheduled.institute_id, requestId: scheduled.id,
+          error: error instanceof Error ? error.message : 'SCHEDULED_EMAIL_RECOVERY_FAILED' },
+        'Scheduled managed email recovery attempt failed');
       }
     }
 

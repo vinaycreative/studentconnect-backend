@@ -9,6 +9,7 @@ import {
 import { SmtpEmailAdapter } from '../src/modules/communication/deliveries/email/smtp-adapter.js';
 import { assertSafeSmtpTarget, isBlockedIpAddress } from '../src/modules/communication/deliveries/email/smtp-security.js';
 import { describeSupportedProviders } from '../src/modules/communication/providers/registry.js';
+import { resolveSmtpConfig } from '../src/shared/email.service.js';
 
 const baseReq = (provider: 'resend' | 'smtp') => ({
   deliveryId: '11111111-1111-4111-8111-111111111111',
@@ -33,6 +34,30 @@ const baseReq = (provider: 'resend' | 'smtp') => ({
 });
 
 describe('COM-BE-12 email adapters (Resend & SMTP)', () => {
+  it('uses the existing Nodemailer email service only inside the exact local SMTP test scope', async () => {
+    const instituteId = '22222222-2222-4222-8222-222222222222';
+    const from = resolveSmtpConfig().from;
+    const fromAddress = from.match(/<([^<>]+)>/)?.[1] ?? from;
+    const sendMail = vi.fn().mockResolvedValue({
+      messageId: '<smtp-test-acceptance@example.test>', accepted: ['herossix@gmail.com'], rejected: [],
+    });
+    const adapter = new SmtpEmailAdapter({ localTest: {
+      instituteId, recipient: 'herossix@gmail.com', emailService: { sendMail },
+    } });
+    const req = { ...baseReq('smtp'), instituteId, destination: 'herossix@gmail.com',
+      attachments: [{ filename: 'sample.txt', content: 'aGVsbG8=', content_type: 'text/plain' }],
+    };
+    const accepted = await adapter.send(req, { host: 'smtp.gmail.com', port: 465, secure: true, fromAddress });
+    expect(accepted).toMatchObject({ kind: 'accepted', providerMessageId: '<smtp-test-acceptance@example.test>', safeMeta: { provider: 'smtp', local_test: true } });
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'herossix@gmail.com', attachments: req.attachments,
+    }));
+    await expect(adapter.send({ ...req, destination: 'other@example.test' }, {
+      host: 'smtp.gmail.com', port: 465, secure: true, fromAddress,
+    })).resolves.toMatchObject({ kind: 'config_failed', errorCode: 'LOCAL_SMTP_TEST_SCOPE_REJECTED' });
+    expect(sendMail).toHaveBeenCalledOnce();
+  });
+
   it('marks resend and smtp ready (dispatch disabled) and ses deferred in registry', () => {
     const list = describeSupportedProviders();
     expect(list.find((p) => p.provider === 'resend')?.integration_status).toBe('adapter_ready_dispatch_disabled');
@@ -50,12 +75,18 @@ describe('COM-BE-12 email adapters (Resend & SMTP)', () => {
       return new Response(JSON.stringify({ id: 're_msg_abc123' }), { status: 200 });
     });
     const adapter = new ResendEmailAdapter({ fetchImpl: mockFetch as typeof fetch });
-    const req = baseReq('resend');
+    const req = { ...baseReq('resend'),
+      attachments: [{ filename: 'notice.pdf', content: 'cGRm', content_type: 'application/pdf' }],
+    };
 
     const ok = await adapter.send(req, { fromAddress: 'no-reply@studentconnect.in', fromName: 'Apex Academy', replyTo: 'help@apex.in' });
     expect(ok).toMatchObject({ kind: 'accepted', providerMessageId: 're_msg_abc123' });
-    const payload = JSON.parse(String((mockFetch.mock.calls[0]?.[1] as RequestInit).body)) as { tags: Array<{ name: string; value: string }> };
+    const payload = JSON.parse(String((mockFetch.mock.calls[0]?.[1] as RequestInit).body)) as {
+      tags: Array<{ name: string; value: string }>;
+      attachments: Array<{ filename: string; content: string; content_type: string }>;
+    };
     expect(payload.tags).toEqual([{ name: 'studentconnect_delivery_id', value: req.deliveryId }]);
+    expect(payload.attachments).toEqual([{ filename: 'notice.pdf', content: 'cGRm', content_type: 'application/pdf' }]);
     expect(seenHeaders[0]!.get('idempotency-key')).toBe(buildResendIdempotencyKey(req.providerConfigId, req.deliveryId, req.idempotencyKey));
     expect(seenHeaders[0]!.get('authorization')).toBe('Bearer re_test_secret_key_123456');
 

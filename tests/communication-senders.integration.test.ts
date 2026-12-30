@@ -20,6 +20,7 @@ describeLive('COM-BE-07 sender identity management', () => {
   const app = createApp({ institutesRouter: createInstitutesRouter({ auth, rateLimitEnabled: false }) });
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
   const createdInstitutes: string[] = [];
+  const createdManagedProviderConfigIds: string[] = [];
   const createdPlatformSessionIds: string[] = [];
   const createdPlatformAuthIds: string[] = [];
   const createdPlatformRoleIds: string[] = [];
@@ -116,6 +117,9 @@ describeLive('COM-BE-07 sender identity management', () => {
     if (createdPlatformAuthIds.length) {
       await db.from('platform_auth').update({ status: 'disabled' }).in('id', createdPlatformAuthIds);
     }
+    if (createdManagedProviderConfigIds.length) {
+      await db.from('communication_provider_configs').update({ status: 'disabled' }).in('id', createdManagedProviderConfigIds);
+    }
   });
 
   it('covers managed assignments, institute senders, lifecycle invalidation, defaults, resolver and isolation', async () => {
@@ -129,6 +133,7 @@ describeLive('COM-BE-07 sender identity management', () => {
         config: { region: 'ap-south-1' },
         credentials: { access_key_id: 'AKIASYNTHETICSND0001', secret_access_key: 'synthetic-ses-secret-snd-0001' },
       }).expect(201)).body.data.id as string;
+    createdManagedProviderConfigIds.push(managedProv);
     await request(app).post(`/v1/platform/communication/providers/${managedProv}/validate`).set(bearer(platformToken)).send({ simulate_verification: true }).expect(200);
     await request(app).post(`/v1/platform/communication/providers/${managedProv}/activate`).set(bearer(platformToken)).send({}).expect(200);
 

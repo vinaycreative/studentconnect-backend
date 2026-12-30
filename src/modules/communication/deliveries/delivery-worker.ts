@@ -8,6 +8,7 @@ import { loadSettings } from '../settings/settings.service.js';
 import { evaluateExecutionBillingGuard, selectDeliveryAdapter, type ProviderDeliveryAdapter } from './adapter.js';
 import type { DeliveryWorkerConfig } from './config.js';
 import { ResendEmailAdapter } from './email/resend-adapter.js';
+import { SmtpEmailAdapter } from './email/smtp-adapter.js';
 import { resolveManagedResendExecution, type ManagedResendDeliveryContext, type ManagedResendResolution } from './managed-resend-execution.service.js';
 import { classifyDeliveryOutcome } from './retry-policy.js';
 import { SimulatedProviderAdapter } from './simulated-adapter.js';
@@ -16,6 +17,14 @@ type ResendWorkerAdapter = Pick<ResendEmailAdapter, 'send'>;
 type DeliveryWorkerDependencies = {
   resolveManagedResend?: (delivery: ManagedResendDeliveryContext) => Promise<ManagedResendResolution>;
   resendAdapter?: ResendWorkerAdapter;
+  /** Explicit local-only SMTP test hook; it requires an exact target and live eligibility callback. */
+  localSmtpTest?: {
+    instituteId: string;
+    recipient: string;
+    adapter: Pick<SmtpEmailAdapter, 'send'>;
+    context: { host: string; port: number; secure: boolean; requireTls?: boolean; fromAddress: string; fromName?: string; replyTo?: string };
+    authorize: (input: { instituteId: string; deliveryId: string; requestId: string | null; recipient: string }) => Promise<boolean>;
+  };
   /** Integration tests can scope claims to their own institute; production omits this. */
   claimInstituteId?: string;
 };
@@ -270,6 +279,18 @@ export class DeliveryWorker {
       await deferOrSuppress('suppressed', adapterSelection.code);
       return;
     }
+    const localSmtpTest = this.dependencies.localSmtpTest;
+    const localSmtpAuthorized = Boolean(localSmtpTest && process.env.NODE_ENV !== 'production'
+      && del.provider === 'smtp' && del.is_simulated
+      && del.institute_id === localSmtpTest.instituteId
+      && del.destination_snapshot.trim().toLowerCase() === localSmtpTest.recipient.trim().toLowerCase()
+      && Boolean(del.usage_reservation_id) && del.reservation_status === 'reserved'
+      && await localSmtpTest.authorize({ instituteId: del.institute_id, deliveryId: del.id,
+        requestId: del.request_id, recipient: del.destination_snapshot }));
+    if (localSmtpTest && del.provider === 'smtp' && del.is_simulated && !localSmtpAuthorized) {
+      await deferOrSuppress('suppressed', 'LOCAL_SMTP_TEST_SCOPE_REJECTED');
+      return;
+    }
     let resend: Extract<ManagedResendResolution, { ok: true }> | undefined;
     if (adapterSelection.adapter === 'managed_resend') {
       if (!this.config.realDispatchEnabled) {
@@ -307,6 +328,9 @@ export class DeliveryWorker {
         billable_unit: del.billable_unit,
         estimated_units: del.estimated_units,
         is_simulated: del.is_simulated,
+        attachment_refs: del.rendered_content && typeof del.rendered_content === 'object'
+          ? (del.rendered_content as Record<string, unknown>).attachment_refs
+          : [],
       });
       if (!resolution.ok) {
         await deferOrSuppress(resolution.status, resolution.reason);
@@ -365,6 +389,7 @@ export class DeliveryWorker {
       destination: del.destination_snapshot,
       subject: del.rendered_subject,
       content: (del.rendered_content && typeof del.rendered_content === 'object' ? del.rendered_content : {}) as Record<string, unknown>,
+      ...(resend?.attachments.length ? { attachments: resend.attachments } : {}),
       senderIdentityId: del.sender_identity_id,
       templateId: del.template_id,
       templateApprovalId: del.template_approval_id,
@@ -372,7 +397,9 @@ export class DeliveryWorker {
       idempotencyKey: del.idempotency_key,
       timeoutMs: this.config.providerTimeoutMs,
     };
-    const rawOutcome = resend
+    const rawOutcome = localSmtpAuthorized && localSmtpTest
+      ? await localSmtpTest.adapter.send(sendRequest, localSmtpTest.context)
+      : resend
       ? await (this.dependencies.resendAdapter ?? new ResendEmailAdapter()).send({
         ...sendRequest,
         credentials: resend.credentials,
@@ -403,6 +430,24 @@ export class DeliveryWorker {
       p_uncertain: classified.uncertain,
       p_next_retry_at: classified.nextRetryAt?.toISOString() ?? null,
     });
+
+    if (localSmtpAuthorized && del.usage_reservation_id) {
+      const resolution = classified.deliveryStatus === 'provider_accepted' ? 'billable'
+        : classified.deliveryStatus === 'uncertain' ? 'uncertain'
+          : ['failed', 'suppressed'].includes(classified.deliveryStatus) ? 'non_billable' : null;
+      if (resolution) {
+        const { error } = await db.rpc('service_resolve_communication_usage_reservation', {
+          p_institute_id: del.institute_id,
+          p_reservation_id: del.usage_reservation_id,
+          p_outcome: resolution,
+          p_actual_units: resolution === 'billable' ? 1 : 0,
+          p_evidence_reference: `local-smtp:${resolution}:${started.attempt_id}`,
+          p_is_test: true,
+        });
+        if (error) logger.error({ deliveryId: del.id, instituteId: del.institute_id,
+          error: error.code ?? 'ACCOUNTING_RESOLUTION_FAILED' }, 'Local SMTP test accounting resolution failed');
+      }
+    }
 
     if (classified.deliveryStatus === 'provider_accepted') summary.accepted += 1;
     else if (classified.deliveryStatus === 'delivered') summary.delivered += 1;

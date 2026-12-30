@@ -36,6 +36,9 @@ function mockDatabase(claimed = [delivery]) {
     if (name === 'service_start_managed_resend_delivery_attempt') {
       return { data: { started: true, attempt_id: '00000000-0000-4000-8000-000000000109', attempt_number: 1 }, error: null };
     }
+    if (name === 'service_start_delivery_attempt') {
+      return { data: { started: true, attempt_id: '00000000-0000-4000-8000-000000000110', attempt_number: 1 }, error: null };
+    }
     return { data: null, error: null };
   });
   dbHarness.from.mockImplementation((table: string) => {
@@ -63,6 +66,7 @@ describe('COM-BE-43A managed Resend worker path', () => {
     const runtime = vi.fn().mockResolvedValue({
       ok: true,
       credentials: { api_key: 're_mocked_secret_1234567890' },
+      attachments: [],
       sender: { fromAddress: 'notices@example.test', fromName: 'Test Institute' },
     });
     const worker = new DeliveryWorker(parseDeliveryWorkerConfig({ realDispatchEnabled: true }), undefined, () => new Date(), {
@@ -96,6 +100,25 @@ describe('COM-BE-43A managed Resend worker path', () => {
     expect(calls.some((call) => call.name === 'service_start_managed_resend_delivery_attempt')).toBe(false);
     expect(calls.find((call) => call.name === 'service_defer_or_suppress_delivery')?.args)
       .toMatchObject({ p_next_status: 'suppressed', p_reason_code: 'CONSENT_REVOKED' });
+  });
+
+  it('uses scoped local SMTP only for a reserved test delivery and resolves test accounting from SMTP acceptance', async () => {
+    const smtpDelivery = { ...delivery, provider: 'smtp', is_simulated: true,
+      destination_snapshot: 'herossix@gmail.com', reservation_status: 'reserved' };
+    const calls = mockDatabase([smtpDelivery]);
+    const send = vi.fn().mockResolvedValue({ kind: 'accepted', providerMessageId: '<local-smtp-1>',
+      safeMeta: { provider: 'smtp', local_test: true } });
+    const authorize = vi.fn().mockResolvedValue(true);
+    const worker = new DeliveryWorker(parseDeliveryWorkerConfig({ batchSize: 1 }), undefined, () => new Date(), {
+      claimInstituteId: delivery.institute_id,
+      localSmtpTest: { instituteId: delivery.institute_id, recipient: 'herossix@gmail.com',
+        adapter: { send }, context: { host: 'smtp.invalid', port: 465, secure: true, fromAddress: 'sender@example.test' }, authorize },
+    });
+    await expect(worker.runOnce()).resolves.toMatchObject({ claimed: 1, accepted: 1 });
+    expect(send).toHaveBeenCalledOnce();
+    expect(authorize).toHaveBeenCalledOnce();
+    expect(calls.find((call) => call.name === 'service_resolve_communication_usage_reservation')?.args)
+      .toMatchObject({ p_outcome: 'billable', p_actual_units: 1, p_is_test: true });
   });
 
   it('keeps production configuration on simulated-only claims', async () => {

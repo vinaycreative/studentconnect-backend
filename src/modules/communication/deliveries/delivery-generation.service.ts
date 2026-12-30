@@ -64,7 +64,7 @@ export async function generateDeliveriesForRequest(input: GenerateDeliveriesInpu
   const db = adminDb();
   const { data: reqRow, error: reqErr } = await db
     .from('communication_requests')
-    .select('id,institute_id,announcement_id,status,title,subject,content,channels,external_simulation_only,provider_summary')
+    .select('id,institute_id,announcement_id,status,title,subject,content,channels,attachments,external_simulation_only,provider_summary')
     .eq('institute_id', input.instituteId)
     .eq('id', input.requestId)
     .maybeSingle();
@@ -202,6 +202,9 @@ export async function generateDeliveriesForRequest(input: GenerateDeliveriesInpu
     const content: Record<string, unknown> = {
       ...(rendering ? { text: rendering.text } : {}),
       ...(rendering?.html ? { html: rendering.html } : {}),
+      ...(Array.isArray(reqRow.attachments) && reqRow.attachments.length > 0
+        ? { attachment_refs: reqRow.attachments }
+        : {}),
       body: r.rendered_message ?? reqRow.content,
       title: r.rendered_title ?? reqRow.title,
       ...(input.simulationScenario ? { simulation_scenario: input.simulationScenario } : {}),

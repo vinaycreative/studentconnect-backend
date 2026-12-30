@@ -2,7 +2,7 @@
 
 Centralized scheduling enables automatic execution of scheduled announcements, scheduled individual/bulk manual communication requests, and a reusable domain reminder occurrence framework — reusing existing PostgreSQL tables, `shared_outbox_events`, the backend communication worker, `communication_settings.reminders`, and quiet-hours evaluation.
 
-**No generic job queue table** or separate scheduler microservice is created. **Real external delivery** (email, SMS, WhatsApp) remains **disabled**.
+**No generic job queue table** or separate scheduler microservice is created. Production real external delivery remains disabled by the worker's hardcoded dispatch gate.
 
 ## Infrastructure reuse & schema
 
@@ -23,6 +23,7 @@ Migrations [`20261226220000_com_be_10_scheduled_communication_reminders.sql`](..
 
 - `POST /v1/institutes/:instituteId/announcements/:id/schedule` (COM-BE-05) — now returns `execution_status: 'scheduled'`.
 - `POST /v1/institutes/:instituteId/communication/requests` (COM-BE-09) — accepts optional `scheduled_at` (future ISO timestamp with offset). Creates `status: 'scheduled'`, `schedule_revision: 1` without freezing recipients or enqueuing outbox until due time.
+- Scheduled manual requests with email revalidate recipients and current eligibility when due. The scheduler finalizes the recipient snapshot, creates managed Resend delivery rows, then reserves current authoritative allowance/credit pricing before the worker may claim them. Email-only requests are finalized as published; combined in-app/email requests retain the in-app outbox flow. Recovery scans finalized scheduled requests and idempotently completes missing delivery preparation/reservations. Existing claim fencing requires `executed_at` for any request retaining `scheduled_at`, so a not-yet-due request cannot execute.
 - `POST /v1/institutes/:instituteId/communication/requests/:requestId/reschedule` (`communication.requests.send`) — `{ scheduled_at, expected_schedule_revision? }`. Invalidates prior schedule occurrence by incrementing `schedule_revision`.
 - `POST /v1/institutes/:instituteId/communication/requests/:requestId/cancel` — cancels eligible `scheduled` requests; workers and scheduler ignore cancelled rows.
 - Reminder policies continue to use COM-BE-04's existing `/v1/institutes/:instituteId/communication/settings` and `/reminders` endpoints.

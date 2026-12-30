@@ -20,6 +20,7 @@ export interface SendEmailInput {
   text: string;
   from?: string;
   replyTo?: string;
+  attachments?: Array<{ filename: string; content: string; content_type: string }>;
 }
 
 export interface SendEmailResult {
@@ -155,6 +156,11 @@ export const createSmtpEmailService = (options: CreateEmailServiceOptions = {}):
         subject: stripHeaderControlChars(input.subject),
         text: input.text,
         html: input.html,
+        ...(input.attachments?.length ? { attachments: input.attachments.map((attachment) => ({
+          filename: attachment.filename,
+          content: Buffer.from(attachment.content, 'base64'),
+          contentType: attachment.content_type,
+        })) } : {}),
       });
 
       return {
