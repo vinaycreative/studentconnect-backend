@@ -78,6 +78,7 @@ export const createSubscriptionsService = () => {
   ): Promise<{
     owner_auth_id: string;
     subscription_status: OwnerSubscriptionOverview['subscription_status'];
+    access_mode: OwnerSubscriptionOverview['access_mode'];
     subscription_id: string | null;
     entitlements: EffectiveEntitlement[];
   }> => {
@@ -86,6 +87,7 @@ export const createSubscriptionsService = () => {
     return {
       owner_auth_id: overview.owner_auth_id,
       subscription_status: overview.subscription_status,
+      access_mode: overview.access_mode,
       subscription_id: overview.current_subscription?.id ?? null,
       entitlements: overview.entitlements,
     };
@@ -98,7 +100,10 @@ export const createSubscriptionsService = () => {
   ): Promise<OwnerUsageReport> => {
     await assertOwnerScopeIfTokenScoped(accessToken, authId, scopedInstituteId);
     const overview = await repo.getOwnerOverviewForOwner(accessToken, authId);
-    return overview.usage;
+    return {
+      ...overview.usage,
+      access_mode: overview.access_mode,
+    };
   };
 
   // -------------------------------------------------------------------------

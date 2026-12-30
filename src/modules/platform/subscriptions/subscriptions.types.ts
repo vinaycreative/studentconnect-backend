@@ -17,17 +17,22 @@ export type EntitlementSource = 'plan' | 'override' | 'default_disabled';
 
 export type SubscriptionAccessMode = 'full' | 'read_only' | 'denied';
 
+export type SubscriptionType = 'trial' | 'paid';
+
 export interface PlatformSubscription {
   id: string;
   owner_auth_id: string;
   plan_version_id: string;
   previous_subscription_id: string | null;
   subscription_code: string;
+  subscription_type: SubscriptionType;
+  is_trial: boolean;
   agreed_price: string;
   currency: string;
   billing_interval: BillingInterval;
   starts_at: string;
   ends_at: string;
+  remaining_days: number;
   trial_ends_at: string | null;
   grace_ends_at: string | null;
   cancelled_at: string | null;
@@ -102,6 +107,7 @@ export interface InstituteUsageBreakdown {
 export interface OwnerUsageReport {
   owner_auth_id: string;
   subscription_status: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
+  access_mode?: SubscriptionAccessMode;
   owner_limits: ResourceUsageMetric[];
   institutes: InstituteUsageBreakdown[];
 }
