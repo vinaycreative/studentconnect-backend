@@ -30,10 +30,10 @@
     - `GET /v1/subscriptions/current` — current effective subscription, scheduled renewals, latest prior record, effective entitlements, and owner/per-institute usage.
     - `GET /v1/subscriptions/history` — paginated historical subscription records for the authenticated owner.
     - `GET /v1/subscriptions/entitlements` — effective features & limits with source (`plan` | `override` | `default_disabled`).
-    - `GET /v1/subscriptions/usage` — current owner-level (`institutes.limit`) and owned-institute resource usage against limits.
+    - `GET /v1/subscriptions/usage` — current owner-level (`institutes.limit`) and owned-institute resource usage against limits. Branch, employee and student usage count active records; student usage counts distinct profile rows, not enrollments.
   - Institute-scoped (`/v1/institutes/:instituteId`, `requireInstituteAuth` + `requireInstituteContext`):
     - `GET /v1/institutes/:instituteId/entitlements` — resolves via institute primary owner without exposing owner pricing, payment reference, or unrelated institutes. Members retain feature/limit visibility; `usage` is an empty array unless they have usage authority. The authenticated snapshot RPC likewise redacts its usage object.
-    - `GET /v1/institutes/:instituteId/usage` — current institute-level resource usage against applicable limits; requires any of `institute.read`, `institute.update`, `branches.manage`, `members.manage`, `employees.manage`, or `roles.manage` (primary owners qualify).
+    - `GET /v1/institutes/:instituteId/usage` — current institute-level resource usage against applicable limits; branches, employees and students count active records, with students counted once per profile regardless of enrollment count. Usage remains visible above the effective limit. Requires any of `institute.read`, `institute.update`, `branches.manage`, `members.manage`, `employees.manage`, or `roles.manage` (primary owners qualify).
   - Platform Admin (`/v1/platform/subscriptions` & `/v1/platform/owners/:ownerAuthId`, `requirePlatformAuth` + `subscriptions.read` / `subscriptions.manage`):
     - `GET /v1/platform/subscriptions`, `GET /v1/platform/subscriptions/:subscriptionId`
     - `GET /v1/platform/owners/:ownerAuthId/subscription`, `GET /v1/platform/owners/:ownerAuthId/subscriptions`

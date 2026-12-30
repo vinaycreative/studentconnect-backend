@@ -115,7 +115,7 @@ describeLive('COM-BE-45A automatic fee reminder email positive integration', () 
     const features = (await db.from('platform_features').select('id,key,feature_type').eq('status', 'active').throwOnError()).data;
     const enabled = new Set(['communication.email.enabled', 'communication.email.managed_provider',
       'communication.email.monthly_allowance', 'communication.prepaid_credits.enabled',
-      'student_portal.enabled', 'fees.enabled']);
+      'student_portal.enabled', 'fees.enabled', 'students.limit']);
     await db.from('platform_plan_entitlements').insert(features.map((feature: { id: string; key: string; feature_type: string }) => ({
       plan_version_id: version.id, feature_id: feature.id, is_enabled: enabled.has(feature.key),
       limit_value: feature.key === 'communication.email.monthly_allowance' ? 1 : feature.feature_type === 'limit' ? 100 : null,

@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-04 is implemented on `feat/sub-be-04-feature-entitlement-configuration`. Local inspection and tests confirm the current trial v2 and Starter/Growth/Professional annual v1 versions have all 15 approved owner-scoped Boolean entitlements enabled, with existing prices and numeric limits unchanged. Effective resolution preserves missing/disabled/override/inactive behavior and zero communication allowance semantics. No plan version, migration, or API response contract changed. The approved 35-group mapping is in `features/sub-be-01-approved-subscription-specification.md`; the active-subscription and feature-gate gap in academic reporting is tracked for SUB-BE-12. Focused suites (7 files / 22 tests), typecheck, lint and build pass. See `features/sub-be-04-feature-entitlement-configuration.md`.
+SUB-BE-05 is implemented on `feat/sub-be-05-institute-branch-student-quota-enforcement`. Existing owner-level institute and institute-level branch locks were retained. A student table trigger enforces the existing `students.limit` entitlement under the institute lock for direct profile creation, admission-created students and reactivation; active status-neutral edits and additional enrollments remain quota-neutral. Owner usage reporting now counts active student profiles. Focused integration tests (5 files / 6 tests), unit tests (3 files / 15 tests), typecheck, lint and build pass. Full suite: 98/136 files pass, with 50 failures; the main existing issue is stale `/setup` fixture calls after activation. See `features/sub-be-05-institute-branch-student-quota-enforcement.md`.
 
-Next: SUB-BE-05 — Institute, Branch & Student Quota Enforcement.
+Next: SUB-BE-06 — Employee, Staff, Professor & Role Quotas.
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending

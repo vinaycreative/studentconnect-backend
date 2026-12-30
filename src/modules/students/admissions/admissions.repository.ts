@@ -6,6 +6,9 @@ const fields = 'id,institute_id,student_id,course_id,branch_id,session_id,enquir
 const mapError = (e: { code?: string; message?: string }): never => {
   const m = e.message ?? '';
   const map: Array<[string, number, string, string]> = [
+    ['ENTITLEMENT_LIMIT_EXCEEDED', 409, 'ENTITLEMENT_LIMIT_EXCEEDED', 'The active student quota has been reached'],
+    ['SUBSCRIPTION_REQUIRED', 403, 'SUBSCRIPTION_REQUIRED', 'An active subscription is required to perform this business operation'],
+    ['ENTITLEMENT_DISABLED', 403, 'ENTITLEMENT_DISABLED', 'The student quota entitlement is not enabled'],
     ['STUDENT_ACCESS_DENIED', 403, 'STUDENT_ACCESS_DENIED', 'You do not have permission for this enrollment'],
     ['BRANCH_ACCESS_DENIED', 403, 'BRANCH_ACCESS_DENIED', 'You do not have access to this branch'],
     ['COURSE_NOT_FOUND', 404, 'COURSE_NOT_FOUND', 'Course not found in this institute'],
