@@ -445,6 +445,19 @@ export const buildOwnerUsageReport = async (
   const professorCountByInst = new Map<string, number>();
   const customRoleCountByInst = new Map<string, number>();
   const studentCountByInst = new Map<string, number>();
+  const sessionCountByInst = new Map<string, number>();
+  const courseCountByInst = new Map<string, number>();
+  const subjectCountByInst = new Map<string, number>();
+  const batchCountByInst = new Map<string, number>();
+  const classroomCountByInst = new Map<string, number>();
+  const assignmentCountByInst = new Map<string, number>();
+  const examCountByInst = new Map<string, number>();
+
+  const bump = (map: Map<string, number>, rows: Array<{ institute_id: string }> | null) => {
+    for (const row of rows ?? []) {
+      map.set(row.institute_id, (map.get(row.institute_id) ?? 0) + 1);
+    }
+  };
 
   if (instituteIds.length > 0) {
     const [
@@ -453,6 +466,13 @@ export const buildOwnerUsageReport = async (
       { data: professors, error: pErr },
       { data: customRoles, error: rErr },
       { data: students, error: sErr },
+      { data: sessions, error: sesErr },
+      { data: courses, error: cErr },
+      { data: subjects, error: subErr },
+      { data: batches, error: batErr },
+      { data: classrooms, error: clsErr },
+      { data: assignments, error: asgErr },
+      { data: exams, error: exErr },
     ] = await Promise.all([
       adminDb()
         .from('institute_branches')
@@ -480,6 +500,41 @@ export const buildOwnerUsageReport = async (
         .select('institute_id')
         .in('institute_id', instituteIds)
         .eq('status', 'active'),
+      adminDb()
+        .from('academic_sessions')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .in('status', ['upcoming', 'active', 'completed']),
+      adminDb()
+        .from('academic_courses')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .eq('status', 'active'),
+      adminDb()
+        .from('academic_subjects')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .eq('status', 'active'),
+      adminDb()
+        .from('academic_batches')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .in('status', ['upcoming', 'active']),
+      adminDb()
+        .from('institute_classrooms')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .eq('status', 'active'),
+      adminDb()
+        .from('academic_assignments')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .in('status', ['draft', 'published']),
+      adminDb()
+        .from('academic_exams')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .in('status', ['draft', 'scheduled', 'in_progress']),
     ]);
 
     if (bErr) throw bErr;
@@ -487,32 +542,42 @@ export const buildOwnerUsageReport = async (
     if (pErr) throw pErr;
     if (rErr) throw rErr;
     if (sErr) throw sErr;
+    if (sesErr) throw sesErr;
+    if (cErr) throw cErr;
+    if (subErr) throw subErr;
+    if (batErr) throw batErr;
+    if (clsErr) throw clsErr;
+    if (asgErr) throw asgErr;
+    if (exErr) throw exErr;
 
-    for (const row of branches ?? []) {
-      branchCountByInst.set(row.institute_id, (branchCountByInst.get(row.institute_id) ?? 0) + 1);
-    }
-    for (const row of employees ?? []) {
-      employeeCountByInst.set(
-        row.institute_id,
-        (employeeCountByInst.get(row.institute_id) ?? 0) + 1,
-      );
-    }
-    for (const row of professors ?? []) {
-      professorCountByInst.set(
-        row.institute_id,
-        (professorCountByInst.get(row.institute_id) ?? 0) + 1,
-      );
-    }
-    for (const row of customRoles ?? []) {
-      customRoleCountByInst.set(
-        row.institute_id,
-        (customRoleCountByInst.get(row.institute_id) ?? 0) + 1,
-      );
-    }
-    for (const row of students ?? []) {
-      studentCountByInst.set(row.institute_id, (studentCountByInst.get(row.institute_id) ?? 0) + 1);
-    }
+    bump(branchCountByInst, branches);
+    bump(employeeCountByInst, employees);
+    bump(professorCountByInst, professors);
+    bump(customRoleCountByInst, customRoles);
+    bump(studentCountByInst, students);
+    bump(sessionCountByInst, sessions);
+    bump(courseCountByInst, courses);
+    bump(subjectCountByInst, subjects);
+    bump(batchCountByInst, batches);
+    bump(classroomCountByInst, classrooms);
+    bump(assignmentCountByInst, assignments);
+    bump(examCountByInst, exams);
   }
+
+  const countByKey: Record<string, Map<string, number>> = {
+    'branches.limit': branchCountByInst,
+    'employees.limit': employeeCountByInst,
+    'professors.limit': professorCountByInst,
+    'custom_roles.limit': customRoleCountByInst,
+    'students.limit': studentCountByInst,
+    'academic_sessions.limit': sessionCountByInst,
+    'courses.limit': courseCountByInst,
+    'subjects.limit': subjectCountByInst,
+    'batches.limit': batchCountByInst,
+    'classrooms.limit': classroomCountByInst,
+    'assignments.limit': assignmentCountByInst,
+    'examinations.limit': examCountByInst,
+  };
 
   const limitEntitlements = entitlements.filter((e) => e.feature_type === 'limit');
   const ownerLimitEnts = limitEntitlements.filter((e) => e.entitlement_scope === 'owner');
@@ -528,18 +593,8 @@ export const buildOwnerUsageReport = async (
     name: inst.name,
     status: inst.status,
     limits: instituteLimitEnts.map((ent) => {
-      let used: number | null = null;
-      if (ent.feature_key === 'branches.limit') {
-        used = branchCountByInst.get(inst.id) ?? 0;
-      } else if (ent.feature_key === 'employees.limit') {
-        used = employeeCountByInst.get(inst.id) ?? 0;
-      } else if (ent.feature_key === 'professors.limit') {
-        used = professorCountByInst.get(inst.id) ?? 0;
-      } else if (ent.feature_key === 'custom_roles.limit') {
-        used = customRoleCountByInst.get(inst.id) ?? 0;
-      } else if (ent.feature_key === 'students.limit') {
-        used = studentCountByInst.get(inst.id) ?? 0;
-      }
+      const counter = countByKey[ent.feature_key];
+      const used = counter ? counter.get(inst.id) ?? 0 : null;
       return toUsageMetric(ent, used);
     }),
   }));

@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-06 is implemented with an explicit product decision pending for `staff_accounts.limit` counting rules. Migration `20261230120000_sub_be_06_workforce_role_quotas.sql` (applied locally without reset) registers institute-scoped `staff_accounts.limit`, `professors.limit`, and `custom_roles.limit` entitlements, reuses `employees.limit`, publishes immutable successor annual versions across Trial (30d), Starter, Growth, and Professional with approved limits, enforces `professors.limit` and `custom_roles.limit` via concurrency-safe triggers and lock-order-hardened RPCs, and extends usage snapshots and owner usage reporting. `staff_accounts.limit` remains untracked (`used: null, tracked: false`) pending product approval of owner/invitation/inactive/dual-login counting semantics. See `features/sub-be-06-workforce-role-quotas.md`.
+SUB-BE-07 is implemented on `feat/sub-be-07-academic-resource-quotas`. Migration `20261230130000_sub_be_07_academic_resource_quotas.sql` (applied locally without reset) registers all 7 institute-scoped academic numeric entitlements (`academic_sessions.limit`, `courses.limit`, `subjects.limit`, `batches.limit`, `classrooms.limit`, `assignments.limit`, `examinations.limit`), publishes immutable successor annual versions across Trial (30d), Starter, Growth, and Professional with approved finite/unlimited values, enforces all 7 via one shared concurrency-safe trigger function `private.enforce_academic_resource_entitlement_limit()`, and extends `/v1/institutes/:instituteId/usage` and `/v1/subscriptions/usage`. See `features/sub-be-07-academic-resource-quotas.md`.
 
-Next: resolve `staff_accounts.limit` counting policy with product, then proceed to SUB-BE-07 — Academic Resource Quota Enforcement.
+Next: SUB-BE-08 — Enquiry & Enrollment Quota Enforcement (and resolve `staff_accounts.limit` counting policy from SUB-BE-06 with product).
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending
