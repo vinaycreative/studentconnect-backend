@@ -57,7 +57,19 @@ export async function uploadAcademicFile(input: { instituteId: string; memberId?
     uploaded_by_member_id: input.memberId ?? null,
     uploaded_by_student_id: input.studentId ?? null,
   });
-  if (insertError) throw new AppError(500, 'ACADEMIC_FILE_UPLOAD_FAILED', 'Unable to create academic file metadata');
+  if (insertError) {
+    const msg = insertError.message ?? '';
+    if (msg.includes('ENTITLEMENT_LIMIT_EXCEEDED')) {
+      throw new AppError(403, 'ENTITLEMENT_LIMIT_EXCEEDED', 'File storage quota reached for this institute');
+    }
+    if (msg.includes('ENTITLEMENT_DISABLED')) {
+      throw new AppError(403, 'ENTITLEMENT_DISABLED', 'Your active subscription does not include storage.bytes.limit');
+    }
+    if (msg.includes('SUBSCRIPTION_REQUIRED')) {
+      throw new AppError(403, 'SUBSCRIPTION_REQUIRED', 'An active subscription is required to upload files');
+    }
+    throw new AppError(500, 'ACADEMIC_FILE_UPLOAD_FAILED', 'Unable to create academic file metadata');
+  }
   const storage = db.storage.from(ACADEMIC_FILE_BUCKET);
   const { error: uploadError } = await storage.upload(objectKey, input.bytes, { contentType: input.mimeType, upsert: false });
   if (uploadError) {
