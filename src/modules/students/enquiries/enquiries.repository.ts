@@ -12,6 +12,9 @@ const followupFields = 'id, institute_id, enquiry_id, member_id, interaction_typ
 
 const mapError = (error: { code?: string; message?: string }): never => {
   const message = error.message ?? '';
+  if (message.includes('ENTITLEMENT_LIMIT_EXCEEDED')) throw new AppError(403, 'ENTITLEMENT_LIMIT_EXCEEDED', 'The enquiry quota has been reached for this institute');
+  if (message.includes('ENTITLEMENT_DISABLED')) throw new AppError(403, 'ENTITLEMENT_DISABLED', 'Your active subscription does not include enquiries.limit');
+  if (message.includes('SUBSCRIPTION_REQUIRED')) throw new AppError(403, 'SUBSCRIPTION_REQUIRED', 'An active subscription is required to perform this business operation');
   if (message.includes('ENQUIRY_NOT_FOUND')) throw new AppError(404, 'ENQUIRY_NOT_FOUND', 'Enquiry not found in this institute');
   if (message.includes('CONVERSION_OUT_OF_SCOPE')) throw new AppError(409, 'CONVERSION_OUT_OF_SCOPE', 'Enquiry conversion is handled by BE-03');
   if (message.includes('FOLLOWUP_NOT_FOUND')) throw new AppError(404, 'FOLLOWUP_NOT_FOUND', 'Follow-up not found for this enquiry');
@@ -93,6 +96,13 @@ export async function submitPublicEnquiry(
     if (message.includes('INSTITUTE_NOT_AVAILABLE')) {
       throw new AppError(403, 'INSTITUTE_UNAVAILABLE', 'Institute is not currently accepting public enquiries');
     }
+    if (
+      message.includes('ENTITLEMENT_LIMIT_EXCEEDED') ||
+      message.includes('ENTITLEMENT_DISABLED') ||
+      message.includes('SUBSCRIPTION_REQUIRED')
+    ) {
+      throw new AppError(503, 'PUBLIC_ENQUIRY_UNAVAILABLE', 'Enquiry form is temporarily unavailable');
+    }
     if (message.includes('WEBSITE_NOT_AVAILABLE')) {
       throw new AppError(404, 'WEBSITE_NOT_FOUND', 'Website not found');
     }
@@ -125,7 +135,7 @@ export async function submitWebsitePublicEnquiry(input:SubmitWebsiteEnquiryInput
     const message=error.message??'';
     if(message.includes('WEBSITE_NOT_FOUND')||message.includes('WEBSITE_UNAVAILABLE'))throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
     if(message.includes('WEBSITE_ENQUIRY_DISABLED'))throw new AppError(404,'PUBLIC_ENQUIRY_UNAVAILABLE','Enquiry form is unavailable');
-    if(message.includes('PRIVACY_POLICY_UNAVAILABLE'))throw new AppError(503,'PUBLIC_ENQUIRY_UNAVAILABLE','Enquiry form is temporarily unavailable');
+    if(message.includes('PRIVACY_POLICY_UNAVAILABLE')||message.includes('ENTITLEMENT_LIMIT_EXCEEDED')||message.includes('ENTITLEMENT_DISABLED')||message.includes('SUBSCRIPTION_REQUIRED'))throw new AppError(503,'PUBLIC_ENQUIRY_UNAVAILABLE','Enquiry form is temporarily unavailable');
     if(message.includes('INVALID_COURSE_SELECTION'))throw new AppError(400,'INVALID_COURSE_SELECTION','Selected course is not available');
     if(message.includes('INVALID_BRANCH_SELECTION'))throw new AppError(400,'INVALID_BRANCH_SELECTION','Selected branch is not available');
     if(message.includes('COURSE_BRANCH_INCOMPATIBLE'))throw new AppError(400,'COURSE_BRANCH_INCOMPATIBLE','Selected course is not available at this branch');
