@@ -5,6 +5,67 @@ import { AppError } from '../../middleware/error.middleware.js';
 import { websiteSnapshotSchema, type WebsiteSnapshot } from './website-publication.schema.js';
 import { defaultWebsiteUrl, resolveEffectivePrimaryHostname } from './website-domains.service.js';
 import { WEBSITE_MEDIA_BUCKET, WEBSITE_MEDIA_MAX_BYTES } from './website-assets.service.js';
+import { subscriptionsService } from '../platform/subscriptions/index.js';
+import type { InstituteEntitlementSnapshot } from '../platform/subscriptions/subscriptions.types.js';
+
+export const WEBSITE_TEMP_UNAVAILABLE_MESSAGE =
+  'This website is temporarily unavailable. Please check back later or contact the institute directly for assistance.';
+
+export const websiteTemporarilyUnavailable = () =>
+  new AppError(503, 'WEBSITE_TEMPORARILY_UNAVAILABLE', WEBSITE_TEMP_UNAVAILABLE_MESSAGE);
+
+export type EffectiveWebsiteAvailabilityState = 'available' | 'suspended' | 'unpublished' | 'unavailable';
+
+export function deriveEffectiveWebsiteAvailability(
+  website: { status: string; published_config?: unknown },
+  instituteStatus: string,
+  snapshot: Pick<InstituteEntitlementSnapshot, 'business_operations_enabled' | 'subscription_status' | 'access_mode' | 'entitlements'> | null,
+): {
+  available: boolean;
+  reason: string | null;
+  publication_status: string;
+  effective_availability: EffectiveWebsiteAvailabilityState;
+  restriction_reason: string | null;
+} {
+  const entitlement = Boolean(snapshot?.entitlements.some((item) => item.feature_key === 'website.enabled' && item.is_enabled));
+  let reason: string | null = null;
+  let effectiveAvailability: EffectiveWebsiteAvailabilityState = 'available';
+  let restrictionReason: string | null = null;
+
+  if (website.status !== 'published') {
+    reason = website.status === 'unpublished' ? 'manually_unpublished' : 'not_published';
+    effectiveAvailability = 'unpublished';
+    restrictionReason = website.status === 'unpublished' ? 'WEBSITE_UNPUBLISHED' : 'WEBSITE_NOT_PUBLISHED';
+  } else if (instituteStatus !== 'active') {
+    reason = 'institute_unavailable';
+    effectiveAvailability = 'unavailable';
+    restrictionReason = 'INSTITUTE_UNAVAILABLE';
+  } else if (!snapshot?.business_operations_enabled) {
+    reason = 'subscription_unavailable';
+    effectiveAvailability = snapshot?.access_mode === 'read_only' ? 'suspended' : 'unavailable';
+    restrictionReason = snapshot?.access_mode === 'read_only' ? 'SUBSCRIPTION_EXPIRED' : 'SUBSCRIPTION_REQUIRED';
+  } else if (!entitlement) {
+    reason = 'website_entitlement_disabled';
+    effectiveAvailability = 'unavailable';
+    restrictionReason = 'WEBSITE_ENTITLEMENT_DISABLED';
+  } else if (
+    !website.published_config ||
+    typeof website.published_config !== 'object' ||
+    (website.published_config as { snapshot_schema_version?: unknown }).snapshot_schema_version !== 1
+  ) {
+    reason = 'published_snapshot_invalid';
+    effectiveAvailability = 'unavailable';
+    restrictionReason = 'PUBLISHED_SNAPSHOT_INVALID';
+  }
+
+  return {
+    available: reason === null,
+    reason,
+    publication_status: website.status,
+    effective_availability: effectiveAvailability,
+    restriction_reason: restrictionReason,
+  };
+}
 
 type Db=SupabaseClient;
 type Safety={available:boolean;published_revision?:number;courses:string[];faculty:string[];branches:string[];achievements:string[];testimonials:string[];assets:string[]};
@@ -38,7 +99,11 @@ export async function loadPublicWebsiteContext(candidate:unknown):Promise<Public
   const parsedSnapshot=websiteSnapshotSchema.safeParse(website.published_config);if(!parsedSnapshot.success)throw notFound();
   const {data:safety,error:safetyError}=await db().rpc('website_public_content_safety',{p_website_id:website.id});if(safetyError)throw safetyError;
   const current=safety as Safety|null;
-  if(!current?.available||current.published_revision!==website.published_revision)throw notFound();
+  if(!current?.available||current.published_revision!==website.published_revision){
+    const effective=await subscriptionsService.resolveEffectiveForInstitute(website.institute_id);
+    if(effective?.access_mode==='read_only')throw websiteTemporarilyUnavailable();
+    throw notFound();
+  }
   const assetIds=await storedEligibleAssets(website.id,website.institute_id,[...safeSet(current.assets)]);
   const primaryHostname=await resolveEffectivePrimaryHostname({websiteId:website.id,instituteId:website.institute_id,slug:website.slug});
   return{websiteId:website.id,instituteId:website.institute_id,slug:website.slug,publishedRevision:website.published_revision,snapshot:parsedSnapshot.data,eligible:{courses:safeSet(current.courses),faculty:safeSet(current.faculty),branches:safeSet(current.branches),achievements:safeSet(current.achievements),testimonials:safeSet(current.testimonials),assets:assetIds},primaryHostname};

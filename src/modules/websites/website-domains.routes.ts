@@ -9,14 +9,16 @@ import { requireInstituteAuth } from '../../middleware/institute-auth.middleware
 import { requireInstituteContext } from '../../middleware/institute-context.middleware.js';
 import { requireInstitutePermission } from '../../middleware/institute-rbac.middleware.js';
 import { rateLimit } from '../../middleware/rate-limit.middleware.js';
+import { requireActiveSubscription } from '../../middleware/subscription.middleware.js';
 import { subscriptionsService } from '../platform/subscriptions/index.js';
+import { websiteTemporarilyUnavailable } from './public-website.service.js';
 import { defaultWebsiteDomainSuffix, defaultWebsiteHostname, defaultWebsiteUrl, HostnameValidationError, normalizeHostname, reservedWebsiteSlugs, resolveEffectivePrimaryHostname } from './website-domains.service.js';
 import { hasOwnershipTxtRecord, hasTxtRecordAt, httpsReady, ownershipRecordName } from './domain-verification.service.js';
 import { VercelProviderError, vercelClient, type VercelClient } from './vercel-client.js';
 
 type Db = SupabaseClient;
 const db = () => adminDb() as unknown as Db;
-const manageAuth = [requireInstituteAuth, requireInstituteContext, requireInstitutePermission('website.manage')];
+const manageAuth = [requireInstituteAuth, requireInstituteContext, requireActiveSubscription, requireInstitutePermission('website.manage')];
 const listAuth = [requireInstituteAuth, requireInstituteContext, requireInstitutePermission('website.read')];
 const registerSchema = z.object({ hostname: z.string().min(1).max(300) }).strict();
 const primarySchema = z.object({ domain_id: z.uuid().nullable() }).strict();
@@ -216,6 +218,8 @@ export const websiteDomainsRouter=createWebsiteDomainsRouter();
 export const publicWebsiteResolutionRouter = Router();
 const resolverLimit=rateLimit({windowMs:60_000,max:120,getKey:(req)=>`website-resolve:${req.ip??'unknown'}`});
 publicWebsiteResolutionRouter.get('/resolve',resolverLimit,async(req,res)=>{
+  res.set('Cache-Control','no-store, max-age=0');
+  res.set('Pragma','no-cache');
   let requested;try{requested=normalizeHostname(req.query.hostname,{allowReserved:true,allowLocalDevelopmentHost:true}).hostname;}catch{throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');}
   const base=defaultWebsiteHostname('site').slice('site.'.length);
   type ResolvedWebsite = {id:string;slug:string;institute_id:string};
@@ -228,7 +232,15 @@ publicWebsiteResolutionRouter.get('/resolve',resolverLimit,async(req,res)=>{
     if(data){const {data:w,error:websiteError}=await db().from('institute_websites').select('id,slug,institute_id').eq('id',data.website_id).maybeSingle();if(websiteError)throw websiteError;if(w){found=w as ResolvedWebsite;isCustom=true;}}
   }
   if(!found)throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
-  const availability=await db().rpc('website_public_availability',{p_website_id:found.id});if(availability.error)throw availability.error;if(!(availability.data as {available?:boolean})?.available)throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
+  const availability=await db().rpc('website_public_availability',{p_website_id:found.id});if(availability.error)throw availability.error;
+  const availabilityData=availability.data as {available?:boolean;reason?:string|null}|null;
+  if(!availabilityData?.available){
+    if(availabilityData?.reason==='subscription_unavailable'){
+      const effective=await subscriptionsService.resolveEffectiveForInstitute(found.institute_id);
+      if(effective?.access_mode==='read_only')throw websiteTemporarilyUnavailable();
+    }
+    throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
+  }
   const snapshot=await subscriptionsService.resolveEffectiveForInstitute(found.institute_id);const customEntitled=Boolean(snapshot?.entitlements.some((e)=>e.feature_key==='website.custom_domain'&&e.is_enabled));
   const primary=await resolveEffectivePrimaryHostname({websiteId:found.id,instituteId:found.institute_id,slug:found.slug});
   if(isCustom&&!customEntitled)throw new AppError(404,'WEBSITE_NOT_FOUND','Website not found');
