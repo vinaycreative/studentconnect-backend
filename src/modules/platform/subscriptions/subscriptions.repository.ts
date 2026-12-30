@@ -452,6 +452,8 @@ export const buildOwnerUsageReport = async (
   const classroomCountByInst = new Map<string, number>();
   const assignmentCountByInst = new Map<string, number>();
   const examCountByInst = new Map<string, number>();
+  const enquiryCountByInst = new Map<string, number>();
+  const enrollmentCountByInst = new Map<string, number>();
 
   const bump = (map: Map<string, number>, rows: Array<{ institute_id: string }> | null) => {
     for (const row of rows ?? []) {
@@ -473,6 +475,8 @@ export const buildOwnerUsageReport = async (
       { data: classrooms, error: clsErr },
       { data: assignments, error: asgErr },
       { data: exams, error: exErr },
+      { data: enquiries, error: enqErr },
+      { data: enrollments, error: enrErr },
     ] = await Promise.all([
       adminDb()
         .from('institute_branches')
@@ -535,6 +539,16 @@ export const buildOwnerUsageReport = async (
         .select('institute_id')
         .in('institute_id', instituteIds)
         .in('status', ['draft', 'scheduled', 'in_progress']),
+      adminDb()
+        .from('student_enquiries')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .in('status', ['new', 'contacted', 'interested', 'follow_up']),
+      adminDb()
+        .from('student_enrollments')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .in('status', ['active', 'on_hold']),
     ]);
 
     if (bErr) throw bErr;
@@ -549,6 +563,8 @@ export const buildOwnerUsageReport = async (
     if (clsErr) throw clsErr;
     if (asgErr) throw asgErr;
     if (exErr) throw exErr;
+    if (enqErr) throw enqErr;
+    if (enrErr) throw enrErr;
 
     bump(branchCountByInst, branches);
     bump(employeeCountByInst, employees);
@@ -562,6 +578,8 @@ export const buildOwnerUsageReport = async (
     bump(classroomCountByInst, classrooms);
     bump(assignmentCountByInst, assignments);
     bump(examCountByInst, exams);
+    bump(enquiryCountByInst, enquiries);
+    bump(enrollmentCountByInst, enrollments);
   }
 
   const countByKey: Record<string, Map<string, number>> = {
@@ -577,6 +595,8 @@ export const buildOwnerUsageReport = async (
     'classrooms.limit': classroomCountByInst,
     'assignments.limit': assignmentCountByInst,
     'examinations.limit': examCountByInst,
+    'enquiries.limit': enquiryCountByInst,
+    'enrollments.limit': enrollmentCountByInst,
   };
 
   const limitEntitlements = entitlements.filter((e) => e.feature_type === 'limit');
