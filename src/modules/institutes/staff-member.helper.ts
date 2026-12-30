@@ -189,18 +189,20 @@ export const mapStaffPgError = (error: { code?: string; message?: string }): nev
       );
     }
     if (msg.includes('ENTITLEMENT_DISABLED')) {
+      const featureKey = msg.includes('professors.limit')
+        ? 'professors.limit'
+        : 'employees.limit';
       throw new AppError(
         403,
         'ENTITLEMENT_DISABLED',
-        'Your active subscription does not include employees.limit',
+        `Your active subscription does not include ${featureKey}`,
       );
     }
     if (msg.includes('ENTITLEMENT_LIMIT_EXCEEDED')) {
-      throw new AppError(
-        403,
-        'ENTITLEMENT_LIMIT_EXCEEDED',
-        'Purchased employee limit reached for this institute',
-      );
+      const message = msg.includes('professors.limit')
+        ? 'Purchased professor limit reached for this institute'
+        : 'Purchased employee limit reached for this institute';
+      throw new AppError(403, 'ENTITLEMENT_LIMIT_EXCEEDED', message);
     }
     if (msg.includes('INSTITUTE_NOT_ACTIVE')) {
       throw new AppError(

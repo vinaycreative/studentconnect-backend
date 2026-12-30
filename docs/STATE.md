@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-05 is implemented on `feat/sub-be-05-institute-branch-student-quota-enforcement`. Existing owner-level institute and institute-level branch locks were retained. A student table trigger enforces the existing `students.limit` entitlement under the institute lock for direct profile creation, admission-created students and reactivation; active status-neutral edits and additional enrollments remain quota-neutral. Owner usage reporting now counts active student profiles. Focused integration tests (5 files / 6 tests), unit tests (3 files / 15 tests), typecheck, lint and build pass. Full suite: 98/136 files pass, with 50 failures; the main existing issue is stale `/setup` fixture calls after activation. See `features/sub-be-05-institute-branch-student-quota-enforcement.md`.
+SUB-BE-06 is implemented with an explicit product decision pending for `staff_accounts.limit` counting rules. Migration `20261230120000_sub_be_06_workforce_role_quotas.sql` (applied locally without reset) registers institute-scoped `staff_accounts.limit`, `professors.limit`, and `custom_roles.limit` entitlements, reuses `employees.limit`, publishes immutable successor annual versions across Trial (30d), Starter, Growth, and Professional with approved limits, enforces `professors.limit` and `custom_roles.limit` via concurrency-safe triggers and lock-order-hardened RPCs, and extends usage snapshots and owner usage reporting. `staff_accounts.limit` remains untracked (`used: null, tracked: false`) pending product approval of owner/invitation/inactive/dual-login counting semantics. See `features/sub-be-06-workforce-role-quotas.md`.
 
-Next: SUB-BE-06 — Employee, Staff, Professor & Role Quotas.
+Next: resolve `staff_accounts.limit` counting policy with product, then proceed to SUB-BE-07 — Academic Resource Quota Enforcement.
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending

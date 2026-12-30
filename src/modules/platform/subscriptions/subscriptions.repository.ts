@@ -442,10 +442,18 @@ export const buildOwnerUsageReport = async (
 
   const branchCountByInst = new Map<string, number>();
   const employeeCountByInst = new Map<string, number>();
+  const professorCountByInst = new Map<string, number>();
+  const customRoleCountByInst = new Map<string, number>();
   const studentCountByInst = new Map<string, number>();
 
   if (instituteIds.length > 0) {
-    const [{ data: branches, error: bErr }, { data: employees, error: eErr }, { data: students, error: sErr }] = await Promise.all([
+    const [
+      { data: branches, error: bErr },
+      { data: employees, error: eErr },
+      { data: professors, error: pErr },
+      { data: customRoles, error: rErr },
+      { data: students, error: sErr },
+    ] = await Promise.all([
       adminDb()
         .from('institute_branches')
         .select('institute_id')
@@ -457,6 +465,17 @@ export const buildOwnerUsageReport = async (
         .in('institute_id', instituteIds)
         .eq('status', 'active'),
       adminDb()
+        .from('institute_professors')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .eq('status', 'active'),
+      adminDb()
+        .from('institute_roles')
+        .select('institute_id')
+        .in('institute_id', instituteIds)
+        .is('system_key', null)
+        .eq('status', 'active'),
+      adminDb()
         .from('students')
         .select('institute_id')
         .in('institute_id', instituteIds)
@@ -465,6 +484,8 @@ export const buildOwnerUsageReport = async (
 
     if (bErr) throw bErr;
     if (eErr) throw eErr;
+    if (pErr) throw pErr;
+    if (rErr) throw rErr;
     if (sErr) throw sErr;
 
     for (const row of branches ?? []) {
@@ -474,6 +495,18 @@ export const buildOwnerUsageReport = async (
       employeeCountByInst.set(
         row.institute_id,
         (employeeCountByInst.get(row.institute_id) ?? 0) + 1,
+      );
+    }
+    for (const row of professors ?? []) {
+      professorCountByInst.set(
+        row.institute_id,
+        (professorCountByInst.get(row.institute_id) ?? 0) + 1,
+      );
+    }
+    for (const row of customRoles ?? []) {
+      customRoleCountByInst.set(
+        row.institute_id,
+        (customRoleCountByInst.get(row.institute_id) ?? 0) + 1,
       );
     }
     for (const row of students ?? []) {
@@ -500,6 +533,10 @@ export const buildOwnerUsageReport = async (
         used = branchCountByInst.get(inst.id) ?? 0;
       } else if (ent.feature_key === 'employees.limit') {
         used = employeeCountByInst.get(inst.id) ?? 0;
+      } else if (ent.feature_key === 'professors.limit') {
+        used = professorCountByInst.get(inst.id) ?? 0;
+      } else if (ent.feature_key === 'custom_roles.limit') {
+        used = customRoleCountByInst.get(inst.id) ?? 0;
       } else if (ent.feature_key === 'students.limit') {
         used = studentCountByInst.get(inst.id) ?? 0;
       }
