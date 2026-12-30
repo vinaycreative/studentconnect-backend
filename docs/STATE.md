@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-08 is implemented on `feat/sub-be-08-enquiry-enrollment-quotas`. Migration `20261230140000_sub_be_08_enquiry_enrollment_quotas.sql` (applied locally without reset) registers institute-scoped `enquiries.limit` and `enrollments.limit`, publishes immutable successor annual versions across Trial (30d: 100/100) and paid plans (Unlimited), reuses `private.enforce_academic_resource_entitlement_limit()` for concurrency-safe enforcement on `student_enquiries` and `student_enrollments`, maps public website enquiry quota errors safely to `503 PUBLIC_ENQUIRY_UNAVAILABLE`, and extends `/v1/institutes/:instituteId/usage` and `/v1/subscriptions/usage`. See `features/sub-be-08-enquiry-enrollment-quotas.md`.
+SUB-BE-09 is implemented on `feat/sub-be-09-communication-resource-quotas`. Migration `20261230150000_sub_be_09_communication_resource_quotas.sql` (applied locally without reset) registers institute-scoped `communication.templates.limit` and `communication.senders.limit`, publishes immutable successor annual versions across Trial (30d: 5/5) and paid plans (Unlimited), adds concurrency-safe triggers deduplicating logical templates and skipping managed senders/verification updates, and extends `/v1/institutes/:instituteId/usage` and `/v1/subscriptions/usage`. See `features/sub-be-09-communication-resource-quotas.md`.
 
-Next: SUB-BE-09 — Communication Resource Quotas (and resolve `staff_accounts.limit` counting policy from SUB-BE-06 with product).
+Next: SUB-BE-10 — File Storage Quota Management (and resolve `staff_accounts.limit` counting policy from SUB-BE-06 with product).
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending

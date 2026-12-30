@@ -454,6 +454,8 @@ export const buildOwnerUsageReport = async (
   const examCountByInst = new Map<string, number>();
   const enquiryCountByInst = new Map<string, number>();
   const enrollmentCountByInst = new Map<string, number>();
+  const commTemplateCountByInst = new Map<string, number>();
+  const commSenderCountByInst = new Map<string, number>();
 
   const bump = (map: Map<string, number>, rows: Array<{ institute_id: string }> | null) => {
     for (const row of rows ?? []) {
@@ -477,6 +479,8 @@ export const buildOwnerUsageReport = async (
       { data: exams, error: exErr },
       { data: enquiries, error: enqErr },
       { data: enrollments, error: enrErr },
+      { data: commTemplates, error: tplErr },
+      { data: commSenders, error: sndErr },
     ] = await Promise.all([
       adminDb()
         .from('institute_branches')
@@ -549,6 +553,18 @@ export const buildOwnerUsageReport = async (
         .select('institute_id')
         .in('institute_id', instituteIds)
         .in('status', ['active', 'on_hold']),
+      adminDb()
+        .from('communication_templates')
+        .select('institute_id, template_key, channel, language')
+        .eq('ownership_model', 'institute')
+        .in('institute_id', instituteIds)
+        .in('status', ['draft', 'active']),
+      adminDb()
+        .from('communication_sender_identities')
+        .select('institute_id')
+        .eq('ownership_model', 'institute')
+        .in('institute_id', instituteIds)
+        .in('activation_status', ['inactive', 'active']),
     ]);
 
     if (bErr) throw bErr;
@@ -565,6 +581,8 @@ export const buildOwnerUsageReport = async (
     if (exErr) throw exErr;
     if (enqErr) throw enqErr;
     if (enrErr) throw enrErr;
+    if (tplErr) throw tplErr;
+    if (sndErr) throw sndErr;
 
     bump(branchCountByInst, branches);
     bump(employeeCountByInst, employees);
@@ -580,6 +598,23 @@ export const buildOwnerUsageReport = async (
     bump(examCountByInst, exams);
     bump(enquiryCountByInst, enquiries);
     bump(enrollmentCountByInst, enrollments);
+
+    // Deduplicate communication templates by logical key (template_key + channel + language)
+    const seenLogicalTemplates = new Set<string>();
+    for (const row of commTemplates ?? []) {
+      if (!row.institute_id) continue;
+      const logicalKey = `${row.institute_id}::${row.template_key}::${row.channel}::${row.language}`;
+      if (seenLogicalTemplates.has(logicalKey)) continue;
+      seenLogicalTemplates.add(logicalKey);
+      commTemplateCountByInst.set(
+        row.institute_id,
+        (commTemplateCountByInst.get(row.institute_id) ?? 0) + 1,
+      );
+    }
+    bump(
+      commSenderCountByInst,
+      (commSenders ?? []).filter((r): r is { institute_id: string } => Boolean(r.institute_id)),
+    );
   }
 
   const countByKey: Record<string, Map<string, number>> = {
@@ -597,6 +632,8 @@ export const buildOwnerUsageReport = async (
     'examinations.limit': examCountByInst,
     'enquiries.limit': enquiryCountByInst,
     'enrollments.limit': enrollmentCountByInst,
+    'communication.templates.limit': commTemplateCountByInst,
+    'communication.senders.limit': commSenderCountByInst,
   };
 
   const limitEntitlements = entitlements.filter((e) => e.feature_type === 'limit');
