@@ -11,6 +11,7 @@ import { subscriptionsService } from '../platform/subscriptions/index.js';
 import { previewWebsiteAsset } from './website-assets.service.js';
 import { composeWebsiteSnapshot } from './website-composition.service.js';
 import { websiteRevocationSchema } from './website-publication.schema.js';
+import { deriveEffectiveWebsiteAvailability } from './public-website.service.js';
 
 type Db=SupabaseClient;
 const dbFor=(token:string):Db=>userDb(token) as unknown as Db;
@@ -42,16 +43,6 @@ const mapRpcError=(error:{code?:string;message?:string}):never=>{
  if(error.message?.includes('WEBSITE_REVOCATION_INVALID'))throw new AppError(400,'WEBSITE_REVOCATION_INVALID','Revocation request is invalid');
  throw error;
 };
-const effectiveAvailability=(website:{status:string;published_config:unknown},instituteStatus:string,snapshot:{business_operations_enabled:boolean;subscription_status:string;entitlements:Array<{feature_key:string;is_enabled:boolean}>}|null)=>{
- const entitlement=Boolean(snapshot?.entitlements.some((item)=>item.feature_key==='website.enabled'&&item.is_enabled));
- let reason:string|null=null;
- if(website.status!=='published')reason=website.status==='unpublished'?'manually_unpublished':'not_published';
- else if(instituteStatus!=='active')reason='institute_unavailable';
- else if(!snapshot?.business_operations_enabled)reason='subscription_unavailable';
- else if(!entitlement)reason='website_entitlement_disabled';
- else if(!website.published_config||typeof website.published_config!=='object'||(website.published_config as {snapshot_schema_version?:unknown}).snapshot_schema_version!==1)reason='published_snapshot_invalid';
- return{available:reason===null,reason};
-};
 
 router.get('/preview',...auth,requireInstitutePermission('website.read'),requireInstitutePermission('website.preview'),requireInstitutePermission('website.content.read'),requireReadOnlyOrActiveSubscription,async(req,res)=>{
  setPrivateHeaders(res);
@@ -60,7 +51,7 @@ router.get('/preview',...auth,requireInstitutePermission('website.read'),require
  const assetPreviews:Record<string,{url:string;expires_in_seconds:number}>={};
  for(const asset of composed.snapshot.asset_references){try{assetPreviews[asset.id]=await previewWebsiteAsset({instituteId:req.instituteContext!.instituteId,websiteId:website.id,assetId:asset.id});}catch{/* A concurrent revoke is reported as suppressed and never returned as a URL. */}}
  const entitlement=await subscriptionsService.resolveEffectiveForInstitute(req.instituteContext!.instituteId);
- const availability=effectiveAvailability(website as never,institute.status as string,entitlement as never);
+ const availability=deriveEffectiveWebsiteAvailability(website as never,institute.status as string,entitlement);
  res.json({data:{website:{id:website.id,slug:website.slug,status:website.status},draft_revision:website.draft_revision,snapshot:composed.snapshot,
   validation:{can_publish:composed.errors.length===0&&institute.status==='active'&&Boolean(entitlement?.business_operations_enabled&&entitlement.entitlements.some((item)=>item.feature_key==='website.enabled'&&item.is_enabled)),errors:composed.errors,warnings:composed.warnings,suppressed:composed.suppressed},effective_availability:availability,asset_previews:assetPreviews}});
 });

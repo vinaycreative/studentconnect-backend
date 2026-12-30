@@ -18,6 +18,7 @@ import { websitePublicationRouter } from './website-publication.routes.js';
 import { websiteDomainsRouter } from './website-domains.routes.js';
 import { websitePreviewManagementRouter } from './website-preview-sessions.routes.js';
 import { defaultWebsiteDomainSuffix, defaultWebsiteHostname, defaultWebsiteUrl, reservedWebsiteSlugs, websiteSlugSchema } from './website-domains.service.js';
+import { deriveEffectiveWebsiteAvailability } from './public-website.service.js';
 export { websiteSlugSchema };
 
 const slugInput = websiteSlugSchema;
@@ -48,14 +49,13 @@ websitesRouter.get('/', ...auth, requireInstitutePermission('website.read'), asy
   if(error) throw error;
   const entitlementEnabled=Boolean(snapshot?.entitlements.some((item)=>item.feature_key==='website.enabled' && item.is_enabled));
   const managementAvailable=req.instituteContext!.instituteStatus==='active' && Boolean(snapshot?.business_operations_enabled) && entitlementEnabled;
-  let availabilityReason:string|null=null;
-  if(data?.status!=='published')availabilityReason=data?.status==='unpublished'?'manually_unpublished':'not_published';
-  else if(req.instituteContext!.instituteStatus!=='active')availabilityReason='institute_unavailable';
-  else if(!snapshot?.business_operations_enabled)availabilityReason='subscription_unavailable';
-  else if(!entitlementEnabled)availabilityReason='website_entitlement_disabled';
-  else if(!data.published_config||typeof data.published_config!=='object'||(data.published_config as {snapshot_schema_version?:unknown}).snapshot_schema_version!==1)availabilityReason='published_snapshot_invalid';
+  const effectiveAvailability=deriveEffectiveWebsiteAvailability(
+    data ? { status: String(data.status), published_config: data.published_config } : { status: 'draft' },
+    req.instituteContext!.instituteStatus,
+    snapshot,
+  );
   const hasPermission=(permission:string)=>req.instituteRbac?.isOwner===true||Boolean(req.instituteRbac?.permissions.includes(permission));
-  res.json({data:{configured:Boolean(data),default_domain_suffix:defaultWebsiteDomainSuffix(),website:data ? overview(data as WebsiteRow) : null,entitlement:{enabled:entitlementEnabled,subscription_status:snapshot?.subscription_status ?? 'unsubscribed'},effective_availability:{available:availabilityReason===null,reason:availabilityReason},permitted_actions:{initialize:!data&&managementAvailable&&hasPermission('website.manage'),manage_identity:Boolean(data)&&managementAvailable&&hasPermission('website.manage'),preview:Boolean(data)&&managementAvailable&&hasPermission('website.preview')&&hasPermission('website.content.read'),publish:Boolean(data)&&managementAvailable&&hasPermission('website.publish')&&hasPermission('website.content.read'),unpublish:Boolean(data)&&data?.status==='published'&&hasPermission('website.unpublish'),revoke_content:Boolean(data)&&hasPermission('website.content.revoke')}}});
+  res.json({data:{configured:Boolean(data),default_domain_suffix:defaultWebsiteDomainSuffix(),website:data ? overview(data as WebsiteRow) : null,entitlement:{enabled:entitlementEnabled,subscription_status:snapshot?.subscription_status ?? 'unsubscribed'},effective_availability:effectiveAvailability,permitted_actions:{initialize:!data&&managementAvailable&&hasPermission('website.manage'),manage_identity:Boolean(data)&&managementAvailable&&hasPermission('website.manage'),preview:Boolean(data)&&managementAvailable&&hasPermission('website.preview')&&hasPermission('website.content.read'),publish:Boolean(data)&&managementAvailable&&hasPermission('website.publish')&&hasPermission('website.content.read'),unpublish:Boolean(data)&&data?.status==='published'&&hasPermission('website.unpublish'),revoke_content:Boolean(data)&&hasPermission('website.content.revoke')}}});
 });
 websitesRouter.post('/initialize', ...auth, requireActiveSubscription, requireFeatureEntitlement('website.enabled'), requireInstitutePermission('website.manage'), async (req,res) => {
   const parsed=bodySchema.safeParse(req.body); if(!parsed.success) throw new AppError(400,'VALIDATION_ERROR','Invalid website slug');
