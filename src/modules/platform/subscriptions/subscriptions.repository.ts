@@ -456,6 +456,7 @@ export const buildOwnerUsageReport = async (
   const enrollmentCountByInst = new Map<string, number>();
   const commTemplateCountByInst = new Map<string, number>();
   const commSenderCountByInst = new Map<string, number>();
+  const storageBytesByInst = new Map<string, number>();
 
   const bump = (map: Map<string, number>, rows: Array<{ institute_id: string }> | null) => {
     for (const row of rows ?? []) {
@@ -481,6 +482,7 @@ export const buildOwnerUsageReport = async (
       { data: enrollments, error: enrErr },
       { data: commTemplates, error: tplErr },
       { data: commSenders, error: sndErr },
+      { data: storageRows, error: stErr },
     ] = await Promise.all([
       adminDb()
         .from('institute_branches')
@@ -565,6 +567,9 @@ export const buildOwnerUsageReport = async (
         .eq('ownership_model', 'institute')
         .in('institute_id', instituteIds)
         .in('activation_status', ['inactive', 'active']),
+      adminDb().rpc('service_get_institute_storage_bytes' as never, {
+        p_institute_ids: instituteIds,
+      } as never),
     ]);
 
     if (bErr) throw bErr;
@@ -583,6 +588,7 @@ export const buildOwnerUsageReport = async (
     if (enrErr) throw enrErr;
     if (tplErr) throw tplErr;
     if (sndErr) throw sndErr;
+    if (stErr) throw stErr;
 
     bump(branchCountByInst, branches);
     bump(employeeCountByInst, employees);
@@ -615,6 +621,9 @@ export const buildOwnerUsageReport = async (
       commSenderCountByInst,
       (commSenders ?? []).filter((r): r is { institute_id: string } => Boolean(r.institute_id)),
     );
+    for (const row of (storageRows ?? []) as Array<{ institute_id: string; used_bytes: number | string }>) {
+      storageBytesByInst.set(row.institute_id, Number(row.used_bytes));
+    }
   }
 
   const countByKey: Record<string, Map<string, number>> = {
@@ -634,6 +643,7 @@ export const buildOwnerUsageReport = async (
     'enrollments.limit': enrollmentCountByInst,
     'communication.templates.limit': commTemplateCountByInst,
     'communication.senders.limit': commSenderCountByInst,
+    'storage.bytes.limit': storageBytesByInst,
   };
 
   const limitEntitlements = entitlements.filter((e) => e.feature_type === 'limit');

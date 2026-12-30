@@ -52,7 +52,13 @@ export async function uploadWebsiteImage(input:{instituteId:string;websiteId:str
  const fileId=randomUUID(),assetId=randomUUID(),objectKey=`${input.instituteId}/${input.websiteId}/${fileId}`;
  const serviceDb=db();
  const {error:metadataError}=await serviceDb.from('shared_files').insert({id:fileId,institute_id:input.instituteId,storage_provider:provider,storage_key:objectKey,original_filename:originalFilename,mime_type:processed.mimeType,size_bytes:processed.bytes.length,checksum:processed.checksum,visibility:'private',status:'pending',uploaded_by_member_id:input.memberId,uploaded_by_student_id:null,uploaded_by_platform_auth_id:null});
- if(metadataError)throw new AppError(500,'WEBSITE_ASSET_UPLOAD_FAILED','Unable to initialize website image metadata');
+ if(metadataError){
+  const msg=metadataError.message??'';
+  if(msg.includes('ENTITLEMENT_LIMIT_EXCEEDED'))throw new AppError(403,'ENTITLEMENT_LIMIT_EXCEEDED','File storage quota reached for this institute');
+  if(msg.includes('ENTITLEMENT_DISABLED'))throw new AppError(403,'ENTITLEMENT_DISABLED','Your active subscription does not include storage.bytes.limit');
+  if(msg.includes('SUBSCRIPTION_REQUIRED'))throw new AppError(403,'SUBSCRIPTION_REQUIRED','An active subscription is required to upload files');
+  throw new AppError(500,'WEBSITE_ASSET_UPLOAD_FAILED','Unable to initialize website image metadata');
+ }
  const storage=serviceDb.storage.from(WEBSITE_MEDIA_BUCKET);
  const {error:uploadError}=await storage.upload(objectKey,processed.bytes,{contentType:processed.mimeType,upsert:false});
  if(uploadError){await storage.remove([objectKey]);await serviceDb.from('shared_files').update({status:'failed'}).eq('id',fileId).eq('institute_id',input.instituteId);throw new AppError(502,'WEBSITE_ASSET_UPLOAD_FAILED','Unable to store website image');}
