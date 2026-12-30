@@ -73,43 +73,70 @@ export const deriveEffectiveStatus = (
   return status;
 };
 
+export const deriveSubscriptionType = (
+  status: SubscriptionStatus,
+  planCode?: string | null,
+  trialEndsAt?: string | null,
+): 'trial' | 'paid' => {
+  if (status === 'trial' || planCode === 'trial' || trialEndsAt !== null && trialEndsAt !== undefined) {
+    return 'trial';
+  }
+  return 'paid';
+};
+
+export const computeRemainingDays = (endsAt: string, nowMs: number = Date.now()): number => {
+  const endMs = new Date(endsAt).getTime();
+  if (!Number.isFinite(endMs) || endMs <= nowMs) return 0;
+  return Math.ceil((endMs - nowMs) / 86_400_000);
+};
+
 const toSubscription = (
   row: SubRow,
   planMeta?: { id: string; code: string; name: string; version_number: number; trial_days: number },
-): PlatformSubscription => ({
-  id: row.id,
-  owner_auth_id: row.owner_auth_id,
-  plan_version_id: row.plan_version_id,
-  previous_subscription_id: row.previous_subscription_id,
-  subscription_code: row.subscription_code,
-  agreed_price: Number(row.agreed_price).toFixed(2),
-  currency: row.currency,
-  billing_interval: row.billing_interval as BillingInterval,
-  starts_at: row.starts_at,
-  ends_at: row.ends_at,
-  trial_ends_at: row.trial_ends_at,
-  grace_ends_at: row.grace_ends_at,
-  cancelled_at: row.cancelled_at,
-  auto_renew: row.auto_renew,
-  status: row.status as SubscriptionStatus,
-  effective_status: deriveEffectiveStatus(
+): PlatformSubscription => {
+  const subscriptionType = deriveSubscriptionType(
     row.status as SubscriptionStatus,
-    row.starts_at,
-    row.ends_at,
-  ),
-  cancellation_reason: row.cancellation_reason,
-  created_by: row.created_by,
-  created_at: row.created_at,
-  updated_at: row.updated_at,
-  ...(planMeta ? {
-    plan: {
-      id: planMeta.id,
-      code: planMeta.code,
-      name: planMeta.code === 'trial' && planMeta.trial_days === 14 ? '14-Day Trial' : planMeta.name,
-      version_number: planMeta.version_number,
-    },
-  } : {}),
-});
+    planMeta?.code,
+    row.trial_ends_at,
+  );
+  return {
+    id: row.id,
+    owner_auth_id: row.owner_auth_id,
+    plan_version_id: row.plan_version_id,
+    previous_subscription_id: row.previous_subscription_id,
+    subscription_code: row.subscription_code,
+    subscription_type: subscriptionType,
+    is_trial: subscriptionType === 'trial',
+    agreed_price: Number(row.agreed_price).toFixed(2),
+    currency: row.currency,
+    billing_interval: row.billing_interval as BillingInterval,
+    starts_at: row.starts_at,
+    ends_at: row.ends_at,
+    remaining_days: computeRemainingDays(row.ends_at),
+    trial_ends_at: row.trial_ends_at,
+    grace_ends_at: row.grace_ends_at,
+    cancelled_at: row.cancelled_at,
+    auto_renew: row.auto_renew,
+    status: row.status as SubscriptionStatus,
+    effective_status: deriveEffectiveStatus(
+      row.status as SubscriptionStatus,
+      row.starts_at,
+      row.ends_at,
+    ),
+    cancellation_reason: row.cancellation_reason,
+    created_by: row.created_by,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    ...(planMeta ? {
+      plan: {
+        id: planMeta.id,
+        code: planMeta.code,
+        name: planMeta.code === 'trial' && planMeta.trial_days === 14 ? '14-Day Trial' : planMeta.name,
+        version_number: planMeta.version_number,
+      },
+    } : {}),
+  };
+};
 
 const mapPgError = (error: { code?: string; message?: string }): never => {
   const msg = error.message ?? '';

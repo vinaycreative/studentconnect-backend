@@ -58,9 +58,9 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-14 is implemented on `feat/sub-be-14-website-subscription-access` (no DB migration required). Added `deriveEffectiveWebsiteAvailability` (`available` | `suspended` | `unpublished` | `unavailable`), returned neutral `503 WEBSITE_TEMPORARILY_UNAVAILABLE` across all public website resolution, content, sitemap, asset, and enquiry routes when expired (`access_mode === 'read_only'`), added `no-store` headers on `/resolve`, added `requireActiveSubscription` to CRM domain mutations, and preserved all stored publication state, domains, media, and SEO settings. See `features/sub-be-14-website-subscription-access.md`.
+SUB-BE-15 is implemented on `feat/sub-be-15-subscription-entitlement-usage-apis` (no DB migration required). Added unambiguous `subscription_type` (`trial` | `paid`), `is_trial`, and `remaining_days` fields on `PlatformSubscription`, and added consistent `access_mode` (`full` | `read_only` | `denied`) on `GET /v1/subscriptions/entitlements` and `GET /v1/subscriptions/usage`. See `features/sub-be-15-subscription-entitlement-usage-apis.md`.
 
-Next: SUB-BE-15 — Subscription Entitlement & Usage APIs.
+Next: SUB-BE-16 — Backend Subscription Integration Verification.
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending
