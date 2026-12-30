@@ -138,6 +138,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
     email: string,
     phone: string,
     instituteName: string,
+    keepTrial = false,
   ): Promise<{ authId: string; instituteId: string; accessToken: string }> => {
     await request(app)
       .post('/v1/institutes/register')
@@ -163,7 +164,7 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
       .expect(200);
 
     const accessToken = act.body.data.access_token as string;
-    await retireTrialForFixture(authId);
+    if (!keepTrial) await retireTrialForFixture(authId);
     // Activation completes onboarding setup atomically; do not replay the one-time setup route.
 
     return { authId, instituteId, accessToken };
@@ -763,5 +764,46 @@ describeLive('Task 07 — owner-level subscriptions & entitlement enforcement (l
       .set('Authorization', `Bearer ${ownerC.accessToken}`);
     expect(cancelledOps.status).toBe(403);
     expect(cancelledOps.body.error.code).toBe('SUBSCRIPTION_REQUIRED');
+
+    // Trial -> paid renewal remains adjacent and scheduled, without activating early.
+    const ownerD = await registerAndSetupOwner(
+      `owner.d.${suffix}@example.com`,
+      `+9189${String(suffix).slice(-8)}`,
+      `Delta Coaching ${suffix}`,
+      true,
+    );
+    const { data: trialVersion } = await adminDb()
+      .from('platform_subscriptions')
+      .select('id, plan_version_id, starts_at, ends_at, trial_ends_at')
+      .eq('owner_auth_id', ownerD.authId)
+      .single();
+    const { data: starterPlan } = await adminDb()
+      .from('platform_plans')
+      .select('platform_plan_versions!inner(id, billing_interval, status, trial_days)')
+      .eq('code', 'starter')
+      .eq('platform_plan_versions.billing_interval', 'annual')
+      .eq('platform_plan_versions.status', 'published')
+      .eq('platform_plan_versions.trial_days', 0)
+      .single();
+    const paidVersionId = (starterPlan?.platform_plan_versions as Array<{ id: string }>)[0]?.id;
+    expect(paidVersionId).toBeTruthy();
+    const successorResult = await adminDb().rpc('service_renew_owner_subscription', {
+      p_subscription_id: trialVersion!.id,
+      p_plan_version_id: paidVersionId!,
+      p_payment_confirmed: true,
+      p_payment_reference: `SYNTHETIC-TRIAL-RENEW-${suffix}`,
+    });
+    expect(successorResult.error).toBeNull();
+    const successor = successorResult.data as { id: string; status: string; starts_at: string; previous_subscription_id: string };
+    createdSubscriptionIds.push(successor.id);
+    expect(successor.status).toBe('scheduled');
+    expect(successor.previous_subscription_id).toBe(trialVersion!.id);
+    expect(new Date(successor.starts_at).toISOString()).toBe(new Date(trialVersion!.ends_at).toISOString());
+    const ownerDCurrent = await request(app)
+      .get('/v1/subscriptions/current')
+      .set('Authorization', `Bearer ${ownerD.accessToken}`)
+      .expect(200);
+    expect(ownerDCurrent.body.data.current_subscription.id).toBe(trialVersion!.id);
+    expect(ownerDCurrent.body.data.upcoming_subscriptions.map((item: { id: string }) => item.id)).toContain(successor.id);
   }, 240_000);
 });

@@ -756,3 +756,13 @@ Do not duplicate existing specifications. Preserve historical decisions and upda
 - **Consequences:** Current trial configuration (14 days and limited entitlements) is not aligned. Existing catalog and subscription tables/RPCs remain the implementation base. New quotas, one-time trial email allowance, trial-to-paid scheduling, read-only expired access, website suspension, and SaaS billing require separately scoped implementation. Unresolved counting, financial, downgrade and tax policy details listed in the specification must not be invented during implementation.
 - **Affected files:** `docs/DECISIONS.md`, `docs/STATE.md`, `docs/CHANGELOG.md`, `docs/features/sub-be-01-approved-subscription-specification.md`.
 - **Supersedes:** Conflicting *commercial policy* clauses in `DEC-2026-011` and prior subscription specs; does not supersede its owner-level architecture, tenant isolation or database integrity decisions.
+
+---
+
+## DEC-2026-075 — Expose Independent Trial Semantics in the Public Plan API
+
+- **Status:** Accepted for SUB-BE-03 implementation (2026-12-30)
+- **Context:** The existing plan-version schema stores only `monthly` and `annual` billing intervals. The trial must use the schema-supported internal interval while public consumers must not mistake a no-card 30-day trial for an annual paid subscription.
+- **Decision:** Preserve the database enum and internal subscription snapshot. Public plan versions identify `plan_type: "trial"` and project `billing_interval: "trial"`; paid plans continue to expose `plan_type: "paid"` with their existing interval. Public paid interval filters exclude the trial. Subscription history resolves the legacy version 1 trial name from its version's 14-day term, while new trial claims display the current `30-Day Free Trial` identity.
+- **Consequences:** This is an additive public response field and a corrected public trial interval projection. Existing paid projections and historical subscription terms remain unchanged.
+- **Affected files:** `supabase/migrations/20261230110000_sub_be_03_independent_30_day_trial.sql`, `supabase/migrations/20261230110001_sub_be_03_trial_successor_scheduling.sql`, `src/modules/platform/plans/plans.types.ts`, `src/modules/platform/plans/plans.repository.ts`, `src/modules/platform/subscriptions/subscriptions.repository.ts`, `docs/api/plans.md`, and `tests/platform-plans.integration.test.ts`.

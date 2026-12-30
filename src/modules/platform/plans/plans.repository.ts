@@ -585,7 +585,8 @@ export const listPublicPlans = async (filters: {
     const versions = [...latestByInterval.values()].map((version) => ({
       id: version.id,
       version_number: version.version_number,
-      billing_interval: version.billing_interval as BillingInterval,
+      plan_type: p.code === 'trial' ? 'trial' as const : 'paid' as const,
+      billing_interval: p.code === 'trial' ? 'trial' as const : version.billing_interval as BillingInterval,
       price: Number(version.price).toFixed(2),
       currency: version.currency,
       price_includes_gst: false,
@@ -606,6 +607,9 @@ export const listPublicPlans = async (filters: {
         })] : [];
       }).sort((a, b) => a.feature_key.localeCompare(b.feature_key)),
     })).sort((a, b) => a.billing_interval.localeCompare(b.billing_interval));
-    return { id: p.id, code: p.code, name: p.name, description: p.description, sort_order: p.sort_order, versions };
+    const visibleVersions = filters.billing_interval && p.code === 'trial'
+      ? []
+      : versions;
+    return { id: p.id, code: p.code, name: p.name, description: p.description, sort_order: p.sort_order, versions: visibleVersions };
   }).filter((p) => p.versions.length > 0);
 };

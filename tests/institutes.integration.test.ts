@@ -115,6 +115,11 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     expect(accountA?.email).toBe(emailA);
     expect(accountA?.password_hash).toBeNull();
     expect(accountA?.activation_token_hash).toBeTruthy();
+    const { count: claimsBeforeVerification } = await adminDb()
+      .from('platform_subscription_trial_claims')
+      .select('id', { count: 'exact', head: true })
+      .eq('owner_auth_id', authIdA);
+    expect(claimsBeforeVerification).toBe(0);
 
     const { data: instituteA } = await adminDb()
       .from('institutes')
@@ -231,7 +236,32 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     expect(activateRes.body.data.setup_required).toBe(false);
     expect(activateRes.body.data.trial.activated).toBe(true);
     expect(activateRes.body.data.trial.trial_ends_at).toBeTruthy();
+    const { data: claimedTrial } = await adminDb()
+      .from('platform_subscriptions')
+      .select('id, plan_version_id, starts_at, ends_at, trial_ends_at, agreed_price, auto_renew, platform_plan_versions!inner(version_number, trial_days, platform_plans!inner(code))')
+      .eq('owner_auth_id', authIdA)
+      .single();
+    expect(claimedTrial).toMatchObject({
+      agreed_price: 0,
+      auto_renew: false,
+      platform_plan_versions: { version_number: 2, trial_days: 30, platform_plans: { code: 'trial' } },
+    });
+    expect(claimedTrial?.trial_ends_at).toBe(claimedTrial?.ends_at);
+    expect(new Date(claimedTrial!.ends_at).getTime() - new Date(claimedTrial!.starts_at).getTime()).toBe(30 * 24 * 60 * 60 * 1000);
+    const { data: repeatedClaim, error: repeatError } = await adminDb().rpc('service_claim_owner_trial', { p_owner_auth_id: authIdA });
+    expect(repeatError).toBeNull();
+    expect(repeatedClaim).toMatchObject({ already_claimed: true, subscription_id: claimedTrial!.id, trial_ends_at: claimedTrial!.trial_ends_at });
     const accessTokenA = activateRes.body.data.access_token as string;
+    const currentTrial = await request(app)
+      .get('/v1/subscriptions/current')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .expect(200);
+    expect(currentTrial.body.data.current_subscription).toMatchObject({
+      id: claimedTrial!.id,
+      status: 'trial',
+      effective_status: 'active',
+      plan_version_id: claimedTrial!.plan_version_id,
+    });
     await retireTrialForFixture(authIdA);
     const refreshTokenA = activateRes.body.data.refresh_token as string;
 

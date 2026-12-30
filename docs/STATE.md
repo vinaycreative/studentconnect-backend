@@ -58,16 +58,16 @@ Milestone 06 — COM-BE-46 connects scheduled manual managed email and private a
 
 ## Current Task
 
-SUB-BE-02 is implemented on `feat/sub-be-02-commercial-plan-catalog`. Migration `20261230100000` provisioned active Starter, Growth and Professional annual versions at INR 14,999, 29,999 and 59,999 with approved existing resource and communication entitlements. Public plan APIs exclude monthly versions, preserve the existing trial contract, sort the commercial plans deterministically, and identify GST-exclusive prices. The migration did not change the existing trial plan/version or customer subscription references; subscription regression tests create separate local trial fixtures. No checkout, payment, invoice, new quota key or enforcement was added. Details and pending entitlement work are in `features/platform-plans-entitlements.md` and `docs/api/plans.md`.
+SUB-BE-03 is implemented locally on `feat/sub-be-03-independent-30-day-trial`. Migration `20261230110000` publishes the new 30-day INR 0 trial version and configures existing supported entitlements, preserving v1 terms and references. Migration `20261230110001` schedules a paid successor after the active trial end through the existing payment-confirmed renewal path. Activation remains atomic after email verification and one-time owner eligibility is unchanged. Public catalog responses identify trial separately from annual paid plans. Focused integration tests (5/5), local migration replay, typecheck, lint and build pass; hosted migration, trial-wide email accounting, missing quota enforcement and audited admin extension remain pending. See `features/sub-be-03-independent-30-day-trial.md`.
 
-Next: SUB-BE-03 — Independent 30-Day Trial Lifecycle.
+Next: SUB-BE-04 — Feature Entitlement Configuration.
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending
 
 - Hosted Supabase advisor recheck and deployment of Milestone 02/03 migrations (including `20261216200033`) require a separate approved remote operation. Local migration replay and verification pass; no remote database operation was performed.
 - SaaS billing (invoices, payments, allocations, refunds), customer management notes, support, and broader audit modules (`07-platform.md` Parts B–F), reconciled to owner-level billing (`DEC-2026-011`). Trial claim auditing is implemented; student finance BE-01–BE-07 remains separate from SaaS billing.
-- Subscription implementation blockers after SUB-BE-01: upgrade proration formula/rounding/tax treatment, downgrade over-quota resolution, ownership-transfer quota validation, institute deactivation cooldowns, new-resource counting semantics, and trial-to-paid scheduling. Approved policy is in `features/sub-be-01-approved-subscription-specification.md`.
+- Subscription implementation blockers after SUB-BE-03: trial-wide email allowance accounting, trial quota definitions/enforcement, audited trial extension, payment event idempotency, upgrade proration formula/rounding/tax treatment, downgrade over-quota resolution, ownership-transfer quota validation, institute deactivation cooldowns and new-resource counting semantics. Approved policy is in `features/sub-be-01-approved-subscription-specification.md`.
 - Remaining Student Lifecycle workflows, Student Portal modules beyond SP-BE-18, CRM Website Management Frontend phase, and shared institute audit-log implementation.
 - Remaining M06 implementation includes incomplete COM-BE-18–23 financial/domain/platform workflows, domain reminder/event gaps, and COM-BE-24 student self-service consent policy. Production credential-key operations, `COMMUNICATION_CONSENT_KEY` provisioning, Resend domain DNS verification, DLT PE/sender/template approvals, Razorpay production setup, commercial/compliance/retention policies, worker deployment and broader isolated PostgreSQL workflow verification also remain; see DEC-2026-060 and the COM-BE-25 report.
 - Development execution planning in Linear.
@@ -75,7 +75,7 @@ Local paid-tier testing remains available through `npm run local:activate-test-s
 
 ## Next Action
 
-Proceed to SUB-BE-02 — Commercial Plan Catalog & Yearly Pricing, using `features/sub-be-01-approved-subscription-specification.md`. Keep the scope to catalog and yearly commercial terms; do not implement quota enforcement, billing, lifecycle transitions or expired-access behavior as part of catalog configuration. Existing COM-BE-46 verification gaps remain tracked in its feature record.
+Proceed to SUB-BE-04 — Feature Entitlement Configuration, using `features/sub-be-01-approved-subscription-specification.md` and the SUB-BE-03 trial catalog as the baseline. Keep new quota enforcement within the approved task scope. Existing COM-BE-46 verification gaps remain tracked in its feature record.
 ## Blockers
 
 - Upgrade proration formula/rounding/tax treatment, downgrade over-quota transition details, ownership-transfer quota rules, SaaS invoice/tax calculation requirements, and payment gateway selection remain unresolved under the approved SUB-BE-01 model (`features/sub-be-01-approved-subscription-specification.md`; `07-platform.md` §32).
