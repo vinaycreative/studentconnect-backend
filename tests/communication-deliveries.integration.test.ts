@@ -131,7 +131,7 @@ describeLive('COM-BE-11 delivery processing, attempts & retries', () => {
     });
     expect(g2.generated).toBe(0);
     expect(g2.existing).toBe(1);
-    expect(g2.skipped).toBe(1);
+    expect(g2.skipped).toBe(0);
     const delAcceptId = g1.deliveryIds[0]!;
 
     // 2 concurrent workers race -> exactly one claim & attempt!

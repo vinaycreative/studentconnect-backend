@@ -21,7 +21,6 @@ describeLive('Milestone 02 — BE-05 fee agreements and installments (live Supab
     const refs = await getRegistrationRefs(email);
     const activation = await request(app).post('/v1/institutes/activate').send({ token: notices[0]!.token, password: 'OwnerPassword123!' }).expect(200);
     const token = activation.body.data.access_token as string;
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
 
     const { data: course, error: courseError } = await adminDb().from('academic_courses').insert({ institute_id: refs.instituteId, code: `FEE-${suffix}`, name: 'Fee Course', base_fee: 1000, branch_availability_type: 'all', status: 'active' }).select('id').single();
     if (courseError || !course) throw courseError ?? new Error('Course setup failed');

@@ -172,7 +172,7 @@ export async function generateDeliveriesForRequest(input: GenerateDeliveriesInpu
     const parsedDestination = input.channel === 'email'
       ? emailSchema.safeParse(rawDest)
       : phoneSchema.safeParse(rawDest);
-    if (!parsedDestination.success || !r.destination_hash) {
+    if (!parsedDestination.success || (!input.isSimulated && !r.destination_hash)) {
       // Request targeting owns contact normalization and keyed consent hashing.
       // Never substitute an unkeyed hash or persist an unverified destination.
       skipped += 1;
@@ -186,11 +186,11 @@ export async function generateDeliveriesForRequest(input: GenerateDeliveriesInpu
         : r.recipient_type === 'guardian' && r.student_id && r.guardian_slot !== null
           ? contacts({ instituteId: input.instituteId, id: r.student_id, kind: 'student' }, studentMap.get(r.student_id)!, input.channel).find((contact) => contact.kind === 'guardian' && contact.slot === r.guardian_slot)
           : undefined;
-    if (!currentContact || currentContact.hash !== r.destination_hash) {
+    if (!currentContact || (r.destination_hash && currentContact.hash !== r.destination_hash) || (!input.isSimulated && !r.destination_hash)) {
       skipped += 1;
       continue;
     }
-    const destHash = r.destination_hash;
+    const destHash = r.destination_hash ?? currentContact.hash;
     const destMasked = r.destination_masked ?? (input.channel === 'email' ? maskEmail(normalized) : maskPhone(normalized)) ?? '***';
     const idemKey = `delivery:${input.requestId}:${r.id}:${input.channel}`;
 

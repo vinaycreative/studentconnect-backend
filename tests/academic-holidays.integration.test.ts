@@ -46,8 +46,6 @@ describeLive('BE-02 academic holidays API (local Supabase integration)', () => {
     if (!activation) throw new Error('Activation notice not captured');
     const response = await request(app).post('/v1/institutes/activate')
       .send({ token: activation, password: 'OwnerPassword123!' }).expect(200);
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`)
-      .set('Authorization', `Bearer ${response.body.data.access_token as string}`).send({}).expect(200);
     return { ...refs, accessToken: response.body.data.access_token as string };
   };
 

@@ -127,6 +127,9 @@ describeLive('COM-BE-28 enquiry notifications & staff recipient resolution', () 
         email: `combe28-admin-${randomUUID()}@example.test`,
         password_hash: await argon2.hash('Admin-password-123!'),
         first_name: 'COM-BE-28 Test Admin',
+        email_verified_at: new Date().toISOString(),
+        mfa_secret_encrypted: 'unused-mfa',
+        mfa_enabled_at: new Date().toISOString(),
         status: 'active',
       }).select('id').single().throwOnError()).data.id;
     }

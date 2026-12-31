@@ -49,7 +49,6 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
     if (!notice) throw new Error('Activation notice missing');
     const activated = await request(app).post('/v1/institutes/activate').send({ token: notice.token, password: 'OwnerPassword123!' }).expect(200);
     const token = activated.body.data.access_token as string;
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set({ Authorization: `Bearer ${token}` }).send({}).expect(200);
     await retireTrialForFixture(refs.authId);
     const db = adminDb();
     const { data: plan, error: planError } = await db.from('platform_plans').insert({ code: `student-exam-${suffix}`, name: `Student Exam ${suffix}`, status: 'active' }).select('id').single();
@@ -283,7 +282,8 @@ describeLive('SP-BE-13/14 student examination discovery and competitive attempts
       options: [{ id: multipleOptionA, content: { text: '2' } }, { id: multipleOptionB, content: { text: '3' } }, { id: multipleOptionC, content: { text: '4' } }],
       correct_option_ids: [multipleOptionA, multipleOptionB], default_marks: 3, default_negative_marks: 1 }).expect(201);
     const multipleQuestionId = multipleQuestion.body.data.question.id as string; questionIds.push(multipleQuestionId);
-    const attemptStart = new Date(Date.now() - 300_000).toISOString(); const attemptEnd = new Date(Date.now() + 3_600_000).toISOString();
+    const istDayStart = Date.parse(`${localDateAt(new Date().toISOString(), 'Asia/Kolkata')}T00:00:00+05:30`);
+    const attemptStart = new Date(Math.max(Date.now() - 300_000, istDayStart)).toISOString(); const attemptEnd = new Date(Date.now() + 3_600_000).toISOString();
     const attemptExam = await request(app).post(`${base}/academic-exams`).set(ownerHeaders).send({ name: `Attempt ${suffix}`, exam_type: 'mock_test',
       start_date: localDateAt(attemptStart, 'Asia/Kolkata'), end_date: localDateAt(attemptEnd, 'Asia/Kolkata') }).expect(201);
     const attemptExamId = attemptExam.body.data.exam.id as string; examIds.push(attemptExamId);

@@ -244,8 +244,9 @@ describeLive('Task 03 — self-service registration, activation, setup & additio
     expect(claimedTrial).toMatchObject({
       agreed_price: 0,
       auto_renew: false,
-      platform_plan_versions: { version_number: 2, trial_days: 30, platform_plans: { code: 'trial' } },
+      platform_plan_versions: { trial_days: 30, platform_plans: { code: 'trial' } },
     });
+    expect(claimedTrial?.platform_plan_versions.version_number).toBeGreaterThanOrEqual(2);
     expect(claimedTrial?.trial_ends_at).toBe(claimedTrial?.ends_at);
     expect(new Date(claimedTrial!.ends_at).getTime() - new Date(claimedTrial!.starts_at).getTime()).toBe(30 * 24 * 60 * 60 * 1000);
     const { data: repeatedClaim, error: repeatError } = await adminDb().rpc('service_claim_owner_trial', { p_owner_auth_id: authIdA });

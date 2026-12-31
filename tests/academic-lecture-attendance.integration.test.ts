@@ -46,7 +46,6 @@ describeLive('BE-05/BE-08 academic attendance authenticated API integration', ()
     if (!token) throw new Error('Owner activation notice missing');
     const activated = await request(app).post('/v1/institutes/activate').send({ token, password: 'OwnerPassword123!' }).expect(200);
     const accessToken = activated.body.data.access_token as string;
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization', `Bearer ${accessToken}`).send({}).expect(200);
     return { ...refs, accessToken };
   };
 

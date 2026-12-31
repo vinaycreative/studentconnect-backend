@@ -26,7 +26,6 @@ live('WEB-BE-07 public hostname resolution (local Supabase)',()=>{
     const activation=notices.find((item)=>item.authId===refs.authId)!;
     const activated=await request(testApp).post('/v1/institutes/activate').send({token:activation.token,password:'OwnerPassword123!'}).expect(200);
     const headers={Authorization:`Bearer ${activated.body.data.access_token as string}`},base=`/v1/institutes/${refs.instituteId}`;
-    await request(testApp).post(`${base}/setup`).set(headers).send({}).expect(200);
     const website=await request(testApp).post(`${base}/website/initialize`).set(headers).send({}).expect(201);
     const slug=website.body.data.website.slug as string;
     await request(testApp).post(`${base}/website/publish`).set(headers).send({expected_revision:1}).expect(200);

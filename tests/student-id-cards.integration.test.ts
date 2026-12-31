@@ -42,7 +42,6 @@ describeLive('Student ID card management API (local Supabase integration)', () =
     const login = await request(app).post('/v1/institutes/activate')
       .send({ token: activation, password: 'OwnerPassword123!' }).expect(200);
     const token = login.body.data.access_token as string;
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
     return { ...refs, token };
   };
 

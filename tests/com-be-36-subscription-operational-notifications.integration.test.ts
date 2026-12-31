@@ -88,6 +88,9 @@ describeLive('COM-BE-36 subscription & operational notifications', () => {
         email: `combe36-admin-${randomUUID()}@example.test`,
         password_hash: await argon2.hash('AdminPass123!'),
         first_name: 'COM-BE-36 Test Admin',
+        email_verified_at: new Date().toISOString(),
+        mfa_secret_encrypted: 'unused-mfa',
+        mfa_enabled_at: new Date().toISOString(),
         status: 'active',
       }).select('id').single().throwOnError()).data.id;
     }

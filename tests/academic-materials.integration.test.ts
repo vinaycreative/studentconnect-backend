@@ -9,6 +9,9 @@ import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
 import { ACADEMIC_FILE_BUCKET, cleanupUnreferencedAcademicFiles } from '../src/modules/academic/files/academic-files.service.js';
 import { createStudentPortalAccessService, type StudentPortalAccessEmailNotice } from '../src/modules/students/index.js';
+import { registerAcademicCommunicationHandlers } from '../src/modules/communication/notifications/academic-communication.handler.js';
+import { CommunicationHandlerRegistry } from '../src/modules/communication/worker/handler-registry.js';
+import type { ClaimedOutboxEvent } from '../src/modules/communication/worker/types.js';
 
 const live = Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY && (env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY) && env.SUPABASE_JWT_SECRET);
 const describeLive = live ? describe : describe.skip;
@@ -36,7 +39,6 @@ describeLive('BE-09 academic materials API (local Supabase integration)', () => 
     if (!notice) throw new Error('Activation notice not captured');
     const activation = await request(app).post('/v1/institutes/activate').send({ token: notice.token, password: 'OwnerPassword123!' }).expect(200);
     const token = activation.body.data.access_token as string;
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
     await retireTrialForFixture(refs.authId);
     const db = adminDb();
     const { data: plan, error: planError } = await db.from('platform_plans').insert({ code: `mat-${suffix}`, name: `Material ${suffix}`, status: 'active' }).select('id').single();
@@ -119,6 +121,21 @@ describeLive('BE-09 academic materials API (local Supabase integration)', () => 
     createdMaterialIds.push(announcedMaterialId);
     await request(app).put(`${base}/academic-materials/${announcedMaterialId}/targets`).set(authHeader).send({ targets: [{ course_id: course.id }] }).expect(200);
     await request(app).post(`${base}/academic-materials/${announcedMaterialId}/publish`).set(authHeader).send({}).expect(200);
+    // COM-BE-21 migrated material publication notices to the shared transactional outbox.
+    const { data: pubEvent } = await adminDb().from('shared_outbox_events').select('*')
+      .eq('institute_id', owner.instituteId).eq('event_type', 'academic.material_published')
+      .eq('aggregate_id', announcedMaterialId).order('created_at', { ascending: false }).limit(1).single().throwOnError();
+    const workerId = `be09-mat-${randomUUID()}`;
+    await adminDb().from('shared_outbox_events').update({
+      status: 'processing', locked_by: workerId, locked_until: new Date(Date.now() + 60_000).toISOString(), fencing_token: 1,
+    }).eq('id', pubEvent.id).throwOnError();
+    const registry = new CommunicationHandlerRegistry();
+    registerAcademicCommunicationHandlers(registry);
+    const resolved = registry.resolve({ ...pubEvent, status: 'processing', locked_by: workerId, fencing_token: 1 } as unknown as ClaimedOutboxEvent);
+    if (resolved.kind !== 'handler') throw new Error(`Expected handler for academic.material_published, got ${resolved.kind}`);
+    await resolved.execute({ ...pubEvent, status: 'processing', locked_by: workerId, fencing_token: 1 } as unknown as ClaimedOutboxEvent, {
+      workerId, attempt: 1, signal: new AbortController().signal,
+    });
     const materialNotice = await request(app).get('/v1/student/notifications?category=academic_material_published').set({ Authorization: `Bearer ${studentToken}` }).expect(200);
     expect(materialNotice.body.data.notifications).toEqual(expect.arrayContaining([
       expect.objectContaining({ notification_type: 'academic_material_published', action_data: expect.objectContaining({ resource_id: announcedMaterialId }) }),

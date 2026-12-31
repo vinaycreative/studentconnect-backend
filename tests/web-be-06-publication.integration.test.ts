@@ -26,7 +26,6 @@ live('WEB-BE-06 draft preview and publication (local Supabase)',()=>{
   const token=[...notices].reverse().find((notice)=>notice.authId===refs.authId)!.token;
   const activated=await request(testApp).post('/v1/institutes/activate').send({token,password:'OwnerPassword123!'}).expect(200);
   const headers={Authorization:`Bearer ${activated.body.data.access_token as string}`},base=`/v1/institutes/${refs.instituteId}`,path=`${base}/website`;
-  await request(testApp).post(`${base}/setup`).set(headers).send({}).expect(200);
   const initialized=await request(testApp).post(`${path}/initialize`).set(headers).send({}).expect(201),websiteId=initialized.body.data.website.id as string;
   const preview=await request(testApp).get(`${path}/preview`).set(headers).expect(200);
   expect(preview.headers['cache-control']).toContain('no-store');expect(preview.headers['x-robots-tag']).toContain('noindex');

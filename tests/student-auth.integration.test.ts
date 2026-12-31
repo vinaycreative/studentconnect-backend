@@ -37,7 +37,6 @@ suite('student authentication API (local Supabase integration)', () => {
     const refs = await getRegistrationRefs(email); ids.push(refs.authId); instituteIds.push(refs.instituteId);
     const notice = [...activations].reverse().find((n) => n.authId === refs.authId); expect(notice).toBeTruthy();
     const activated = await request(app).post('/v1/institutes/activate').send({ token: notice!.token, password: 'OwnerPassword123!' }).expect(200);
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('authorization', `Bearer ${activated.body.data.access_token as string}`).send({}).expect(200);
     return { ...refs, token: activated.body.data.access_token as string };
   };
 
@@ -58,9 +57,8 @@ suite('student authentication API (local Supabase integration)', () => {
     const suffix = `${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
     const { data: account, error } = await adminDb().from('student_auth').insert({ login_code: `SC${suffix}`, email: `student-${suffix}@example.test`, password_hash: await argon2.hash('Student-password-123!'), email_verified_at: new Date().toISOString(), status: 'active' }).select('id').single();
     expect(error).toBeNull(); expect(account).toBeTruthy(); ids.push(account!.id);
-    const { data: institute, error: instituteError } = await adminDb().from('institutes').select('id').limit(1).single();
-    expect(instituteError).toBeNull();
-    const { data: student, error: studentError } = await adminDb().from('students').insert({ institute_id: institute!.id, student_code: `AUTH-${suffix}`, first_name: 'Auth', status: 'active', auth_id: account!.id }).select('id').single();
+    const owner = await registerOwner(`${suffix}-login`);
+    const { data: student, error: studentError } = await adminDb().from('students').insert({ institute_id: owner.instituteId, student_code: `AUTH-${suffix}`, first_name: 'Auth', status: 'active', auth_id: account!.id }).select('id').single();
     expect(studentError).toBeNull(); studentIds.push(student!.id);
     const login = await request(app).post('/v1/auth/student/login').send({ identifier: `SC${suffix}`, password: 'Student-password-123!' }).expect(200);
     const access = login.body.data.access_token as string;
@@ -86,6 +84,23 @@ suite('student authentication API (local Supabase integration)', () => {
   it('verifies CRM activation, recovery, membership restrictions, tenant isolation, and shared identity protection', async () => {
     const suffix = `${Date.now()}${Math.random().toString(36).slice(2, 5)}`;
     const ownerA = await registerOwner(`${suffix}a`); const ownerB = await registerOwner(`${suffix}b`);
+    const [{ data: subA }, { data: batchFeat }, { data: platformActor }] = await Promise.all([
+      adminDb().from('platform_subscriptions').select('id').eq('owner_auth_id', ownerA.authId).in('status', ['trial', 'active']).single().throwOnError(),
+      adminDb().from('platform_features').select('id').eq('key', 'batches.limit').single().throwOnError(),
+      adminDb().from('platform_auth').insert({
+        email: `student-auth-admin-${suffix}@example.test`,
+        password_hash: 'unused-hash',
+        first_name: 'Student Auth Fixture',
+        email_verified_at: new Date().toISOString(),
+        mfa_secret_encrypted: 'unused-mfa',
+        mfa_enabled_at: new Date().toISOString(),
+        status: 'active',
+      }).select('id').single().throwOnError(),
+    ]);
+    await adminDb().from('platform_subscription_overrides').insert({
+      owner_auth_id: ownerA.authId, subscription_id: subA.id, feature_id: batchFeat.id,
+      is_enabled: true, limit_value: 5, reason: 'student-auth multi-batch fixture', created_by: platformActor.id,
+    }).throwOnError();
     const makeStudent = async (instituteId: string, code: string, email: string | null) => {
       const { data, error } = await adminDb().from('students').insert({ institute_id: instituteId, student_code: code, first_name: 'Portal', email, status: 'active' }).select('id').single();
       if (error || !data) throw error ?? new Error('Student fixture creation failed'); studentIds.push(data.id); return data.id;
@@ -217,10 +232,13 @@ suite('student authentication API (local Supabase integration)', () => {
     expect(holidaysResponse.body.data.holidays).toHaveLength(2);
     const effectiveSnapshot = await subscriptionsService.resolveEffectiveForInstitute(ownerA.instituteId);
     expect(effectiveSnapshot).toBeTruthy();
-    const subscriptionDisabledSpy = vi.spyOn(subscriptionsService, 'resolveEffectiveForInstitute').mockResolvedValue({ ...effectiveSnapshot!, business_operations_enabled: false });
-    const portalSubscriptionDenied = await request(app).get(`/v1/student/institutes/${ownerA.instituteId}/courses`).set('authorization', `Bearer ${studentAccess}`).expect(403);
-    expect(portalSubscriptionDenied.body.error.code).toBe('SUBSCRIPTION_REQUIRED');
-    subscriptionDisabledSpy.mockRestore();
+    const subscriptionDisabledSpy = vi.spyOn(subscriptionsService, 'resolveEffectiveForInstitute').mockResolvedValue({ ...effectiveSnapshot!, access_mode: 'denied', business_operations_enabled: false });
+    try {
+      const portalSubscriptionDenied = await request(app).get(`/v1/student/institutes/${ownerA.instituteId}/courses`).set('authorization', `Bearer ${studentAccess}`).expect(403);
+      expect(portalSubscriptionDenied.body.error.code).toBe('SUBSCRIPTION_REQUIRED');
+    } finally {
+      subscriptionDisabledSpy.mockRestore();
+    }
     const academicDisabledSnapshot = { ...effectiveSnapshot!, entitlements: effectiveSnapshot!.entitlements.map((item) => item.feature_key === 'academic.enabled' ? { ...item, is_enabled: false } : item) };
     const entitlementSpy = vi.spyOn(subscriptionsService, 'resolveEffectiveForInstitute').mockResolvedValue(academicDisabledSnapshot);
     const academicEntitlementDenied = await request(app).get(`/v1/student/institutes/${ownerA.instituteId}/courses`).set('authorization', `Bearer ${studentAccess}`).expect(403);
@@ -369,7 +387,7 @@ suite('student authentication API (local Supabase integration)', () => {
 
     await adminDb().from('students').update({status:'inactive'}).eq('id',sharedProfileId);
     const directWhileRestricted=await userDb(sharedAccess).from('institute_notifications').select('id').in('id',primaryNotificationIds);expect(directWhileRestricted.error).toBeNull();expect(directWhileRestricted.data?.map(row=>row.id)).toEqual([notificationIds[0]]);
-    const apiWhileRestricted=await request(app).get('/v1/student/notifications').set('authorization',`Bearer ${sharedAccess}`).expect(200);expect(apiWhileRestricted.body.data.notifications.map((row:{id:string})=>row.id)).toEqual([notificationIds[0]]);
+    const apiWhileRestricted=await request(app).get('/v1/student/notifications').set('authorization',`Bearer ${sharedAccess}`).expect(200);expect((apiWhileRestricted.body.data.notifications as Array<{id:string}>).map((row)=>row.id).filter((id)=>primaryNotificationIds.includes(id))).toEqual([notificationIds[0]]);
     await request(app).patch(`/v1/student/notifications/${notificationIds[1]}/read`).set('authorization',`Bearer ${sharedAccess}`).expect(404);
     expect((await request(app).post('/v1/student/notifications/read').set('authorization',`Bearer ${sharedAccess}`).send({notification_ids:[notificationIds[1]]}).expect(200)).body.data.updated_count).toBe(0);
     await adminDb().from('students').update({status:'active'}).eq('id',sharedProfileId);

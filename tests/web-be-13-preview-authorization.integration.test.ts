@@ -42,7 +42,6 @@ live('WEB-BE-13 secure website preview sessions (local Supabase)', () => {
     const activated = await request(app).post('/v1/institutes/activate').send({ token: activation.token, password: 'OwnerPassword123!' }).expect(200);
     const headers = { Authorization: `Bearer ${activated.body.data.access_token as string}` };
     const base = `/v1/institutes/${refs.instituteId}`, websitePath = `${base}/website`;
-    await request(app).post(`${base}/setup`).set(headers).send({}).expect(200);
     await request(app).post(`${websitePath}/initialize`).set(headers).send({}).expect(201);
 
     await request(app).post(`${websitePath}/preview-sessions`).set(headers).send({ expected_revision: '1' }).expect(400);

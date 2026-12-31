@@ -29,7 +29,6 @@ live('WEB-BE-09 website public enquiries (local Supabase)',()=>{
     const activation=notices.find((notice)=>notice.authId===refs.authId)!.token;
     const activated=await request(testApp).post('/v1/institutes/activate').send({token:activation,password:'OwnerPassword123!'}).expect(200);
     const headers={Authorization:`Bearer ${activated.body.data.access_token as string}`},base=`/v1/institutes/${refs.instituteId}`;
-    await request(testApp).post(`${base}/setup`).set(headers).send({}).expect(200);
     const website=await request(testApp).post(`${base}/website/initialize`).set(headers).send({}).expect(201);
     const slug=website.body.data.website.slug as string;
     const course=await request(testApp).post(`${base}/courses`).set(headers).send({name:`Public Course ${suffix}`,base_fee:999,branch_availability_type:'all'}).expect(201);

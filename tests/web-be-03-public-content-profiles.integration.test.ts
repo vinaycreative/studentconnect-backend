@@ -27,7 +27,6 @@ live('WEB-BE-03 public content profiles (local Supabase)',()=>{
   const token=[...notices].reverse().find((notice)=>notice.authId===refs.authId)!.token;
   const activated=await request(testApp).post('/v1/institutes/activate').send({token,password:'OwnerPassword123!'}).expect(200);
   const access=activated.body.data.access_token as string;
-  await request(testApp).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization',`Bearer ${access}`).send({}).expect(200);
   const headers={Authorization:`Bearer ${access}`};
   const website=await request(testApp).post(`/v1/institutes/${refs.instituteId}/website/initialize`).set(headers).send({}).expect(201);
   const websiteId=website.body.data.website.id as string;

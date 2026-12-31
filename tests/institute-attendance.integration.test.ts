@@ -54,7 +54,6 @@ describeLive('BE-04 institute reception attendance API (local Supabase integrati
     const login = await request(app).post('/v1/institutes/activate')
       .send({ token: activation, password: 'OwnerPassword123!' }).expect(200);
     const token = login.body.data.access_token as string;
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
     return { ...refs, token };
   };
 
@@ -245,7 +244,8 @@ describeLive('BE-04 institute reception attendance API (local Supabase integrati
       .send({ cards: [{ student_id: secondStudentResult.data.id, external_identifier: `RECEPTION2-${suffix}` }] }).expect(201);
     const secondCard = secondIssued.body.data.cards[0].card as { card_token: string; id: string };
     createdCardIds.push(secondCard.id);
-    const lectureStartsAt = new Date(Date.now() - 10 * 60_000).toISOString();
+    const istDayStart = Date.parse(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())}T00:00:00+05:30`);
+    const lectureStartsAt = new Date(Math.max(Date.now() - 10 * 60_000, istDayStart)).toISOString();
     const lectureEndsAt = new Date(Date.now() + 50 * 60_000).toISOString();
     const { data: lecture, error: lectureError } = await db.from('academic_lectures').insert({
       institute_id: owner.instituteId, batch_id: batch.id, professor_id: professor.id,
@@ -289,7 +289,7 @@ describeLive('BE-04 institute reception attendance API (local Supabase integrati
       request(app).post(`${base}/attendance/check-in`).set(auth).send(checkInBody),
       request(app).post(`${base}/attendance/check-in`).set(auth).send(checkInBody),
     ]);
-    expect(concurrent.map((response) => response.status).sort()).toEqual([200, 201]);
+    expect(concurrent.map((response) => response.status).sort(), JSON.stringify(concurrent.map((r) => r.body))).toEqual([200, 201]);
     const openVisit = concurrent.find((response) => response.status === 201)?.body.data.visit as { id: string; status: string; source: string; attendance_date: string };
     createdVisitIds.push(openVisit.id);
     expect(openVisit.status).toBe('open');
@@ -348,8 +348,8 @@ describeLive('BE-04 institute reception attendance API (local Supabase integrati
       .update({ status: 'active' }).eq('institute_id', owner.instituteId).eq('id', attendanceBranch.id);
     if (reactivateBranchError) throw reactivateBranchError;
     await request(app).post(`${base}/attendance/check-out`).set(auth).send(checkOutBody).expect(409);
-    const manualPastIn = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const manualPastOut = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const manualPastIn = new Date(Math.max(Date.now() - 60 * 60 * 1000, istDayStart)).toISOString();
+    const manualPastOut = new Date(Math.max(Date.now() - 30 * 60 * 1000, istDayStart + 1000)).toISOString();
     const manual = await request(app).post(`${base}/attendance/manual`).set(auth).send({
       branch_id: attendanceBranch.id, student_id: student.id, checked_in_at: manualPastIn,
       checked_out_at: manualPastOut, reason: 'Paper register entry',

@@ -119,20 +119,32 @@ describeLive('COM-BE-05 announcements & audience targeting', () => {
     b = await registerOwner();
     const db = adminDb();
 
-    const [{ data: sub }, { data: branchFeat }, { data: platformActor }] = await Promise.all([
+    const [{ data: sub }, { data: branchFeat }, { data: batchFeat }, { data: platformActor }] = await Promise.all([
       db.from('platform_subscriptions').select('id').eq('owner_auth_id', a.authId).in('status', ['trial', 'active']).single().throwOnError(),
       db.from('platform_features').select('id').eq('key', 'branches.limit').single().throwOnError(),
+      db.from('platform_features').select('id').eq('key', 'batches.limit').single().throwOnError(),
       db.from('platform_auth').select('id').limit(1).single().throwOnError(),
     ]);
-    await db.from('platform_subscription_overrides').insert({
-      subscription_id: sub.id,
-      owner_auth_id: a.authId,
-      feature_id: branchFeat.id,
-      is_enabled: true,
-      limit_value: 5,
-      reason: 'COM-BE-05 multi-branch announcement test',
-      created_by: platformActor.id,
-    }).throwOnError();
+    await db.from('platform_subscription_overrides').insert([
+      {
+        subscription_id: sub.id,
+        owner_auth_id: a.authId,
+        feature_id: branchFeat.id,
+        is_enabled: true,
+        limit_value: 5,
+        reason: 'COM-BE-05 multi-branch announcement test',
+        created_by: platformActor.id,
+      },
+      {
+        subscription_id: sub.id,
+        owner_auth_id: a.authId,
+        feature_id: batchFeat.id,
+        is_enabled: true,
+        limit_value: 5,
+        reason: 'COM-BE-05 multi-batch announcement test',
+        created_by: platformActor.id,
+      },
+    ]).throwOnError();
 
     const br = await db.from('institute_branches').insert({
       institute_id: a.instituteId, code: 'BR2', name: 'Branch Two', status: 'active',

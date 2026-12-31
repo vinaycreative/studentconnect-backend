@@ -21,7 +21,6 @@ describeLive('Milestone 02 — BE-08 institute expenses (local Supabase)', () =>
     const refs = await getRegistrationRefs(email);
     const activation = await request(app).post('/v1/institutes/activate').send({ token: notices[0]!.token, password: 'OwnerPassword123!' }).expect(200);
     const token = activation.body.data.access_token as string;
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
     const base = `/v1/institutes/${refs.instituteId}/expenses`;
 
     const instituteExpense = await request(app).post(base).set('Authorization', `Bearer ${token}`).send({ category: 'rent', title: 'Institute rent', amount: 1000.25, expense_date: '2026-12-11', payment_method: 'bank_transfer', idempotency_key: `expense-${suffix}-institute` }).expect((res) => { if (res.status !== 201) throw new Error(JSON.stringify(res.body)); });

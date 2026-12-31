@@ -40,7 +40,6 @@ live('WEB-BE-04 website media (local Supabase Storage)',()=>{
   const activation=[...notices].reverse().find((notice)=>notice.authId===refs.authId)!.token;
   const activated=await request(testApp).post('/v1/institutes/activate').send({token:activation,password:'OwnerPassword123!'}).expect(200);
   const token=activated.body.data.access_token as string,headers={Authorization:`Bearer ${token}`};
-  await request(testApp).post(`/v1/institutes/${refs.instituteId}/setup`).set(headers).send({}).expect(200);
   const website=await request(testApp).post(`/v1/institutes/${refs.instituteId}/website/initialize`).set(headers).send({}).expect(201);
   const websiteId=website.body.data.website.id as string,assetUrl=`/v1/institutes/${refs.instituteId}/website/assets`;
   const unrelatedFileId=randomUUID(),unrelatedKey=`${refs.instituteId}/private-academic/${unrelatedFileId}`;

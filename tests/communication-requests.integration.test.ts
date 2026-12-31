@@ -111,6 +111,24 @@ describeLive('COM-BE-09 individual & bulk communication', () => {
     }).select('id').single().throwOnError();
     courseId = course.id;
 
+    const [{ data: sub }, { data: batchFeat }, { data: platformActor }] = await Promise.all([
+      db.from('platform_subscriptions').select('id').eq('owner_auth_id', a.authId).in('status', ['trial', 'active']).single().throwOnError(),
+      db.from('platform_features').select('id').eq('key', 'batches.limit').single().throwOnError(),
+      db.from('platform_auth').insert({
+        email: `combe09-admin-${randomUUID()}@example.test`,
+        password_hash: 'unused-hash',
+        first_name: 'COM-BE-09 Fixture',
+        email_verified_at: new Date().toISOString(),
+        mfa_secret_encrypted: 'unused-mfa',
+        mfa_enabled_at: new Date().toISOString(),
+        status: 'active',
+      }).select('id').single().throwOnError(),
+    ]);
+    await db.from('platform_subscription_overrides').insert({
+      owner_auth_id: a.authId, subscription_id: sub.id, feature_id: batchFeat.id,
+      is_enabled: true, limit_value: 5, reason: 'COM-BE-09 multi-batch fixture', created_by: platformActor.id,
+    }).throwOnError();
+
     const { data: b1 } = await db.from('academic_batches').insert({
       institute_id: a.instituteId, branch_id: branchId, session_id: session.id, course_id: courseId,
       code: `B1-${randomUUID().slice(0, 5)}`, name: 'Batch 1', start_date: '2026-04-01', end_date: '2027-03-31',
@@ -247,6 +265,22 @@ describeLive('COM-BE-09 individual & bulk communication', () => {
     expect(simRes.outbox_event_id).toBeNull();
 
     // 3. Submit individual template in-app communication; spoofed student_name MUST be ignored!
+    const welcomeTpl = (await db.from('communication_templates').insert({
+      ownership_model: 'institute',
+      institute_id: a.instituteId,
+      template_key: `student.welcome_${randomUUID().slice(0, 8)}`,
+      category: 'student',
+      channel: 'in_app',
+      language: 'en',
+      name: 'Student Welcome',
+      content: { title: 'Welcome', message: 'Welcome {{student_name}} to {{institute_name}}' },
+      variable_schema: ['student_name', 'institute_name'],
+      mandatory_variables: ['student_name', 'institute_name'],
+      version_number: 1,
+      status: 'active',
+      created_by_member_id: a.ownerMemberId,
+      updated_by_member_id: a.ownerMemberId,
+    }).select('id,template_key').single().throwOnError()).data;
     const idem1 = `ind-tpl-${randomUUID()}`;
     const indPayload = {
       request_type: 'individual',
@@ -256,13 +290,16 @@ describeLive('COM-BE-09 individual & bulk communication', () => {
       targets: [{ audience_type: 'student', student_id: s1Id }],
       composition: {
         mode: 'template',
-        template_key: 'student.admission_confirmed',
+        template_id: welcomeTpl.id,
+        template_key: welcomeTpl.template_key,
         language: 'en',
-        variables: { student_name: 'SPOOFED NAME', course_name: 'Physics Foundation' },
+        variables: { student_name: 'SPOOFED NAME' },
       },
       idempotency_key: idem1,
     };
-    const ind = (await request(app).post(`${a.base}/communication/requests`).set(a.headers).send(indPayload).expect(201)).body.data;
+    const indRes = await request(app).post(`${a.base}/communication/requests`).set(a.headers).send(indPayload);
+    expect(indRes.status, JSON.stringify(indRes.body)).toBe(201);
+    const ind = indRes.body.data;
     expect(ind.status).toBe('queued');
 
     // Idempotency replay (same payload -> 200 already_exists) & conflict (different payload -> 409)

@@ -82,11 +82,6 @@ describeLive('Task 12 — Academic Sessions, Courses and Subjects (live Supabase
 
     const accessToken = act.body.data.access_token as string;
     await retireTrialForFixture(authId);
-    await request(app)
-      .post(`/v1/institutes/${instituteId}/setup`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({})
-      .expect(200);
 
     return { authId, instituteId, ownerMemberId, mainBranchId, accessToken };
   };

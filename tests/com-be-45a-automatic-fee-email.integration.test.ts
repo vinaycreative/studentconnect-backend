@@ -115,7 +115,7 @@ describeLive('COM-BE-45A automatic fee reminder email positive integration', () 
     const features = (await db.from('platform_features').select('id,key,feature_type').eq('status', 'active').throwOnError()).data;
     const enabled = new Set(['communication.email.enabled', 'communication.email.managed_provider',
       'communication.email.monthly_allowance', 'communication.prepaid_credits.enabled',
-      'student_portal.enabled', 'fees.enabled', 'students.limit']);
+      'student_portal.enabled', 'fees.enabled', 'students.limit', 'courses.limit', 'enrollments.limit', 'storage.bytes.limit']);
     await db.from('platform_plan_entitlements').insert(features.map((feature: { id: string; key: string; feature_type: string }) => ({
       plan_version_id: version.id, feature_id: feature.id, is_enabled: enabled.has(feature.key),
       limit_value: feature.key === 'communication.email.monthly_allowance' ? 1 : feature.feature_type === 'limit' ? 100 : null,
@@ -154,7 +154,7 @@ describeLive('COM-BE-45A automatic fee reminder email positive integration', () 
     const settingsPath = `${base}/communication/settings`;
     const initialSettings = (await request(app).get(settingsPath).set(headers).expect(200)).body.data;
     const configured = await request(app).patch(settingsPath).set(headers).send({ expected_version: initialSettings.version,
-      channels: { email: true }, category_channels: { fees: { email: true } } }).expect(200);
+      channels: { email: true }, category_channels: { fees: { email: true } }, quiet_hours: { enabled: false } }).expect(200);
     await request(app).post(`${base}/communication/providers/select`).set(headers).send({
       expected_version: configured.body.data.version, channel: 'email', provider_config_id: providerId,
     }).expect(200);

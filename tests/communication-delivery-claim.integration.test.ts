@@ -36,10 +36,13 @@ describeLive('COM-BE-43A scoped managed Resend delivery claim', () => {
     instituteId = refs.instituteId;
     ownerMemberId = refs.ownerMemberId;
     createdInstitutes.push(instituteId);
-    await request(app).post('/v1/institutes/activate').send({
+    const activation = await request(app).post('/v1/institutes/activate').send({
       token: notices.find((notice) => notice.authId === refs.authId)!.token,
       password: 'BE43aWorkerPassword123!',
     }).expect(200);
+    await request(app).patch(`/v1/institutes/${instituteId}/communication/settings`)
+      .set({ Authorization: `Bearer ${activation.body.data.access_token}` })
+      .send({ expected_version: 0, quiet_hours: { enabled: false } }).expect(200);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = adminDb() as any;

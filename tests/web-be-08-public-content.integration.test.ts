@@ -37,7 +37,6 @@ live('WEB-BE-08 public website content (local Supabase and Storage)',()=>{
     const activation=notices.find((notice)=>notice.authId===refs.authId)!.token;
     const activated=await request(testApp).post('/v1/institutes/activate').send({token:activation,password:'OwnerPassword123!'}).expect(200);
     const headers={Authorization:`Bearer ${activated.body.data.access_token as string}`},base=`/v1/institutes/${refs.instituteId}`;
-    await request(testApp).post(`${base}/setup`).set(headers).send({}).expect(200);
     const initialized=await request(testApp).post(`${base}/website/initialize`).set(headers).send({}).expect(201);
     const websiteId=initialized.body.data.website.id as string,slug=initialized.body.data.website.slug as string;
     const operational=await request(testApp).post(`${base}/courses`).set(headers).send({name:`Public Course ${suffix}`,base_fee:9876,branch_availability_type:'all'}).expect(201);
@@ -55,7 +54,6 @@ live('WEB-BE-08 public website content (local Supabase and Storage)',()=>{
     const otherActivation=notices.find((notice)=>notice.authId===otherRefs.authId)!.token;
     const otherActivated=await request(testApp).post('/v1/institutes/activate').send({token:otherActivation,password:'OwnerPassword123!'}).expect(200);
     const otherHeaders={Authorization:`Bearer ${otherActivated.body.data.access_token as string}`},otherBase=`/v1/institutes/${otherRefs.instituteId}`;
-    await request(testApp).post(`${otherBase}/setup`).set(otherHeaders).send({}).expect(200);
     await request(testApp).post(`${otherBase}/website/initialize`).set(otherHeaders).send({}).expect(201);
     const otherAsset=await request(testApp).post(`${otherBase}/website/assets`).set(otherHeaders).set('Content-Type','application/octet-stream').set('x-file-name','other.png').set('x-file-mime-type','image/png').set('x-website-asset-type','marketing').set('x-website-alt-text','Other tenant image').send(image).expect(201);
     await request(testApp).get(`/v1/public/websites/${slug}/assets/${otherAsset.body.data.asset.id as string}`).expect(404);

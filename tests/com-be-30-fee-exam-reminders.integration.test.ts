@@ -183,6 +183,23 @@ describeLive('COM-BE-30 automatic fee & examination reminders', () => {
       institute_id: a.instituteId, branch_id: a.mainBranchId, course_id: courseId, session_id: sessionId,
       code: `BR-${randomUUID().slice(0, 5)}`, name: 'Reminder Batch', status: 'active', start_date: '2026-01-01',
     }).select('id').single().throwOnError()).data.id;
+    const [{ data: sub }, { data: examFeat }, { data: platformActor }] = await Promise.all([
+      db.from('platform_subscriptions').select('id').eq('owner_auth_id', a.authId).in('status', ['trial', 'active']).single().throwOnError(),
+      db.from('platform_features').select('id').eq('key', 'examinations.limit').single().throwOnError(),
+      db.from('platform_auth').insert({
+        email: `combe30-admin-${randomUUID()}@example.test`,
+        password_hash: 'unused-hash',
+        first_name: 'COM-BE-30 Fixture',
+        email_verified_at: new Date().toISOString(),
+        mfa_secret_encrypted: 'unused-mfa',
+        mfa_enabled_at: new Date().toISOString(),
+        status: 'active',
+      }).select('id').single().throwOnError(),
+    ]);
+    await db.from('platform_subscription_overrides').insert({
+      owner_auth_id: a.authId, subscription_id: sub.id, feature_id: examFeat.id,
+      is_enabled: true, limit_value: 20, reason: 'COM-BE-30 multi-exam reminder fixture', created_by: platformActor.id,
+    }).throwOnError();
   }, 30000);
 
   afterAll(async () => {

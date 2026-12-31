@@ -21,7 +21,6 @@ describeLive('Milestone 02 — BE-06 fee collections, allocations and receipts (
     const refs = await getRegistrationRefs(email);
     const activation = await request(app).post('/v1/institutes/activate').send({ token: notices[0]!.token, password: 'OwnerPassword123!' }).expect(200);
     const token = activation.body.data.access_token as string;
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
     const { data: course, error: courseError } = await adminDb().from('academic_courses').insert({ institute_id: refs.instituteId, code: `COL-${suffix}`, name: 'Collections Course', base_fee: 1000, branch_availability_type: 'all', status: 'active' }).select('id').single();
     if (courseError || !course) throw courseError ?? new Error('Course setup failed');
     const admission = await request(app).post(`/v1/institutes/${refs.instituteId}/admissions`).set('Authorization', `Bearer ${token}`).send({ course_id: course.id, branch_id: refs.mainBranchId, admission_date: '2026-12-11', idempotency_key: `collection-admission-${suffix}`, student: { first_name: 'Paying', last_name: 'Student' }, installments: [{ amount: 600, due_date: '2026-12-11' }, { amount: 400, due_date: '2027-01-11' }] }).expect(201);

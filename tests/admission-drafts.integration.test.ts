@@ -55,11 +55,6 @@ describeLive('Milestone 02 — BE-11 admission draft management (local Supabase)
       .send({ token: notice.token, password })
       .expect(200);
     const token = activation.body.data.access_token as string;
-    await request(app)
-      .post(`/v1/institutes/${refs.instituteId}/setup`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({})
-      .expect(200);
 
     return { ...refs, token, suffix, email, password };
   };

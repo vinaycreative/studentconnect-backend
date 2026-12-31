@@ -141,13 +141,24 @@ describeLive('COM-BE-29 student, guardian & faculty recipient integration', () =
       platformActorId = (await db.from('platform_auth').insert({
         email: `combe29-admin-${randomUUID()}@example.test`,
         password_hash: await argon2.hash('Admin-password-123!'),
-        first_name: 'COM-BE-29 Admin', status: 'active',
+        first_name: 'COM-BE-29 Admin',
+        email_verified_at: new Date().toISOString(),
+        mfa_secret_encrypted: 'unused-mfa',
+        mfa_enabled_at: new Date().toISOString(),
+        status: 'active',
       }).select('id').single().throwOnError()).data.id;
     }
-    await db.from('platform_subscription_overrides').insert({
-      owner_auth_id: a.authId, subscription_id: sub.id, feature_id: branchFeat.id,
-      is_enabled: true, limit_value: 5, reason: 'COM-BE-29 test', created_by: platformActorId,
-    }).throwOnError();
+    const { data: batchFeat } = await db.from('platform_features').select('id').eq('key', 'batches.limit').single().throwOnError();
+    await db.from('platform_subscription_overrides').insert([
+      {
+        owner_auth_id: a.authId, subscription_id: sub.id, feature_id: branchFeat.id,
+        is_enabled: true, limit_value: 5, reason: 'COM-BE-29 test', created_by: platformActorId,
+      },
+      {
+        owner_auth_id: a.authId, subscription_id: sub.id, feature_id: batchFeat.id,
+        is_enabled: true, limit_value: 5, reason: 'COM-BE-29 multi-batch test', created_by: platformActorId,
+      },
+    ]).throwOnError();
 
     branchBId = (await db.from('institute_branches').insert({
       institute_id: a.instituteId, code: `BR-${randomUUID().slice(0, 6).toUpperCase()}`, name: 'Branch B', status: 'active',

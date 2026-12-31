@@ -23,15 +23,13 @@ describeLive('COM-BE-18 communication credit purchase transaction', () => {
   let instituteId = '';
   let memberId = '';
   const testOutboxKeys: string[] = [];
-  const headers = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   beforeAll(async () => {
     Object.assign(env, { RAZORPAY_MODE: 'test', RAZORPAY_KEY_ID: 'rzp_test_local', RAZORPAY_KEY_SECRET: 'local-key-secret', RAZORPAY_WEBHOOK_SECRET: 'local-webhook-secret' });
     const email = `com-be-18-${randomUUID()}@example.test`;
     await request(app).post('/v1/institutes/register').send({ first_name: 'Credit', last_name: 'Owner', email, phone: '+919' + randomInt(100000000, 999999999), institute_name: `Credit ${randomUUID().slice(0, 8)}`, city: 'Pune', state: 'MH' }).expect(201);
     const refs = await getRegistrationRefs(email); instituteId = refs.instituteId; memberId = refs.ownerMemberId;
-    const activation = await request(app).post('/v1/institutes/activate').send({ token: notices.find((notice) => notice.authId === refs.authId)!.token, password: 'CreditOwnerPassword123!' }).expect(200);
-    await request(app).post(`/v1/institutes/${instituteId}/setup`).set(headers(activation.body.data.access_token)).send({}).expect(200);
+    await request(app).post('/v1/institutes/activate').send({ token: notices.find((notice) => notice.authId === refs.authId)!.token, password: 'CreditOwnerPassword123!' }).expect(200);
   }, 25_000);
 
   afterAll(async () => {

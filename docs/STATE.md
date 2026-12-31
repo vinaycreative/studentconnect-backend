@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-SUB-QA-01A established a dedicated Supabase integration project on `feat/sub-qa-01a-isolated-integration-env`. Its API/PostgreSQL use ports 55321/55322 and separate Auth, Storage and volumes; migrations symlink to the canonical repository history. Guarded reset/start/stop scripts and fail-closed Vitest configuration verify the isolated target and private marker. Focused subscription integration suites pass; full suite remains PARTIAL (53 failures, chiefly stale one-time setup fixtures). Development catalog and recorded business counts match their baseline. See [`features/sub-qa-01a-isolated-integration-test-environment.md`](features/sub-qa-01a-isolated-integration-test-environment.md).
+SUB-QA-01B stabilized the full backend automated test suite against the dedicated isolated Supabase integration project (`studentconnect-backend-integration`, ports 55321/55322). All 148 test files / 520 tests pass with 0 failures and 0 skipped across two back-to-back clean isolated runs (`npm run test:db:reset && npm test`). `typecheck`, `lint`, and `build` pass. One confirmed runtime regression (`delivery-generation.service.ts` simulated path) was fixed; 49 integration test files were synchronized with current approved contracts. Development catalog and deterministic digests match their pre-test baseline identically. See [`features/sub-qa-01b-integration-test-fixture-synchronization.md`](features/sub-qa-01b-integration-test-fixture-synchronization.md).
 
 ## Completed
 
@@ -58,9 +58,9 @@ SUB-QA-01A established a dedicated Supabase integration project on `feat/sub-qa-
 
 ## Current Task
 
-SUB-QA-01A — Isolated Integration Test Environment & Database Protection is complete with PARTIAL QA results. Dedicated isolated stack migrations replayed; safety guard tests pass; the 10-file / 19-test focused subscription integration group passes. Unit suite passes 70 files / 369 tests, typecheck/lint/build pass. Full suite remains red at 53 failures / 450 passes / 17 skipped. See [`features/sub-qa-01a-isolated-integration-test-environment.md`](features/sub-qa-01a-isolated-integration-test-environment.md).
+SUB-QA-01B — Backend Integration Test Fixture Synchronization & Regression Stabilization is PASS (within backend automated verification scope). Full isolated suite: 148/148 files, 520/520 tests, 0 failed, 0 skipped across two clean reset runs. `typecheck`, `lint`, and `build` pass. Development DB preserved identically. See [`features/sub-qa-01b-integration-test-fixture-synchronization.md`](features/sub-qa-01b-integration-test-fixture-synchronization.md).
 
-Next: SUB-QA-02 — Student Portal API Documentation Synchronization & Subscription Audit. Keep SUB-QA-01 PARTIAL until the stale broader integration fixtures and missing authenticated website/student lifecycle checks are resolved.
+Next: SUB-QA-02 — Student Portal API Documentation Synchronization & Subscription Audit. Keep cross-application release readiness open pending frontend/CDN verification (SUB-QA-02..04).
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending

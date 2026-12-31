@@ -9,6 +9,9 @@ import { subscriptionsService } from '../src/modules/platform/subscriptions/inde
 import { createAuthService, type ActivationNotice } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { createStudentPortalAccessService, type StudentPortalAccessEmailNotice } from '../src/modules/students/index.js';
+import { registerFeeCommunicationHandlers } from '../src/modules/communication/notifications/fee-communication.handler.js';
+import { CommunicationHandlerRegistry } from '../src/modules/communication/worker/handler-registry.js';
+import type { ClaimedOutboxEvent } from '../src/modules/communication/worker/types.js';
 import { getRegistrationRefs } from './helpers/registration.js';
 
 const live = Boolean(env.SUPABASE_URL && (env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY) && env.SUPABASE_JWT_SECRET);
@@ -26,7 +29,6 @@ suite('student fee portal APIs (local Supabase integration)', () => {
     const refs = await getRegistrationRefs(ownerEmail);
     const ownerActivation = await request(app).post('/v1/institutes/activate').send({ token: activations[0]!.token, password: 'OwnerPassword123!' }).expect(200);
     const ownerToken = ownerActivation.body.data.access_token as string;
-    await request(app).post(`/v1/institutes/${refs.instituteId}/setup`).set('authorization', `Bearer ${ownerToken}`).send({}).expect(200);
     const db = adminDb();
     const { data: courses, error: courseError } = await db.from('academic_courses').insert([
       { institute_id: refs.instituteId, code: `SF1-${suffix}`, name: 'Student Fees Course One', base_fee: 1000, branch_availability_type: 'all', status: 'active' },
@@ -63,7 +65,7 @@ suite('student fee portal APIs (local Supabase integration)', () => {
       student: { id: studentId, student_code: expect.any(String) },
       finances: { enabled: true, summary: { outstanding_balance: expect.any(String), overdue_amount: expect.any(String), upcoming_installments: expect.any(Array), overdue_installments: expect.any(Array) } },
       notifications: { recent: expect.any(Array), unread_count: expect.any(Number) },
-      announcements: { available: false, items: [] },
+      announcements: { available: true, items: [] },
     });
     expect(dashboard.body.data.student.id).toBe(studentId);
 
@@ -78,6 +80,21 @@ suite('student fee portal APIs (local Supabase integration)', () => {
     expect(agreementResponse.body.data.agreement).not.toHaveProperty('notes');
     expect(agreementResponse.body.data.agreement).not.toHaveProperty('agreed_by');
     const completedPayment = await request(app).post(`/v1/institutes/${refs.instituteId}/fee-agreements/${secondAgreementId}/payments`).set('authorization', `Bearer ${ownerToken}`).send({ branch_id: refs.mainBranchId, amount: 500, payment_method: 'bank_transfer', idempotency_key: `sf-complete-payment-${suffix}` }).expect(201);
+    // COM-BE-20 migrated fee payment and receipt notices to the shared transactional outbox.
+    const feeRegistry = new CommunicationHandlerRegistry();
+    registerFeeCommunicationHandlers(feeRegistry);
+    const { data: feeEvents } = await adminDb().from('shared_outbox_events').select('*')
+      .eq('institute_id', refs.instituteId).in('event_type', ['fees.payment_confirmed', 'fees.receipt_available']).eq('status', 'pending').throwOnError();
+    for (const rawEvent of feeEvents ?? []) {
+      const workerId = `sf-portal-${randomUUID()}`;
+      await adminDb().from('shared_outbox_events').update({
+        status: 'processing', locked_by: workerId, locked_until: new Date(Date.now() + 60_000).toISOString(), fencing_token: 1,
+      }).eq('id', rawEvent.id).throwOnError();
+      const claimed = { ...rawEvent, status: 'processing', locked_by: workerId, fencing_token: 1 } as unknown as ClaimedOutboxEvent;
+      const resolved = feeRegistry.resolve(claimed);
+      if (resolved.kind !== 'handler') throw new Error(`Unexpected handler for ${rawEvent.event_type}: ${resolved.kind}`);
+      await resolved.execute(claimed, { workerId, attempt: 1, signal: new AbortController().signal });
+    }
     const paymentNotification = await request(app).get(`/v1/student/notifications?institute_id=${refs.instituteId}&category=payment_confirmed`).set('authorization', `Bearer ${token}`).expect(200);
     expect(paymentNotification.body.data.notifications).toEqual(expect.arrayContaining([
       expect.objectContaining({ notification_type: 'payment_confirmed', message: 'Your payment has been recorded.', action_data: expect.objectContaining({ resource_id: secondAgreementId }) }),
@@ -133,11 +150,14 @@ suite('student fee portal APIs (local Supabase integration)', () => {
     const otherSummary = await request(app).get(`${base}/fee-summary`).set('authorization', `Bearer ${otherLogin.body.data.access_token as string}`).expect(200);
     expect(otherSummary.body.data.total_agreed_fees).toBe('0.00');
 
-    const subscriptionDisabled = { ...entitlement!, business_operations_enabled: false };
+    const subscriptionDisabled = { ...entitlement!, access_mode: 'denied' as const, business_operations_enabled: false };
     const subscriptionSpy = vi.spyOn(subscriptionsService, 'resolveEffectiveForInstitute').mockResolvedValue(subscriptionDisabled);
-    const subscriptionDenied = await request(app).get(`${base}/fee-summary`).set('authorization', `Bearer ${token}`).expect(403);
-    expect(subscriptionDenied.body.error.code).toBe('SUBSCRIPTION_REQUIRED');
-    subscriptionSpy.mockRestore();
+    try {
+      const subscriptionDenied = await request(app).get(`${base}/fee-summary`).set('authorization', `Bearer ${token}`).expect(403);
+      expect(subscriptionDenied.body.error.code).toBe('SUBSCRIPTION_REQUIRED');
+    } finally {
+      subscriptionSpy.mockRestore();
+    }
     const accessUrl = `/v1/institutes/${refs.instituteId}/students/${studentId}/access/restriction`;
     await request(app).patch(accessUrl).set('authorization', `Bearer ${ownerToken}`).send({ restricted: true }).expect(200);
     const restricted = await request(app).get(`${base}/fee-summary`).set('authorization', `Bearer ${token}`).expect(403);

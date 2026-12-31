@@ -108,7 +108,13 @@ describeLive('Milestone 02 — BE-13 student profile & related data integration 
       feature_id: f.id,
       is_enabled: f.key === 'fees.enabled' && options.feesEnabled === false ? false : true,
       limit_value:
-        f.feature_type === 'limit' ? (f.key === 'branches.limit' ? (options.branchesLimit ?? 5) : 50) : null,
+        f.feature_type === 'limit'
+          ? f.key === 'branches.limit'
+            ? (options.branchesLimit ?? 5)
+            : f.key === 'storage.bytes.limit'
+              ? 10_000_000
+              : 50
+          : null,
     }));
     const { error: entErr } = await adminDb().from('platform_plan_entitlements').insert(entitlementsPayload);
     if (entErr) throw entErr;

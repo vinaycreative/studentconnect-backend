@@ -28,7 +28,6 @@ live('WEB-BE-05 achievements, testimonials and marketing (local Supabase)',()=>{
   const activation=[...notices].reverse().find((notice)=>notice.authId===refs.authId)!.token;
   const activated=await request(testApp).post('/v1/institutes/activate').send({token:activation,password:'OwnerPassword123!'}).expect(200);
   const headers={Authorization:`Bearer ${activated.body.data.access_token as string}`};
-  await request(testApp).post(`/v1/institutes/${refs.instituteId}/setup`).set(headers).send({}).expect(200);
   const base=`/v1/institutes/${refs.instituteId}`,websitePath=`${base}/website`;
   const website=await request(testApp).post(`${websitePath}/initialize`).set(headers).send({}).expect(201),websiteId=website.body.data.website.id as string;
 
