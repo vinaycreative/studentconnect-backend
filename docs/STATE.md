@@ -1,5 +1,7 @@
 # Project State
 
+SUB-QA-05 cross-application verification is **PARTIAL** on `feat/sub-qa-05-cross-app-verification`. The isolated backend catalog and repository checks were inspected, but no shared authenticated CRM/Student/Website lifecycle was run. Backend isolated integration finished with 5 failed / 146 passed; CRM lint has one existing error. See [`features/sub-qa-05-cross-application-subscription-lifecycle-verification.md`](features/sub-qa-05-cross-application-subscription-lifecycle-verification.md). Normal development database counts remained unchanged.
+
 ## Current Phase
 
 SUB-QA-01B stabilized the full backend automated test suite against the dedicated isolated Supabase integration project (`studentconnect-backend-integration`, ports 55321/55322). All 148 test files / 520 tests pass with 0 failures and 0 skipped across two back-to-back clean isolated runs (`npm run test:db:reset && npm test`). `typecheck`, `lint`, and `build` pass. One confirmed runtime regression (`delivery-generation.service.ts` simulated path) was fixed; 49 integration test files were synchronized with current approved contracts. Development catalog and deterministic digests match their pre-test baseline identically. See [`features/sub-qa-01b-integration-test-fixture-synchronization.md`](features/sub-qa-01b-integration-test-fixture-synchronization.md).
