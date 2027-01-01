@@ -2,6 +2,10 @@
 
 Track meaningful *completed* user-visible features and notable architectural changes. Do not duplicate Git history, unfinished tasks, or decisions.
 
+# 2027-01-01
+
+- Recorded SUB-QA-05 as PARTIAL in [`features/sub-qa-05-cross-application-subscription-lifecycle-verification.md`](features/sub-qa-05-cross-application-subscription-lifecycle-verification.md). Verified the isolated four-plan catalog, ran backend unit/integration/typecheck/lint/build and each frontend repository's available checks, and confirmed development DB counts remained unchanged. Cross-app browser lifecycle scenarios remain unverified because no shared authenticated isolated fixtures were available. The backend integration run had five failures and CRM lint had one error; no application source was changed.
+
 # 2026-12-30
 
 - Completed SUB-QA-01B (Backend Integration Test Fixture Synchronization & Regression Stabilization): brought the full isolated test suite from 47 failed files / 53 failed tests / 17 skipped to **148/148 files and 520/520 tests passing (0 failed, 0 skipped)** across two back-to-back clean `npm run test:db:reset && npm test` runs. Synchronized 33 legacy `/setup` fixtures, quota/entitlement fixtures (`batches.limit`, `examinations.limit`, `assignments.limit`, `courses.limit`, `enrollments.limit`, `storage.bytes.limit`, `custom_roles.limit`), COM-BE-20/21 outbox dispatch assertions, COM-BE-24 announcement availability, SUB-BE-12 `access_mode: 'denied'` mocks, quiet-hours test configuration, clean-DB `platform_auth` active-requirement fields, and midnight-IST clock boundaries. Fixed one confirmed simulated delivery regression in `src/modules/communication/deliveries/delivery-generation.service.ts` while keeping real delivery generation fail-closed. `typecheck`, `lint`, and `build` pass; development database counts and deterministic digests remain identical. See `features/sub-qa-01b-integration-test-fixture-synchronization.md`.
