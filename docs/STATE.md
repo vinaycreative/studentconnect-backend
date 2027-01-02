@@ -1,6 +1,8 @@
 # Project State
 
-SUB-QA-06A restored backend regression stability: two clean guarded reset-and-full-suite runs and one repeat without reset passed 149/149 files and 521/521 tests (0 failed, 0 skipped). The six prior failures were three stale receipt-year assertions, one global-vs-scoped delivery recovery test, one expense fixture date mismatch and one non-reproduced professor assignment assertion. Backend unit tests (71/370), typecheck, lint and build pass. Milestone 07 remains **PARTIAL** because CRM lint and shared cross-application verification remain open. See [`features/sub-qa-06a-backend-regression-test-stability-correction.md`](features/sub-qa-06a-backend-regression-test-stability-correction.md).
+SUB-QA-06C.1A corrected the owner subscription overview response: `data.usage.access_mode` now uses the same authoritative access mode as the top-level overview. A clean full backend suite passes (149 files / 522 tests), along with the 71-file / 371-test unit suite, typecheck, lint and build. Trial, paid, expired and restored response modes are covered by isolated HTTP integration assertions; denied serialization is covered by an HTTP route contract test and existing policy unit coverage. Milestone 07 remains **PARTIAL** because the broader CRM/Student/Website authenticated lifecycle verification from SUB-QA-06C is incomplete. See [`features/sub-qa-06c1a-backend-subscription-overview-response-contract-correction.md`](features/sub-qa-06c1a-backend-subscription-overview-response-contract-correction.md).
+
+SUB-QA-06A restored backend regression stability: two clean guarded reset-and-full-suite runs and one repeat without reset passed 149/149 files and 521/521 tests (0 failed, 0 skipped). Backend unit tests (71/370), typecheck, lint and build pass. This remains historical automated evidence, separate from SUB-QA-06C live cross-application checks. See [`features/sub-qa-06a-backend-regression-test-stability-correction.md`](features/sub-qa-06a-backend-regression-test-stability-correction.md).
 
 SUB-QA-06 originally returned PARTIAL with six backend test failures; SUB-QA-06A corrected backend test stability, but the overall milestone remains PARTIAL because CRM lint and authenticated shared lifecycle verification are still open. See [`features/sub-qa-06-final-release-readiness-milestone-documentation.md`](features/sub-qa-06-final-release-readiness-milestone-documentation.md) and its SUB-QA-06A follow-up.
 
@@ -8,7 +10,7 @@ SUB-QA-05 cross-application verification is **PARTIAL** on `feat/sub-qa-05-cross
 
 ## Current Phase
 
-Milestone 07 — SaaS Subscription & Billing, Phase 06 — Cross-Application Verification & Release Readiness remains **PARTIAL**. Backend regression checks pass under SUB-QA-06A; CRM lint still has one error and one warning and authenticated shared lifecycle verification from SUB-QA-05 remains incomplete. Billing and Platform Administration remain deferred. SUB-QA-01B's 148/520 two-run result is historical; SUB-QA-06A is the current 149/521 evidence.
+Milestone 07 — SaaS Subscription & Billing, Phase 06 — Cross-Application Verification & Release Readiness remains **PARTIAL**. Backend SUB-QA-06C.1A full regression evidence is 149/149 files and 522/522 tests; authenticated shared lifecycle verification from SUB-QA-06C remains incomplete. Billing and Platform Administration remain deferred. SUB-QA-01B and SUB-QA-06A totals are historical.
 
 ## Completed
 
@@ -64,9 +66,9 @@ Milestone 07 — SaaS Subscription & Billing, Phase 06 — Cross-Application Ver
 
 ## Current Task
 
-SUB-QA-01B — Backend Integration Test Fixture Synchronization & Regression Stabilization is PASS (within backend automated verification scope). Full isolated suite: 148/148 files, 520/520 tests, 0 failed, 0 skipped across two clean reset runs. `typecheck`, `lint`, and `build` pass. Development DB preserved identically. See [`features/sub-qa-01b-integration-test-fixture-synchronization.md`](features/sub-qa-01b-integration-test-fixture-synchronization.md).
+SUB-QA-06C.1A — Backend Subscription Overview Response Contract Correction is implemented and verified on `fix/sub-qa-06c1-owner-overview-usage-access-mode`. The current overview response now includes nested `usage.access_mode` from the same resolved value as the top-level field. Full suite: 149/149 files and 522/522 tests, with zero failures/skips. Denied access has route-contract and policy-unit coverage but no live no-subscription owner fixture. SUB-QA-06C cross-application release readiness remains PARTIAL.
 
-Next: SUB-QA-02 — Student Portal API Documentation Synchronization & Subscription Audit. Keep cross-application release readiness open pending frontend/CDN verification (SUB-QA-02..04).
+Next: CRM may consume the corrected documented shape without a source change; complete authenticated browser confirmation after the backend branch is available. Keep Milestone 07 open until cross-app lifecycle verification is complete.
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending

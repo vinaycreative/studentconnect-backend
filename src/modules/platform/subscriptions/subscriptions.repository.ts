@@ -479,7 +479,7 @@ export const buildOwnerUsageReport = async (
   ownerAuthId: string,
   subscriptionStatus: OwnerSubscriptionOverview['subscription_status'],
   entitlements: EffectiveEntitlement[],
-): Promise<OwnerUsageReport> => {
+): Promise<Omit<OwnerUsageReport, 'access_mode'>> => {
   const ownedInstitutes = await fetchOwnedInstitutesForOwner(ownerAuthId);
   const instituteIds = ownedInstitutes.map((i) => i.id);
 
@@ -752,21 +752,22 @@ const resolveOverviewWithClient = async (
   const overrides = current ? await fetchOverridesForSubscription(subDb, current.id) : [];
   const entitlements = await resolveEffectiveEntitlements(current, overrides);
   const usage = await buildOwnerUsageReport(ownerAuthId, subscriptionStatus, entitlements);
+  const accessMode = deriveSubscriptionAccessMode({
+    businessOperationsEnabled: Boolean(current),
+    instituteStatus: 'active',
+    subscriptionStatus,
+  });
 
   return {
     owner_auth_id: ownerAuthId,
     subscription_status: subscriptionStatus,
-    access_mode: deriveSubscriptionAccessMode({
-      businessOperationsEnabled: Boolean(current),
-      instituteStatus: 'active',
-      subscriptionStatus,
-    }),
+    access_mode: accessMode,
     current_subscription: current,
     upcoming_subscriptions: upcoming,
     latest_subscription: latest,
     overrides,
     entitlements,
-    usage,
+    usage: { ...usage, access_mode: accessMode },
   };
 };
 

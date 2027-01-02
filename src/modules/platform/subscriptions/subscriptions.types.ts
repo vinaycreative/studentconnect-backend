@@ -107,7 +107,7 @@ export interface InstituteUsageBreakdown {
 export interface OwnerUsageReport {
   owner_auth_id: string;
   subscription_status: 'unsubscribed' | 'active' | 'expired' | 'cancelled';
-  access_mode?: SubscriptionAccessMode;
+  access_mode: SubscriptionAccessMode;
   owner_limits: ResourceUsageMetric[];
   institutes: InstituteUsageBreakdown[];
 }

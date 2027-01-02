@@ -140,6 +140,42 @@ describe('platform subscriptions & entitlements unit tests', () => {
   });
 
   describe('middleware and route contracts', () => {
+    it('serializes owner overview and nested usage access modes in the HTTP envelope', async () => {
+      for (const accessMode of ['full', 'read_only', 'denied'] as const) {
+        const subscriptionStatus = accessMode === 'full' ? 'active' : accessMode === 'read_only' ? 'expired' : 'unsubscribed';
+        const overview = {
+          owner_auth_id: OWNER_ID,
+          subscription_status: subscriptionStatus,
+          access_mode: accessMode,
+          current_subscription: null,
+          upcoming_subscriptions: [],
+          latest_subscription: null,
+          overrides: [],
+          entitlements: [],
+          usage: {
+            owner_auth_id: OWNER_ID,
+            subscription_status: subscriptionStatus,
+            access_mode: accessMode,
+            owner_limits: [],
+            institutes: [],
+          },
+        };
+        const service = {
+          getOwnerCurrentSubscription: async () => overview,
+        } as unknown as SubscriptionsService;
+        const app = createApp({
+          ownerSubscriptionsRouter: createOwnerSubscriptionsRouter({
+            service,
+            authMiddleware: stubInstituteAuth,
+          }),
+        });
+
+        const response = await request(app).get('/v1/subscriptions/current').expect(200);
+        expect(response.body.data.access_mode).toBe(accessMode);
+        expect(response.body.data.usage.access_mode).toBe(accessMode);
+      }
+    });
+
     it('rejects unauthenticated requests across owner, institute entitlement, and platform subscription routes', async () => {
       const app = createApp();
 
@@ -225,6 +261,7 @@ describe('platform subscriptions & entitlements unit tests', () => {
         getOwnerCurrentSubscription: async () => ({
           owner_auth_id: OWNER_ID,
           subscription_status: 'active' as const,
+          access_mode: 'full' as const,
           current_subscription: sampleSub,
           upcoming_subscriptions: [],
           latest_subscription: sampleSub,
@@ -233,6 +270,7 @@ describe('platform subscriptions & entitlements unit tests', () => {
           usage: {
             owner_auth_id: OWNER_ID,
             subscription_status: 'active' as const,
+            access_mode: 'full' as const,
             owner_limits: [],
             institutes: [],
           },
@@ -244,12 +282,14 @@ describe('platform subscriptions & entitlements unit tests', () => {
         getOwnerEntitlements: async () => ({
           owner_auth_id: OWNER_ID,
           subscription_status: 'active' as const,
+          access_mode: 'full' as const,
           subscription_id: SUB_ID,
           entitlements: [],
         }),
         getOwnerUsage: async () => ({
           owner_auth_id: OWNER_ID,
           subscription_status: 'active' as const,
+          access_mode: 'full' as const,
           owner_limits: [],
           institutes: [],
         }),
@@ -265,6 +305,7 @@ describe('platform subscriptions & entitlements unit tests', () => {
         getOwnerOverviewForAdmin: async () => ({
           owner_auth_id: OWNER_ID,
           subscription_status: 'active' as const,
+          access_mode: 'full' as const,
           current_subscription: sampleSub,
           upcoming_subscriptions: [],
           latest_subscription: sampleSub,
@@ -273,6 +314,7 @@ describe('platform subscriptions & entitlements unit tests', () => {
           usage: {
             owner_auth_id: OWNER_ID,
             subscription_status: 'active' as const,
+            access_mode: 'full' as const,
             owner_limits: [],
             institutes: [],
           },
@@ -321,6 +363,8 @@ describe('platform subscriptions & entitlements unit tests', () => {
       const currentRes = await request(app).get('/v1/subscriptions/current');
       expect(currentRes.status).toBe(200);
       expect(currentRes.body.data.subscription_status).toBe('active');
+      expect(currentRes.body.data.access_mode).toBe('full');
+      expect(currentRes.body.data.usage.access_mode).toBe('full');
 
       const histRes = await request(app).get('/v1/subscriptions/history');
       expect(histRes.status).toBe(200);

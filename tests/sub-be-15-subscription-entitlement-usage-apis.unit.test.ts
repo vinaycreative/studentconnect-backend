@@ -85,6 +85,7 @@ describe('SUB-BE-15 subscription entitlement & usage APIs (unit)', () => {
       usage: {
         owner_auth_id: OWNER_ID,
         subscription_status: 'expired',
+        access_mode: 'read_only',
         owner_limits: [],
         institutes: [],
       },
