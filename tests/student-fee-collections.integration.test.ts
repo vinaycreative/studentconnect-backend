@@ -7,6 +7,7 @@ import { env } from '../src/config/env.js';
 import { createAuthService, type ActivationNotice } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { getRegistrationRefs } from './helpers/registration.js';
+import { receiptNumberPatternForIssuedAt } from './helpers/receipt-number.js';
 
 const live = Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY && (env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY) && env.SUPABASE_JWT_SECRET);
 const describeLive = live ? describe : describe.skip;
@@ -29,7 +30,9 @@ describeLive('Milestone 02 — BE-06 fee collections, allocations and receipts (
     const first = await request(app).post(`/v1/institutes/${refs.instituteId}/fee-agreements/${agreementId}/payments`).set('Authorization', `Bearer ${token}`).send(base).expect(201);
     expect(first.body.data.payment.status).toBe('recorded');
     expect(first.body.data.allocated_amount).toBe(700);
-    expect(first.body.data.receipt.receipt_number).toMatch(/^RCP-2026-/);
+    expect(first.body.data.receipt.receipt_number).toMatch(
+      receiptNumberPatternForIssuedAt(first.body.data.receipt.issued_at),
+    );
     const replay = await request(app).post(`/v1/institutes/${refs.instituteId}/fee-agreements/${agreementId}/payments`).set('Authorization', `Bearer ${token}`).send(base).expect(201);
     expect(replay.body.data.replayed).toBe(true);
     expect(replay.body.data.payment.id).toBe(first.body.data.payment.id);
@@ -41,7 +44,9 @@ describeLive('Milestone 02 — BE-06 fee collections, allocations and receipts (
     const pending = await request(app).post(`/v1/institutes/${refs.instituteId}/fee-agreements/${agreementId}/payments`).set('Authorization', `Bearer ${token}`).send({ ...base, amount: 100, status: 'pending', idempotency_key: `pending-${suffix}` }).expect(201);
     expect(pending.body.data.receipt).toBeNull();
     const confirmed = await request(app).post(`/v1/institutes/${refs.instituteId}/payments/${pending.body.data.payment.id}/confirm`).set('Authorization', `Bearer ${token}`).expect(200);
-    expect(confirmed.body.data.receipt.receipt_number).toMatch(/^RCP-2026-/);
+    expect(confirmed.body.data.receipt.receipt_number).toMatch(
+      receiptNumberPatternForIssuedAt(confirmed.body.data.receipt.issued_at),
+    );
     const advance = await request(app).post(`/v1/institutes/${refs.instituteId}/fee-agreements/${agreementId}/payments`).set('Authorization', `Bearer ${token}`).send({ ...base, amount: 500, payment_method: 'upi', idempotency_key: `advance-${suffix}` }).expect(201);
     expect(advance.body.data.allocated_amount).toBe(200);
     const report = await request(app).get(`/v1/institutes/${refs.instituteId}/fee-collections/report`).set('Authorization', `Bearer ${token}`).expect(200);

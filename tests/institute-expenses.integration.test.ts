@@ -25,11 +25,11 @@ describeLive('Milestone 02 — BE-08 institute expenses (local Supabase)', () =>
 
     const instituteExpense = await request(app).post(base).set('Authorization', `Bearer ${token}`).send({ category: 'rent', title: 'Institute rent', amount: 1000.25, expense_date: '2026-12-11', payment_method: 'bank_transfer', idempotency_key: `expense-${suffix}-institute` }).expect((res) => { if (res.status !== 201) throw new Error(JSON.stringify(res.body)); });
     expect(instituteExpense.body.data.expense_code).toBe('EXP-2026-000001');
-    const branchExpense = await request(app).post(base).set('Authorization', `Bearer ${token}`).send({ branch_id: refs.mainBranchId, category: 'office_supplies', title: 'Printer paper', amount: 25.75, payment_method: 'cash', idempotency_key: `expense-${suffix}-branch` }).expect((res) => { if (res.status !== 201) throw new Error(JSON.stringify(res.body)); });
+    const branchExpense = await request(app).post(base).set('Authorization', `Bearer ${token}`).send({ branch_id: refs.mainBranchId, category: 'office_supplies', title: 'Printer paper', amount: 25.75, expense_date: '2026-12-12', payment_method: 'cash', idempotency_key: `expense-${suffix}-branch` }).expect((res) => { if (res.status !== 201) throw new Error(JSON.stringify(res.body)); });
     expect(Number(branchExpense.body.data.amount)).toBe(25.75);
-    const replay = await request(app).post(base).set('Authorization', `Bearer ${token}`).send({ branch_id: refs.mainBranchId, category: 'office_supplies', title: 'Printer paper', amount: 25.75, payment_method: 'cash', idempotency_key: `expense-${suffix}-branch` }).expect(201);
+    const replay = await request(app).post(base).set('Authorization', `Bearer ${token}`).send({ branch_id: refs.mainBranchId, category: 'office_supplies', title: 'Printer paper', amount: 25.75, expense_date: '2026-12-12', payment_method: 'cash', idempotency_key: `expense-${suffix}-branch` }).expect(201);
     expect(replay.body.data.id).toBe(branchExpense.body.data.id);
-    await request(app).post(base).set('Authorization', `Bearer ${token}`).send({ branch_id: refs.mainBranchId, category: 'office_supplies', title: 'Different paper', amount: 25.75, payment_method: 'cash', idempotency_key: `expense-${suffix}-branch` }).expect(409);
+    await request(app).post(base).set('Authorization', `Bearer ${token}`).send({ branch_id: refs.mainBranchId, category: 'office_supplies', title: 'Different paper', amount: 25.75, expense_date: '2026-12-12', payment_method: 'cash', idempotency_key: `expense-${suffix}-branch` }).expect(409);
 
     const reportBefore = await request(app).get(`${base}/report?from=2026-12-01&to=2026-12-31`).set('Authorization', `Bearer ${token}`).expect(200);
     expect(reportBefore.body.data.total_expense_count).toBe(2);

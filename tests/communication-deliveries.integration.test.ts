@@ -225,7 +225,10 @@ describeLive('COM-BE-11 delivery processing, attempts & retries', () => {
       provider: 'ses', worker_id: 'dead-worker', fencing_token: 7, status: 'started', request_correlation_id: `corr_${randomUUID()}`, is_simulated: true,
     }).throwOnError();
 
-    const { data: recRes } = await db.rpc('service_recover_stale_deliveries', { p_batch_size: 50 }).throwOnError();
+    const { data: recRes } = await db.rpc('service_recover_stale_deliveries_scoped', {
+      p_batch_size: 50,
+      p_institute_id: a.instituteId,
+    }).throwOnError();
     expect(recRes).toMatchObject({ requeued: 1, marked_uncertain: 1 });
     expect((await request(app).get(`${a.base}/communication/deliveries/${delCrashA}`).set(a.headers).expect(200)).body.data.status).toBe('queued');
     expect((await request(app).get(`${a.base}/communication/deliveries/${delCrashB}`).set(a.headers).expect(200)).body.data.status).toBe('uncertain');

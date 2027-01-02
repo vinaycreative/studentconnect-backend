@@ -8,6 +8,7 @@ import { env } from '../src/config/env.js';
 import { createAuthService, type ActivationNotice } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
+import { receiptNumberPatternForIssuedAt } from './helpers/receipt-number.js';
 
 const live = Boolean(
   env.SUPABASE_URL &&
@@ -536,7 +537,9 @@ describeLive('Milestone 02 — BE-11 admission draft management (local Supabase)
       .get(`/v1/institutes/${instituteId}/payments/${payRes.body.data.payment.id}/receipt`)
       .set('Authorization', `Bearer ${device2Token}`)
       .expect(200);
-    expect(receiptRes.body.data.receipt.receipt_number).toMatch(/^RCP-2026-/);
+    expect(receiptRes.body.data.receipt.receipt_number).toMatch(
+      receiptNumberPatternForIssuedAt(receiptRes.body.data.receipt.issued_at),
+    );
 
     // 9. Enquiry conversion draft & existing_student draft & multiple unfinished drafts + search/filter/pagination + discard
     const enqRes = await request(app)

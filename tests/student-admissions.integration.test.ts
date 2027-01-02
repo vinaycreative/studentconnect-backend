@@ -8,6 +8,7 @@ import { env } from '../src/config/env.js';
 import { createAuthService, type ActivationNotice } from '../src/modules/auth/institute/index.js';
 import { createInstitutesRouter } from '../src/modules/institutes/index.js';
 import { getRegistrationRefs, retireTrialForFixture } from './helpers/registration.js';
+import { receiptNumberPatternForIssuedAt } from './helpers/receipt-number.js';
 
 const live = Boolean(
   env.SUPABASE_URL &&
@@ -487,7 +488,9 @@ describeLive('Milestone 02 — BE-10 complete admission API contract (local Supa
       .get(`/v1/institutes/${instituteId}/receipts/${receiptId}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    expect(receiptById.body.data.receipt.receipt_number).toMatch(/^RCP-2026-/);
+    expect(receiptById.body.data.receipt.receipt_number).toMatch(
+      receiptNumberPatternForIssuedAt(receiptById.body.data.receipt.issued_at),
+    );
 
     // Payment idempotency replay
     const paymentReplay = await request(app)
