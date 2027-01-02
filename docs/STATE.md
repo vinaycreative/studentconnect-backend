@@ -1,6 +1,6 @@
 # Project State
 
-SUB-QA-06C.1A corrected the owner subscription overview response: `data.usage.access_mode` now uses the same authoritative access mode as the top-level overview. A clean full backend suite passes (149 files / 522 tests), along with the 71-file / 371-test unit suite, typecheck, lint and build. Trial, paid, expired and restored response modes are covered by isolated HTTP integration assertions; denied serialization is covered by an HTTP route contract test and existing policy unit coverage. Milestone 07 remains **PARTIAL** because the broader CRM/Student/Website authenticated lifecycle verification from SUB-QA-06C is incomplete. See [`features/sub-qa-06c1a-backend-subscription-overview-response-contract-correction.md`](features/sub-qa-06c1a-backend-subscription-overview-response-contract-correction.md).
+SUB-QA-06D finalization is **BLOCKED**: the required shared authenticated lifecycle verification remains incomplete. Backend source at `3970940` has the latest recorded full suite (149 files / 522 tests), unit suite (71 / 371), typecheck, lint and build passing. CRM subscription/quota focused checks and static gates, Student Portal SUB-QA-03 automated checks, and Website WEB-FE-10 quality gates have recorded passes with their documented limitations. C4 could not proceed because required staff/student/content/secondary-tenant/published-site fixtures are missing; CRM and Student bundles also still point to isolated API `:4010` while the user requested `:4000`. Milestone 07 is not closed. See `features/sub-qa-06-final-release-readiness-milestone-documentation.md`.
 
 SUB-QA-06A restored backend regression stability: two clean guarded reset-and-full-suite runs and one repeat without reset passed 149/149 files and 521/521 tests (0 failed, 0 skipped). Backend unit tests (71/370), typecheck, lint and build pass. This remains historical automated evidence, separate from SUB-QA-06C live cross-application checks. See [`features/sub-qa-06a-backend-regression-test-stability-correction.md`](features/sub-qa-06a-backend-regression-test-stability-correction.md).
 
@@ -10,7 +10,7 @@ SUB-QA-05 cross-application verification is **PARTIAL** on `feat/sub-qa-05-cross
 
 ## Current Phase
 
-Milestone 07 — SaaS Subscription & Billing, Phase 06 — Cross-Application Verification & Release Readiness remains **PARTIAL**. Backend SUB-QA-06C.1A full regression evidence is 149/149 files and 522/522 tests; authenticated shared lifecycle verification from SUB-QA-06C remains incomplete. Billing and Platform Administration remain deferred. SUB-QA-01B and SUB-QA-06A totals are historical.
+Milestone 07 — SaaS Subscription & Billing is **BLOCKED from formal closure**. Phases 01/02 and 05 have implementation evidence with documented limitations; Phases 03/04 are intentionally deferred; Phase 06 lacks required authenticated cross-application lifecycle verification. SaaS billing and Platform Administration remain deferred.
 
 ## Completed
 
@@ -66,11 +66,11 @@ Milestone 07 — SaaS Subscription & Billing, Phase 06 — Cross-Application Ver
 
 ## Current Task
 
-SUB-QA-06C.4 — Final Cross-Application Subscription Lifecycle Verification is BLOCKED. C3 did not establish staff/student authentication, enrollment/content, a secondary tenant, or a published website. Read-only bundle inspection found CRM and Student Portal still point to isolated API `:4010`, while the user requested backend `:4000`; backend `:4000` CORS permits origins `:3000` and `:3001`. No lifecycle transitions were run. See `features/sub-qa-06c4-final-cross-application-subscription-lifecycle-verification.md` and the C3 fixture inventory.
+SUB-QA-06D — Final Milestone Closure is BLOCKED. C4 did not establish the shared fixtures or execute lifecycle transitions. CRM and Student bundles still target `:4010`; the requested backend `:4000` is healthy and its CORS permits CRM `:3000` and Student Portal `:3001`. Required staff/student sessions, academic/fee/content fixtures, secondary tenant and published website remain absent. See `features/sub-qa-06-final-release-readiness-milestone-documentation.md` and the C4 blocker report.
 
 SUB-QA-06C.1A — Backend Subscription Overview Response Contract Correction is implemented and verified on `fix/sub-qa-06c1-owner-overview-usage-access-mode`. The current overview response now includes nested `usage.access_mode` from the same resolved value as the top-level field. Full suite: 149/149 files and 522/522 tests, with zero failures/skips. Denied access has route-contract and policy-unit coverage but no live no-subscription owner fixture. SUB-QA-06C cross-application release readiness remains PARTIAL.
 
-Next: CRM may consume the corrected documented shape without a source change; complete authenticated browser confirmation after the backend branch is available. Keep Milestone 07 open until cross-app lifecycle verification is complete.
+Next: resolve the local frontend API target and fixture prerequisites, then resume C4 with actual authenticated cross-application evidence. Keep Milestone 07 open; do not start the next milestone.
 
 Local paid-tier testing remains available through `npm run local:activate-test-subscription -- <institute-uuid>`; its existing active local test subscription was not modified by this task. See `LOCAL_DEVELOPMENT.md`.
 ## Pending
@@ -85,7 +85,7 @@ Local paid-tier testing remains available through `npm run local:activate-test-s
 
 ## Next Action
 
-Proceed with SUB-QA-02 — Student Portal API Documentation Synchronization & Subscription Audit. Isolated database-backed testing is available; keep SUB-QA-01 PARTIAL until the failing broad integration fixtures and authenticated Student Portal/website lifecycle checks are addressed. Preserve the staff account quota limitation pending approved counting policy.
+Resume SUB-QA-06C.4 only after correcting the local API target and preparing supported shared fixtures. Preserve normal development data and do not change the unresolved staff account counting policy.
 ## Blockers
 
 - Upgrade proration formula/rounding/tax treatment, downgrade over-quota transition details, ownership-transfer quota rules, SaaS invoice/tax calculation requirements, and payment gateway selection remain unresolved under the approved SUB-BE-01 model (`features/sub-be-01-approved-subscription-specification.md`; `07-platform.md` §32).

@@ -28,7 +28,7 @@ The CRM, Student Portal and Website remain on the user’s requested ports `3000
 | Owner | `sub-be-11.2ab7a048@example.com` | Isolated API login succeeded. Secret is stored only in ignored `.local/sub-qa-06c3.credentials` (mode 0600); it is not included here. |
 | Trial/access | Existing owner trial, ends `2027-02-01T04:45:05Z` | Current subscription, entitlement and usage endpoints returned 200; effective access was full; 38 entitlement entries were returned. |
 | Branch | Existing default `MAIN` / `Main Branch` | Active. Branch usage is 1/1; no additional branch can be created within current plan limits. |
-| CRM membership | Existing owner membership | Active and consumes the 1/1 CRM access limit. A staff member cannot be added under the existing commercial limit. No quota override was added. |
+| CRM membership | Existing owner membership | Active. The CRM UI displayed `1 / 1` CRM access and disabled Add member. Staff account counting is unresolved and `staff_accounts.limit` is untracked, so this UI result does not establish the approved staff account cap. No quota override or bypass was added. |
 | Academic session | `SUB-QA-06C.3 Fixture Session 2026-27` | Created and visible in CRM, dates 2026-06-01 through 2027-05-31, status Upcoming. |
 | Student | `SUBQA06C3 Fixture Student`, `STU-6012339A` | Created active in CRM with one synthetic guardian and education details. Active student usage rose to 1/100. No portal account, admission, course/batch enrollment, fee agreement, installment, or receipt exists. |
 
@@ -37,7 +37,7 @@ The prior isolated student rows from SUB-QA-06C.2 remain archived. No secondary 
 ## D. Authentication verification
 
 - **Owner:** PASS. Login through CRM `localhost:3000` reached the isolated backend. Subscription, institute, entitlement and usage requests returned 200.
-- **Staff:** BLOCKED by the existing plan’s CRM access limit (owner already uses 1/1). No extra membership was inserted or quota changed.
+- **Staff:** NOT PREPARED. The CRM UI displayed 1/1 CRM access and disabled Add member. The approved staff account limit is configured but untracked, and its counting/enforcement semantics remain unresolved; no extra membership was inserted and no inference was made that the approved cap is 1.
 - **Student:** NOT VERIFIED. The created profile has no linked Student Portal authentication account. Creating the profile alone does not meet this criterion.
 
 ## E. Application baseline verification
@@ -97,7 +97,7 @@ Backend repository documentation only: this report, `docs/STATE.md`, and `docs/C
 
 ## J. Remaining blockers
 
-- Staff account creation is blocked by the current commercial plan’s 1/1 CRM access limit; adding an override would violate the task scope.
+- The CRM UI blocked Add member at 1/1 CRM access. The relationship between that UI counter and the configured, untracked `staff_accounts.limit` remains unresolved; supported staff fixture creation was not available in this run.
 - A second branch is blocked by the current 1/1 branch limit.
 - Student authentication, enrollment, academic content, financial records, student-visible notices, and attendance/exam/assignment fixtures remain absent.
 - No secondary tenant or published institute website exists.

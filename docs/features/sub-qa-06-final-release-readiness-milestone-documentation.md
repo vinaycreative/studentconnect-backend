@@ -1,178 +1,151 @@
-# SUB-QA-06 — Final Release Readiness & Milestone Documentation
+# SUB-QA-06D — Final Milestone Closure
 
-- **Status at SUB-QA-06 completion:** PARTIAL — approved subscription/entitlement features are implemented and documented, but release verification was incomplete. The six backend failures were later corrected or investigated in [`SUB-QA-06A`](sub-qa-06a-backend-regression-test-stability-correction.md); two clean full-suite runs and one no-reset repeat now pass 149/149 files and 521/521 tests. Overall Milestone 07 remains PARTIAL due to CRM lint and cross-app lifecycle verification.
-- **Milestone 07:** Do not close yet. Billing and Platform Administration remain explicitly deferred.
-- **Repositories:** Backend, CRM, Student Portal, Public Institute Website. No application source, migration, commercial configuration, or production environment was changed.
+- **Status:** BLOCKED — the implemented subscription scope cannot be formally closed because the required cross-application lifecycle evidence is missing.
+- **Date:** 2027-01-02.
+- **Scope:** Consolidated evidence and documentation only. No application source, database, subscription policy, commercial catalog or production configuration was changed.
 
 ## A. Executive summary
 
-At the time of SUB-QA-06, the approved subscription and entitlement scope had a substantial implementation base: the four-plan catalog, owner trial lifecycle, entitlement/usage APIs, backend quota and accounting enforcement, CRM subscription UX, Student Portal access restrictions, and public website availability restrictions were present in their owning repositories. Historical backend stabilization passed 148/148 files and 520/520 tests twice on clean isolated resets (SUB-QA-01B); the then-latest run failed 6 of 148 files / 6 of 520 tests. SUB-QA-05 could not establish authenticated shared lifecycle scenarios across apps. Backend test failures are superseded by SUB-QA-06A; CRM lint and cross-app verification remain open. **Release readiness is PARTIAL; do not close Milestone 07 or claim production readiness.**
+The approved plan catalog and substantial subscription functionality are implemented. Backend automated verification is green at the latest recorded source revision. CRM, Student Portal and Website have recorded implementation and quality-gate evidence, but mandatory authenticated cross-application lifecycle verification is incomplete. SUB-QA-06C.4 stopped at fixture handover because staff/student auth, enrollment/content, secondary tenant and published website fixtures were absent. The live CRM and Student bundles also still target `localhost:4010`; the user’s intended backend is `localhost:4000`. No expiry/restoration scenario was run in C4.
+
+The formal Milestone 07 subscription management scope is **not closed**. SaaS billing/payment processing and the Platform Administration application remain deferred by design.
 
 ## B. Milestone phase status
 
-| Phase | Scope | Status | Evidence / boundary |
+| Phase | Scope | Current status | Evidence / boundary |
 |---|---|---|---|
-| 01 | Commercial subscription specification | COMPLETE | Approved plan/pricing, entitlement, trial, expiry and deferred-scope specification in `sub-be-01-approved-subscription-specification.md`. |
-| 02 | Backend subscription and entitlement implementation | IMPLEMENTED; CURRENT VERIFICATION PARTIAL | SUB-BE-01 and SUB-BE-03–16 records cover catalog, trial, entitlements, quotas, read-only access, allowance/storage and APIs. SUB-QA-01B historical clean suite passed twice; latest `npm test` failed 6/148 files. |
-| 03 | Backend billing and payment management | INTENTIONALLY DEFERRED | No SaaS checkout, gateway/payment processing, billing/invoice workflow, renewal payments, proration execution, refunds, reconciliation or payment webhooks. |
-| 04 | Platform Administration application | INTENTIONALLY DEFERRED | Backend administrative APIs do not mean a Platform Administration UI/application exists. |
-| 05 | CRM subscription experience | IMPLEMENTED; VERIFICATION PARTIAL | SUB-FE-01–10 implementation is summarized in CRM `docs/STATE.md`; historical SUB-FE-10 had 14/15 isolated suites pass. Latest CRM typecheck and build passed; latest full lint has one error and one warning. Browser lifecycle verification remains open. |
-| 06 | Cross-application verification and release readiness | PARTIAL | SUB-QA-01–05 reports are present in backend; SUB-QA-05 did not establish shared authenticated browser lifecycle coverage. This report consolidates current evidence and blockers. |
+| 01 | Approved commercial subscription specification | COMPLETE | Product-approved spec `sub-be-01-approved-subscription-specification.md` is authoritative. |
+| 02 | Backend subscription and entitlement implementation | IMPLEMENTED; automated verification PASS; product limitations remain | SUB-BE-03–16 records and latest backend suite at source `3970940`; staff-account counting remains untracked, plus documented product decisions. |
+| 03 | SaaS billing and payment management | DEFERRED | No SaaS checkout, payment gateway, invoices, tax calculation, payment reconciliation, refund or payment-driven renewal implementation. |
+| 04 | Platform Administration application | DEFERRED | Backend platform APIs exist; no Platform Administration application/UI exists. |
+| 05 | CRM subscription experience | IMPLEMENTED; VERIFICATION PARTIAL | SUB-FE-01–10 and SUB-QA-06B/C1B/C2. Targeted checks pass; full CRM test run recorded three existing website-suite failures. |
+| 06 | Cross-application verification and release readiness | BLOCKED | C3 fixture handover is incomplete and C4 lifecycle execution did not occur. |
 
-## C. Final implementation inventory
+## C. Implemented functionality
 
-**Backend:** Owner-scoped plans, versions, subscriptions, trial claims and overrides; effective entitlement resolution; plan catalog and subscription/usage APIs; institute-scoped resource guards; communication allowance/credit accounting; storage reservations/accounting; student-safe access and website availability contracts. Isolated integration guard and fixture runner are documented in `LOCAL_DEVELOPMENT.md` and SUB-QA-01A/01B.
+- **Backend:** Versioned owner subscription catalog, independent trial claim, entitlement resolution, usage APIs, resource quota enforcement, subscription read-only contracts, communication allowance/accounting, storage quota reservation/accounting and website availability contracts. Detailed status and limits are in the SUB-BE feature reports.
+- **CRM:** Trial and subscription views, plan presentation, subscription history, usage indicators, read-only experience and operation-specific subscription errors. C1B authenticated owner overview passed; C2 authenticated student quota invalidation passed. The shared expiry/restoration browser lifecycle is not verified.
+- **Student Portal:** Student-safe institute context, full/read-only/denied access handling, retained reads, restricted assignment/exam/practice mutations, communication preference exception and security operations. SUB-QA-03 automated checks pass; live authenticated transition verification is absent.
+- **Public Website:** Trusted-host resolution, publication and effective availability handling, fail-closed unknown/unavailable responses, no-store public requests, public content/enquiry and preview controls. WEB-FE-10 local production checks passed for unknown-host/fail-closed behavior; no published tenant was available for active/expired/restored lifecycle proof.
 
-**CRM:** Public plan/catalog and owner subscription views, trial presentation, subscription history, usage/quota indicators, communication and storage usage, read-only presentation and operation-specific error handling, and website management restrictions are implemented per SUB-FE-01–10. Live cross-application transitions are not proven. Full lint currently reports an issue in the fees collection dialog.
-
-**Student Portal:** Student-safe institute access/context, full/read-only/denied access states, authorized reads, assignment/examination/practice mutation guards, communication preference exception, notifications and account-security behavior are implemented per SUB-QA-02/03. Shared authenticated transitions, multi-institute switching and privacy response inspection remain unverified.
-
-**Public Institute Website:** Trusted-host resolution, stored publication plus effective availability, fail-closed unknown/unavailable states, no-store public requests, public enquiry/assets, and preview restrictions are documented in WEB-FE-02–10 and SUB-QA-04. No eligible published test tenant or production CDN was available for positive suspension/restoration verification.
+Implementation existence does not establish cross-application lifecycle success.
 
 ## D. Commercial configuration
 
-Read-only `GET /v1/plans` from the normal development API and the isolated backend catalog both returned exactly the approved four identities. The versions below are the current published versions observed; paid prices are annual and GST-exclusive.
+Read-only `GET http://localhost:4000/v1/plans` returned four identities. Each current published version exposes 37 entitlement entries. Paid prices are annual and GST-exclusive. The trial is a separate 30-day offer.
 
-| Plan | Version | Price | Term | Description |
-|---|---:|---:|---|---|
-| `trial` | 8 | INR 0.00 | Independent 30 days | 30-Day Free Trial; no payment method required |
-| `starter` | 6 | INR 14,999.00 | Annual | One small coaching institute, one branch |
-| `growth` | 6 | INR 29,999.00 | Annual | One growing coaching institute, up to two branches |
-| `professional` | 6 | INR 59,999.00 | Annual | One established coaching institute, up to three branches |
+| Plan | Current version | Price | Customer term |
+|---|---:|---:|---|
+| Free Trial | 8 | ₹0 | 30 days, independent |
+| Starter | 6 | ₹14,999 | Annual |
+| Growth | 6 | ₹29,999 | Annual |
+| Professional | 6 | ₹59,999 | Annual |
 
-All four published versions exposed 37 entitlement entries. Enabled numeric entitlement with `limit_value: null` means unlimited under the current projection. The complete resource-limit matrix observed from the catalog is:
-
-| Resource (institute scope unless specified) | Trial | Starter | Growth | Professional |
+| Resource | Trial | Starter | Growth | Professional |
 |---|---:|---:|---:|---:|
-| Institutes | 1 | 1 | 1 | 1 |
-| Branches | 1 | 1 | 2 | 3 |
+| Institutes per owner | 1 | 1 | 1 | 1 |
+| Active branches | 1 | 1 | 2 | 3 |
 | Active students | 100 | 200 | 400 | 500 |
 | Employees | 3 | 5 | 10 | 20 |
 | Professors | 3 | 10 | 20 | 30 |
-| Staff accounts (configured only; not enforced) | 3 | 10 | 20 | 20 |
+| Staff accounts (configured; untracked, not enforced) | 3 | 10 | 20 | 20 |
 | Custom roles | 3 | 20 | 30 | 40 |
 | Academic sessions | 10 | 20 | 30 | 40 |
-| Courses | 3 | Unlimited | Unlimited | Unlimited |
-| Subjects | 3 | Unlimited | Unlimited | Unlimited |
-| Batches | 1 | 10 | Unlimited | Unlimited |
-| Classrooms | 1 | 10 | Unlimited | Unlimited |
-| Enquiries | 100 | Unlimited | Unlimited | Unlimited |
-| Enrollments | 100 | Unlimited | Unlimited | Unlimited |
-| Assignments | 5 | Unlimited | Unlimited | Unlimited |
-| Examinations | 1 | Unlimited | Unlimited | Unlimited |
-| Communication templates | 5 | Unlimited | Unlimited | Unlimited |
-| Communication senders | 5 | Unlimited | Unlimited | Unlimited |
-| File storage (decimal bytes) | 5 GB | 50 GB | 100 GB | 200 GB |
+| Courses / subjects | 3 / 3 | Unlimited | Unlimited | Unlimited |
+| Batches / classrooms | 1 / 1 | 10 / 10 | Unlimited | Unlimited |
+| Enquiries / enrollments | 100 / 100 | Unlimited | Unlimited | Unlimited |
+| Assignments / examinations | 5 / 1 | Unlimited | Unlimited | Unlimited |
+| Communication templates / senders | 5 / 5 | Unlimited | Unlimited | Unlimited |
+| File storage (decimal GB) | 5 | 50 | 100 | 200 |
+| Managed email allowance | 100 total for trial | 500/month | 1,000/month | 2,000/month |
+| Included SMS / WhatsApp allowance | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
 
-Managed email is 100 recipients across the whole trial, then 500 / 1,000 / 2,000 recipients per institute per local calendar month for Starter / Growth / Professional. Included SMS and WhatsApp allowances are zero. Their provider feature entitlements remain enabled; zero included allowance does not itself disable a channel. In-app notifications are not limited by the managed external message allowance. Do not present configured staff account caps as enforcement.
+In-app notifications are not counted against external message allowances. SMS/WhatsApp access entitlements remain distinct from their zero included units. Enabled numeric entitlements with `limit_value: null` represent unlimited. Current publication, versioned catalog design and immutable published-version protections are documented in SUB-BE-02/04; existing subscription rows retain their recorded version and agreed terms. No catalog or subscription record was changed for this report.
 
-Published plan versions are immutable by existing database protections; changes require new versions. Existing subscriptions retain their stored version/terms; this task did not rewrite historical data. Trial ownership and one-time claim protections are backed by existing owner-unique claim/RPC behavior. Those rules are supported by backend test coverage and schema documentation, not a new production migration here.
+## E. Cross-application lifecycle verification
 
-## E. Cross-application lifecycle matrix
-
-| Scenario | Backend evidence | CRM | Student Portal | Public Website | Final status |
+| Scenario | Backend evidence | CRM | Student Portal | Public Website | Overall |
 |---|---|---|---|---|---|
-| Active trial | Catalog and backend activation/claim suites cover supported contracts; no shared QA-05 fixture | No authenticated screen | No authenticated screen | No eligible published tenant | NOT VERIFIED ACROSS APPS |
-| Active paid | Plan and subscription integration coverage; no shared QA-05 fixture | No authenticated screen | No authenticated screen | No eligible published tenant | NOT VERIFIED ACROSS APPS |
-| Expired trial | SUB-BE-12 integration test passed in latest full run | No transition observed | No transition observed | No shared tenant/status response | NOT VERIFIED ACROSS APPS |
-| Expired paid | Backend access contract exists; no shared QA-05 scenario | No transition observed | No transition observed | No shared tenant/status response | NOT VERIFIED ACROSS APPS |
-| Cancelled with remaining access | Existing lifecycle contract/test coverage; no coordinated browser session | Not observed | Not observed | Not observed | NOT VERIFIED ACROSS APPS |
-| Missing subscription | Backend missing-subscription tests/reports exist | Not observed | Not observed | Not observed | NOT VERIFIED ACROSS APPS |
-| Restored subscription | Restoration contract documented; no active-session transition run | Not observed | Not observed | Not observed | NOT VERIFIED ACROSS APPS |
-| Effective entitlement override | Backend override coverage exists | Presentation not observed | Not observed | Not applicable to public pricing/privacy | NOT VERIFIED ACROSS APPS |
+| Active trial | Isolated API integration and owner API verification pass | C1B authenticated owner view passed against isolated backend; current bundle targets `:4010` | No authenticated student fixture | No published tenant | PARTIAL; not verified across apps |
+| Active paid | Backend isolated HTTP integration passed | Not run in browser | Not run in browser | No eligible published tenant | Backend-only PASS |
+| Expired trial | No C4 transition | Not run | Not run | Not run | NOT RUN |
+| Expired paid | Backend isolated HTTP integration passed | Not run in browser | Not run in browser | No published tenant | Backend-only PASS |
+| Cancellation with remaining access | Contract documented; no C4 transition | Not run | Not run | Not run | NOT VERIFIED across apps |
+| Restored subscription | Backend isolated HTTP integration passed for paid restoration | Not run in browser | Not run in browser | No published tenant | Backend-only PASS |
+| Missing subscription | Denied policy/route serialization covered by automated tests; no live C4 owner | Not run | Not run | N/A | Automated-only |
+| Disabled feature entitlement | Backend entitlement tests cover disabled resolution | Not run in browser | No authenticated fixture | No published tenant | Automated-only |
+| Effective entitlement override | Backend override contract/tests exist; no C4 mutation | Not run | Not run | Not run | Automated-only |
+| Revoked membership / institute switching | Component/backend authorization tests and documentation exist; no shared C4 scenario | Not run | No second tenant/student | Host isolation only has unit/smoke evidence | Not verified live |
+| Unpublished website | Local website unknown/unpublished behavior returned 404 in prior smoke checks | No website management lifecycle | N/A | No tenant-backed unpublished page | PARTIAL |
 
-Expected behavior remains the authoritative backend state: full access for active trial/paid time and cancellation with paid time remaining; read-only after an ended subscription for active institutes; denied where owner/institute eligibility requires it; website availability also requires publication and website entitlement. Student and public clients must not expose private subscription identifiers, prices, renewal/payment data, overrides or balances. QA-05 captured no authenticated browser evidence, so these expectations are not reported as observed cross-app results.
+The active/expired/restored paid rows above refer to backend integration response evidence from SUB-QA-06C.1A, not authenticated cross-app behavior. C3 authenticated owner trial verification used the isolated API on `:4010`. C4 did not run an expiry, restoration, paid, cancellation, override, revocation or tenant-switch transition.
 
 ## F. Automated verification
 
-Commands and results below reflect the latest executions available across QA-05/QA-06. Documentation-only changes do not alter the tested application source.
+These are the latest recorded checks for the current application source revisions; documentation-only commits followed them. This finalization did not rerun unchanged application suites.
 
-| Repository | Command | Result |
+| Repository / source revision | Latest recorded check | Result |
 |---|---|---|
-| Backend | `npm run test:unit` | PASS — 70 files, 369 passed, 0 failed/skipped |
-| Backend | `npm run test:integration` (QA-05) | FAIL — 73 passed / 5 failed files; 146 passed / 5 failed tests, 0 skipped |
-| Backend | `npm test` (QA-06, guarded isolated runner, no reset) | FAIL — 142/148 files; 514/520 tests passed, 6 failed, 0 skipped |
-| Backend | `npm run typecheck` | PASS, exit 0 (QA-05) |
-| Backend | `npm run lint` | PASS, exit 0 (QA-05) |
-| Backend | `npm run build` | PASS, exit 0 (QA-05) |
-| CRM | `npm test` | N/A — no package test script; historical SUB-FE-10 reports 14/15 isolated suites passed |
-| CRM | `npx tsc --noEmit` | PASS, exit 0 (QA-06) |
-| CRM | `npm run lint` | FAIL — one error and one warning at `features/fees/components/collect-payment-dialog.tsx:40–41` |
-| CRM | `npm run build` | PASS, exit 0 (QA-05) |
-| Student Portal | `npm test` | N/A — no package test script |
-| Student Portal | `npm run lint` | PASS, exit 0 (QA-05) |
-| Student Portal | `npm run typecheck` | PASS, exit 0 on sequential rerun (QA-05) |
-| Student Portal | `npm run build` | PASS, exit 0 (QA-05) |
-| Public Website | `npm test` | PASS — 11 configured test files, 87 passed, 0 failed/skipped |
-| Public Website | `npm run lint` | PASS, exit 0 |
-| Public Website | `npm run typecheck` | PASS, exit 0 |
-| Public Website | `npm run build` | PASS, exit 0 |
+| Backend `3970940` | `npm test` | PASS — 149 files, 522 tests, zero failed/skipped (SUB-QA-06C.1A). |
+| Backend | `npm run test:unit`, typecheck, lint, build | PASS — 71 files / 371 unit tests; all static/build commands exit 0 (SUB-QA-06C.1A). |
+| CRM `d4393d3` | Focused subscription suite / quota suites | PASS — 8/8 and 20/20 tests respectively; C2 authenticated quota update worked without reload. |
+| CRM | Lint, TypeScript, production build | PASS in SUB-QA-06B/C2. Full existing CRM test command was PARTIAL: 278/281 passed, with three existing website test failures. |
+| Student Portal `fa63b6e` | Subscription access and notification tests | PASS — 60/60 tests. |
+| Student Portal | Lint, typecheck, production build | PASS in SUB-QA-03; 57 routes generated. No live cross-app lifecycle scenario was run. |
+| Public Website `e77351f` | `npm test`, lint, typecheck, build, npm audits | PASS in WEB-FE-10 — 80 tests, 30 suites; zero reported npm audit vulnerabilities. Browser E2E/Lighthouse not run. |
 
-The latest full backend run failed in receipt-number assertions hard-coded to `RCP-2026-` while runtime generated `RCP-2027-` (three suites), a communication delivery count assertion, an institute expense count assertion, and one professor assignment suite assertion. The professor assignment file passed a guarded focused rerun (5/5); its full-run failure is therefore intermittent or order-sensitive, with root cause unconfirmed. Earlier QA-05 integration run recorded the same receipt issue and the communication/expense assertion mismatches. No failures were excluded or suppressed. No backend source correction was made.
+Backend source has not changed since `3970940`; later backend commits are documentation merges. CRM, Student Portal and Website revisions are on their clean `dev` branches; their latest subscription verification reports record the checks above. Do not interpret automated unit/API checks as browser lifecycle evidence.
 
-The initial Student Portal typecheck overlapped a production build and encountered a generated `.next` route-type race; the sequential rerun passed. Treat that first result as a tooling concurrency race, not as the final typecheck result.
+## G. Confirmed defects and limitations
 
-## G. Release readiness checklist
+- **No new application defect was confirmed by C4.** C4 stopped before lifecycle mutation because required fixtures were absent.
+- **Runtime routing mismatch:** CRM and Student Portal bundles currently reference isolated API `localhost:4010` due the earlier process-only override. The user’s intended backend is `localhost:4000`. The `:4000` API health/catalog respond 200; CORS preflights from CRM `:3000` and Student Portal `:3001` pass. No app was restarted in C4. This is a local runtime configuration mismatch, not a committed source defect.
+- **Staff account semantics:** the CRM UI showed 1/1 CRM access and disabled Add member, but approved `staff_accounts.limit` remains untracked and counting/enforcement semantics are unresolved. Do not infer that the approved staff cap is 1 or create an override.
+- **CRM full test suite:** three existing website test assertions failed in the recorded 278/281 run; exact failures remain listed in SUB-QA-06B. Targeted subscription/quota tests and lint/typecheck/build passed.
+- C3 created one academic session and one synthetic student profile only. No student login, admission/enrollment, fee receipt, attendance, materials, assignment/exam, secondary tenant or published website exists.
+- The website’s `localhost:3002/` root 404 without an eligible tenant hostname is expected unknown-host behavior, not evidence of subscription suspension.
 
-| Prerequisite | Status | Evidence / remaining work |
-|---|---|---|
-| Approved catalog and entitlement versions | VERIFIED LOCALLY | Four identities/prices/terms confirmed from read-only backend API; no production catalog change. |
-| Backend isolated database identity and marker | VERIFIED LOCALLY | `studentconnect-backend-integration`, API 55321 / DB 55322, guarded runner. |
-| Database migrations, constraints, trial claims and RLS | VERIFIED LOCALLY WITH LIMITS | SUB-QA-01A/01B documented isolated clean replay, protections and migration parity; production migration execution not tested. |
-| Development DB preservation | VERIFIED LOCALLY | Counts before/after match section I; no reset or fixture targeting of normal DB. |
-| Backend/CRM/Student/Website builds | VERIFIED LOCALLY | All four production builds passed in QA-05. |
-| Backend full suite | BLOCKED | Latest `npm test`: 6 failures / 520 tests. |
-| CRM lint | BLOCKED | Existing fees dialog error and dependency warning. |
-| CRM/Student/Website shared authenticated lifecycle | BLOCKED | No validated shared isolated lifecycle fixture/browser session. |
-| API origins and local environment | VERIFIED LOCALLY | Existing apps point to localhost dev origins; temporary isolated backend was tested separately. Do not reuse normal-app processes for isolated writes. |
-| Production secrets/provider credentials | PENDING DEPLOYMENT | No production credentials were inspected or documented. Isolated run had provider/payment delivery disabled. |
-| Authentication and production origin configuration | PENDING DEPLOYMENT | Verify issuer, callback/activation URLs, cookie/origin policy and CORS against approved deployed origins. |
-| Website base domain, reserved domains and custom domains | PENDING DEPLOYMENT | Local resolver/unknown-host behavior documented; no DNS/TLS/custom hostname was changed or verified. |
-| Storage | VERIFIED LOCALLY / PENDING DEPLOYMENT | Isolated storage tests exist; production bucket, CORS, lifecycle and policy must be checked at deploy time. |
-| Cache and CDN suspension/restoration | BLOCKED DEPLOYMENT VERIFICATION | Local website uses no-store behavior and has tests; no deployed CDN or signed-URL revocation was verified. |
-| Health checks and monitoring | PENDING DEPLOYMENT | Local backend health check exists; production alarms, dashboards and error budgets are not evidenced here. |
-| Backup and recovery | PENDING DEPLOYMENT | Production backup schedule, retention, restore drill and recovery objectives require operations evidence. |
-| Payment checkout / gateway | NOT APPLICABLE TO THIS SCOPE | Phase 03 intentionally deferred. |
-| Platform Administration UI | NOT APPLICABLE TO THIS SCOPE | Phase 04 intentionally deferred. |
+## H. Deferred functionality and product decisions
 
-## H. Known limitations, deferred functionality and product decisions
+**Deferred:** SaaS checkout, gateway/payment processing, SaaS invoices/tax calculation, payment reconciliation, refunds, payment-driven renewals/upgrades/downgrades and a Platform Administration frontend. Existing backend platform admin APIs do not constitute a completed administration app. Institute fee collection and prepaid communication credits are separate from SaaS billing.
 
-**Technical limitations:** Staff account count is configured but untracked and unenforced. Full cross-application browser verification, real published tenant lifecycle, custom DNS, deployed CDN/cache invalidation, previously issued signed URL revocation, mobile accessibility/performance, and production monitoring/recovery are not evidenced. A 503 contract in source/tests is not proof of deployed CDN behavior.
+**Unresolved product decisions:** staff account counting/enforcement; exact proration and tax rounding; over-limit downgrade handling; refund policy; trial extension policy; renewal reminder policy; in-progress examination/upload expiry behavior; and long-term retention. No new policy is introduced here.
 
-**Pending product decisions:** staff-account counting/enforcement; whether already-started examination attempts or uploads receive any post-expiry continuation; exact upgrade proration calculation/tax rounding; downgrade behavior for existing usage over the new limit; refunds; renewal reminder policy; trial extension; and retention beyond existing preservation behavior. No new grace period or policy is implied by this report.
+## I. Production deployment prerequisites
 
-**Deferred Phase 03 — Billing and payments:** checkout, gateway selection/integration, subscription payment processing, SaaS billing records/invoices, checkout GST calculation, renewal payments, upgrade proration execution, unsupported downgrade scheduling, refund processing, reconciliation and payment webhooks.
+Local functional evidence is not production deployment evidence. Before release, operations must verify production environment secrets, auth callback URLs, approved application origins/CORS, database migration parity, storage buckets/policies/CORS/lifecycle, website base domain, DNS/TLS/custom domains, CDN cache invalidation and signed asset URL behavior, monitoring/error reporting, and backup/recovery drills. No production secret, DNS, infrastructure or deployment action was performed here.
 
-**Deferred Phase 04 — Platform Administration:** application/UI, catalog administration, subscription administration, customer override management and billing administration. Existing backend administrative APIs are not a completed Platform Administration product.
+## J. Repository readiness
 
-Communication prepaid credits belong to existing institute communication accounting and are not SaaS subscription billing. Provider integrations are not all operational merely because adapter/config or simulated accounting tests exist; live provider approvals, credentials, compliance, pricing and safe dispatch gates remain separate.
+| Repository | Branch | Revision | Working tree / readiness |
+|---|---|---|---|
+| Backend | `dev` before this documentation branch | `4867c48` | Clean at task start; docs now being updated on a dedicated task branch. Source at `3970940`. |
+| CRM | `dev` | `d4393d3` | Clean; source tests and documented limitations above. |
+| Student Portal | `dev` | `fa63b6e` | Clean; latest source changes after SUB-QA-03 were documentation only. |
+| Website | `dev` | `e77351f` | Clean; latest source verification is WEB-FE-10; later changes were documentation. |
 
-## I. Development database preservation
+No application source or migration changes are pending. Current CRM/Student runtime bundle API URLs do not match the user’s requested backend target; that runtime setting must be corrected before renewed browser integration checks. No commit, push, merge, tag or deployment is included in this finalization unless separately requested.
 
-Normal development database evidence before the latest full isolated test and after it matched on the available counters:
+## K. Development database preservation
 
-| Records | Count |
-|---|---:|
-| Plans / versions / entitlements / features | 4 / 4 / 148 / 38 |
-| Subscriptions / trial claims / overrides | 2 / 2 / 0 |
-| Institute auth / platform auth | 16,266 / 1,017 |
-| Institutes / branches / memberships / students | 12,730 / 15,744 / 19,342 / 6,391 |
-| Shared files / storage objects / communication credit ledger | 560 / 0 / 104 |
+Read-only normal development DB inspection matches previous before/after evidence: plans/versions/entitlements `4/4/148`; subscriptions/trial claims/overrides `2/2/0`; institutes/branches/memberships `12,730/15,744/19,342`; students/shared files/communication credit ledger `6,391/560/104`; websites/domains `375/74`. No normal DB reset or write was performed. C3 synthetic records remain confined to the isolated `studentconnect-backend-integration` environment. Existing historical subscription version references and agreed prices were not modified.
 
-The latest full tests used the guarded isolated project; the normal DB inspection ran inside a read-only transaction. QA-05 pre-run critical fingerprints are recorded in the SUB-QA-05 report. QA-06 did not recompute the original fingerprint query, so this report does not claim a new hash-to-hash comparison. No isolated fixtures were copied into development; no development data cleanup or catalog cleanup occurred.
+## L. Documentation changes
 
-## J. Documentation changes
+This consolidated report updates the prior SUB-QA-06 release readiness document. It is aligned with:
 
-This report is the consolidated milestone handover. Current navigation snapshots were corrected in backend, CRM, Student Portal and Website `docs/STATE.md` files. Backend `docs/CHANGELOG.md` records the partial final handover. Evidence is distributed: SUB-BE-02 is summarized in backend `CHANGELOG.md` but has no standalone feature report; CRM SUB-FE-02–10 are summarized in CRM `STATE.md` (SUB-FE-01 has a standalone report); Student SUB-QA-02/03 have standalone feature reports; website SUB-QA-04 is in its `CHANGELOG.md` and WEB-FE-10 report; catalog maintenance/reset work has no standalone report in the current feature index. A historical state/changelog entry is not additional live verification. Existing detailed sources remain authoritative: backend subscription feature/API/database docs and decisions; CRM `docs/api/subscriptions.md`; Student `docs/features/sub-qa-02-student-portal-subscription-audit.md`, `sub-qa-03-student-portal-readonly-access.md` and `docs/api/`; Website `docs/features/web-fe-10-final-integration-verification.md` and `web-fe-09-vercel-deployment.md`; SUB-QA-05 for cross-app evidence.
+- `sub-qa-06c3-complete-shared-test-fixtures.md` — PARTIAL fixture handover.
+- `sub-qa-06c4-final-cross-application-subscription-lifecycle-verification.md` — BLOCKED; no lifecycle transitions executed.
+- `sub-qa-06c1a-backend-subscription-overview-response-contract-correction.md` — backend contract/API verification.
+- CRM `sub-qa-06c1-subscription-overview-api-contract-correction.md`, `sub-qa-06c2-student-quota-usage-verification.md`, and `sub-qa-06b-crm-lint-correction-final-verification.md`.
+- Student Portal `sub-qa-02-student-portal-subscription-audit.md` and `sub-qa-03-student-portal-readonly-access.md`.
+- Website `web-fe-10-final-integration-verification.md`.
 
-## K. Repository readiness
+Backend `STATE.md` and `CHANGELOG.md` are updated with the final PARTIAL/BLOCKED closure result. No frontend documentation or source was changed in this task.
 
-All four repositories were clean on their `dev` branches before this documentation pass. Each now has a local `docs/sub-qa-06-milestone-readiness` branch. Expected changes are limited to documentation: this report, backend `docs/STATE.md` and `docs/CHANGELOG.md`, plus CRM/Student/Website `docs/STATE.md`. No source, migration, generated build output, environment file or credential was added. No commit, push, merge, tag or deployment was performed. No unrelated changes were present at inspection time.
+## M. Final milestone decision
 
-## L. Final milestone closure
-
-- **Milestone 07 closed within approved subscription and entitlement scope:** No, not yet.
-- **Reason:** at SUB-QA-06 time the backend full suite had six failures; SUB-QA-06A has since restored backend test stability. CRM lint still fails, required shared authenticated lifecycle verification is absent, and production/CDN prerequisites remain unverified.
-- **Next required work:** fix or accurately resolve the backend integration suite failures; correct the CRM lint issue; create/use safe, validated shared isolated fixtures and complete SUB-QA-05 browser/API lifecycle scenarios; capture deployed readiness evidence separately before any production release.
-- **Billing and Platform Administration:** remain deferred; this report does not claim the complete SaaS billing system is implemented.
-- **Next milestone:** do not start automatically. Reassess closure after the listed approved-scope blockers are resolved and evidence is recorded.
+- **Outcome:** BLOCKED; do not formally close the implemented Milestone 07 subscription management scope yet.
+- **Exact remaining prerequisite:** prepare valid shared staff/student sessions, required student academic/fee/content fixtures, secondary tenant and published website using supported approved flows; resolve the local runtime API target mismatch; then execute and record SUB-QA-06C.4 lifecycle, authorization, privacy, website and preservation scenarios.
+- Billing/payment functionality and Platform Administration remain explicitly deferred and are not blockers to this limited subscription management scope.
+- **SUB-QA-06D final closure:** not achieved. Do not start the next milestone.

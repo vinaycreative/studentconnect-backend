@@ -20,7 +20,7 @@ The required SUB-QA-06C.3 baseline is incomplete. The primary synthetic owner an
 
 Apps remain on user-selected ports 3000–3002. No app was restarted in this task. The CRM and Student Portal bundles still contain the prior process override to isolated port 4010; this does not verify their integration with the requested backend at 4000. Backend 4000 permits CORS from CRM and Student origins. Landing origin 3002 is not allowed by that API CORS response; the website's server-side request path was not verified. C3's isolated provider keys and payment processing were disabled.
 
-Fixture handover is accurately recorded in [SUB-QA-06C.3](sub-qa-06c3-complete-shared-test-fixtures.md): institute `8e069c03-1699-4268-b176-2bc57c94aaca`, owner `sub-be-11.2ab7a048@example.com`, active trial/full access, session `SUB-QA-06C.3 Fixture Session 2026-27`, and student `STU-6012339A`. Branch and CRM member limits are both 1/1. There is no staff account, student auth, enrollment, fee record, assignment/exam/attendance/material fixture, secondary tenant, or published website.
+Fixture handover is accurately recorded in [SUB-QA-06C.3](sub-qa-06c3-complete-shared-test-fixtures.md): institute `8e069c03-1699-4268-b176-2bc57c94aaca`, owner `sub-be-11.2ab7a048@example.com`, active trial/full access, session `SUB-QA-06C.3 Fixture Session 2026-27`, and student `STU-6012339A`. Branch usage is 1/1. CRM displayed 1/1 CRM access and disabled Add member, but its relationship to the configured, untracked `staff_accounts.limit` remains unresolved. There is no staff account, student auth, enrollment, fee record, assignment/exam/attendance/material fixture, secondary tenant, or published website.
 
 ## C. Lifecycle verification matrix
 
@@ -45,7 +45,7 @@ The generic local website root returned HTTP 404. No published synthetic hostnam
 
 ## F. Quota, authorization and privacy verification
 
-The prior C3 CRM evidence showed one active student used of 100 and the owner as the sole CRM member (1/1); branch usage was 1/1. No further quota or authorization mutations were made. Staff/student authorization, tenant isolation and private subscription-data exposure were not exercised in this task.
+The prior C3 CRM evidence showed one active student used of 100 and the owner as the sole CRM member; branch usage was 1/1. CRM displayed 1/1 CRM access, but staff account counting semantics remain unresolved. No further quota or authorization mutations were made. Staff/student authorization, tenant isolation and private subscription-data exposure were not exercised in this task.
 
 ## G. Data preservation
 
@@ -53,7 +53,7 @@ No lifecycle fixture or database write was performed in C4. A fresh read-only Po
 
 ## H. Confirmed defects
 
-No application defect was confirmed. Missing required fixtures and plan limits (staff and branch 1/1) are blockers, not evidence of a product defect. Website 404 is consistent with no published tenant host.
+No application defect was confirmed. Required fixtures are missing; the CRM access counter’s relationship to the untracked staff limit remains unresolved and was not classified as a defect. Website 404 is consistent with no published tenant host.
 
 ## I. Files changed
 
