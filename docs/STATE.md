@@ -1,10 +1,14 @@
 # Project State
 
+SUB-QA-06A restored backend regression stability: two clean guarded reset-and-full-suite runs and one repeat without reset passed 149/149 files and 521/521 tests (0 failed, 0 skipped). The six prior failures were three stale receipt-year assertions, one global-vs-scoped delivery recovery test, one expense fixture date mismatch and one non-reproduced professor assignment assertion. Backend unit tests (71/370), typecheck, lint and build pass. Milestone 07 remains **PARTIAL** because CRM lint and shared cross-application verification remain open. See [`features/sub-qa-06a-backend-regression-test-stability-correction.md`](features/sub-qa-06a-backend-regression-test-stability-correction.md).
+
+SUB-QA-06 originally returned PARTIAL with six backend test failures; SUB-QA-06A corrected backend test stability, but the overall milestone remains PARTIAL because CRM lint and authenticated shared lifecycle verification are still open. See [`features/sub-qa-06-final-release-readiness-milestone-documentation.md`](features/sub-qa-06-final-release-readiness-milestone-documentation.md) and its SUB-QA-06A follow-up.
+
 SUB-QA-05 cross-application verification is **PARTIAL** on `feat/sub-qa-05-cross-app-verification`. The isolated backend catalog and repository checks were inspected, but no shared authenticated CRM/Student/Website lifecycle was run. Backend isolated integration finished with 5 failed / 146 passed; CRM lint has one existing error. See [`features/sub-qa-05-cross-application-subscription-lifecycle-verification.md`](features/sub-qa-05-cross-application-subscription-lifecycle-verification.md). Normal development database counts remained unchanged.
 
 ## Current Phase
 
-SUB-QA-01B stabilized the full backend automated test suite against the dedicated isolated Supabase integration project (`studentconnect-backend-integration`, ports 55321/55322). All 148 test files / 520 tests pass with 0 failures and 0 skipped across two back-to-back clean isolated runs (`npm run test:db:reset && npm test`). `typecheck`, `lint`, and `build` pass. One confirmed runtime regression (`delivery-generation.service.ts` simulated path) was fixed; 49 integration test files were synchronized with current approved contracts. Development catalog and deterministic digests match their pre-test baseline identically. See [`features/sub-qa-01b-integration-test-fixture-synchronization.md`](features/sub-qa-01b-integration-test-fixture-synchronization.md).
+Milestone 07 — SaaS Subscription & Billing, Phase 06 — Cross-Application Verification & Release Readiness remains **PARTIAL**. Backend regression checks pass under SUB-QA-06A; CRM lint still has one error and one warning and authenticated shared lifecycle verification from SUB-QA-05 remains incomplete. Billing and Platform Administration remain deferred. SUB-QA-01B's 148/520 two-run result is historical; SUB-QA-06A is the current 149/521 evidence.
 
 ## Completed
 
