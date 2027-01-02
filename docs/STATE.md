@@ -66,6 +66,8 @@ Milestone 07 — SaaS Subscription & Billing, Phase 06 — Cross-Application Ver
 
 ## Current Task
 
+SUB-QA-06C.3 — Complete Shared Test Fixtures is PARTIAL: CRM, Student Portal and Website run on the requested `:3000`–`:3002` ports with process-only overrides to isolated API `:4010`; normal backend `:4000` remains separate. Owner login and active trial/full access verified; one session and one synthetic student profile created. Existing plan limits block another staff member and branch. Student login, enrollment/content, secondary tenant, published site and public website checks remain incomplete. Normal development DB counts are unchanged. See `features/sub-qa-06c3-complete-shared-test-fixtures.md`.
+
 SUB-QA-06C.1A — Backend Subscription Overview Response Contract Correction is implemented and verified on `fix/sub-qa-06c1-owner-overview-usage-access-mode`. The current overview response now includes nested `usage.access_mode` from the same resolved value as the top-level field. Full suite: 149/149 files and 522/522 tests, with zero failures/skips. Denied access has route-contract and policy-unit coverage but no live no-subscription owner fixture. SUB-QA-06C cross-application release readiness remains PARTIAL.
 
 Next: CRM may consume the corrected documented shape without a source change; complete authenticated browser confirmation after the backend branch is available. Keep Milestone 07 open until cross-app lifecycle verification is complete.
